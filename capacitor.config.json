@@ -1,0 +1,10 @@
+{
+  "appId": "com.wallengameplays.vivendoeconquistando",
+  "appName": "Vivendo e Conquistando",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "android": {
+    "allowMixedContent": true,
+    "backgroundColor": "#000000"
+  }
+}
