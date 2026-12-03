@@ -1,0 +1,1233 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Vivendo e Conquistando</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; touch-action: none; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #1a2614; font-family: system-ui, -apple-system, sans-serif; }
+    #gameCanvas { display: block; width: 100vw; height: 100vh; }
+
+    /* Mira central */
+    #crosshair {
+      position: fixed; top: 50%; left: 50%; width: 14px; height: 14px;
+      transform: translate(-50%, -50%); pointer-events: none; z-index: 10;
+      border: 2px solid rgba(255, 255, 255, 0.85); border-radius: 50%;
+      box-shadow: 0 0 4px rgba(0,0,0,0.8);
+      transition: transform 0.1s, border-color 0.15s;
+    }
+    #crosshair.active { border-color: #4ade80; transform: translate(-50%, -50%) scale(1.35); }
+
+    /* Tooltip de interação */
+    #hintLabel {
+      position: fixed; top: 44%; left: 50%; transform: translate(-50%, -100%);
+      background: rgba(15, 23, 12, 0.85); color: #fff; padding: 6px 12px;
+      border-radius: 8px; font-size: 13px; font-weight: 600; pointer-events: none;
+      z-index: 11; display: none; border: 1px solid rgba(255,255,255,0.2);
+      white-space: nowrap;
+    }
+
+    /* Botões Superiores */
+    #topBar {
+      position: fixed; top: 12px; left: 12px; display: flex; gap: 8px; z-index: 20; flex-wrap: wrap;
+    }
+    .hud-btn {
+      background: rgba(20, 28, 18, 0.85); color: #f1f5f9; border: 1px solid rgba(255,255,255,0.22);
+      padding: 8px 12px; border-radius: 10px; font-size: 13px; font-weight: 600;
+      display: flex; align-items: center; gap: 6px; backdrop-filter: blur(4px);
+    }
+    .hud-btn:active { background: rgba(50, 70, 45, 0.95); transform: scale(0.96); }
+
+    /* Minimapa */
+    #minimapBox {
+      position: fixed; top: 12px; right: 12px; width: 116px; height: 116px;
+      border-radius: 14px; overflow: hidden; border: 2px solid rgba(255,255,255,0.3);
+      background: #233318; z-index: 20; box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+    }
+    #minimapCanvas { width: 100%; height: 100%; display: block; }
+
+    /* Joystick Esquerdo (A pé) */
+    #joystickZone {
+      position: fixed; bottom: 26px; left: 26px; width: 120px; height: 120px; z-index: 20;
+      border-radius: 50%; background: rgba(255,255,255,0.1); border: 2px solid rgba(255,255,255,0.25);
+    }
+    #joystickKnob {
+      position: absolute; top: 50%; left: 50%; width: 46px; height: 46px;
+      margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(255,255,255,0.75);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.4); pointer-events: none;
+    }
+
+    /* Barra de Ferramentas Inferior */
+    #toolBar {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+      display: flex; gap: 8px; z-index: 20;
+    }
+    .tool-slot {
+      background: rgba(20, 28, 18, 0.88); color: #e2e8f0; border: 2px solid rgba(255,255,255,0.2);
+      border-radius: 12px; padding: 8px 11px; font-size: 12px; font-weight: 700;
+      display: flex; flex-direction: column; align-items: center; min-width: 62px;
+    }
+    .tool-slot.selected { border-color: #4ade80; background: rgba(34, 85, 48, 0.92); color: #fff; }
+
+    /* Botão Interagir */
+    #actionBtn {
+      position: fixed; bottom: 26px; right: 26px; z-index: 20;
+      background: #22c55e; color: #052e16; border: none; border-radius: 16px;
+      padding: 15px 22px; font-size: 15px; font-weight: 800;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+    }
+    #actionBtn:active { transform: scale(0.95); background: #16a34a; }
+
+    /* Controles de Direção (Dentro do Carro) */
+    #driveHUD {
+      position: fixed; inset: 0; pointer-events: none; z-index: 25; display: none;
+    }
+    /* Setas de direção no canto inferior esquerdo */
+    #steerGroup {
+      position: fixed; bottom: 24px; left: 22px; display: flex; gap: 14px; pointer-events: auto;
+    }
+    .drive-btn {
+      width: 68px; height: 68px; border-radius: 18px; background: rgba(20, 28, 18, 0.82);
+      border: 2px solid rgba(255,255,255,0.35); color: #fff; font-size: 26px; font-weight: 900;
+      display: flex; align-items: center; justify-content: center; backdrop-filter: blur(4px);
+    }
+    .drive-btn:active, .drive-btn.pressed { background: rgba(74, 222, 128, 0.45); border-color: #4ade80; }
+
+    /* Marchas no centro inferior */
+    #gearGroup {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+      display: flex; gap: 8px; pointer-events: auto;
+      background: rgba(15, 22, 14, 0.85); padding: 6px; border-radius: 16px;
+      border: 1px solid rgba(255,255,255,0.22);
+    }
+    .gear-btn {
+      width: 44px; height: 48px; border-radius: 11px; border: none;
+      background: rgba(255,255,255,0.1); color: #cbd5e1; font-size: 16px; font-weight: 800;
+    }
+    .gear-btn.active { background: #22c55e; color: #052e16; }
+
+    /* Pedais no canto inferior direito */
+    #pedalGroup {
+      position: fixed; bottom: 24px; right: 22px; display: flex; gap: 12px; pointer-events: auto;
+    }
+    .pedal-btn {
+      width: 66px; height: 84px; border-radius: 16px; border: 2px solid rgba(255,255,255,0.3);
+      font-size: 13px; font-weight: 800; color: #fff; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 4px;
+    }
+    #brakeBtn { background: rgba(220, 38, 38, 0.78); }
+    #brakeBtn:active, #brakeBtn.pressed { background: rgba(239, 68, 68, 0.98); }
+    #gasBtn { background: rgba(22, 163, 74, 0.82); }
+    #gasBtn:active, #gasBtn.pressed { background: rgba(34, 197, 94, 0.98); }
+
+    /* Velocímetro e Sair do Carro */
+    #speedBox {
+      position: fixed; bottom: 122px; right: 22px; background: rgba(15, 22, 14, 0.85);
+      color: #4ade80; padding: 6px 12px; border-radius: 10px; font-size: 14px; font-weight: 800;
+      border: 1px solid rgba(255,255,255,0.2); pointer-events: none;
+    }
+    #exitCarBtn {
+      position: fixed; top: 12px; left: 50%; transform: translateX(-50%);
+      background: #ef4444; color: #fff; border: none; border-radius: 12px;
+      padding: 9px 16px; font-size: 13px; font-weight: 800; pointer-events: auto;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.4);
+    }
+
+    /* Modal Checklist */
+    #checklistModal {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.72); z-index: 40;
+      display: none; align-items: center; justify-content: center; padding: 20px;
+    }
+    #checklistCard {
+      background: #182215; color: #f8fafc; width: 100%; max-width: 380px;
+      border-radius: 18px; padding: 18px; border: 1px solid rgba(255,255,255,0.2);
+      max-height: 82vh; overflow-y: auto;
+    }
+    #checklistCard h2 { font-size: 17px; margin-bottom: 12px; color: #4ade80; }
+    .chk-row {
+      display: flex; justify-content: space-between; padding: 7px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.08); font-size: 13px;
+    }
+    #closeChk {
+      margin-top: 14px; width: 100%; padding: 10px; border-radius: 10px;
+      background: #22c55e; color: #052e16; font-weight: 800; border: none; font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+  <div id="crosshair"></div>
+  <div id="hintLabel"></div>
+
+  <!-- HUD Superior -->
+  <div id="topBar">
+    <button class="hud-btn" id="btnChecklist">📋 Checklist</button>
+    <button class="hud-btn" id="btnZoom">🔍 Zoom</button>
+    <button class="hud-btn" id="btnTighten">🔩 Apertar</button>
+    <button class="hud-btn" id="btnFullscreen">⛶ Tela Cheia</button>
+  </div>
+
+  <!-- Minimapa -->
+  <div id="minimapBox">
+    <canvas id="minimapCanvas" width="140" height="140"></canvas>
+  </div>
+
+  <!-- HUD A Pé -->
+  <div id="walkHUD">
+    <div id="joystickZone"><div id="joystickKnob"></div></div>
+    <div id="toolBar">
+      <div class="tool-slot selected" data-tool="hand"><span>✋</span><span>Mão</span></div>
+      <div class="tool-slot" data-tool="10mm"><span>🔧</span><span>10mm</span></div>
+      <div class="tool-slot" data-tool="13mm"><span>🔧</span><span>13mm</span></div>
+      <div class="tool-slot" data-tool="17mm"><span>🔧</span><span>17mm</span></div>
+    </div>
+    <button id="actionBtn">⚡ Interagir</button>
+  </div>
+
+  <!-- HUD Dirigindo -->
+  <div id="driveHUD">
+    <button id="exitCarBtn">🚪 Sair do Carro</button>
+    <div id="speedBox">0 km/h</div>
+
+    <div id="steerGroup">
+      <button class="drive-btn" id="steerLeft">◀</button>
+      <button class="drive-btn" id="steerRight">▶</button>
+    </div>
+
+    <div id="gearGroup">
+      <button class="gear-btn active" data-gear="P">P</button>
+      <button class="gear-btn" data-gear="R">R</button>
+      <button class="gear-btn" data-gear="D">D</button>
+    </div>
+
+    <div id="pedalGroup">
+      <button class="pedal-btn" id="brakeBtn"><span>🛑</span><span>FREIO</span></button>
+      <button class="pedal-btn" id="gasBtn"><span>⚡</span><span>ACEL</span></button>
+    </div>
+  </div>
+
+  <!-- Modal Checklist -->
+  <div id="checklistModal">
+    <div id="checklistCard">
+      <h2>📋 Status do Clássico (Chevette)</h2>
+      <div id="checklistItems"></div>
+      <button id="closeChk">Fechar</button>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    // ==========================================
+    // 1. CENA, CÂMERA E RENDERER
+    // ==========================================
+    const canvas = document.getElementById('gameCanvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xf59e42);
+    scene.fog = new THREE.FogExp2(0xf59e42, 0.0045);
+
+    const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 450);
+
+    // Iluminação quente fim de tarde na roça
+    const hemiLight = new THREE.HemisphereLight(0xfff1d6, 0x4d7c0f, 0.85);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xffe4b5, 1.15);
+    sunLight.position.set(45, 75, 35);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 1024;
+    sunLight.shadow.mapSize.height = 1024;
+    sunLight.shadow.camera.near = 1;
+    sunLight.shadow.camera.far = 200;
+    const d = 55;
+    sunLight.shadow.camera.left = -d;
+    sunLight.shadow.camera.right = d;
+    sunLight.shadow.camera.top = d;
+    sunLight.shadow.camera.bottom = -d;
+    scene.add(sunLight);
+
+    // ==========================================
+    // 2. TERRENO, ESTRADA, CASA E GARAGEM
+    // ==========================================
+    const groundGeo = new THREE.PlaneGeometry(500, 500);
+    const groundMat = new THREE.MeshStandardMaterial({ color: 0x84cc16, roughness: 0.9 });
+    const ground = new THREE.Mesh(groundGeo, groundMat);
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    // Estrada de terra da fazenda
+    const dirtMat = new THREE.MeshStandardMaterial({ color: 0xd99b52, roughness: 0.95 });
+    const dirtRoad = new THREE.Mesh(new THREE.PlaneGeometry(8, 180), dirtMat);
+    dirtRoad.rotation.x = -Math.PI / 2;
+    dirtRoad.position.set(-10, 0.02, -45);
+    dirtRoad.receiveShadow = true;
+    scene.add(dirtRoad);
+
+    // Estrada asfaltada lá na frente
+    const asphaltMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.85 });
+    const mainRoad = new THREE.Mesh(new THREE.PlaneGeometry(360, 14), asphaltMat);
+    mainRoad.rotation.x = -Math.PI / 2;
+    mainRoad.position.set(0, 0.03, -135);
+    mainRoad.receiveShadow = true;
+    scene.add(mainRoad);
+
+    // Faixa amarela central
+    const stripe = new THREE.Mesh(
+      new THREE.PlaneGeometry(360, 0.35),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+    );
+    stripe.rotation.x = -Math.PI / 2;
+    stripe.position.set(0, 0.04, -135);
+    scene.add(stripe);
+
+    // Casa da Roça
+    const houseGroup = new THREE.Group();
+    houseGroup.position.set(-22, 0, -24);
+    const walls = new THREE.Mesh(
+      new THREE.BoxGeometry(11, 5, 9),
+      new THREE.MeshStandardMaterial({ color: 0xfefce8, roughness: 0.8 })
+    );
+    walls.position.y = 2.5;
+    walls.castShadow = true;
+    walls.receiveShadow = true;
+    houseGroup.add(walls);
+
+    const roof = new THREE.Mesh(
+      new THREE.ConeGeometry(8.5, 3.2, 4),
+      new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.75 })
+    );
+    roof.position.y = 6.5;
+    roof.rotation.y = Math.PI / 4;
+    roof.castShadow = true;
+    houseGroup.add(roof);
+
+    // Janelas e porta da casa
+    const winMat = new THREE.MeshStandardMaterial({ color: 0x2563eb });
+    [[-3, 2.2, 4.55], [0, 2.6, 4.55], [3, 2.2, 4.55]].forEach(([x, y, z], idx) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(idx === 1 ? 1.5 : 1.3, idx === 1 ? 2.6 : 1.6, 0.1), winMat);
+      m.position.set(x, y, z);
+      houseGroup.add(m);
+    });
+    scene.add(houseGroup);
+
+    // Galpão / Oficina de Madeira
+    const garageGroup = new THREE.Group();
+    garageGroup.position.set(16, 0, -16);
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x9a3412, roughness: 0.85 });
+    const gFloor = new THREE.Mesh(new THREE.BoxGeometry(12, 0.2, 14), new THREE.MeshStandardMaterial({ color: 0x57534e }));
+    gFloor.position.y = 0.1;
+    gFloor.receiveShadow = true;
+    garageGroup.add(gFloor);
+
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(12, 5.2, 0.4), woodMat);
+    backWall.position.set(0, 2.6, -6.8);
+    backWall.castShadow = true;
+    garageGroup.add(backWall);
+
+    const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 5.2, 14), woodMat);
+    leftWall.position.set(-5.8, 2.6, 0);
+    leftWall.castShadow = true;
+    garageGroup.add(leftWall);
+
+    const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 5.2, 14), woodMat);
+    rightWall.position.set(5.8, 2.6, 0);
+    rightWall.castShadow = true;
+    garageGroup.add(rightWall);
+
+    const gRoof = new THREE.Mesh(new THREE.BoxGeometry(12.8, 0.4, 14.8), new THREE.MeshStandardMaterial({ color: 0x7c2d12 }));
+    gRoof.position.set(0, 5.3, 0);
+    gRoof.castShadow = true;
+    garageGroup.add(gRoof);
+
+    // Bancada dentro da oficina
+    const bench = new THREE.Mesh(
+      new THREE.BoxGeometry(4.5, 1.1, 1.4),
+      new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.6 })
+    );
+    bench.position.set(3.2, 0.65, -5.2);
+    bench.castShadow = true;
+    garageGroup.add(bench);
+    scene.add(garageGroup);
+
+    // Árvores simples pelo cenário
+    function addTree(x, z) {
+      const t = new THREE.Group();
+      const trunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.35, 0.5, 3, 8),
+        new THREE.MeshStandardMaterial({ color: 0x78350f })
+      );
+      trunk.position.y = 1.5;
+      trunk.castShadow = true;
+      t.add(trunk);
+
+      const crown = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(2.4, 1),
+        new THREE.MeshStandardMaterial({ color: 0x3f6212, roughness: 0.8 })
+      );
+      crown.position.y = 4.2;
+      crown.castShadow = true;
+      t.add(crown);
+
+      t.position.set(x, 0, z);
+      scene.add(t);
+    }
+    [[-34, -10], [-36, -42], [28, -32], [32, 8], [-18, 24], [24, 26]].forEach(([x, z]) => addTree(x, z));
+
+    // ==========================================
+    // 3. CARRO CLÁSSICO ARREDONDADO (INSPIRADO NO CHEVETTE TUBARÃO)
+    // ==========================================
+    const carGroup = new THREE.Group();
+    carGroup.position.set(0, 0, 0);
+    scene.add(carGroup);
+
+    // Materiais automotivos com brilho suave
+    const bodyPaintMat = new THREE.MeshStandardMaterial({
+      color: 0x4ade80, // Verde clássico vibrante
+      metalness: 0.25,
+      roughness: 0.32
+    });
+    const darkTrimMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
+    const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.2 });
+    const glassMat = new THREE.MeshStandardMaterial({
+      color: 0xdbeafe, transparent: true, opacity: 0.38, metalness: 0.3, roughness: 0.1
+    });
+    const seatMat = new THREE.MeshStandardMaterial({ color: 0x27272a, roughness: 0.85 });
+
+    // --- 3.1 Carroceria Principal Curva (ExtrudeGeometry com perfil de sedã clássico) ---
+    // Coordenadas no plano (Z = comprimento, Y = altura), depois extrudado na largura X
+    const carProfile = new THREE.Shape();
+    // Começa na base dianteira inferior (Z = +2.38, Y = 0.42)
+    carProfile.moveTo(2.38, 0.44);
+    // Frente inclinada estilo "nariz de tubarão" até o bico superior do capô
+    carProfile.quadraticCurveTo(2.48, 0.72, 2.34, 0.90);
+    // Linha suave do capô até a base do para-brisa
+    carProfile.quadraticCurveTo(1.70, 0.96, 1.05, 0.98);
+    // Coluna A inclinada (para-brisa) até o teto arredondado
+    carProfile.quadraticCurveTo(0.82, 1.32, 0.56, 1.54);
+    // Teto levemente arqueado
+    carProfile.quadraticCurveTo(-0.15, 1.60, -0.82, 1.52);
+    // Coluna C caída estilo fastback / Chevette até o porta-malas
+    carProfile.quadraticCurveTo(-1.28, 1.26, -1.62, 0.98);
+    // Tampa do porta-malas arredondada
+    carProfile.quadraticCurveTo(-2.12, 0.95, -2.35, 0.86);
+    // Painel traseiro até o para-choque inferior
+    carProfile.quadraticCurveTo(-2.42, 0.62, -2.32, 0.44);
+    // Assoalho inferior
+    carProfile.lineTo(2.38, 0.44);
+
+    const bodyWidth = 1.66;
+    const extrudeSettings = {
+      steps: 1,
+      depth: bodyWidth,
+      bevelEnabled: true,
+      bevelThickness: 0.12,
+      bevelSize: 0.08,
+      bevelSegments: 4
+    };
+
+    const chassisGeo = new THREE.ExtrudeGeometry(carProfile, extrudeSettings);
+    // Rotaciona para alinhar largura no eixo X e frente no +Z
+    chassisGeo.rotateY(Math.PI / 2);
+    // Centraliza no eixo X
+    chassisGeo.translate(-bodyWidth / 2, 0, 0);
+
+    const chassisMesh = new THREE.Mesh(chassisGeo, bodyPaintMat);
+    chassisMesh.castShadow = true;
+    chassisMesh.receiveShadow = true;
+    carGroup.add(chassisMesh);
+
+    // Recorte visual das janelas laterais (vidros fumê claros arredondados)
+    const sideWindowShape = new THREE.Shape();
+    sideWindowShape.moveTo(0.92, 1.03);
+    sideWindowShape.quadraticCurveTo(0.75, 1.32, 0.54, 1.46);
+    sideWindowShape.quadraticCurveTo(-0.12, 1.51, -0.76, 1.44);
+    sideWindowShape.quadraticCurveTo(-1.12, 1.24, -1.42, 1.03);
+    sideWindowShape.lineTo(0.92, 1.03);
+
+    const sideWinGeo = new THREE.ExtrudeGeometry(sideWindowShape, {
+      depth: bodyWidth + 0.25,
+      bevelEnabled: false
+    });
+    sideWinGeo.rotateY(Math.PI / 2);
+    sideWinGeo.translate(-(bodyWidth + 0.25) / 2, 0, 0);
+    const sideWinMesh = new THREE.Mesh(sideWinGeo, glassMat);
+    carGroup.add(sideWinMesh);
+
+    // Coluna B (divisória central da janela lateral)
+    const pillarB = new THREE.Mesh(new THREE.BoxGeometry(bodyWidth + 0.26, 0.46, 0.09), bodyPaintMat);
+    pillarB.position.set(0, 1.25, -0.22);
+    carGroup.add(pillarB);
+
+    // Para-brisa dianteiro e vigia traseiro inclinados
+    const frontWindshield = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.56, 0.04), glassMat);
+    frontWindshield.position.set(0, 1.26, 0.80);
+    frontWindshield.rotation.x = -0.58;
+    carGroup.add(frontWindshield);
+
+    const rearWindshield = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.58, 0.04), glassMat);
+    rearWindshield.position.set(0, 1.25, -1.22);
+    rearWindshield.rotation.x = 0.68;
+    carGroup.add(rearWindshield);
+
+    // --- 3.2 Arcos de Paralama Arredondados e Saias Laterais ---
+    const wheelZPositions = [1.48, -1.45];
+    const sideSigns = [-1, 1];
+
+    wheelZPositions.forEach(wz => {
+      sideSigns.forEach(sx => {
+        // Moldura arqueada do paralama
+        const archGeo = new THREE.TorusGeometry(0.47, 0.065, 10, 24, Math.PI);
+        const archMesh = new THREE.Mesh(archGeo, bodyPaintMat);
+        archMesh.rotation.y = Math.PI / 2;
+        archMesh.position.set(sx * 0.91, 0.44, wz);
+        archMesh.castShadow = true;
+        carGroup.add(archMesh);
+
+        // Caixa de roda interna escura
+        const wellGeo = new THREE.CylinderGeometry(0.45, 0.45, 0.26, 18, 1, false, 0, Math.PI);
+        const wellMesh = new THREE.Mesh(wellGeo, darkTrimMat);
+        wellMesh.rotation.z = Math.PI / 2;
+        wellMesh.position.set(sx * 0.84, 0.44, wz);
+        carGroup.add(wellMesh);
+      });
+    });
+
+    // Frisos cromados laterais (clássico anos 70)
+    sideSigns.forEach(sx => {
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.035, 4.35), chromeMat);
+      trim.position.set(sx * 0.96, 0.82, 0.02);
+      carGroup.add(trim);
+
+      // Maçanetas cromadas arredondadas
+      const handle = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 0.16), chromeMat);
+      handle.position.set(sx * 0.97, 0.92, -0.10);
+      carGroup.add(handle);
+
+      // Retrovisores externos redondos cromados
+      const mirrorStem = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.12, 8), chromeMat);
+      mirrorStem.position.set(sx * 0.98, 1.03, 0.65);
+      mirrorStem.rotation.z = -sx * 0.5;
+      carGroup.add(mirrorStem);
+
+      const mirrorHead = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 10), chromeMat);
+      mirrorHead.scale.set(1.1, 0.85, 0.65);
+      mirrorHead.position.set(sx * 1.04, 1.08, 0.65);
+      carGroup.add(mirrorHead);
+    });
+
+    // --- 3.3 Frente Estilo Chevette Tubarão (Grade Bipartida + Faróis Redondos) ---
+    // Grade esquerda e direita (bipartida típica do Tubarão)
+    [-0.36, 0.36].forEach(gx => {
+      const grilleFrame = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.22, 0.06), chromeMat);
+      grilleFrame.position.set(gx, 0.72, 2.47);
+      grilleFrame.rotation.x = 0.15;
+      carGroup.add(grilleFrame);
+
+      const grilleInner = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.17, 0.07), darkTrimMat);
+      grilleInner.position.set(gx, 0.72, 2.475);
+      grilleInner.rotation.x = 0.15;
+      carGroup.add(grilleInner);
+    });
+
+    // Emblema cromado no bico central
+    const badge = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.04, 14), chromeMat);
+    badge.rotation.x = Math.PI / 2;
+    badge.position.set(0, 0.76, 2.50);
+    carGroup.add(badge);
+
+    // Faróis dianteiros redondos com aro cromado e piscas laranja
+    const headlightMat = new THREE.MeshStandardMaterial({
+      color: 0xfef9c3, emissive: 0xfef08a, emissiveIntensity: 0.45, roughness: 0.15
+    });
+    const blinkerMat = new THREE.MeshStandardMaterial({
+      color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 0.3
+    });
+
+    [-0.72, 0.72].forEach(fx => {
+      const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.022, 10, 20), chromeMat);
+      bezel.position.set(fx, 0.73, 2.46);
+      carGroup.add(bezel);
+
+      const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.04, 18), headlightMat);
+      lamp.rotation.x = Math.PI / 2;
+      lamp.position.set(fx, 0.73, 2.455);
+      carGroup.add(lamp);
+
+      // Pisca laranja no canto
+      const blinker = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.07, 0.06), blinkerMat);
+      blinker.position.set(fx * 1.18, 0.62, 2.42);
+      carGroup.add(blinker);
+    });
+
+    // --- 3.4 Traseira Clássica (Lanternas + Escapamento) ---
+    const tailLightMat = new THREE.MeshStandardMaterial({
+      color: 0xdc2626, emissive: 0x991b1b, emissiveIntensity: 0.4
+    });
+    [-0.68, 0.68].forEach(tx => {
+      const tailBezel = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.05), chromeMat);
+      tailBezel.position.set(tx, 0.72, -2.44);
+      carGroup.add(tailBezel);
+
+      const tailLamp = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.12, 0.06), tailLightMat);
+      tailLamp.position.set(tx, 0.72, -2.445);
+      carGroup.add(tailLamp);
+    });
+
+    // Placa traseira
+    const plate = new THREE.Mesh(
+      new THREE.BoxGeometry(0.44, 0.16, 0.04),
+      new THREE.MeshStandardMaterial({ color: 0xf8fafc })
+    );
+    plate.position.set(0, 0.68, -2.45);
+    carGroup.add(plate);
+
+    // Ponteira do escapamento cromada
+    const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.25, 12), chromeMat);
+    exhaust.rotation.x = Math.PI / 2;
+    exhaust.position.set(-0.55, 0.36, -2.42);
+    carGroup.add(exhaust);
+
+    // --- 3.5 Interior Arredondado (Bancos, Painel, Volante) ---
+    [-0.42, 0.42].forEach(sx => {
+      // Assento arredondado
+      const cushion = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.16, 0.54), seatMat);
+      cushion.position.set(sx, 0.62, 0.12);
+      carGroup.add(cushion);
+
+      // Encosto inclinado
+      const backrest = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.58, 0.14), seatMat);
+      backrest.position.set(sx, 0.92, -0.10);
+      backrest.rotation.x = -0.18;
+      carGroup.add(backrest);
+
+      // Encosto de cabeça arredondado
+      const headrest = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.22, 12), seatMat);
+      headrest.rotation.z = Math.PI / 2;
+      headrest.position.set(sx, 1.26, -0.15);
+      carGroup.add(headrest);
+    });
+
+    // Painel frontal e Volante clássico
+    const dash = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.26, 0.36), darkTrimMat);
+    dash.position.set(0, 0.92, 0.72);
+    carGroup.add(dash);
+
+    const steeringCol = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.35, 10), darkTrimMat);
+    steeringCol.position.set(-0.42, 0.98, 0.54);
+    steeringCol.rotation.x = 0.65;
+    carGroup.add(steeringCol);
+
+    const steeringWheel = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.022, 10, 24), darkTrimMat);
+    steeringWheel.position.set(-0.42, 1.06, 0.41);
+    steeringWheel.rotation.x = -0.92;
+    carGroup.add(steeringWheel);
+
+    // ==========================================
+    // 4. PEÇAS MECÂNICAS INSTALÁVEIS E INTERATIVAS
+    // ==========================================
+    const parts = [];
+    const interactables = [];
+
+    function createPartMesh(id) {
+      const g = new THREE.Group();
+      if (id === 'engine') {
+        const block = new THREE.Mesh(
+          new THREE.BoxGeometry(0.58, 0.46, 0.68),
+          new THREE.MeshStandardMaterial({ color: 0x2563eb, metalness: 0.4, roughness: 0.4 })
+        );
+        block.castShadow = true;
+        g.add(block);
+
+        const valveCover = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.16, 0.16, 0.62, 14),
+          new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.7, roughness: 0.25 })
+        );
+        valveCover.rotation.x = Math.PI / 2;
+        valveCover.position.y = 0.25;
+        g.add(valveCover);
+      } else if (id === 'air_filter') {
+        const pan = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.24, 0.22, 0.12, 20),
+          new THREE.MeshStandardMaterial({ color: 0xf97316, metalness: 0.3, roughness: 0.35 })
+        );
+        pan.castShadow = true;
+        g.add(pan);
+        const nut = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.15, 8), chromeMat);
+        g.add(nut);
+      } else if (id === 'radiator') {
+        const rad = new THREE.Mesh(
+          new THREE.BoxGeometry(0.76, 0.44, 0.12),
+          new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.5, roughness: 0.5 })
+        );
+        rad.castShadow = true;
+        g.add(rad);
+      } else if (id === 'battery') {
+        const bat = new THREE.Mesh(
+          new THREE.BoxGeometry(0.28, 0.24, 0.22),
+          new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 })
+        );
+        bat.castShadow = true;
+        g.add(bat);
+        const top = new THREE.Mesh(
+          new THREE.BoxGeometry(0.26, 0.04, 0.20),
+          new THREE.MeshStandardMaterial({ color: 0xdc2626 })
+        );
+        top.position.y = 0.13;
+        g.add(top);
+      } else if (id === 'hood') {
+        // Capô arredondado com vinco central elevado (estilo Chevette)
+        const hoodShape = new THREE.Shape();
+        hoodShape.moveTo(-0.76, 0);
+        hoodShape.quadraticCurveTo(0, 0.08, 0.76, 0);
+        hoodShape.lineTo(0.74, -0.04);
+        hoodShape.quadraticCurveTo(0, 0.04, -0.74, -0.04);
+        hoodShape.closePath();
+
+        const hoodGeo = new THREE.ExtrudeGeometry(hoodShape, {
+          depth: 1.24, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 3
+        });
+        hoodGeo.translate(0, 0, -0.62);
+        const hoodMesh = new THREE.Mesh(hoodGeo, bodyPaintMat);
+        hoodMesh.castShadow = true;
+        g.add(hoodMesh);
+
+        // Vinco aerodinâmico central
+        const bulge = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.045, 1.18), bodyPaintMat);
+        bulge.position.y = 0.055;
+        g.add(bulge);
+      } else if (id === 'bumper_f' || id === 'bumper_r') {
+        // Para-choque cromado envolvente com pontas curvas e batentes pretos
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.14, 0.12), chromeMat);
+        bar.castShadow = true;
+        g.add(bar);
+
+        [-0.92, 0.92].forEach(bx => {
+          const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.14, 12), darkTrimMat);
+          cap.position.set(bx, 0, -0.02);
+          g.add(cap);
+        });
+        [-0.45, 0.45].forEach(ox => {
+          const overRider = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.20, 0.15), darkTrimMat);
+          overRider.position.set(ox, 0.01, 0);
+          g.add(overRider);
+        });
+      } else if (id.startsWith('wheel_')) {
+        // Roda arredondada com pneu perfil clássico e calota cromada
+        const tire = new THREE.Mesh(
+          new THREE.TorusGeometry(0.29, 0.12, 14, 28),
+          new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.85 })
+        );
+        tire.rotation.y = Math.PI / 2;
+        tire.castShadow = true;
+        g.add(tire);
+
+        const rim = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.21, 0.21, 0.18, 20),
+          new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.6, roughness: 0.3 })
+        );
+        rim.rotation.z = Math.PI / 2;
+        g.add(rim);
+
+        const hubcap = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 10), chromeMat);
+        hubcap.scale.set(0.5, 1, 1);
+        hubcap.position.x = id.endsWith('l') ? -0.09 : 0.09;
+        g.add(hubcap);
+      }
+      return g;
+    }
+
+    const partConfigs = [
+      { id: 'engine', name: 'Motor 1.4 OHC', tool: '17mm', maxBolts: 4, slot: new THREE.Vector3(0, 0.74, 1.62), bench: new THREE.Vector3(17.5, 1.45, -21.2), installed: true, bolts: 4 },
+      { id: 'air_filter', name: 'Filtro de Ar', tool: '10mm', maxBolts: 1, slot: new THREE.Vector3(0, 1.06, 1.62), bench: new THREE.Vector3(18.6, 1.32, -21.2), installed: true, bolts: 1 },
+      { id: 'radiator', name: 'Radiador', tool: '10mm', maxBolts: 2, slot: new THREE.Vector3(0, 0.72, 2.22), bench: new THREE.Vector3(19.6, 1.42, -21.2), installed: true, bolts: 2 },
+      { id: 'battery', name: 'Bateria 12V', tool: '10mm', maxBolts: 2, slot: new THREE.Vector3(-0.52, 0.76, 1.92), bench: new THREE.Vector3(20.6, 1.35, -21.2), installed: true, bolts: 2 },
+      { id: 'hood', name: 'Capô Dianteiro', tool: '10mm', maxBolts: 4, slot: new THREE.Vector3(0, 0.99, 1.66), bench: new THREE.Vector3(13.5, 0.35, -18.5), installed: false, bolts: 0 },
+      { id: 'bumper_f', name: 'Para-choque Dianteiro', tool: '13mm', maxBolts: 2, slot: new THREE.Vector3(0, 0.50, 2.52), bench: new THREE.Vector3(0, 0.50, 2.52), installed: true, bolts: 2 },
+      { id: 'bumper_r', name: 'Para-choque Traseiro', tool: '13mm', maxBolts: 2, slot: new THREE.Vector3(0, 0.50, -2.50), bench: new THREE.Vector3(13.5, 0.35, -15.5), installed: false, bolts: 0 },
+      { id: 'wheel_fl', name: 'Roda Dianteira Esq.', tool: '17mm', maxBolts: 4, slot: new THREE.Vector3(-0.92, 0.41, 1.48), bench: null, installed: true, bolts: 4 },
+      { id: 'wheel_fr', name: 'Roda Dianteira Dir.', tool: '17mm', maxBolts: 4, slot: new THREE.Vector3(0.92, 0.41, 1.48), bench: null, installed: true, bolts: 4 },
+      { id: 'wheel_rl', name: 'Roda Traseira Esq.', tool: '17mm', maxBolts: 4, slot: new THREE.Vector3(-0.92, 0.41, -1.45), bench: null, installed: true, bolts: 4 },
+      { id: 'wheel_rr', name: 'Roda Traseira Dir.', tool: '17mm', maxBolts: 4, slot: new THREE.Vector3(0.92, 0.41, -1.45), bench: null, installed: true, bolts: 4 }
+    ];
+
+    partConfigs.forEach(cfg => {
+      const mesh = createPartMesh(cfg.id);
+      const part = { ...cfg, mesh };
+      if (part.installed) {
+        mesh.position.copy(part.slot);
+        carGroup.add(mesh);
+      } else {
+        mesh.position.copy(part.bench);
+        scene.add(mesh);
+      }
+      parts.push(part);
+      interactables.push(mesh);
+    });
+
+    // Porta do motorista clicável para entrar no carro
+    const driverDoorHitbox = new THREE.Mesh(
+      new THREE.BoxGeometry(0.18, 0.52, 1.05),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    driverDoorHitbox.position.set(-0.95, 0.78, 0.25);
+    driverDoorHitbox.userData.isCarDoor = true;
+    carGroup.add(driverDoorHitbox);
+    interactables.push(driverDoorHitbox);
+
+    // ==========================================
+    // 5. ESTADO DO JOGADOR, CÂMERA E CONTROLES
+    // ==========================================
+    const player = {
+      pos: new THREE.Vector3(-3.8, 1.65, 3.6),
+      yaw: -0.62,
+      pitch: -0.12,
+      heldPart: null,
+      tool: 'hand',
+      zoomed: false,
+      inCar: false
+    };
+
+    const carPhys = {
+      speed: 0,
+      steer: 0,
+      gear: 'P' // P, R, D
+    };
+
+    const input = {
+      joyX: 0, joyY: 0,
+      gas: false, brake: false,
+      left: false, right: false
+    };
+
+    // Controles de olhar (arrastar dedo na tela)
+    let lookTouchId = null;
+    let lastLookX = 0, lastLookY = 0;
+
+    canvas.addEventListener('touchstart', e => {
+      for (const t of e.changedTouches) {
+        if (lookTouchId === null) {
+          lookTouchId = t.identifier;
+          lastLookX = t.clientX;
+          lastLookY = t.clientY;
+        }
+      }
+    }, { passive: true });
+
+    canvas.addEventListener('touchmove', e => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === lookTouchId) {
+          const dx = t.clientX - lastLookX;
+          const dy = t.clientY - lastLookY;
+          lastLookX = t.clientX;
+          lastLookY = t.clientY;
+          const sens = player.zoomed ? 0.0022 : 0.0042;
+          player.yaw -= dx * sens;
+          player.pitch = Math.max(-1.25, Math.min(1.25, player.pitch - dy * sens));
+        }
+      }
+    }, { passive: true });
+
+    canvas.addEventListener('touchend', e => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === lookTouchId) lookTouchId = null;
+      }
+    }, { passive: true });
+
+    // Joystick esquerdo (movimento a pé)
+    const joyZone = document.getElementById('joystickZone');
+    const joyKnob = document.getElementById('joystickKnob');
+    let joyTouchId = null;
+
+    joyZone.addEventListener('touchstart', e => {
+      e.stopPropagation();
+      const t = e.changedTouches[0];
+      joyTouchId = t.identifier;
+      updateJoystick(t.clientX, t.clientY);
+    });
+    joyZone.addEventListener('touchmove', e => {
+      e.stopPropagation();
+      for (const t of e.changedTouches) {
+        if (t.identifier === joyTouchId) updateJoystick(t.clientX, t.clientY);
+      }
+    });
+    joyZone.addEventListener('touchend', e => {
+      e.stopPropagation();
+      joyTouchId = null;
+      input.joyX = 0;
+      input.joyY = 0;
+      joyKnob.style.transform = 'translate(0px, 0px)';
+    });
+
+    function updateJoystick(cx, cy) {
+      const rect = joyZone.getBoundingClientRect();
+      const centerX = rect.left + rect.width / 2;
+      const centerY = rect.top + rect.height / 2;
+      const maxR = rect.width * 0.36;
+      let dx = cx - centerX;
+      let dy = cy - centerY;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) {
+        dx = (dx / dist) * maxR;
+        dy = (dy / dist) * maxR;
+      }
+      joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+      input.joyX = dx / maxR;
+      input.joyY = dy / maxR;
+    }
+
+    // Seleção de ferramentas
+    document.querySelectorAll('.tool-slot').forEach(slot => {
+      slot.addEventListener('click', () => {
+        document.querySelectorAll('.tool-slot').forEach(s => s.classList.remove('selected'));
+        slot.classList.add('selected');
+        player.tool = slot.dataset.tool;
+      });
+    });
+
+    // Botões superiores
+    document.getElementById('btnZoom').addEventListener('click', () => {
+      player.zoomed = !player.zoomed;
+      camera.fov = player.zoomed ? 36 : 68;
+      camera.updateProjectionMatrix();
+    });
+
+    document.getElementById('btnFullscreen').addEventListener('click', () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    });
+
+    // Atalho para apertar rapidamente a peça mirada
+    document.getElementById('btnTighten').addEventListener('click', () => {
+      const target = getLookTarget();
+      if (target && target.part && target.part.installed) {
+        if (target.part.bolts < target.part.maxBolts) {
+          target.part.bolts++;
+          showToast(`🔩 ${target.part.name}: ${target.part.bolts}/${target.part.maxBolts} parafusos`);
+        } else {
+          showToast(`✅ ${target.part.name} já está apertado!`);
+        }
+      } else {
+        showToast('Mire em uma peça instalada no carro para apertar.');
+      }
+    });
+
+    // Checklist Modal
+    const chkModal = document.getElementById('checklistModal');
+    document.getElementById('btnChecklist').addEventListener('click', () => {
+      const container = document.getElementById('checklistItems');
+      container.innerHTML = parts.map(p => {
+        const ok = p.installed && p.bolts === p.maxBolts;
+        const st = !p.installed ? '❌ Solta' : (p.bolts < p.maxBolts ? `⚠️ ${p.bolts}/${p.maxBolts} (${p.tool})` : '✅ Pronto');
+        return `<div class="chk-row"><span>${p.name}</span><span style="color:${ok ? '#4ade80' : '#fbbf24'}">${st}</span></div>`;
+      }).join('');
+      chkModal.style.display = 'flex';
+    });
+    document.getElementById('closeChk').addEventListener('click', () => chkModal.style.display = 'none');
+
+    // ==========================================
+    // 6. INTERAÇÃO E RAYCAST
+    // ==========================================
+    const raycaster = new THREE.Raycaster();
+    const hintLabel = document.getElementById('hintLabel');
+    const crosshair = document.getElementById('crosshair');
+    let toastTimer = null;
+
+    function showToast(msg) {
+      hintLabel.textContent = msg;
+      hintLabel.style.display = 'block';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { hintLabel.style.display = 'none'; }, 2200);
+    }
+
+    function getLookTarget() {
+      raycaster.setFromCamera({ x: 0, y: 0 }, camera);
+      const hits = raycaster.intersectObjects(interactables, true);
+      if (!hits.length || hits[0].distance > 4.2) return null;
+
+      let obj = hits[0].object;
+      while (obj) {
+        if (obj.userData && obj.userData.isCarDoor) return { type: 'door' };
+        const foundPart = parts.find(p => p.mesh === obj);
+        if (foundPart) return { type: 'part', part: foundPart };
+        obj = obj.parent;
+      }
+      return null;
+    }
+
+    document.getElementById('actionBtn').addEventListener('click', () => {
+      if (player.inCar) return;
+
+      // Se estiver segurando uma peça, tenta encaixar no carro
+      if (player.heldPart) {
+        const p = player.heldPart;
+        const worldSlot = p.slot.clone().applyMatrix4(carGroup.matrixWorld);
+        if (player.pos.distanceTo(worldSlot) < 3.6) {
+          p.installed = true;
+          p.bolts = 0;
+          scene.remove(p.mesh);
+          p.mesh.position.copy(p.slot);
+          p.mesh.rotation.set(0, 0, 0);
+          carGroup.add(p.mesh);
+          player.heldPart = null;
+          showToast(`✅ ${p.name} encaixado! Use chave ${p.tool}`);
+        } else {
+          // Solta no chão à frente
+          const dropPos = player.pos.clone().add(new THREE.Vector3(-Math.sin(player.yaw) * 1.4, -1.2, -Math.cos(player.yaw) * 1.4));
+          dropPos.y = Math.max(0.25, dropPos.y);
+          p.mesh.position.copy(dropPos);
+          player.heldPart = null;
+          showToast(`📦 ${p.name} colocado no chão`);
+        }
+        return;
+      }
+
+      const target = getLookTarget();
+      if (!target) return;
+
+      if (target.type === 'door') {
+        enterCar();
+        return;
+      }
+
+      if (target.type === 'part') {
+        const p = target.part;
+        if (player.tool === 'hand') {
+          if (!p.installed) {
+            player.heldPart = p;
+            showToast(`✋ Segurando: ${p.name}`);
+          } else if (p.bolts === 0) {
+            p.installed = false;
+            carGroup.remove(p.mesh);
+            scene.add(p.mesh);
+            player.heldPart = p;
+            showToast(`✋ Removido: ${p.name}`);
+          } else {
+            showToast(`🔒 Solte os parafusos com chave ${p.tool} primeiro`);
+          }
+        } else {
+          if (!p.installed) {
+            showToast('Encaixe a peça no carro antes de parafusar.');
+          } else if (player.tool !== p.tool) {
+            showToast(`⚠️ Ferramenta errada! Esta peça usa ${p.tool}`);
+          } else {
+            if (p.bolts < p.maxBolts) {
+              p.bolts++;
+              showToast(`🔩 ${p.name}: ${p.bolts}/${p.maxBolts} apertado`);
+            } else {
+              p.bolts = 0;
+              showToast(`🔓 Parafusos de ${p.name} soltos!`);
+            }
+          }
+        }
+      }
+    });
+
+    // ==========================================
+    // 7. ENTRAR / SAIR E DIRIGIR O CARRO
+    // ==========================================
+    function enterCar() {
+      const engineOk = parts.find(p => p.id === 'engine');
+      const batOk = parts.find(p => p.id === 'battery');
+      const radOk = parts.find(p => p.id === 'radiator');
+      const wheelsOk = parts.filter(p => p.id.startsWith('wheel_')).every(w => w.installed && w.bolts > 0);
+
+      if (!engineOk.installed || !batOk.installed || !radOk.installed || !wheelsOk) {
+        showToast('⚠️ Faltam peças essenciais (motor, bateria, radiador ou rodas)!');
+        return;
+      }
+
+      player.inCar = true;
+      player.yaw = 0;
+      player.pitch = -0.05;
+      carPhys.gear = 'P';
+      updateGearUI();
+      document.getElementById('walkHUD').style.display = 'none';
+      document.getElementById('driveHUD').style.display = 'block';
+      hintLabel.style.display = 'none';
+    }
+
+    document.getElementById('exitCarBtn').addEventListener('click', () => {
+      player.inCar = false;
+      carPhys.speed = 0;
+      const exitOffset = new THREE.Vector3(-1.85, 1.65, 0.1).applyMatrix4(carGroup.matrixWorld);
+      player.pos.copy(exitOffset);
+      player.yaw = carGroup.rotation.y + Math.PI / 2;
+      document.getElementById('driveHUD').style.display = 'none';
+      document.getElementById('walkHUD').style.display = 'block';
+    });
+
+    function updateGearUI() {
+      document.querySelectorAll('.gear-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.gear === carPhys.gear);
+      });
+    }
+    document.querySelectorAll('.gear-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        carPhys.gear = btn.dataset.gear;
+        updateGearUI();
+      });
+    });
+
+    function bindHoldBtn(id, key) {
+      const el = document.getElementById(id);
+      el.addEventListener('touchstart', e => { e.preventDefault(); input[key] = true; el.classList.add('pressed'); });
+      el.addEventListener('touchend', e => { e.preventDefault(); input[key] = false; el.classList.remove('pressed'); });
+    }
+    bindHoldBtn('steerLeft', 'left');
+    bindHoldBtn('steerRight', 'right');
+    bindHoldBtn('gasBtn', 'gas');
+    bindHoldBtn('brakeBtn', 'brake');
+
+    // ==========================================
+    // 8. MINIMAPA
+    // ==========================================
+    const mmCanvas = document.getElementById('minimapCanvas');
+    const mmCtx = mmCanvas.getContext('2d');
+
+    function drawMinimap() {
+      const w = mmCanvas.width, h = mmCanvas.height;
+      mmCtx.fillStyle = '#2d421e';
+      mmCtx.fillRect(0, 0, w, h);
+
+      const scale = 0.72;
+      const cx = w / 2;
+      const cy = h - 22;
+
+      // Estrada principal
+      mmCtx.fillStyle = '#334155';
+      mmCtx.fillRect(0, cy - 135 * scale - 5, w, 10);
+
+      // Estrada de terra
+      mmCtx.fillStyle = '#b47b38';
+      mmCtx.fillRect(cx - 10 * scale - 3, cy - 135 * scale, 6, 135 * scale);
+
+      // Carro
+      const carX = cx + carGroup.position.x * scale;
+      const carY = cy + carGroup.position.z * scale;
+      mmCtx.fillStyle = '#4ade80';
+      mmCtx.beginPath();
+      mmCtx.arc(carX, carY, 4.5, 0, Math.PI * 2);
+      mmCtx.fill();
+
+      // Jogador
+      if (!player.inCar) {
+        const px = cx + player.pos.x * scale;
+        const py = cy + player.pos.z * scale;
+        mmCtx.fillStyle = '#facc15';
+        mmCtx.beginPath();
+        mmCtx.arc(px, py, 3.2, 0, Math.PI * 2);
+        mmCtx.fill();
+      }
+    }
+
+    // ==========================================
+    // 9. LOOP PRINCIPAL
+    // ==========================================
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+
+      if (!player.inCar) {
+        // Movimento do jogador a pé
+        const forward = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+        const right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+        const move = new THREE.Vector3()
+          .addScaledVector(forward, -input.joyY)
+          .addScaledVector(right, input.joyX);
+
+        if (move.lengthSq() > 0.001) {
+          move.normalize().multiplyScalar(5.2 * dt);
+          player.pos.add(move);
+        }
+
+        camera.position.copy(player.pos);
+        const euler = new THREE.Euler(player.pitch, player.yaw, 0, 'YXZ');
+        camera.quaternion.setFromEuler(euler);
+
+        // Peça carregada na mão acompanha a câmera
+        if (player.heldPart) {
+          const holdOffset = new THREE.Vector3(0.45, -0.35, -1.15).applyQuaternion(camera.quaternion);
+          player.heldPart.mesh.position.copy(camera.position).add(holdOffset);
+          player.heldPart.mesh.rotation.y = player.yaw;
+        }
+
+        // Atualiza mira
+        const target = getLookTarget();
+        if (target) {
+          crosshair.classList.add('active');
+          if (!toastTimer) {
+            hintLabel.textContent = target.type === 'door'
+              ? '🚗 Entrar no Chevette'
+              : `${target.part.name} (${target.part.installed ? `${target.part.bolts}/${target.part.maxBolts} • ${target.part.tool}` : 'Solto'})`;
+            hintLabel.style.display = 'block';
+          }
+        } else {
+          crosshair.classList.remove('active');
+          if (!toastTimer) hintLabel.style.display = 'none';
+        }
+      } else {
+        // Física simples do carro
+        const targetSteer = (input.left ? 1 : 0) - (input.right ? 1 : 0);
+        carPhys.steer += (targetSteer - carPhys.steer) * Math.min(1, dt * 8);
+
+        if (input.gas) {
+          if (carPhys.gear === 'D') carPhys.speed += 12 * dt;
+          else if (carPhys.gear === 'R') carPhys.speed -= 8 * dt;
+        }
+        if (input.brake) {
+          carPhys.speed *= Math.max(0, 1 - 6 * dt);
+        } else {
+          carPhys.speed *= Math.max(0, 1 - 0.85 * dt);
+        }
+
+        carPhys.speed = Math.max(-10, Math.min(26, carPhys.speed));
+
+        if (Math.abs(carPhys.speed) > 0.15) {
+          const dirSign = carPhys.speed >= 0 ? 1 : -1;
+          carGroup.rotation.y += carPhys.steer * 1.65 * dt * dirSign;
+          carGroup.position.x += Math.sin(carGroup.rotation.y) * carPhys.speed * dt;
+          carGroup.position.z += Math.cos(carGroup.rotation.y) * carPhys.speed * dt;
+
+          // Gira as rodas
+          parts.filter(p => p.id.startsWith('wheel_')).forEach(w => {
+            w.mesh.children[0].rotation.x += carPhys.speed * dt * 2.2;
+          });
+        }
+
+        // Câmera interna no banco do motorista
+        const seatCamLocal = new THREE.Vector3(-0.42, 1.24, 0.05);
+        const seatCamWorld = seatCamLocal.applyMatrix4(carGroup.matrixWorld);
+        camera.position.copy(seatCamWorld);
+
+        const carEuler = new THREE.Euler(player.pitch, carGroup.rotation.y + Math.PI + player.yaw, 0, 'YXZ');
+        camera.quaternion.setFromEuler(carEuler);
+
+        document.getElementById('speedBox').textContent = `${Math.round(Math.abs(carPhys.speed) * 4.2)} km/h`;
+      }
+
+      drawMinimap();
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    animate();
+  </script>
+</body>
+</html>
