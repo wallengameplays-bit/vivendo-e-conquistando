@@ -10,7 +10,6 @@
     #canvas-container { position: fixed; inset: 0; z-index: 1; }
     .hidden { display: none !important; }
 
-    /* Barra Superior */
     #top-bar {
       position: fixed; top: 10px; left: 10px; right: 10px; z-index: 10;
       display: flex; align-items: center; justify-content: space-between; gap: 8px; pointer-events: none;
@@ -28,7 +27,6 @@
     .btn-top:active { transform: scale(0.96); }
     .btn-primary { background: rgba(22, 163, 74, 0.8); border-color: #4ade80; }
 
-    /* Velocímetro e RPM */
     .rpm-wrap { width: 84px; height: 5px; background: rgba(255,255,255,0.15); border-radius: 4px; overflow: hidden; margin-top: 3px; }
     #hud-rpm-bar { width: 0%; height: 100%; background: #22c55e; transition: width 0.08s linear; }
     .gear-badge {
@@ -36,7 +34,6 @@
       border-radius: 6px; padding: 2px 7px; font-weight: 800; color: #facc15;
     }
 
-    /* Mira Central e Dica */
     #crosshair {
       position: fixed; top: 50%; left: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px;
       border-radius: 50%; background: rgba(255, 255, 255, 0.85); border: 1px solid #0f172a;
@@ -49,7 +46,6 @@
       padding: 4px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; white-space: nowrap;
     }
 
-    /* Controles a Pé (Joystick Esquerdo) */
     #joy-zone {
       position: fixed; bottom: 24px; left: 24px; width: 120px; height: 120px; z-index: 10;
       border-radius: 50%; background: rgba(15, 23, 42, 0.28); border: 2px solid rgba(255, 255, 255, 0.22);
@@ -60,7 +56,6 @@
       background: rgba(34, 197, 94, 0.75); border: 2px solid #bbf7d0; pointer-events: none;
     }
 
-    /* Controles de Direção (Translúcidos) */
     .steer-group { position: fixed; bottom: 20px; left: 20px; z-index: 10; display: flex; gap: 12px; }
     .pedal-group { position: fixed; bottom: 20px; right: 20px; z-index: 10; display: flex; gap: 12px; }
     .ctrl-btn {
@@ -71,7 +66,6 @@
     }
     .ctrl-btn:active { background: rgba(34, 197, 94, 0.35); border-color: #4ade80; }
 
-    /* Câmbio Manual em H (Translúcido) */
     #shifter-box {
       position: fixed; bottom: 106px; right: 20px; width: 146px; height: 126px; z-index: 10;
       background: rgba(15, 23, 42, 0.20); border: 1.5px solid rgba(255, 255, 255, 0.20);
@@ -94,14 +88,19 @@
       display: flex; align-items: center; justify-content: center;
       pointer-events: none; transition: left 0.12s ease, top 0.12s ease;
     }
+    #err-box {
+      position: fixed; bottom: 160px; left: 20px; right: 20px; z-index: 99;
+      background: rgba(185, 28, 28, 0.9); color: #fff; padding: 10px; border-radius: 10px;
+      font-size: 12px; display: none;
+    }
   </style>
 </head>
 <body>
   <div id="canvas-container"></div>
   <div id="crosshair"></div>
   <div id="aim-hint" class="hidden"></div>
+  <div id="err-box"></div>
 
-  <!-- Barra Superior -->
   <div id="top-bar">
     <div class="panel-pill">
       <div>
@@ -130,12 +129,10 @@
     </div>
   </div>
 
-  <!-- Controles A Pé -->
   <div id="walk-controls">
     <div id="joy-zone"><div id="joy-knob"></div></div>
   </div>
 
-  <!-- Controles Dirigindo -->
   <div id="drive-controls" class="hidden">
     <div class="steer-group">
       <button id="btn-left" class="ctrl-btn"><span>◀</span><span>ESQ</span></button>
@@ -163,10 +160,13 @@
     </div>
   </div>
 
-  <!-- Three.js (Tenta local primeiro em libs/three.min.js e usa CDN como reserva) -->
-  <script src="libs/three.min.js" onerror="this.onerror=null;this.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';"></script>
-
-  <!-- Módulos do Jogo em Ordem -->
+  <script>
+    window.onerror = function (msg) {
+      var box = document.getElementById('err-box');
+      if (box) { box.style.display = 'block'; box.textContent = 'Erro: ' + msg; }
+    };
+  </script>
+  <script src="libs/three.min.js"></script>
   <script src="js/config.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/world.js"></script>
