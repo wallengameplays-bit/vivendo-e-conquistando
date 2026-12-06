@@ -9,249 +9,249 @@ window.buildCar = function (scene) {
 
   const bodyMat = new THREE.MeshLambertMaterial({ color: G.carColor });
   const darkMetal = new THREE.MeshLambertMaterial({ color: 0x1e293b });
-  const chromeMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
-  const leatherMat = new THREE.MeshLambertMaterial({ color: 0xb4693e });
+  const chromeMat = new THREE.MeshLambertMaterial({ color: 0xf1f5f9 });
+  const leatherMat = new THREE.MeshLambertMaterial({ color: 0xc27849 });
   const glassMat = new THREE.MeshLambertMaterial({
     color: 0xbae6fd,
     transparent: true,
-    opacity: 0.34,
+    opacity: 0.36,
     side: THREE.DoubleSide,
     depthWrite: false
   });
 
   // ==========================================
-  // 1. CHASSI E ASSOALHO BAIXO (SEM BLOQUEAR O INTERIOR)
+  // 1. CHASSI E ASSOALHO (INTERIOR 100% ABERTO)
   // ==========================================
-  const cabinFloor = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.08, 1.95), darkMetal);
-  cabinFloor.position.set(0, 0.34, -0.15);
+  const cabinFloor = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.08, 1.85), darkMetal);
+  cabinFloor.position.set(0, 0.28, -0.10);
   car.add(cabinFloor);
 
-  // Assoalho do porta-malas e longarinas dianteiras
-  const trunkFloor = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.07, 1.15), darkMetal);
-  trunkFloor.position.set(0, 0.38, -1.65);
+  const trunkFloor = new THREE.Mesh(new THREE.BoxGeometry(1.44, 0.07, 0.95), darkMetal);
+  trunkFloor.position.set(0, 0.32, -1.48);
   car.add(trunkFloor);
 
-  [-0.45, 0.45].forEach((lx) => {
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 1.45), darkMetal);
-    rail.position.set(lx, 0.36, 1.50);
+  [-0.42, 0.42].forEach((lx) => {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 1.25), darkMetal);
+    rail.position.set(lx, 0.30, 1.35);
     car.add(rail);
   });
 
-  // Paredes corta-fogo finas (separam motor | cabine | porta-malas)
-  const firewallFront = new THREE.Mesh(new THREE.BoxGeometry(1.64, 0.44, 0.06), darkMetal);
-  firewallFront.position.set(0, 0.56, 0.80);
+  // Paredes corta-fogo finas (motor | cabine | porta-malas)
+  const firewallFront = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.40, 0.06), darkMetal);
+  firewallFront.position.set(0, 0.48, 0.78);
   car.add(firewallFront);
 
-  const firewallRear = new THREE.Mesh(new THREE.BoxGeometry(1.64, 0.44, 0.06), darkMetal);
-  firewallRear.position.set(0, 0.56, -1.08);
+  const firewallRear = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.40, 0.06), darkMetal);
+  firewallRear.position.set(0, 0.48, -1.00);
   car.add(firewallRear);
 
-  // Caixas de ar (soleiras) apenas nas bordas externas
-  [-0.84, 0.84].forEach((sx) => {
-    const rocker = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.16, 4.25), bodyMat);
-    rocker.position.set(sx, 0.40, 0);
+  // Soleiras laterais baixas
+  [-0.81, 0.81].forEach((sx) => {
+    const rocker = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.13, 3.85), bodyMat);
+    rocker.position.set(sx, 0.33, 0);
     car.add(rocker);
   });
 
   // ==========================================
-  // 2. PARA-LAMAS ARREDONDADOS E FRENTE TUBARÃO INCLINADA
+  // 2. CARROCERIA COMPACTA ESTILO CARTOON (FRENTE + TRASEIRA)
   // ==========================================
-  [-0.79, 0.79].forEach((fx) => {
-    // Parte superior dos para-lamas com leve caimento frontal
-    const fenderTopF = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 1.48), bodyMat);
-    fenderTopF.position.set(fx, 0.77, 1.50);
-    fenderTopF.rotation.x = 0.04;
+  [-0.76, 0.76].forEach((fx) => {
+    // Topo dos para-lamas com linha de cintura cartoon
+    const fenderTopF = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.12, 1.24), bodyMat);
+    fenderTopF.position.set(fx, 0.68, 1.38);
     car.add(fenderTopF);
 
-    // Colunas dos para-lamas dianteiros e traseiros (deixando o vão das rodas aberto)
-    const fFront = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.34, 0.38), bodyMat);
-    fFront.position.set(fx, 0.58, 2.04);
+    const fFront = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.30, 0.32), bodyMat);
+    fFront.position.set(fx, 0.50, 1.84);
     car.add(fFront);
 
-    const fBack = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.34, 0.34), bodyMat);
-    fBack.position.set(fx, 0.58, 0.92);
+    const fBack = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.30, 0.30), bodyMat);
+    fBack.position.set(fx, 0.50, 0.88);
     car.add(fBack);
 
-    const fenderTopR = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 1.18), bodyMat);
-    fenderTopR.position.set(fx, 0.77, -1.66);
-    fenderTopR.rotation.x = -0.03;
+    // Traseira estilo cartoon com leve aleta
+    const fenderTopR = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.13, 0.98), bodyMat);
+    fenderTopR.position.set(fx, 0.69, -1.48);
+    fenderTopR.rotation.x = -0.05;
     car.add(fenderTopR);
 
-    const rFront = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.34, 0.28), bodyMat);
-    rFront.position.set(fx, 0.58, -1.04);
+    const rFront = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.30, 0.24), bodyMat);
+    rFront.position.set(fx, 0.50, -0.96);
     car.add(rFront);
 
-    const rBack = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.34, 0.38), bodyMat);
-    rBack.position.set(fx, 0.58, -2.04);
+    const rBack = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.30, 0.32), bodyMat);
+    rBack.position.set(fx, 0.50, -1.82);
     car.add(rBack);
   });
 
-  // Nariz inclinado estilo "Tubarão" + grade e faróis redondos
-  const frontNose = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.34, 0.16), bodyMat);
-  frontNose.position.set(0, 0.62, 2.23);
-  frontNose.rotation.x = 0.18;
+  // Frente clássica com grade central e 4 faróis redondos (estilo sedã azul da referência)
+  const frontNose = new THREE.Mesh(new THREE.BoxGeometry(1.70, 0.32, 0.16), bodyMat);
+  frontNose.position.set(0, 0.55, 1.98);
   car.add(frontNose);
 
-  const grille = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.21, 0.06), darkMetal);
-  grille.position.set(0, 0.63, 2.30);
-  grille.rotation.x = 0.18;
+  const grille = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.18, 0.06), chromeMat);
+  grille.position.set(0, 0.55, 2.05);
   car.add(grille);
 
+  const grilleInner = new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.13, 0.07), darkMetal);
+  grilleInner.position.set(0, 0.55, 2.055);
+  car.add(grilleInner);
+
   const headlightMeshes = [];
-  [-0.64, 0.64].forEach((hx) => {
-    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.135, 0.08, 16), chromeMat);
-    rim.rotation.x = Math.PI / 2 + 0.15;
-    rim.position.set(hx, 0.65, 2.29);
+  [-0.66, -0.46, 0.46, 0.66].forEach((hx) => {
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.07, 14), chromeMat);
+    rim.rotation.x = Math.PI / 2;
+    rim.position.set(hx, 0.56, 2.05);
     car.add(rim);
 
     const lensMat = new THREE.MeshBasicMaterial({ color: 0x94a3b8 });
-    const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.09, 16), lensMat);
-    lens.rotation.x = Math.PI / 2 + 0.15;
-    lens.position.set(hx, 0.65, 2.30);
+    const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.08, 14), lensMat);
+    lens.rotation.x = Math.PI / 2;
+    lens.position.set(hx, 0.56, 2.055);
     car.add(lens);
     headlightMeshes.push(lensMat);
   });
 
   const headBeam = new THREE.SpotLight(0xfef9c3, 0, 38, Math.PI / 4, 0.45, 1.1);
-  headBeam.position.set(0, 0.72, 2.35);
+  headBeam.position.set(0, 0.66, 2.10);
   headBeam.target.position.set(0, 0.2, 16);
   car.add(headBeam);
   car.add(headBeam.target);
 
-  // Para-choques cromados com pontas envolventes
-  function buildBumper(zPos, dir) {
+  // Para-choques cromados salientes estilo cartoon
+  function buildCartoonBumper(zPos, dir) {
     const grp = new THREE.Group();
-    grp.position.set(0, 0.42, zPos);
-    const center = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.11, 0.12), chromeMat);
-    grp.add(center);
-    [-0.88, 0.88].forEach((bx) => {
-      const tip = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.11, 0.24), chromeMat);
-      tip.position.set(bx, 0, -dir * 0.08);
-      grp.add(tip);
+    grp.position.set(0, 0.36, zPos);
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.12, 0.14), chromeMat);
+    grp.add(bar);
+    [-0.52, 0.52].forEach((ox) => {
+      const overRider = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.20, 0.16), chromeMat);
+      overRider.position.set(ox, 0.02, dir * 0.02);
+      grp.add(overRider);
     });
     car.add(grp);
   }
-  buildBumper(2.34, 1);
-  buildBumper(-2.34, -1);
+  buildCartoonBumper(2.10, 1);
+  buildCartoonBumper(-2.04, -1);
 
   // Painel traseiro e lanternas
-  const rearPanel = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.34, 0.14), bodyMat);
-  rearPanel.position.set(0, 0.63, -2.23);
-  rearPanel.rotation.x = -0.10;
+  const rearPanel = new THREE.Mesh(new THREE.BoxGeometry(1.70, 0.32, 0.14), bodyMat);
+  rearPanel.position.set(0, 0.55, -1.94);
   car.add(rearPanel);
 
   const tailLights = [];
-  [-0.64, 0.64].forEach((tx) => {
+  [-0.60, 0.60].forEach((tx) => {
     const tMat = new THREE.MeshBasicMaterial({ color: 0x7f1d1d });
-    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.11, 0.06), tMat);
-    tail.position.set(tx, 0.66, -2.29);
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.10, 0.06), tMat);
+    tail.position.set(tx, 0.58, -2.00);
     car.add(tail);
     tailLights.push(tMat);
   });
 
   // ==========================================
-  // 3. TETO SUAVIZADO, COLUNAS INCLINADAS E VIDROS
+  // 3. CABINE CARTOON ALTA E AFUNILADA (TRAPÉZIO)
   // ==========================================
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.07, 1.48), bodyMat);
-  roof.position.set(0, 1.35, -0.16);
+  // Teto mais alto (Y = 1.62) e mais estreito/curto que a base (estilo cartoon!)
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.07, 1.24), bodyMat);
+  roof.position.set(0, 1.62, -0.14);
   car.add(roof);
 
-  // Bordas arredondadas do teto
-  [-0.71, 0.71].forEach((rx) => {
-    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.48, 8), bodyMat);
-    rail.rotation.x = Math.PI / 2;
-    rail.position.set(rx, 1.34, -0.16);
-    car.add(rail);
-  });
-
+  // Colunas bem inclinadas para dentro e para cima (visual cartoon marcante)
   const pillarSpecs = [
-    [-0.72, 1.09, 0.66, -0.44, -0.06],
-    [ 0.72, 1.09, 0.66, -0.44,  0.06],
-    [-0.75, 1.09, -0.22, 0,    -0.05],
-    [ 0.75, 1.09, -0.22, 0,     0.05],
-    [-0.72, 1.09, -1.02, 0.46, -0.06],
-    [ 0.72, 1.09, -1.02, 0.46,  0.06]
+    [-0.66, 1.18,  0.60, -0.32, -0.18],
+    [ 0.66, 1.18,  0.60, -0.32,  0.18],
+    [-0.68, 1.18, -0.16,  0.00, -0.17],
+    [ 0.68, 1.18, -0.16,  0.00,  0.17],
+    [-0.66, 1.18, -0.88,  0.26, -0.18],
+    [ 0.66, 1.18, -0.88,  0.26,  0.18]
   ];
   pillarSpecs.forEach(([px, py, pz, rx, rz]) => {
-    const p = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.58, 0.07), bodyMat);
+    const p = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.94, 0.065), bodyMat);
     p.position.set(px, py, pz);
     p.rotation.set(rx, 0, rz);
     car.add(p);
   });
 
-  const windshield = new THREE.Mesh(new THREE.PlaneGeometry(1.40, 0.62), glassMat);
-  windshield.position.set(0, 1.09, 0.67);
-  windshield.rotation.x = -0.44;
+  // Para-brisa e vidro traseiro altos e inclinados
+  const windshield = new THREE.Mesh(new THREE.PlaneGeometry(1.26, 0.94), glassMat);
+  windshield.position.set(0, 1.18, 0.61);
+  windshield.rotation.x = -0.32;
   windshield.renderOrder = 2;
   car.add(windshield);
 
-  const rearGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.40, 0.62), glassMat);
-  rearGlass.position.set(0, 1.09, -1.03);
-  rearGlass.rotation.x = Math.PI + 0.46;
+  const rearGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.26, 0.92), glassMat);
+  rearGlass.position.set(0, 1.18, -0.89);
+  rearGlass.rotation.x = Math.PI + 0.26;
   rearGlass.renderOrder = 2;
   car.add(rearGlass);
 
   // Laterais traseiras (lata externa + forro interno caramelo)
-  [-0.84, 0.84].forEach((sx) => {
-    const quarterExt = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.34, 0.66), bodyMat);
-    quarterExt.position.set(sx, 0.66, -0.58);
+  [-0.81, 0.81].forEach((sx) => {
+    const quarterExt = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.30, 0.56), bodyMat);
+    quarterExt.position.set(sx, 0.58, -0.54);
     car.add(quarterExt);
 
-    const quarterTrim = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.30, 0.62), leatherMat);
-    quarterTrim.position.set(sx > 0 ? sx - 0.04 : sx + 0.04, 0.66, -0.58);
+    const quarterTrim = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.26, 0.52), leatherMat);
+    quarterTrim.position.set(sx > 0 ? sx - 0.035 : sx + 0.035, 0.58, -0.54);
     car.add(quarterTrim);
   });
 
   // ==========================================
-  // 4. INTERIOR (MÃO ESQUERDA +X), BANCOS, PAINEL E COMANDOS
+  // 4. INTERIOR, BANCOS, PAINEL E VOLANTE NO ÂNGULO CERTO
   // ==========================================
-  [-0.42, 0.42].forEach((bx) => {
-    const seatBase = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.13, 0.50), leatherMat);
-    seatBase.position.set(bx, 0.45, -0.05);
+  [-0.38, 0.38].forEach((bx) => {
+    const seatBase = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.12, 0.46), leatherMat);
+    seatBase.position.set(bx, 0.39, -0.02);
     car.add(seatBase);
 
-    const seatBack = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.54, 0.12), leatherMat);
-    seatBack.position.set(bx, 0.74, -0.28);
-    seatBack.rotation.x = -0.16;
+    const seatBack = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.52, 0.11), leatherMat);
+    seatBack.position.set(bx, 0.67, -0.23);
+    seatBack.rotation.x = -0.14;
     car.add(seatBack);
   });
 
-  const rearSeat = new THREE.Mesh(new THREE.BoxGeometry(1.44, 0.15, 0.50), leatherMat);
-  rearSeat.position.set(0, 0.45, -0.68);
+  const rearSeat = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.14, 0.46), leatherMat);
+  rearSeat.position.set(0, 0.39, -0.60);
   car.add(rearSeat);
 
-  const rearBack = new THREE.Mesh(new THREE.BoxGeometry(1.44, 0.52, 0.13), leatherMat);
-  rearBack.position.set(0, 0.74, -0.90);
+  const rearBack = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.50, 0.12), leatherMat);
+  rearBack.position.set(0, 0.67, -0.81);
   car.add(rearBack);
 
-  const dash = new THREE.Mesh(new THREE.BoxGeometry(1.54, 0.22, 0.34), darkMetal);
-  dash.position.set(0, 0.78, 0.62);
+  const dash = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.22, 0.32), darkMetal);
+  dash.position.set(0, 0.70, 0.62);
   car.add(dash);
 
   const clusterMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
-  const cluster = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 0.04), clusterMat);
-  cluster.position.set(0.42, 0.82, 0.44);
+  const cluster = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.12, 0.04), clusterMat);
+  cluster.position.set(0.38, 0.74, 0.45);
   car.add(cluster);
 
+  // Coluna + Volante inclinado para o motorista (+0.52 rad)
+  const steerCol = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.22, 8), darkMetal);
+  steerCol.position.set(0.38, 0.71, 0.43);
+  steerCol.rotation.x = Math.PI / 2 + 0.52;
+  car.add(steerCol);
+
   const steerPivot = new THREE.Group();
-  steerPivot.position.set(0.42, 0.82, 0.35);
-  steerPivot.rotation.x = -0.45;
+  steerPivot.position.set(0.38, 0.76, 0.34);
+  steerPivot.rotation.x = 0.52; // Inclinado corretamente na direção do motorista!
   car.add(steerPivot);
 
-  const wheelRim = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.02, 8, 20), darkMetal);
+  const wheelRim = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.022, 8, 20), darkMetal);
   steerPivot.add(wheelRim);
-  const wheelSpoke = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.028, 0.02), chromeMat);
+  const wheelSpoke = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.028, 0.02), chromeMat);
   steerPivot.add(wheelSpoke);
 
-  [0.54, 0.42, 0.30].forEach((px) => {
-    const pedal = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.10, 0.03), chromeMat);
-    pedal.position.set(px, 0.43, 0.68);
+  [0.50, 0.38, 0.26].forEach((px) => {
+    const pedal = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.09, 0.03), chromeMat);
+    pedal.position.set(px, 0.37, 0.66);
     car.add(pedal);
   });
 
   // Chave de ignição (3 cliques)
   const keyPivot = new THREE.Group();
-  keyPivot.position.set(0.26, 0.74, 0.44);
+  keyPivot.position.set(0.22, 0.67, 0.45);
   car.add(keyPivot);
 
   const keyCylinder = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.04, 10), chromeMat);
@@ -270,12 +270,12 @@ window.buildCar = function (scene) {
   keyPivot.add(keyHitbox);
   G.interactables.push(keyHitbox);
 
-  // Botão físico dos faróis no painel
+  // Botão físico de faróis no painel
   const lightBtnMesh = new THREE.Mesh(
     new THREE.BoxGeometry(0.055, 0.055, 0.045),
     new THREE.MeshBasicMaterial({ color: 0xef4444 })
   );
-  lightBtnMesh.position.set(0.66, 0.81, 0.44);
+  lightBtnMesh.position.set(0.62, 0.73, 0.45);
   car.add(lightBtnMesh);
 
   const lightHitbox = new THREE.Mesh(
@@ -288,79 +288,77 @@ window.buildCar = function (scene) {
 
   // Alavanca de câmbio 3D
   const shifterPivot = new THREE.Group();
-  shifterPivot.position.set(0, 0.39, 0.25);
+  shifterPivot.position.set(0, 0.33, 0.26);
   car.add(shifterPivot);
 
-  const shifterStick = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.017, 0.26, 8), chromeMat);
-  shifterStick.position.y = 0.13;
+  const shifterStick = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.017, 0.25, 8), chromeMat);
+  shifterStick.position.y = 0.125;
   shifterPivot.add(shifterStick);
 
   const shifterKnob = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 10), darkMetal);
-  shifterKnob.position.y = 0.26;
+  shifterKnob.position.y = 0.25;
   shifterPivot.add(shifterKnob);
 
   // ==========================================
-  // 5. MOTOR 4 CILINDROS E ESTEPE (TOTALMENTE VISÍVEIS)
+  // 5. MOTOR E ESTEPE
   // ==========================================
   const engineBlock = new THREE.Mesh(
-    new THREE.BoxGeometry(0.44, 0.34, 0.56),
+    new THREE.BoxGeometry(0.42, 0.30, 0.50),
     new THREE.MeshLambertMaterial({ color: 0x2563eb })
   );
-  engineBlock.position.set(0, 0.54, 1.48);
+  engineBlock.position.set(0, 0.46, 1.35);
   car.add(engineBlock);
 
-  const valveCover = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.08, 0.50), chromeMat);
-  valveCover.position.set(0, 0.74, 1.48);
-  car.add(valveCover);
-
-  const airFilter = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.08, 14), darkMetal);
-  airFilter.position.set(0, 0.81, 1.44);
+  const airFilter = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.07, 14), darkMetal);
+  airFilter.position.set(0, 0.65, 1.33);
   car.add(airFilter);
 
-  const radiator = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.34, 0.07), darkMetal);
-  radiator.position.set(0, 0.55, 2.02);
-  car.add(radiator);
-
-  const spareTire = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.15, 16), darkMetal);
-  spareTire.position.set(0, 0.49, -1.65);
+  const spareTire = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.14, 16), darkMetal);
+  spareTire.position.set(0, 0.42, -1.48);
   car.add(spareTire);
 
   // ==========================================
-  // 6. PEÇAS ARTICULADAS (PORTAS PARA FORA, CAPÔ E PORTA-MALAS)
+  // 6. PEÇAS ARTICULADAS (PORTAS INCLINADAS, CAPÔ E PORTA-MALAS)
   // ==========================================
   function buildDoor(isLeft) {
     const sign = isLeft ? 1 : -1;
     const pivot = new THREE.Group();
-    pivot.position.set(sign * 0.84, 0.66, 0.66);
+    pivot.position.set(sign * 0.80, 0.58, 0.66);
     car.add(pivot);
 
-    const outer = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.34, 0.90), bodyMat);
+    const outer = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.30, 0.90), bodyMat);
     outer.position.set(0, 0, -0.45);
     pivot.add(outer);
 
-    const inner = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.30, 0.86), leatherMat);
+    const inner = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.26, 0.86), leatherMat);
     inner.position.set(-sign * 0.035, 0, -0.45);
     pivot.add(inner);
 
-    const armrest = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.045, 0.32), leatherMat);
-    armrest.position.set(-sign * 0.055, 0.04, -0.45);
-    pivot.add(armrest);
+    // Moldura e vidro da porta inclinados acompanhando a cabine cartoon
+    const windowFrame = new THREE.Group();
+    windowFrame.position.set(0, 0.15, -0.45);
+    windowFrame.rotation.z = sign * 0.17;
+    pivot.add(windowFrame);
 
-    const dGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.84, 0.46), glassMat);
-    dGlass.position.set(0, 0.40, -0.45);
+    const dGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.82, 0.86), glassMat);
+    dGlass.position.set(0, 0.44, 0);
     dGlass.rotation.y = Math.PI / 2;
     dGlass.renderOrder = 2;
-    pivot.add(dGlass);
+    windowFrame.add(dGlass);
+
+    const topBar = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.045, 0.84), bodyMat);
+    topBar.position.set(0, 0.88, 0);
+    windowFrame.add(topBar);
 
     const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.08, 0.06), chromeMat);
-    mirror.position.set(sign * 0.09, 0.23, -0.14);
+    mirror.position.set(sign * 0.10, 0.22, -0.14);
     pivot.add(mirror);
 
     const hit = new THREE.Mesh(
-      new THREE.BoxGeometry(0.24, 0.85, 0.92),
+      new THREE.BoxGeometry(0.24, 0.95, 0.92),
       new THREE.MeshBasicMaterial({ visible: false })
     );
-    hit.position.set(0, 0.22, -0.45);
+    hit.position.set(0, 0.35, -0.45);
     hit.userData = {
       action: isLeft ? 'doorL' : 'doorR',
       label: isLeft ? 'Abrir/Fechar Porta Esq.' : 'Abrir/Fechar Porta Dir.'
@@ -375,63 +373,63 @@ window.buildCar = function (scene) {
   G.parts.doorR.pivot = buildDoor(false);
 
   const hoodPivot = new THREE.Group();
-  hoodPivot.position.set(0, 0.85, 0.78);
+  hoodPivot.position.set(0, 0.74, 0.76);
   car.add(hoodPivot);
 
-  const hoodMesh = new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.045, 1.46), bodyMat);
-  hoodMesh.position.set(0, -0.02, 0.73);
+  const hoodMesh = new THREE.Mesh(new THREE.BoxGeometry(1.30, 0.045, 1.24), bodyMat);
+  hoodMesh.position.set(0, -0.015, 0.62);
   hoodMesh.rotation.x = 0.04;
   hoodPivot.add(hoodMesh);
 
   const hoodHit = new THREE.Mesh(
-    new THREE.BoxGeometry(1.36, 0.24, 1.48),
+    new THREE.BoxGeometry(1.32, 0.24, 1.26),
     new THREE.MeshBasicMaterial({ visible: false })
   );
-  hoodHit.position.set(0, 0.04, 0.73);
+  hoodHit.position.set(0, 0.04, 0.62);
   hoodHit.userData = { action: 'hood', label: 'Abrir/Fechar Capô' };
   hoodPivot.add(hoodHit);
   G.interactables.push(hoodHit);
   G.parts.hood.pivot = hoodPivot;
 
   const trunkPivot = new THREE.Group();
-  trunkPivot.position.set(0, 0.85, -1.14);
+  trunkPivot.position.set(0, 0.75, -1.02);
   car.add(trunkPivot);
 
-  const trunkMesh = new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.045, 1.08), bodyMat);
-  trunkMesh.position.set(0, -0.015, -0.54);
-  trunkMesh.rotation.x = -0.03;
+  const trunkMesh = new THREE.Mesh(new THREE.BoxGeometry(1.30, 0.045, 0.92), bodyMat);
+  trunkMesh.position.set(0, -0.015, -0.46);
+  trunkMesh.rotation.x = -0.04;
   trunkPivot.add(trunkMesh);
 
   const trunkHit = new THREE.Mesh(
-    new THREE.BoxGeometry(1.36, 0.24, 1.10),
+    new THREE.BoxGeometry(1.32, 0.24, 0.94),
     new THREE.MeshBasicMaterial({ visible: false })
   );
-  trunkHit.position.set(0, 0.04, -0.54);
+  trunkHit.position.set(0, 0.04, -0.46);
   trunkHit.userData = { action: 'trunk', label: 'Abrir/Fechar Porta-Malas' };
   trunkPivot.add(trunkHit);
   G.interactables.push(trunkHit);
   G.parts.trunk.pivot = trunkPivot;
 
   // ==========================================
-  // 7. QUATRO RODAS
+  // 7. QUATRO RODAS COMPACTAS ESTILO CARTOON
   // ==========================================
   const wheels = [];
   const wheelCoords = [
-    [ 0.80, 0.34,  1.45, true],
-    [-0.80, 0.34,  1.45, true],
-    [ 0.80, 0.34, -1.52, false],
-    [-0.80, 0.34, -1.52, false]
+    [ 0.76, 0.26,  1.36, true],
+    [-0.76, 0.26,  1.36, true],
+    [ 0.76, 0.26, -1.36, false],
+    [-0.76, 0.26, -1.36, false]
   ];
   wheelCoords.forEach(([wx, wy, wz, isFront]) => {
     const wPivot = new THREE.Group();
     wPivot.position.set(wx, wy, wz);
     car.add(wPivot);
 
-    const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.20, 18), darkMetal);
+    const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.17, 18), darkMetal);
     tire.rotation.z = Math.PI / 2;
     wPivot.add(tire);
 
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.21, 14), chromeMat);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.18, 14), chromeMat);
     hub.rotation.z = Math.PI / 2;
     wPivot.add(hub);
 
@@ -461,10 +459,11 @@ window.buildCar = function (scene) {
     tailLights.forEach((m) => m.color.setHex(on ? 0xef4444 : 0x7f1d1d));
     lightBtnMesh.material.color.setHex(G.headlights ? 0x22c55e : 0xef4444);
 
-    steerPivot.rotation.z = -G.steerAngle * 6.5;
+    // Giro correto do volante
+    steerPivot.rotation.z = G.steerAngle * 6.5;
     wheels.forEach((w) => {
       if (w.isFront) w.pivot.rotation.y = G.steerAngle;
-      w.tire.rotation.x += G.speed * dt * 2.9;
+      w.tire.rotation.x += G.speed * dt * 3.6;
     });
 
     const gearPos = {
@@ -477,4 +476,4 @@ window.buildCar = function (scene) {
     shifterPivot.rotation.x = gearPos[1];
   };
 };
-      
+                                                             
