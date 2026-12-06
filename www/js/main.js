@@ -54,12 +54,42 @@ window.addEventListener('DOMContentLoaded', function () {
     }
   }
 
+  // Checa se um ponto (x, z) está livre de paredes/colunas antes de desembarcar
+  function isSpotFree(x, z) {
+    const r = 0.42;
+    for (let i = 0; i < G.colliders.length; i++) {
+      const b = G.colliders[i];
+      if (x + r > b.minX && x - r < b.maxX && z + r > b.minZ && z - r < b.maxZ) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  let joyId = null;
+  let lookId = null;
+  let lastLookX = 0;
+  let lastLookY = 0;
+  let tapStartTime = 0;
+  let tapMoved = false;
+
   function toggleEnterCar() {
     window.GameAudio.init();
+    // Reseta ponteiros de toque ativos para nunca travar o analógico
+    joyId = null;
+    lookId = null;
+    G.input.joyX = 0;
+    G.input.joyY = 0;
+    G.input.gas = false;
+    G.input.brake = false;
+    G.input.left = false;
+    G.input.right = false;
+    document.getElementById('joy-knob').style.transform = 'translate(0px, 0px)';
+
     if (G.mode === 'walk') {
       const dx = G.player.x - G.carGroup.position.x;
       const dz = G.player.z - G.carGroup.position.z;
-      if (Math.hypot(dx, dz) > 4.2) {
+      if (Math.hypot(dx, dz) > 4.5) {
         alert('Aproxime-se mais do Sedã Clássico 76 para entrar.');
         return;
       }
@@ -67,24 +97,30 @@ window.addEventListener('DOMContentLoaded', function () {
       G.camMode = 0;
       G.player.yaw = 0;
       G.player.pitch = 0;
-      G.input.joyX = 0;
-      G.input.joyY = 0;
     } else {
       G.mode = 'walk';
       G.carGroup.updateMatrixWorld(true);
-      // Desembarca 1.85m ao lado da porta esquerda, livre da colisão do carro
-      const exitOffset = new THREE.Vector3(1.85, 0, 0.1).applyMatrix4(G.carGroup.matrixWorld);
-      G.player.x = exitOffset.x;
-      G.player.z = exitOffset.z;
+
+      // Testa pontos seguros ao redor do carro (porta esq, porta dir, atrás, frente)
+      const candidates = [
+        new THREE.Vector3( 1.95, 0,  0.0),
+        new THREE.Vector3(-1.95, 0,  0.0),
+        new THREE.Vector3( 0.0,  0, -2.9),
+        new THREE.Vector3( 0.0,  0,  2.9)
+      ];
+      let chosen = candidates[0].clone().applyMatrix4(G.carGroup.matrixWorld);
+      for (let i = 0; i < candidates.length; i++) {
+        const worldPt = candidates[i].clone().applyMatrix4(G.carGroup.matrixWorld);
+        if (isSpotFree(worldPt.x, worldPt.z)) {
+          chosen = worldPt;
+          break;
+        }
+      }
+
+      G.player.x = chosen.x;
+      G.player.z = chosen.z;
       G.player.yaw = G.carGroup.rotation.y + Math.PI / 2;
       G.player.pitch = 0;
-      G.input.gas = false;
-      G.input.brake = false;
-      G.input.left = false;
-      G.input.right = false;
-      G.input.joyX = 0;
-      G.input.joyY = 0;
-      document.getElementById('joy-knob').style.transform = 'translate(0px, 0px)';
     }
     updateHudState();
   }
@@ -124,17 +160,11 @@ window.addEventListener('DOMContentLoaded', function () {
 
   const joyZone = document.getElementById('joy-zone');
   const joyKnob = document.getElementById('joy-knob');
-  let joyId = null;
-  let lookId = null;
-  let lastLookX = 0;
-  let lastLookY = 0;
-  let tapStartTime = 0;
-  let tapMoved = false;
 
   joyZone.addEventListener('pointerdown', function (e) {
     e.stopPropagation();
     joyId = e.pointerId;
-    joyZone.setPointerCapture(e.pointerId);
+    try { joyZone.setPointerCapture(e.pointerId); } catch (_) {}
     updateJoy(e);
   });
 
@@ -143,7 +173,7 @@ window.addEventListener('DOMContentLoaded', function () {
   });
 
   function resetJoy(e) {
-    if (e.pointerId !== joyId) return;
+    if (joyId !== null && e.pointerId !== joyId) return;
     joyId = null;
     G.input.joyX = 0;
     G.input.joyY = 0;
@@ -273,4 +303,4 @@ window.addEventListener('DOMContentLoaded', function () {
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
 });
-                                                        
+      
