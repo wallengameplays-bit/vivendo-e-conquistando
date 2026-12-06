@@ -2,7 +2,6 @@ window.addEventListener('DOMContentLoaded', function () {
   const G = window.Game;
   const container = document.getElementById('canvas-container');
 
-  // 1. Cena, Câmara e Renderizador WebGL otimizado para telemóvel
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x93c5fd);
   scene.fog = new THREE.Fog(0x93c5fd, 60, 230);
@@ -17,13 +16,11 @@ window.addEventListener('DOMContentLoaded', function () {
   container.appendChild(renderer.domElement);
   G.renderer = renderer;
 
-  // 2. Constrói o Mundo (Fazenda, Casa e Garagem) e o Sedã Clássico 76
   window.buildWorld(scene);
   window.buildCar(scene);
 
   const raycaster = new THREE.Raycaster();
 
-  // 3. Ações de Interação (Portas, Capô, Porta-malas, Ignição 3 cliques, Faróis)
   function triggerAction(action) {
     if (!action) return;
 
@@ -57,7 +54,6 @@ window.addEventListener('DOMContentLoaded', function () {
     }
   }
 
-  // 4. Entrar e Sair do Carro (pela porta esquerda +X)
   function toggleEnterCar() {
     window.GameAudio.init();
     if (G.mode === 'walk') {
@@ -71,9 +67,13 @@ window.addEventListener('DOMContentLoaded', function () {
       G.camMode = 0;
       G.player.yaw = 0;
       G.player.pitch = 0;
+      G.input.joyX = 0;
+      G.input.joyY = 0;
     } else {
       G.mode = 'walk';
-      const exitOffset = new THREE.Vector3(1.45, 0, 0.1).applyMatrix4(G.carGroup.matrixWorld);
+      G.carGroup.updateMatrixWorld(true);
+      // Desembarca 1.85m ao lado da porta esquerda, livre da colisão do carro
+      const exitOffset = new THREE.Vector3(1.85, 0, 0.1).applyMatrix4(G.carGroup.matrixWorld);
       G.player.x = exitOffset.x;
       G.player.z = exitOffset.z;
       G.player.yaw = G.carGroup.rotation.y + Math.PI / 2;
@@ -82,11 +82,13 @@ window.addEventListener('DOMContentLoaded', function () {
       G.input.brake = false;
       G.input.left = false;
       G.input.right = false;
+      G.input.joyX = 0;
+      G.input.joyY = 0;
+      document.getElementById('joy-knob').style.transform = 'translate(0px, 0px)';
     }
     updateHudState();
   }
 
-  // 5. Atualiza visibilidade dos botões da HUD
   function updateHudState() {
     const isDrive = G.mode === 'drive';
     document.getElementById('walk-controls').classList.toggle('hidden', isDrive);
@@ -103,7 +105,6 @@ window.addEventListener('DOMContentLoaded', function () {
     document.getElementById('btn-light-quick').textContent = G.headlights ? '💡 ON' : '💡 OFF';
   }
 
-  // Botões superiores
   document.getElementById('btn-enter-exit').addEventListener('click', toggleEnterCar);
 
   document.getElementById('btn-cam').addEventListener('click', function () {
@@ -121,7 +122,6 @@ window.addEventListener('DOMContentLoaded', function () {
     this.textContent = on ? '🔊' : '🔇';
   });
 
-  // 6. Controles Multitoque (Analógico esquerdo + Olhar na tela + Toque na mira)
   const joyZone = document.getElementById('joy-zone');
   const joyKnob = document.getElementById('joy-knob');
   let joyId = null;
@@ -169,7 +169,6 @@ window.addEventListener('DOMContentLoaded', function () {
     G.input.joyY = dy / maxR;
   }
 
-  // Arrastar para olhar ao redor + toque rápido para acionar mira
   renderer.domElement.addEventListener('pointerdown', function (e) {
     if (lookId !== null) return;
     lookId = e.pointerId;
@@ -201,7 +200,6 @@ window.addEventListener('DOMContentLoaded', function () {
   renderer.domElement.addEventListener('pointerup', endLook);
   renderer.domElement.addEventListener('pointercancel', endLook);
 
-  // Botões de direção e pedais
   function bindHoldButton(id, key) {
     const el = document.getElementById(id);
     el.addEventListener('pointerdown', (e) => {
@@ -219,7 +217,6 @@ window.addEventListener('DOMContentLoaded', function () {
   bindHoldButton('btn-brake', 'brake');
   bindHoldButton('btn-gas', 'gas');
 
-  // Câmbio manual em H
   const knobPositions = {
     '1': ['16%', '18%'], '3': ['50%', '18%'], '5': ['84%', '18%'],
     'N': ['50%', '50%'],
@@ -227,7 +224,7 @@ window.addEventListener('DOMContentLoaded', function () {
   };
 
   function setGear(g) {
-    if (g === 'R' && G.speed > 1.5) return; // Trava de segurança na ré em movimento
+    if (g === 'R' && G.speed > 1.5) return;
     window.GameAudio.init();
     if (G.gear !== g) window.GameAudio.playClick(780, 0.035);
     G.gear = g;
@@ -246,7 +243,6 @@ window.addEventListener('DOMContentLoaded', function () {
     });
   });
 
-  // 7. Loop Principal a 60 FPS
   let lastTime = performance.now();
   updateHudState();
 
@@ -259,7 +255,6 @@ window.addEventListener('DOMContentLoaded', function () {
     if (G.updateCarVisuals) G.updateCarVisuals(dt);
     window.updatePlayerAndCamera(dt, raycaster);
 
-    // Atualiza velocímetro e RPM
     const kmh = Math.round(Math.abs(G.speed) * 3.6);
     document.getElementById('hud-speed').textContent = kmh + ' km/h';
     document.getElementById('hud-rpm').textContent = Math.round(G.rpm) + ' RPM';
@@ -278,4 +273,4 @@ window.addEventListener('DOMContentLoaded', function () {
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
 });
-    
+                                                        
