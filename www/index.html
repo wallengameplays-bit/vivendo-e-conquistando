@@ -2,241 +2,177 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>Chevette SL 76 - Pintura e Rodas</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Vivendo e Conquistando - Sedã Clássico 76</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { overflow: hidden; background: #121212; font-family: sans-serif; color: #fff; }
-    #painel {
-      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
-      background: rgba(15, 15, 15, 0.88); padding: 12px 16px; border-radius: 14px;
-      border: 1px solid #2e7d32; display: flex; flex-direction: column; gap: 10px;
-      width: 92%; max-width: 420px; z-index: 10; backdrop-filter: blur(6px);
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0f172a; font-family: system-ui, -apple-system, sans-serif; color: #f8fafc; }
+    #canvas-container { position: fixed; inset: 0; z-index: 1; }
+    .hidden { display: none !important; }
+
+    /* Barra Superior */
+    #top-bar {
+      position: fixed; top: 10px; left: 10px; right: 10px; z-index: 10;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; pointer-events: none;
     }
-    .linha { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .cores { display: flex; gap: 8px; flex-wrap: wrap; }
-    .btn-cor {
-      width: 30px; height: 30px; border-radius: 50%; border: 2px solid #fff;
-      cursor: pointer; transition: transform 0.15s;
+    .panel-pill {
+      pointer-events: auto; background: rgba(15, 23, 42, 0.55); backdrop-filter: blur(6px);
+      border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 12px; padding: 6px 12px;
+      display: flex; align-items: center; gap: 10px; font-size: 13px;
     }
-    .btn-cor:active { transform: scale(0.9); }
-    .btn-op {
-      flex: 1; padding: 8px; border: 1px solid #444; border-radius: 8px;
-      background: #222; color: #fff; font-weight: bold; font-size: 13px; cursor: pointer;
+    .btn-top {
+      pointer-events: auto; background: rgba(15, 23, 42, 0.65); color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 10px; padding: 8px 12px;
+      font-size: 13px; font-weight: 600; cursor: pointer;
     }
-    .btn-op.ativo { background: #1b5e20; border-color: #4caf50; }
-    input[type="color"] { width: 34px; height: 30px; border: none; background: none; cursor: pointer; }
+    .btn-top:active { transform: scale(0.96); }
+    .btn-primary { background: rgba(22, 163, 74, 0.8); border-color: #4ade80; }
+
+    /* Velocímetro e RPM */
+    .rpm-wrap { width: 84px; height: 5px; background: rgba(255,255,255,0.15); border-radius: 4px; overflow: hidden; margin-top: 3px; }
+    #hud-rpm-bar { width: 0%; height: 100%; background: #22c55e; transition: width 0.08s linear; }
+    .gear-badge {
+      background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.25);
+      border-radius: 6px; padding: 2px 7px; font-weight: 800; color: #facc15;
+    }
+
+    /* Mira Central e Dica */
+    #crosshair {
+      position: fixed; top: 50%; left: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px;
+      border-radius: 50%; background: rgba(255, 255, 255, 0.85); border: 1px solid #0f172a;
+      z-index: 8; pointer-events: none;
+    }
+    #aim-hint {
+      position: fixed; top: calc(50% + 16px); left: 50%; transform: translateX(-50%);
+      z-index: 9; pointer-events: none; background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(250, 204, 21, 0.5); color: #fef08a;
+      padding: 4px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; white-space: nowrap;
+    }
+
+    /* Controles a Pé (Joystick Esquerdo) */
+    #joy-zone {
+      position: fixed; bottom: 24px; left: 24px; width: 120px; height: 120px; z-index: 10;
+      border-radius: 50%; background: rgba(15, 23, 42, 0.28); border: 2px solid rgba(255, 255, 255, 0.22);
+      display: flex; align-items: center; justify-content: center;
+    }
+    #joy-knob {
+      width: 46px; height: 46px; border-radius: 50%;
+      background: rgba(34, 197, 94, 0.75); border: 2px solid #bbf7d0; pointer-events: none;
+    }
+
+    /* Controles de Direção (Translúcidos) */
+    .steer-group { position: fixed; bottom: 20px; left: 20px; z-index: 10; display: flex; gap: 12px; }
+    .pedal-group { position: fixed; bottom: 20px; right: 20px; z-index: 10; display: flex; gap: 12px; }
+    .ctrl-btn {
+      width: 72px; height: 72px; border-radius: 16px;
+      background: rgba(15, 23, 42, 0.20); border: 1.5px solid rgba(255, 255, 255, 0.22);
+      color: rgba(255, 255, 255, 0.9); font-size: 13px; font-weight: 700;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    }
+    .ctrl-btn:active { background: rgba(34, 197, 94, 0.35); border-color: #4ade80; }
+
+    /* Câmbio Manual em H (Translúcido) */
+    #shifter-box {
+      position: fixed; bottom: 106px; right: 20px; width: 146px; height: 126px; z-index: 10;
+      background: rgba(15, 23, 42, 0.20); border: 1.5px solid rgba(255, 255, 255, 0.20);
+      border-radius: 14px;
+    }
+    .h-line-h { position: absolute; top: 50%; left: 16%; right: 16%; height: 3px; background: rgba(255,255,255,0.22); transform: translateY(-50%); }
+    .h-line-v1 { position: absolute; left: 16%; top: 18%; bottom: 18%; width: 3px; background: rgba(255,255,255,0.22); }
+    .h-line-v2 { position: absolute; left: 50%; top: 18%; bottom: 18%; width: 3px; background: rgba(255,255,255,0.22); transform: translateX(-50%); }
+    .h-line-v3 { position: absolute; left: 84%; top: 18%; bottom: 18%; width: 3px; background: rgba(255,255,255,0.22); }
+    .gear-slot {
+      position: absolute; width: 34px; height: 34px; transform: translate(-50%, -50%);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 700; color: rgba(255,255,255,0.75); cursor: pointer;
+    }
+    #shifter-knob {
+      position: absolute; left: 50%; top: 50%; width: 30px; height: 30px;
+      transform: translate(-50%, -50%); border-radius: 50%;
+      background: rgba(34, 197, 94, 0.85); border: 2px solid #dcfce7;
+      color: #052e16; font-size: 12px; font-weight: 900;
+      display: flex; align-items: center; justify-content: center;
+      pointer-events: none; transition: left 0.12s ease, top 0.12s ease;
+    }
   </style>
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://unpkg.com/three@0.169.0/build/three.module.js",
-        "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
-      }
-    }
-  </script>
 </head>
 <body>
+  <div id="canvas-container"></div>
+  <div id="crosshair"></div>
+  <div id="aim-hint" class="hidden"></div>
 
-  <div id="painel">
-    <div class="linha">
-      <button class="btn-op btn-alvo ativo" data-alvo="lataria">Lataria</button>
-      <button class="btn-op btn-alvo" data-alvo="rodas">Rodas</button>
-    </div>
-
-    <div class="linha">
-      <div class="cores">
-        <button class="btn-cor" style="background:#1b5e20" data-cor="#1b5e20" title="Verde Clássico"></button>
-        <button class="btn-cor" style="background:#00e676" data-cor="#00e676" title="Verde Tuning"></button>
-        <button class="btn-cor" style="background:#111111" data-cor="#111111" title="Preto"></button>
-        <button class="btn-cor" style="background:#d4af37" data-cor="#d4af37" title="Dourado"></button>
-        <button class="btn-cor" style="background:#b71c1c" data-cor="#b71c1c" title="Vermelho"></button>
-        <button class="btn-cor" style="background:#e0e0e0" data-cor="#e0e0e0" title="Prata / Cromado"></button>
+  <!-- Barra Superior -->
+  <div id="top-bar">
+    <div class="panel-pill">
+      <div>
+        <div style="font-weight:700; color:#4ade80;">SEDÃ CLÁSSICO 76</div>
+        <div style="font-size:11px; color:#cbd5e1;">Fazenda • R$ <span id="hud-money">500</span></div>
       </div>
-      <input type="color" id="corLivre" value="#1b5e20" title="Cor personalizada" />
     </div>
 
-    <div class="linha">
-      <button class="btn-op btn-acab ativo" data-tipo="metalico">Metálico</button>
-      <button class="btn-op btn-acab" data-tipo="solido">Liso / Brilho</button>
-      <button class="btn-op btn-acab" data-tipo="fosco">Fosco</button>
+    <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
+      <div class="panel-pill">
+        <div>
+          <div style="display:flex; align-items:center; gap:6px;">
+            <span id="hud-speed" style="font-weight:700;">0 km/h</span>
+            <span id="hud-gear" class="gear-badge">N</span>
+          </div>
+          <div class="rpm-wrap"><div id="hud-rpm-bar"></div></div>
+          <div id="hud-rpm" style="font-size:10px; color:#94a3b8; margin-top:2px;">0 RPM</div>
+        </div>
+      </div>
+
+      <button id="btn-cam" class="btn-top hidden">📷 Interna</button>
+      <button id="btn-key-quick" class="btn-top hidden">🔑 OFF</button>
+      <button id="btn-light-quick" class="btn-top hidden">💡 OFF</button>
+      <button id="btn-audio" class="btn-top">🔇</button>
+      <button id="btn-enter-exit" class="btn-top btn-primary">Entrar no Carro</button>
     </div>
   </div>
 
-  <script type="module">
-    import * as THREE from 'three';
-    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+  <!-- Controles A Pé -->
+  <div id="walk-controls">
+    <div id="joy-zone"><div id="joy-knob"></div></div>
+  </div>
 
-    // 1. Cena, Câmera e Renderizador
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x1a1a1a);
+  <!-- Controles Dirigindo -->
+  <div id="drive-controls" class="hidden">
+    <div class="steer-group">
+      <button id="btn-left" class="ctrl-btn"><span>◀</span><span>ESQ</span></button>
+      <button id="btn-right" class="ctrl-btn"><span>▶</span><span>DIR</span></button>
+    </div>
 
-    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
-    camera.position.set(3.2, 1.4, 3.8);
+    <div id="shifter-box">
+      <div class="h-line-h"></div>
+      <div class="h-line-v1"></div>
+      <div class="h-line-v2"></div>
+      <div class="h-line-v3"></div>
+      <div class="gear-slot" data-gear="1" style="left:16%; top:18%;">1</div>
+      <div class="gear-slot" data-gear="3" style="left:50%; top:18%;">3</div>
+      <div class="gear-slot" data-gear="5" style="left:84%; top:18%;">5</div>
+      <div class="gear-slot" data-gear="N" style="left:50%; top:50%;">N</div>
+      <div class="gear-slot" data-gear="2" style="left:16%; top:82%;">2</div>
+      <div class="gear-slot" data-gear="4" style="left:50%; top:82%;">4</div>
+      <div class="gear-slot" data-gear="R" style="left:84%; top:82%; color:#fca5a5;">R</div>
+      <div id="shifter-knob">N</div>
+    </div>
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.1;
-    document.body.appendChild(renderer.domElement);
+    <div class="pedal-group">
+      <button id="btn-brake" class="ctrl-btn"><span>■</span><span>FREIO</span></button>
+      <button id="btn-gas" class="ctrl-btn"><span>▲</span><span>GÁS</span></button>
+    </div>
+  </div>
 
-    // 2. Ambiente de Reflexo
-    const pmremGenerator = new THREE.PMREMGenerator(renderer);
-    scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+  <!-- Three.js (Tenta local primeiro em libs/three.min.js e usa CDN como reserva) -->
+  <script src="libs/three.min.js" onerror="this.onerror=null;this.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';"></script>
 
-    const dirLight = new THREE.DirectionalLight(0xffffff, 1.5);
-    dirLight.position.set(5, 8, 5);
-    scene.add(dirLight);
-
-    // 3. Controles de Câmera
-    const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
-    controls.target.set(0, 0.6, 0);
-
-    // 4. Estado salvo no localStorage
-    const CHAVE_SAVE = 'chevette_sl76_pintura_v1';
-    const estado = JSON.parse(localStorage.getItem(CHAVE_SAVE)) || {
-      lataria: { cor: '#1b5e20', acabamento: 'metalico' },
-      rodas: { cor: '#e0e0e0', acabamento: 'metalico' }
-    };
-
-    let alvoAtual = 'lataria';
-    const gruposMateriais = {
-      lataria: [],
-      rodas: []
-    };
-
-    // 5. Carregar o GLB e mapear malhas
-    const loader = new GLTFLoader();
-    loader.load('./chevette_sl_76.glb', (gltf) => {
-      const chevette = gltf.scene;
-
-      chevette.traverse((child) => {
-        if (!child.isMesh) return;
-
-        // Lataria principal
-        if (child.name.includes('Body_ChevetteSL76')) {
-          const matOriginal = child.material;
-          const novoMat = new THREE.MeshPhysicalMaterial({
-            normalMap: matOriginal.normalMap || null,
-            normalScale: matOriginal.normalScale || new THREE.Vector2(1, 1)
-          });
-          child.material = novoMat;
-          gruposMateriais.lataria.push(novoMat);
-        }
-
-        // Rodas (ignora a borracha do pneu verificando o nome do material/malha)
-        const nomeObj = child.name.toLowerCase();
-        const nomeMat = (child.material?.name || '').toLowerCase();
-        if (
-          (nomeObj.includes('pneu_') || nomeObj.includes('roda')) &&
-          !nomeMat.includes('pneu') && !nomeMat.includes('borracha') && !nomeMat.includes('tire')
-        ) {
-          const matOriginal = child.material;
-          const novoMatRoda = new THREE.MeshPhysicalMaterial({
-            normalMap: matOriginal.normalMap || null
-          });
-          child.material = novoMatRoda;
-          gruposMateriais.rodas.push(novoMatRoda);
-        }
-
-        // Vidros translúcidos
-        if (child.name.includes('ParabrisaeVidros')) {
-          child.material.transparent = true;
-          child.material.opacity = 0.35;
-          child.material.roughness = 0.1;
-        }
-      });
-
-      aplicarPintura('lataria');
-      aplicarPintura('rodas');
-      atualizarInterface();
-      scene.add(chevette);
-    });
-
-    // 6. Aplicar propriedades físicas e salvar
-    function aplicarPintura(alvo) {
-      const config = estado[alvo];
-      gruposMateriais[alvo].forEach((mat) => {
-        mat.color.set(config.cor);
-
-        if (config.acabamento === 'metalico') {
-          mat.metalness = 0.8;
-          mat.roughness = 0.2;
-          mat.clearcoat = 1.0;
-          mat.clearcoatRoughness = 0.08;
-        } else if (config.acabamento === 'solido') {
-          mat.metalness = 0.1;
-          mat.roughness = 0.18;
-          mat.clearcoat = 1.0;
-          mat.clearcoatRoughness = 0.05;
-        } else if (config.acabamento === 'fosco') {
-          mat.metalness = 0.15;
-          mat.roughness = 0.78;
-          mat.clearcoat = 0.0;
-        }
-        mat.needsUpdate = true;
-      });
-
-      localStorage.setItem(CHAVE_SAVE, JSON.stringify(estado));
-    }
-
-    function atualizarInterface() {
-      const config = estado[alvoAtual];
-      document.getElementById('corLivre').value = config.cor;
-
-      document.querySelectorAll('.btn-acab').forEach((b) => {
-        b.classList.toggle('ativo', b.dataset.tipo === config.acabamento);
-      });
-    }
-
-    // 7. Eventos dos botões
-    document.querySelectorAll('.btn-alvo').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.btn-alvo').forEach(b => b.classList.remove('ativo'));
-        btn.classList.add('ativo');
-        alvoAtual = btn.dataset.alvo;
-        atualizarInterface();
-      });
-    });
-
-    document.querySelectorAll('.btn-cor').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        estado[alvoAtual].cor = btn.dataset.cor;
-        document.getElementById('corLivre').value = btn.dataset.cor;
-        aplicarPintura(alvoAtual);
-      });
-    });
-
-    document.getElementById('corLivre').addEventListener('input', (e) => {
-      estado[alvoAtual].cor = e.target.value;
-      aplicarPintura(alvoAtual);
-    });
-
-    document.querySelectorAll('.btn-acab').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        estado[alvoAtual].acabamento = btn.dataset.tipo;
-        atualizarInterface();
-        aplicarPintura(alvoAtual);
-      });
-    });
-
-    // 8. Responsividade e Loop
-    window.addEventListener('resize', () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
-    });
-
-    function animate() {
-      requestAnimationFrame(animate);
-      controls.update();
-      renderer.render(scene, camera);
-    }
-    animate();
-  </script>
+  <!-- Módulos do Jogo em Ordem -->
+  <script src="js/config.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/car.js"></script>
+  <script src="js/physics.js"></script>
+  <script src="js/player.js"></script>
+  <script src="js/main.js"></script>
 </body>
 </html>
