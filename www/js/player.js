@@ -4,6 +4,17 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
   const car = G.carGroup;
   if (!cam || !car) return;
 
+  // Verifica se o jogador a pé encostaria no corpo do carro (levando em conta a rotação do carro)
+  function hitsCar(px, pz) {
+    const dx = px - car.position.x;
+    const dz = pz - car.position.z;
+    const cos = Math.cos(-car.rotation.y);
+    const sin = Math.sin(-car.rotation.y);
+    const localX = dx * cos - dz * sin;
+    const localZ = dx * sin + dz * cos;
+    return Math.abs(localX) < 1.12 && Math.abs(localZ) < 2.38;
+  }
+
   // ==========================================
   // 1. MODO A PÉ (1ª PESSOA NA FAZENDA)
   // ==========================================
@@ -12,7 +23,6 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     const sinY = Math.sin(G.player.yaw);
     const cosY = Math.cos(G.player.yaw);
 
-    // Frente (-sinY, -cosY) e Direita (cosY, -sinY)
     const forward = -G.input.joyY;
     const strafe = G.input.joyX;
 
@@ -22,10 +32,9 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     const nextX = G.player.x + dx;
     const nextZ = G.player.z + dz;
 
-    // Checa colisão do jogador com paredes/pilares/árvores
     let blockedX = false;
     let blockedZ = false;
-    const r = 0.35;
+    const r = 0.32;
 
     for (let i = 0; i < G.colliders.length; i++) {
       const b = G.colliders[i];
@@ -37,18 +46,12 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       }
     }
 
-    // Evita atravessar o corpo do Sedã
-    const distCarX = Math.abs(nextX - car.position.x);
-    const distCarZ = Math.abs(nextZ - car.position.z);
-    if (distCarX < 1.15 && distCarZ < 2.4) {
-      blockedX = true;
-      blockedZ = true;
-    }
+    if (hitsCar(nextX, G.player.z)) blockedX = true;
+    if (hitsCar(G.player.x, nextZ)) blockedZ = true;
 
     if (!blockedX) G.player.x = nextX;
     if (!blockedZ) G.player.z = nextZ;
 
-    // Altura do chão (varanda elevada em X [-18.5..-7.5], Z [-10.5..-1.5])
     const onPorch = (G.player.x >= -18.5 && G.player.x <= -7.5 && G.player.z >= -10.5 && G.player.z <= -1.5);
     const targetEyeY = (onPorch ? 0.35 : 0) + 1.62;
     G.player.y += (targetEyeY - G.player.y) * Math.min(1, dt * 12);
@@ -66,8 +69,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     car.updateMatrixWorld(true);
 
     if (G.camMode === 0) {
-      // Câmera Interna fixada na cabeça do motorista (lado esquerdo +X = 0.42)
-      const headLocal = new THREE.Vector3(0.42, 1.14, -0.14);
+      const headLocal = new THREE.Vector3(0.42, 1.12, -0.14);
       const headWorld = headLocal.applyMatrix4(car.matrixWorld);
       cam.position.copy(headWorld);
 
@@ -75,7 +77,6 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       cam.rotation.y = car.rotation.y + Math.PI + G.player.yaw;
       cam.rotation.x = G.player.pitch;
     } else {
-      // Câmeras externas: 1 (360°), 2 (Frente 3/4), 3 (Lateral), 4 (Traseira)
       let offsetLocal;
       if (G.camMode === 1) {
         const dist = 5.4;
@@ -123,4 +124,3 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     hintEl.classList.add('hidden');
   }
 };
-                        
