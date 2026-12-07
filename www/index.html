@@ -2,32 +2,43 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Vivendo e Conquistando - Sedã Clássico 76</title>
   <style>
     * { box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none; }
-    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0f172a; font-family: system-ui, -apple-system, sans-serif; color: #f8fafc; }
-    #canvas-container { position: fixed; inset: 0; z-index: 1; }
+    html, body {
+      margin: 0; padding: 0; width: 100vw; height: 100vh; overflow: hidden;
+      background: #0f172a; font-family: system-ui, -apple-system, sans-serif; color: #f8fafc;
+    }
+    #canvas-container { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 1; }
     .hidden { display: none !important; }
 
     #top-bar {
-      position: fixed; top: 10px; left: 10px; right: 10px; z-index: 10;
-      display: flex; align-items: center; justify-content: space-between; gap: 8px; pointer-events: none;
+      position: fixed;
+      top: max(10px, env(safe-area-inset-top));
+      left: max(10px, env(safe-area-inset-left));
+      right: max(10px, env(safe-area-inset-right));
+      z-index: 10;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px; pointer-events: none;
     }
     .panel-pill {
       pointer-events: auto; background: rgba(15, 23, 42, 0.55); backdrop-filter: blur(6px);
-      border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 12px; padding: 6px 12px;
-      display: flex; align-items: center; gap: 10px; font-size: 13px;
+      border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 12px; padding: 6px 11px;
+      display: flex; align-items: center; gap: 8px; font-size: 13px;
     }
     .btn-top {
-      pointer-events: auto; background: rgba(15, 23, 42, 0.65); color: #f8fafc;
-      border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 10px; padding: 8px 12px;
-      font-size: 13px; font-weight: 600; cursor: pointer;
+      pointer-events: auto; background: rgba(15, 23, 42, 0.68); color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 10px; padding: 8px 11px;
+      font-size: 12px; font-weight: 700; cursor: pointer;
     }
     .btn-top:active { transform: scale(0.96); }
-    .btn-primary { background: rgba(22, 163, 74, 0.8); border-color: #4ade80; }
+    .btn-primary { background: rgba(22, 163, 74, 0.85); border-color: #4ade80; }
+    .btn-danger { background: rgba(185, 28, 28, 0.85); border-color: #f87171; }
 
-    .rpm-wrap { width: 84px; height: 5px; background: rgba(255,255,255,0.15); border-radius: 4px; overflow: hidden; margin-top: 3px; }
+    .rpm-wrap { width: 80px; height: 5px; background: rgba(255,255,255,0.15); border-radius: 4px; overflow: hidden; margin-top: 3px; }
     #hud-rpm-bar { width: 0%; height: 100%; background: #22c55e; transition: width 0.08s linear; }
     .gear-badge {
       background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.25);
@@ -47,7 +58,8 @@
     }
 
     #joy-zone {
-      position: fixed; bottom: 24px; left: 24px; width: 120px; height: 120px; z-index: 10;
+      position: fixed; bottom: 24px; left: max(24px, env(safe-area-inset-left));
+      width: 120px; height: 120px; z-index: 10;
       border-radius: 50%; background: rgba(15, 23, 42, 0.28); border: 2px solid rgba(255, 255, 255, 0.22);
       display: flex; align-items: center; justify-content: center;
     }
@@ -56,8 +68,8 @@
       background: rgba(34, 197, 94, 0.75); border: 2px solid #bbf7d0; pointer-events: none;
     }
 
-    .steer-group { position: fixed; bottom: 20px; left: 20px; z-index: 10; display: flex; gap: 12px; }
-    .pedal-group { position: fixed; bottom: 20px; right: 20px; z-index: 10; display: flex; gap: 12px; }
+    .steer-group { position: fixed; bottom: 20px; left: max(20px, env(safe-area-inset-left)); z-index: 10; display: flex; gap: 12px; }
+    .pedal-group { position: fixed; bottom: 20px; right: max(20px, env(safe-area-inset-right)); z-index: 10; display: flex; gap: 12px; }
     .ctrl-btn {
       width: 72px; height: 72px; border-radius: 16px;
       background: rgba(15, 23, 42, 0.20); border: 1.5px solid rgba(255, 255, 255, 0.22);
@@ -67,7 +79,8 @@
     .ctrl-btn:active { background: rgba(34, 197, 94, 0.35); border-color: #4ade80; }
 
     #shifter-box {
-      position: fixed; bottom: 106px; right: 20px; width: 146px; height: 126px; z-index: 10;
+      position: fixed; bottom: 106px; right: max(20px, env(safe-area-inset-right));
+      width: 146px; height: 126px; z-index: 10;
       background: rgba(15, 23, 42, 0.20); border: 1.5px solid rgba(255, 255, 255, 0.20);
       border-radius: 14px;
     }
@@ -109,7 +122,7 @@
       </div>
     </div>
 
-    <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
+    <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap; justify-content:flex-end;">
       <div class="panel-pill">
         <div>
           <div style="display:flex; align-items:center; gap:6px;">
@@ -126,6 +139,7 @@
       <button id="btn-light-quick" class="btn-top hidden">💡 OFF</button>
       <button id="btn-audio" class="btn-top">🔇</button>
       <button id="btn-enter-exit" class="btn-top btn-primary">Entrar no Carro</button>
+      <button id="btn-exit-game" class="btn-top btn-danger">Sair</button>
     </div>
   </div>
 
@@ -160,14 +174,16 @@
     </div>
   </div>
 
-  <script>
-    window.onerror = function (msg) {
+    <script>
+    window.onerror = function (msg, url, line) {
       var box = document.getElementById('err-box');
-      if (box) { box.style.display = 'block'; box.textContent = 'Erro: ' + msg; }
+      if (box) { box.style.display = 'block'; box.textContent = 'Erro: ' + msg + ' (Linha ' + line + ')'; }
     };
-  </script>
+    </script>
+  
   <script src="libs/three.min.js"></script>
   <script src="js/config.js"></script>
+  <script src="js/save.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/world.js"></script>
   <script src="js/car.js"></script>
