@@ -39,43 +39,61 @@ jobs:
             sed -i 's/public class MainActivity extends BridgeActivity {/public class MainActivity extends BridgeActivity { @Override public void onCreate(android.os.Bundle savedInstanceState) { super.onCreate(savedInstanceState); this.bridge.getWebView().addJavascriptInterface(new Object() { @android.webkit.JavascriptInterface public void exitApp() { runOnUiThread(() -> { finishAndRemoveTask(); System.exit(0); }); } }, "AndroidApp"); }/g' "$MAIN_ACT"
           fi
 
-      - name: 6. Ajustar versão para Play Store
+      - name: 6. Guardar chave de assinatura fixa no cache do GitHub
+        uses: actions/cache@v4
+        id: keystore-cache
+        with:
+          path: ~/.android/vivendo_fixed.keystore
+          key: vivendo-conquistando-keystore-v1
+
+      - name: 7. Configurar assinatura fixa e versão
         run: |
+          mkdir -p ~/.android
+          if [ ! -f ~/.android/vivendo_fixed.keystore ]; then
+            keytool -genkeypair -v -keystore ~/.android/vivendo_fixed.keystore -alias vivendokey -keyalg RSA -keysize 2048 -validity 10000 -storepass vivendo123456 -keypass vivendo123456 -dname "CN=WallenGameplays, OU=Games, O=VivendoEConquistando, L=BrejoDoPiaui, S=PI, C=BR"
+          fi
+          cp ~/.android/vivendo_fixed.keystore android/app/fixed.keystore
           sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/g" android/app/build.gradle
           sed -i 's/versionName "1.0"/versionName "1.0.${{ github.run_number }}"/g' android/app/build.gradle
+          cat << 'EOF' >> android/app/build.gradle
+          android {
+              signingConfigs {
+                  fixedSign {
+                      storeFile file("fixed.keystore")
+                      storePassword "vivendo123456"
+                      keyAlias "vivendokey"
+                      keyPassword "vivendo123456"
+                  }
+              }
+              buildTypes {
+                  debug {
+                      signingConfig signingConfigs.fixedSign
+                  }
+                  release {
+                      signingConfig signingConfigs.fixedSign
+                  }
+              }
+          }
+          EOF
 
-      - name: 7. Compilar APK de Teste
+      - name: 8. Compilar APK de Teste
         run: |
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: 8. Compilar AAB para Play Store
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      - name: 9. Compilar AAB para Play Store
         run: |
           cd android
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > app/release.keystore
-            ./gradlew bundleRelease \
-              -Pandroid.injected.signing.store.file=$(pwd)/app/release.keystore \
-              -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
-              -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
-              -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
-          else
-            ./gradlew bundleRelease
-          fi
+          ./gradlew bundleRelease
 
-      - name: 9. Disponibilizar APK para Download
+      - name: 10. Disponibilizar APK para Download
         uses: actions/upload-artifact@v4
         with:
           name: Vivendo-e-Conquistando-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
 
-      - name: 10. Disponibilizar AAB para Play Store
+      - name: 11. Disponibilizar AAB para Play Store
         uses: actions/upload-artifact@v4
         with:
           name: Vivendo-e-Conquistando-AAB
