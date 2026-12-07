@@ -30,9 +30,10 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: 5. Travar tela em Paisagem (16:9) no AndroidManifest
+      - name: 5. Travar tela em Paisagem (16:9) e Tela Cheia Total
         run: |
           sed -i 's/android:name=".MainActivity"/android:name=".MainActivity" android:screenOrientation="landscape"/g' android/app/src/main/AndroidManifest.xml
+          sed -i 's/<\/style>/<item name="android:windowFullscreen">true<\/item><item name="android:windowLayoutInDisplayCutoutMode">shortEdges<\/item><\/style>/g' android/app/src/main/res/values/styles.xml
 
       - name: 6. Ajustar versão para Play Store
         run: |
