@@ -19,18 +19,31 @@ window.addEventListener('DOMContentLoaded', function () {
   window.buildWorld(scene);
   window.buildCar(scene);
 
+  // Carrega o progresso salvo anteriormente (posição do carro, jogador, marcha, dinheiro)
+  if (window.GameSave) {
+    window.GameSave.load();
+    window.GameSave.initAutoSave();
+  }
+
   const raycaster = new THREE.Raycaster();
 
-  // Ativa o áudio automaticamente no primeiro toque do jogador na tela
-  function autoEnableAudioOnce() {
+  // Ativa tela cheia + áudio no primeiro toque
+  function enterFullScreenAndAudio() {
     if (window.GameAudio && !window.GameAudio.isEnabled()) {
       window.GameAudio.init();
       const btn = document.getElementById('btn-audio');
       if (btn) btn.textContent = '🔊';
     }
-    window.removeEventListener('pointerdown', autoEnableAudioOnce);
+    try {
+      const el = document.documentElement;
+      if (!document.fullscreenElement && el.requestFullscreen) {
+        el.requestFullscreen().catch(() => {});
+      } else if (!document.webkitFullscreenElement && el.webkitRequestFullscreen) {
+        el.webkitRequestFullscreen();
+      }
+    } catch (_) {}
   }
-  window.addEventListener('pointerdown', autoEnableAudioOnce);
+  window.addEventListener('pointerdown', enterFullScreenAndAudio, { once: true });
 
   function triggerAction(action) {
     if (!action) return;
@@ -47,6 +60,7 @@ window.addEventListener('DOMContentLoaded', function () {
         window.GameAudio.playClick(650, 0.05);
       }
       updateHudState();
+      if (window.GameSave) window.GameSave.save();
       return;
     }
 
@@ -55,6 +69,7 @@ window.addEventListener('DOMContentLoaded', function () {
       G.headlights = !G.headlights;
       window.GameAudio.playClick(1100, 0.04);
       updateHudState();
+      if (window.GameSave) window.GameSave.save();
       return;
     }
 
@@ -62,6 +77,7 @@ window.addEventListener('DOMContentLoaded', function () {
       window.GameAudio.init();
       G.parts[action].open = !G.parts[action].open;
       window.GameAudio.playClick(420, 0.06);
+      if (window.GameSave) window.GameSave.save();
     }
   }
 
@@ -131,6 +147,7 @@ window.addEventListener('DOMContentLoaded', function () {
       G.player.pitch = 0;
     }
     updateHudState();
+    if (window.GameSave) window.GameSave.save();
   }
 
   function updateHudState() {
@@ -166,6 +183,26 @@ window.addEventListener('DOMContentLoaded', function () {
     const on = window.GameAudio.toggle();
     this.textContent = on ? '🔊' : '🔇';
   });
+
+  // Botão SAIR no canto superior direito: salva o jogo e fecha o app
+  const btnExit = document.getElementById('btn-exit-game');
+  if (btnExit) {
+    btnExit.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (window.GameSave) window.GameSave.save();
+      try {
+        if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
+          window.Capacitor.Plugins.App.exitApp();
+          return;
+        }
+        if (navigator.app && navigator.app.exitApp) {
+          navigator.app.exitApp();
+          return;
+        }
+      } catch (_) {}
+      window.close();
+    });
+  }
 
   const joyZone = document.getElementById('joy-zone');
   const joyKnob = document.getElementById('joy-knob');
@@ -275,6 +312,9 @@ window.addEventListener('DOMContentLoaded', function () {
     document.getElementById('hud-gear').textContent = g;
   }
 
+  // Sincroniza visual inicial da alavanca caso tenha carregado marcha salva
+  setGear(G.gear || 'N');
+
   document.querySelectorAll('[data-gear]').forEach((btn) => {
     btn.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
@@ -294,7 +334,6 @@ window.addEventListener('DOMContentLoaded', function () {
     if (G.updateCarVisuals) G.updateCarVisuals(dt);
     window.updatePlayerAndCamera(dt, raycaster);
 
-    // Atualiza sons ambientes da fazenda (passarinhos perto da casa e gramado)
     if (window.GameAudio) {
       const posX = G.mode === 'drive' ? G.carGroup.position.x : G.player.x;
       const posZ = G.mode === 'drive' ? G.carGroup.position.z : G.player.z;
@@ -319,4 +358,4 @@ window.addEventListener('DOMContentLoaded', function () {
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
 });
-      
+        
