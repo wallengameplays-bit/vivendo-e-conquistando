@@ -4,7 +4,6 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
   const car = G.carGroup;
   if (!cam || !car) return;
 
-  // Verifica se o jogador a pé encostaria no corpo do carro (levando em conta a rotação do carro)
   function hitsCar(px, pz) {
     const dx = px - car.position.x;
     const dz = pz - car.position.z;
@@ -69,7 +68,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     car.updateMatrixWorld(true);
 
     if (G.camMode === 0) {
-      const headLocal = new THREE.Vector3(0.42, 1.12, -0.14);
+      const headLocal = new THREE.Vector3(0.38, 1.16, -0.10);
       const headWorld = headLocal.applyMatrix4(car.matrixWorld);
       cam.position.copy(headWorld);
 
@@ -79,9 +78,11 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     } else {
       let offsetLocal;
       if (G.camMode === 1) {
+        // Externa 360° corrigida: arrastar para cima baixa a câmera e olha para cima; arrastar para baixo sobe a câmera
         const dist = 5.4;
         const ang = G.player.yaw;
-        offsetLocal = new THREE.Vector3(Math.sin(ang) * dist, 2.25 + G.player.pitch * 2.0, -Math.cos(ang) * dist);
+        const camHeight = Math.max(0.65, Math.min(4.6, 2.25 - G.player.pitch * 2.2));
+        offsetLocal = new THREE.Vector3(Math.sin(ang) * dist, camHeight, -Math.cos(ang) * dist);
       } else if (G.camMode === 2) {
         offsetLocal = new THREE.Vector3(2.9, 1.85, 4.4);
       } else if (G.camMode === 3) {
@@ -124,3 +125,4 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     hintEl.classList.add('hidden');
   }
 };
+                                               
