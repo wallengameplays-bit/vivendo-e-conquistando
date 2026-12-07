@@ -185,12 +185,16 @@ window.addEventListener('DOMContentLoaded', function () {
   });
 
   // Botão SAIR no canto superior direito: salva o jogo e fecha o app
-  const btnExit = document.getElementById('btn-exit-game');
+    const btnExit = document.getElementById('btn-exit-game');
   if (btnExit) {
     btnExit.addEventListener('click', function (e) {
       e.stopPropagation();
       if (window.GameSave) window.GameSave.save();
       try {
+        if (window.AndroidApp && window.AndroidApp.exitApp) {
+          window.AndroidApp.exitApp();
+          return;
+        }
         if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
           window.Capacitor.Plugins.App.exitApp();
           return;
@@ -203,6 +207,7 @@ window.addEventListener('DOMContentLoaded', function () {
       window.close();
     });
   }
+
 
   const joyZone = document.getElementById('joy-zone');
   const joyKnob = document.getElementById('joy-knob');
