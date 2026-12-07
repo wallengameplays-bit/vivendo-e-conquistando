@@ -2,207 +2,140 @@ window.buildWorld = function (scene) {
   const G = window.Game;
   G.colliders = [];
 
-  function addBoxCollider(cx, cz, w, d) {
-    G.colliders.push({
-      minX: cx - w / 2,
-      maxX: cx + w / 2,
-      minZ: cz - d / 2,
-      maxZ: cz + d / 2
-    });
+  function addSolidBox(w, h, d, x, y, z, mat, addCollider = true) {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    mesh.position.set(x, y, z);
+    scene.add(mesh);
+    if (addCollider) {
+      G.colliders.push({
+        minX: x - w / 2,
+        maxX: x + w / 2,
+        minZ: z - d / 2,
+        maxZ: z + d / 2
+      });
+    }
+    return mesh;
   }
 
-  // Luzes do ambiente
-  const hemi = new THREE.HemisphereLight(0xdbeafe, 0x3f6212, 0.9);
+  // Luzes
+  const hemi = new THREE.HemisphereLight(0xfef9c3, 0x3f6212, 0.95);
   scene.add(hemi);
-
-  const sun = new THREE.DirectionalLight(0xfffbeb, 0.95);
-  sun.position.set(35, 60, 40);
+  const sun = new THREE.DirectionalLight(0xfffbeb, 0.75);
+  sun.position.set(45, 75, 35);
   scene.add(sun);
 
-  // Gramado da fazenda
+  // Chão (grama + terreiro + rodovia)
   const grass = new THREE.Mesh(
-    new THREE.PlaneGeometry(500, 500),
+    new THREE.PlaneGeometry(520, 520),
     new THREE.MeshLambertMaterial({ color: 0x4d7c0f })
   );
   grass.rotation.x = -Math.PI / 2;
   scene.add(grass);
 
-  // Rodovia asfaltada (Z = +18, paralela ao eixo X)
+  const yard = new THREE.Mesh(
+    new THREE.PlaneGeometry(46, 36),
+    new THREE.MeshLambertMaterial({ color: 0xc28d59 })
+  );
+  yard.rotation.x = -Math.PI / 2;
+  yard.position.set(-2, 0.02, -4);
+  scene.add(yard);
+
   const road = new THREE.Mesh(
-    new THREE.PlaneGeometry(500, 10),
+    new THREE.PlaneGeometry(520, 11),
     new THREE.MeshLambertMaterial({ color: 0x334155 })
   );
   road.rotation.x = -Math.PI / 2;
-  road.position.set(0, 0.02, 18);
+  road.position.set(0, 0.03, 22);
   scene.add(road);
 
-  // Faixas da rodovia
-  const stripeMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
-  for (let x = -220; x <= 220; x += 8) {
-    const stripe = new THREE.Mesh(new THREE.PlaneGeometry(4, 0.25), stripeMat);
-    stripe.rotation.x = -Math.PI / 2;
-    stripe.position.set(x, 0.03, 18);
-    scene.add(stripe);
+  const lineMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+  for (let rx = -240; rx <= 240; rx += 9) {
+    const dash = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 0.25), lineMat);
+    dash.rotation.x = -Math.PI / 2;
+    dash.position.set(rx, 0.04, 22);
+    scene.add(dash);
   }
 
-  // Pátio de terra batida ligando casa e garagem até a rodovia
-  const dirt = new THREE.Mesh(
-    new THREE.PlaneGeometry(36, 22),
-    new THREE.MeshLambertMaterial({ color: 0x926c44 })
-  );
-  dirt.rotation.x = -Math.PI / 2;
-  dirt.position.set(-3, 0.015, 3);
-  scene.add(dirt);
-
   // ==========================================
-  // 1. CASA DA FAZENDA COM VARANDA NOS 4 LADOS (X = -13, Z = -6)
+  // CASA DA FAZENDA COM VARANDA ENVOLVENTE (COLISÃO SÓLIDA)
   // ==========================================
-  const houseGroup = new THREE.Group();
-  houseGroup.position.set(-13, 0, -6);
-  scene.add(houseGroup);
-
-  // Base elevada da varanda (11m x 9m)
-  const porchDeck = new THREE.Mesh(
-    new THREE.BoxGeometry(11, 0.35, 9),
-    new THREE.MeshLambertMaterial({ color: 0x78350f })
-  );
-  porchDeck.position.y = 0.175;
-  houseGroup.add(porchDeck);
-
-  // Degraus frontais
-  const steps = new THREE.Mesh(
-    new THREE.BoxGeometry(2.4, 0.2, 0.9),
-    new THREE.MeshLambertMaterial({ color: 0x92400e })
-  );
-  steps.position.set(0, 0.1, 4.8);
-  houseGroup.add(steps);
-
-  // Corpo central da casa (7m x 5.2m) - sólido
-  const houseBody = new THREE.Mesh(
-    new THREE.BoxGeometry(7, 3.1, 5.2),
-    new THREE.MeshLambertMaterial({ color: 0xfef3c7 })
-  );
-  houseBody.position.y = 1.9;
-  houseGroup.add(houseBody);
-  addBoxCollider(-13, -6, 7.2, 5.4);
-
-  // Porta frontal e janelas da casa
-  const doorMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(1.1, 2.1, 0.15),
-    new THREE.MeshLambertMaterial({ color: 0x78350f })
-  );
-  doorMesh.position.set(0, 1.4, 2.62);
-  houseGroup.add(doorMesh);
-
+  const wallMat = new THREE.MeshLambertMaterial({ color: 0xfef3c7 });
+  const roofMat = new THREE.MeshLambertMaterial({ color: 0xb45309 });
+  const woodMat = new THREE.MeshLambertMaterial({ color: 0x78350f });
   const winMat = new THREE.MeshLambertMaterial({ color: 0x38bdf8 });
-  [-2.1, 2.1].forEach((wx) => {
-    const win = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.0, 0.15), winMat);
-    win.position.set(wx, 1.85, 2.62);
-    houseGroup.add(win);
-  });
 
-  // Pilares da varanda nos 4 lados
-  const postMat = new THREE.MeshLambertMaterial({ color: 0x78350f });
-  const postCoords = [
-    [-5.1, -4.1], [0, -4.1], [5.1, -4.1],
-    [-5.1, 0],               [5.1, 0],
-    [-5.1, 4.1],  [-1.5, 4.1], [1.5, 4.1], [5.1, 4.1]
-  ];
-  postCoords.forEach(([px, pz]) => {
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.9, 0.22), postMat);
-    post.position.set(px, 1.8, pz);
-    houseGroup.add(post);
-    addBoxCollider(-13 + px, -6 + pz, 0.35, 0.35);
-  });
+  // Piso da varanda (sem colisão horizontal para você poder subir nela)
+  addSolidBox(11, 0.35, 9, -13, 0.175, -6, woodMat, false);
 
-  // Telhado de 4 águas cobrindo casa e varanda
-  const roof = new THREE.Mesh(
-    new THREE.ConeGeometry(8.2, 2.4, 4),
-    new THREE.MeshLambertMaterial({ color: 0xb45309 })
-  );
+  // Corpo principal da casa (com colisão sólida)
+  addSolidBox(7.2, 3.2, 5.6, -13, 1.95, -6.2, wallMat, true);
+
+  // Telhado
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(7.2, 2.3, 4), roofMat);
+  roof.position.set(-13, 4.7, -6.1);
   roof.rotation.y = Math.PI / 4;
-  roof.position.y = 4.55;
-  houseGroup.add(roof);
+  scene.add(roof);
+
+  // Porta e janelas visuais
+  addSolidBox(1.1, 2.1, 0.12, -13, 1.4, -3.38, woodMat, false);
+  addSolidBox(1.2, 1.0, 0.12, -15.0, 2.0, -3.38, winMat, false);
+  addSolidBox(1.2, 1.0, 0.12, -11.0, 2.0, -3.38, winMat, false);
+
+  // Pilares da varanda com colisão
+  [[-18.1, -1.9], [-14.7, -1.9], [-11.3, -1.9], [-7.9, -1.9], [-18.1, -6.0], [-7.9, -6.0]].forEach(([px, pz]) => {
+    addSolidBox(0.24, 3.1, 0.24, px, 1.85, pz, woodMat, true);
+  });
 
   // ==========================================
-  // 2. GARAGEM DE 4 VAGAS AO LADO DA CASA (X = +7, Z = -6)
+  // GARAGEM COBERTA DE 4 VAGAS (PAREDES E COLUNAS COM COLISÃO)
   // ==========================================
-  const garageGroup = new THREE.Group();
-  garageGroup.position.set(7, 0, -6);
-  scene.add(garageGroup);
+  const concMat = new THREE.MeshLambertMaterial({ color: 0xd1fae5 });
+  const slabMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
 
-  // Piso de concreto (16m largura x 7.5m profundidade)
-  const garageFloor = new THREE.Mesh(
-    new THREE.BoxGeometry(16.4, 0.08, 7.6),
-    new THREE.MeshLambertMaterial({ color: 0x94a3b8 })
-  );
-  garageFloor.position.y = 0.04;
-  garageGroup.add(garageFloor);
+  // Piso cimentado da garagem (sem bloquear movimento)
+  addSolidBox(16.4, 0.08, 7.6, 7, 0.04, -6, slabMat, false);
 
-  // Faixas amarelas dividindo as 4 vagas
-  [-4, 0, 4].forEach((lx) => {
-    const line = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.02, 6.8), stripeMat);
-    line.position.set(lx, 0.09, 0);
-    garageGroup.add(line);
+  // Parede do fundo e paredes laterais da garagem (com colisão sólida!)
+  addSolidBox(16.4, 3.6, 0.35, 7, 1.8, -9.8, concMat, true);
+  addSolidBox(0.35, 3.6, 7.6, -1.1, 1.8, -6, concMat, true);
+  addSolidBox(0.35, 3.6, 7.6, 15.1, 1.8, -6, concMat, true);
+
+  // Cobertura da garagem (alta, sem bloquear o chão)
+  addSolidBox(16.8, 0.25, 8.2, 7, 3.7, -6, roofMat, false);
+
+  // Colunas frontais das 4 vagas (com colisão sólida!)
+  [3.0, 7.0, 11.0].forEach((cx) => {
+    addSolidBox(0.28, 3.6, 0.28, cx, 1.8, -2.35, woodMat, true);
   });
 
-  const wallMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
-
-  // Parede do fundo (Z = -3.7)
-  const backWall = new THREE.Mesh(new THREE.BoxGeometry(16.4, 3.6, 0.3), wallMat);
-  backWall.position.set(0, 1.8, -3.7);
-  garageGroup.add(backWall);
-  addBoxCollider(7, -9.7, 16.6, 0.5);
-
-  // Paredes laterais esquerda e direita
-  [-8.05, 8.05].forEach((wx) => {
-    const sideWall = new THREE.Mesh(new THREE.BoxGeometry(0.3, 3.6, 7.6), wallMat);
-    sideWall.position.set(wx, 1.8, 0);
-    garageGroup.add(sideWall);
-    addBoxCollider(7 + wx, -6, 0.5, 7.6);
+  // Faixas amarelas no chão das 4 vagas
+  [1.0, 5.0, 9.0, 13.0].forEach((vx) => {
+    const lane = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 5.8), lineMat);
+    lane.rotation.x = -Math.PI / 2;
+    lane.position.set(vx, 0.09, -6.0);
+    scene.add(lane);
   });
 
-  // Colunas frontais entre as baias (deixando 4 aberturas amplas de 3.7m cada)
-  [-8.05, -4, 0, 4, 8.05].forEach((cx) => {
-    const col = new THREE.Mesh(new THREE.BoxGeometry(0.28, 3.6, 0.28), postMat);
-    col.position.set(cx, 1.8, 3.65);
-    garageGroup.add(col);
-    addBoxCollider(7 + cx, -2.35, 0.38, 0.38);
-  });
+  // Bancada de ferramentas vermelha no fundo da garagem (com colisão sólida!)
+  addSolidBox(2.4, 0.95, 0.75, 11.5, 0.48, -9.1, new THREE.MeshLambertMaterial({ color: 0xdc2626 }), true);
 
-  // Telhado da garagem
-  const garageRoof = new THREE.Mesh(
-    new THREE.BoxGeometry(17.0, 0.28, 8.2),
-    new THREE.MeshLambertMaterial({ color: 0x9a3412 })
-  );
-  garageRoof.position.set(0, 3.72, 0);
-  garageRoof.rotation.x = 0.05;
-  garageGroup.add(garageRoof);
-
-  // Bancada de ferramentas no fundo da garagem
-  const bench = new THREE.Mesh(
-    new THREE.BoxGeometry(3.2, 0.9, 0.8),
-    new THREE.MeshLambertMaterial({ color: 0xb91c1c })
-  );
-  bench.position.set(-5.8, 0.45, -3.1);
-  garageGroup.add(bench);
-  addBoxCollider(1.2, -9.1, 3.3, 0.9);
-
-  // Árvores ao redor da fazenda
-  const trunkMat = new THREE.MeshLambertMaterial({ color: 0x78350f });
+  // ==========================================
+  // ÁRVORES COM COLISÃO NOS TRONCOS
+  // ==========================================
+  const trunkMat = new THREE.MeshLambertMaterial({ color: 0x713f12 });
   const leafMat = new THREE.MeshLambertMaterial({ color: 0x15803d });
-  const trees = [
-    [-24, -12], [-22, 6], [22, -10], [24, 5], [-16, 28], [14, 29], [34, 27]
+  const treeCoords = [
+    [-25, -14], [-26, 6], [22, -12], [25, 4], [-6, -24], [14, -22],
+    [-34, 35], [-10, 36], [16, 35], [38, 36], [-32, -28], [32, -26]
   ];
-  trees.forEach(([tx, tz]) => {
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 2.5, 6), trunkMat);
-    trunk.position.set(tx, 1.25, tz);
-    scene.add(trunk);
+  treeCoords.forEach(([tx, tz]) => {
+    // Tronco sólido com colisão
+    addSolidBox(0.75, 3.4, 0.75, tx, 1.7, tz, trunkMat, true);
 
-    const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(2.1, 0), leafMat);
-    crown.position.set(tx, 3.6, tz);
+    // Copa da árvore
+    const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(2.3, 0), leafMat);
+    crown.position.set(tx, 4.4, tz);
     scene.add(crown);
-
-    addBoxCollider(tx, tz, 1.1, 1.1);
   });
 };
+      
