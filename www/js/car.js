@@ -20,8 +20,26 @@ window.buildCar = function (scene) {
     depthWrite: false
   });
 
+  // Cria vidro lateral trapezoidal exato (sem sobrar pontas fora das colunas)
+  function createSideGlass(zBottomFront, zBottomRear, zTopFront, zTopRear, height) {
+    const geom = new THREE.BufferGeometry();
+    const vertices = new Float32Array([
+      0, 0,      zBottomFront,
+      0, 0,      zBottomRear,
+      0, height, zTopRear,
+      0, 0,      zBottomFront,
+      0, height, zTopRear,
+      0, height, zTopFront
+    ]);
+    geom.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
+    geom.computeVertexNormals();
+    const mesh = new THREE.Mesh(geom, glassMat);
+    mesh.renderOrder = 2;
+    return mesh;
+  }
+
   // ==========================================
-  // 1. CHASSI E ASSOALHO (INTERIOR 100% ABERTO)
+  // 1. CHASSI, ASSOALHO E SOLEIRAS SEGMENTADAS (SEM ATRAVESSAR RODAS)
   // ==========================================
   const cabinFloor = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.08, 1.85), darkMetal);
   cabinFloor.position.set(0, 0.28, -0.10);
@@ -45,56 +63,70 @@ window.buildCar = function (scene) {
   firewallRear.position.set(0, 0.48, -1.00);
   car.add(firewallRear);
 
+  // Soleiras divididas apenas fora dos vãos das rodas (Z = +1.36 e Z = -1.36 ficam 100% livres)
   [-0.81, 0.81].forEach((sx) => {
-    const rocker = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.13, 3.85), bodyMat);
-    rocker.position.set(sx, 0.33, 0);
-    car.add(rocker);
+    // Trecho central entre as rodas dianteira e traseira (Z de -1.02 até +1.02)
+    const midRocker = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.13, 2.04), bodyMat);
+    midRocker.position.set(sx, 0.33, 0);
+    car.add(midRocker);
+
+    // Trecho curto à frente da roda dianteira
+    const frontRocker = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.13, 0.28), bodyMat);
+    frontRocker.position.set(sx, 0.33, 1.84);
+    car.add(frontRocker);
+
+    // Trecho curto atrás da roda traseira
+    const rearRocker = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.13, 0.26), bodyMat);
+    rearRocker.position.set(sx, 0.33, -1.83);
+    car.add(rearRocker);
   });
 
   // ==========================================
-  // 2. PARA-LAMAS FECHADOS E CAIXAS DE RODA SEM BURACOS
+  // 2. PARA-LAMAS FECHADOS E CAIXAS DE RODA LIMPAS
   // ==========================================
   [-0.76, 0.76].forEach((fx) => {
     const innerSign = fx > 0 ? -1 : 1;
 
+    // --- PARA-LAMA DIANTEIRO (centro da roda Z = 1.36, raio = 0.26) ---
     const fenderTopF = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.14, 1.26), bodyMat);
     fenderTopF.position.set(fx, 0.67, 1.38);
     car.add(fenderTopF);
 
-    const archLipF = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.09, 0.62), bodyMat);
+    const archLipF = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.08, 0.62), bodyMat);
     archLipF.position.set(fx, 0.57, 1.36);
     car.add(archLipF);
 
-    const fFront = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.34, 0.36), bodyMat);
-    fFront.position.set(fx, 0.48, 1.83);
+    const fFront = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.34, 0.32), bodyMat);
+    fFront.position.set(fx, 0.48, 1.84);
     car.add(fFront);
 
-    const fBack = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.34, 0.32), bodyMat);
-    fBack.position.set(fx, 0.48, 0.91);
+    const fBack = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.34, 0.28), bodyMat);
+    fBack.position.set(fx, 0.48, 0.90);
     car.add(fBack);
 
-    const wellInnerF = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.38, 0.72), darkMetal);
+    const wellInnerF = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.38, 0.68), darkMetal);
     wellInnerF.position.set(fx + innerSign * 0.11, 0.49, 1.36);
     car.add(wellInnerF);
 
+    // --- PARA-LAMA TRASEIRO (centro da roda Z = -1.36, raio = 0.26) ---
     const fenderTopR = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.15, 0.98), bodyMat);
     fenderTopR.position.set(fx, 0.68, -1.48);
     fenderTopR.rotation.x = -0.04;
     car.add(fenderTopR);
 
-    const archLipR = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.09, 0.60), bodyMat);
+    const archLipR = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.08, 0.60), bodyMat);
     archLipR.position.set(fx, 0.57, -1.36);
     car.add(archLipR);
 
-    const rFront = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.34, 0.24), bodyMat);
-    rFront.position.set(fx, 0.48, -0.96);
+    const rFront = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.34, 0.22), bodyMat);
+    rFront.position.set(fx, 0.48, -0.95);
     car.add(rFront);
 
-    const rBack = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.34, 0.34), bodyMat);
-    rBack.position.set(fx, 0.48, -1.81);
+    const rBack = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.34, 0.30), bodyMat);
+    rBack.position.set(fx, 0.48, -1.82);
     car.add(rBack);
 
-    const wellInnerR = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.38, 0.68), darkMetal);
+    const wellInnerR = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.38, 0.64), darkMetal);
     wellInnerR.position.set(fx + innerSign * 0.11, 0.49, -1.36);
     car.add(wellInnerR);
   });
@@ -162,7 +194,7 @@ window.buildCar = function (scene) {
   });
 
   // ==========================================
-  // 3. CABINE CARTOON ALTA E AFUNILADA (TRAPÉZIO)
+  // 3. CABINE CARTOON ALTA, COLUNAS E VIDROS TRASEIROS COMPLETOS
   // ==========================================
   const roof = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.07, 1.24), bodyMat);
   roof.position.set(0, 1.62, -0.14);
@@ -171,8 +203,8 @@ window.buildCar = function (scene) {
   const pillarSpecs = [
     [-0.66, 1.18,  0.60, -0.32, -0.18],
     [ 0.66, 1.18,  0.60, -0.32,  0.18],
-    [-0.68, 1.18, -0.16,  0.00, -0.17],
-    [ 0.68, 1.18, -0.16,  0.00,  0.17],
+    [-0.68, 1.18, -0.18,  0.00, -0.17],
+    [ 0.68, 1.18, -0.18,  0.00,  0.17],
     [-0.66, 1.18, -0.88,  0.26, -0.18],
     [ 0.66, 1.18, -0.88,  0.26,  0.18]
   ];
@@ -195,18 +227,29 @@ window.buildCar = function (scene) {
   rearGlass.renderOrder = 2;
   car.add(rearGlass);
 
+  // Laterais traseiras (lata externa, forro interno caramelo e vidro lateral traseiro em trapézio)
   [-0.81, 0.81].forEach((sx) => {
+    const sign = sx > 0 ? 1 : -1;
     const quarterExt = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.30, 0.56), bodyMat);
     quarterExt.position.set(sx, 0.58, -0.54);
     car.add(quarterExt);
 
     const quarterTrim = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.26, 0.52), leatherMat);
-    quarterTrim.position.set(sx > 0 ? sx - 0.035 : sx + 0.035, 0.58, -0.54);
+    quarterTrim.position.set(sx - sign * 0.035, 0.58, -0.54);
     car.add(quarterTrim);
+
+    // Vidro lateral traseiro (entre a coluna B em Z = -0.18 e a coluna C inclinada até Z = -0.76 no topo)
+    const rearSideFrame = new THREE.Group();
+    rearSideFrame.position.set(sx, 0.73, 0);
+    rearSideFrame.rotation.z = sign * 0.17;
+    car.add(rearSideFrame);
+
+    const rearSideGlass = createSideGlass(-0.20, -0.96, -0.20, -0.75, 0.88);
+    rearSideFrame.add(rearSideGlass);
   });
 
   // ==========================================
-  // 4. INTERIOR, BANCOS, PAINEL E VOLANTE NO SENTIDO CORRETO
+  // 4. INTERIOR, BANCOS, PAINEL E VOLANTE
   // ==========================================
   [-0.38, 0.38].forEach((bx) => {
     const seatBase = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.12, 0.46), leatherMat);
@@ -241,7 +284,6 @@ window.buildCar = function (scene) {
   steerCol.rotation.x = Math.PI / 2 + 0.52;
   car.add(steerCol);
 
-  // Base inclinada fixa + grupo interno que gira no eixo Z local do volante
   const steerBase = new THREE.Group();
   steerBase.position.set(0.38, 0.76, 0.34);
   steerBase.rotation.x = 0.52;
@@ -330,46 +372,54 @@ window.buildCar = function (scene) {
   car.add(spareTire);
 
   // ==========================================
-  // 6. PEÇAS ARTICULADAS (PORTAS, CAPÔ E PORTA-MALAS)
+  // 6. PORTAS COM VIDRO TRAPEZOIDAL ALINHADO À COLUNA A, CAPÔ E PORTA-MALAS
   // ==========================================
   function buildDoor(isLeft) {
     const sign = isLeft ? 1 : -1;
     const pivot = new THREE.Group();
-    pivot.position.set(sign * 0.80, 0.58, 0.66);
+    pivot.position.set(sign * 0.80, 0.58, 0.68);
     car.add(pivot);
 
-    const outer = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.30, 0.90), bodyMat);
-    outer.position.set(0, 0, -0.45);
+    const outer = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.30, 0.88), bodyMat);
+    outer.position.set(0, 0, -0.44);
     pivot.add(outer);
 
-    const inner = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.26, 0.86), leatherMat);
-    inner.position.set(-sign * 0.035, 0, -0.45);
+    const inner = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.26, 0.84), leatherMat);
+    inner.position.set(-sign * 0.035, 0, -0.44);
     pivot.add(inner);
 
+    // Moldura e vidro trapezoidal (acompanha exatamente a inclinação da coluna A na frente)
     const windowFrame = new THREE.Group();
-    windowFrame.position.set(0, 0.15, -0.45);
+    windowFrame.position.set(0, 0.15, 0);
     windowFrame.rotation.z = sign * 0.17;
     pivot.add(windowFrame);
 
-    const dGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.82, 0.86), glassMat);
-    dGlass.position.set(0, 0.44, 0);
-    dGlass.rotation.y = Math.PI / 2;
-    dGlass.renderOrder = 2;
+    // Base do vidro vai de Z = 0 até -0.84; topo vai de Z = -0.25 até -0.84 (sem passar da coluna A!)
+    const dGlass = createSideGlass(0.0, -0.84, -0.25, -0.84, 0.88);
     windowFrame.add(dGlass);
 
-    const topBar = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.045, 0.84), bodyMat);
-    topBar.position.set(0, 0.88, 0);
+    const topBar = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.04, 0.62), bodyMat);
+    topBar.position.set(0, 0.88, -0.54);
     windowFrame.add(topBar);
+
+    const frontSlantBar = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.91, 0.04), bodyMat);
+    frontSlantBar.position.set(0, 0.44, -0.125);
+    frontSlantBar.rotation.x = -0.275;
+    windowFrame.add(frontSlantBar);
+
+    const rearBar = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.88, 0.04), bodyMat);
+    rearBar.position.set(0, 0.44, -0.84);
+    windowFrame.add(rearBar);
 
     const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.08, 0.06), chromeMat);
     mirror.position.set(sign * 0.10, 0.22, -0.14);
     pivot.add(mirror);
 
     const hit = new THREE.Mesh(
-      new THREE.BoxGeometry(0.24, 0.95, 0.92),
+      new THREE.BoxGeometry(0.24, 0.95, 0.90),
       new THREE.MeshBasicMaterial({ visible: false })
     );
-    hit.position.set(0, 0.35, -0.45);
+    hit.position.set(0, 0.35, -0.44);
     hit.userData = {
       action: isLeft ? 'doorL' : 'doorR',
       label: isLeft ? 'Abrir/Fechar Porta Esq.' : 'Abrir/Fechar Porta Dir.'
@@ -422,7 +472,7 @@ window.buildCar = function (scene) {
   G.parts.trunk.pivot = trunkPivot;
 
   // ==========================================
-  // 7. QUATRO RODAS COM RAIOS/PARAFUSOS VISÍVEIS AO GIRAR
+  // 7. QUATRO RODAS LIVRES NAS CAIXAS DE RODA
   // ==========================================
   const wheels = [];
   const wheelCoords = [
@@ -483,24 +533,4 @@ window.buildCar = function (scene) {
     const on = G.headlights && G.ignition >= 1;
     headBeam.intensity = on ? 2.4 : 0;
     headlightMeshes.forEach((m) => m.color.setHex(on ? 0xfef08a : 0x94a3b8));
-    tailLights.forEach((m) => m.color.setHex(on ? 0xef4444 : 0x7f1d1d));
-    lightBtnMesh.material.color.setHex(G.headlights ? 0x22c55e : 0xef4444);
-
-    // Rotação no eixo local do volante (-steerAngle vira o topo para a esquerda ao virar à esquerda)
-    wheelSpinGroup.rotation.z = -G.steerAngle * 6.5;
-    wheels.forEach((w) => {
-      if (w.isFront) w.steerPivot.rotation.y = G.steerAngle;
-      w.spinGroup.rotation.x += (G.speed / 0.26) * dt;
-    });
-
-    const gearPos = {
-      '1': [0.06, 0.25], '2': [0.06, -0.25],
-      '3': [0, 0.25],    '4': [0, -0.25],
-      '5': [-0.06, 0.25],'R': [-0.06, -0.25],
-      'N': [0, 0]
-    }[G.gear] || [0, 0];
-    shifterPivot.rotation.z = gearPos[0];
-    shifterPivot.rotation.x = gearPos[1];
-  };
-};
-   
+    tailLig
