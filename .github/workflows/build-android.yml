@@ -30,10 +30,14 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: 5. Travar tela em Paisagem (16:9) e Tela Cheia Total
+      - name: 5. Travar tela em Paisagem (16:9), Tela Cheia e Encerramento
         run: |
           sed -i 's/android:name=".MainActivity"/android:name=".MainActivity" android:screenOrientation="landscape"/g' android/app/src/main/AndroidManifest.xml
           sed -i 's/<\/style>/<item name="android:windowFullscreen">true<\/item><item name="android:windowLayoutInDisplayCutoutMode">shortEdges<\/item><\/style>/g' android/app/src/main/res/values/styles.xml
+          MAIN_ACT=$(find android/app/src/main/java -name "MainActivity.java" | head -n 1)
+          if [ -n "$MAIN_ACT" ]; then
+            sed -i 's/public class MainActivity extends BridgeActivity {/public class MainActivity extends BridgeActivity { @Override public void onCreate(android.os.Bundle savedInstanceState) { super.onCreate(savedInstanceState); this.bridge.getWebView().addJavascriptInterface(new Object() { @android.webkit.JavascriptInterface public void exitApp() { runOnUiThread(() -> { finishAndRemoveTask(); System.exit(0); }); } }, "AndroidApp"); }/g' "$MAIN_ACT"
+          fi
 
       - name: 6. Ajustar versão para Play Store
         run: |
