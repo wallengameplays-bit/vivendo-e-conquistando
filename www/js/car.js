@@ -37,7 +37,6 @@ window.buildCar = function (scene) {
     car.add(rail);
   });
 
-  // Paredes corta-fogo finas (motor | cabine | porta-malas)
   const firewallFront = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.40, 0.06), darkMetal);
   firewallFront.position.set(0, 0.48, 0.78);
   car.add(firewallFront);
@@ -46,7 +45,6 @@ window.buildCar = function (scene) {
   firewallRear.position.set(0, 0.48, -1.00);
   car.add(firewallRear);
 
-  // Soleiras laterais baixas
   [-0.81, 0.81].forEach((sx) => {
     const rocker = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.13, 3.85), bodyMat);
     rocker.position.set(sx, 0.33, 0);
@@ -59,17 +57,14 @@ window.buildCar = function (scene) {
   [-0.76, 0.76].forEach((fx) => {
     const innerSign = fx > 0 ? -1 : 1;
 
-    // --- PARA-LAMA DIANTEIRO (centro da roda Z = 1.36, raio = 0.26) ---
     const fenderTopF = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.14, 1.26), bodyMat);
     fenderTopF.position.set(fx, 0.67, 1.38);
     car.add(fenderTopF);
 
-    // Aba superior da caixa de roda (desce até a borda do pneu sem deixar vão)
     const archLipF = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.09, 0.62), bodyMat);
     archLipF.position.set(fx, 0.57, 1.36);
     car.add(archLipF);
 
-    // Chapa dianteira e traseira da caixa de roda dianteira encostando no arco
     const fFront = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.34, 0.36), bodyMat);
     fFront.position.set(fx, 0.48, 1.83);
     car.add(fFront);
@@ -78,23 +73,19 @@ window.buildCar = function (scene) {
     fBack.position.set(fx, 0.48, 0.91);
     car.add(fBack);
 
-    // Parede interna da caixa de roda dianteira (veda completamente a visão para o motor)
     const wellInnerF = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.38, 0.72), darkMetal);
     wellInnerF.position.set(fx + innerSign * 0.11, 0.49, 1.36);
     car.add(wellInnerF);
 
-    // --- PARA-LAMA TRASEIRO (centro da roda Z = -1.36, raio = 0.26) ---
     const fenderTopR = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.15, 0.98), bodyMat);
     fenderTopR.position.set(fx, 0.68, -1.48);
     fenderTopR.rotation.x = -0.04;
     car.add(fenderTopR);
 
-    // Aba superior da caixa de roda traseira
     const archLipR = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.09, 0.60), bodyMat);
     archLipR.position.set(fx, 0.57, -1.36);
     car.add(archLipR);
 
-    // Chapas dianteira e traseira da caixa de roda traseira encostando no arco
     const rFront = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.34, 0.24), bodyMat);
     rFront.position.set(fx, 0.48, -0.96);
     car.add(rFront);
@@ -103,7 +94,6 @@ window.buildCar = function (scene) {
     rBack.position.set(fx, 0.48, -1.81);
     car.add(rBack);
 
-    // Parede interna da caixa de roda traseira (veda completamente a visão para o porta-malas)
     const wellInnerR = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.38, 0.68), darkMetal);
     wellInnerR.position.set(fx + innerSign * 0.11, 0.49, -1.36);
     car.add(wellInnerR);
@@ -143,7 +133,6 @@ window.buildCar = function (scene) {
   car.add(headBeam);
   car.add(headBeam.target);
 
-  // Para-choques cromados salientes estilo cartoon
   function buildCartoonBumper(zPos, dir) {
     const grp = new THREE.Group();
     grp.position.set(0, 0.36, zPos);
@@ -159,7 +148,6 @@ window.buildCar = function (scene) {
   buildCartoonBumper(2.10, 1);
   buildCartoonBumper(-2.04, -1);
 
-  // Painel traseiro e lanternas
   const rearPanel = new THREE.Mesh(new THREE.BoxGeometry(1.70, 0.32, 0.14), bodyMat);
   rearPanel.position.set(0, 0.55, -1.94);
   car.add(rearPanel);
@@ -207,7 +195,6 @@ window.buildCar = function (scene) {
   rearGlass.renderOrder = 2;
   car.add(rearGlass);
 
-  // Laterais traseiras (lata externa + forro interno caramelo)
   [-0.81, 0.81].forEach((sx) => {
     const quarterExt = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.30, 0.56), bodyMat);
     quarterExt.position.set(sx, 0.58, -0.54);
@@ -219,7 +206,7 @@ window.buildCar = function (scene) {
   });
 
   // ==========================================
-  // 4. INTERIOR, BANCOS, PAINEL E VOLANTE
+  // 4. INTERIOR, BANCOS, PAINEL E VOLANTE NO SENTIDO CORRETO
   // ==========================================
   [-0.38, 0.38].forEach((bx) => {
     const seatBase = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.12, 0.46), leatherMat);
@@ -254,15 +241,22 @@ window.buildCar = function (scene) {
   steerCol.rotation.x = Math.PI / 2 + 0.52;
   car.add(steerCol);
 
-  const steerPivot = new THREE.Group();
-  steerPivot.position.set(0.38, 0.76, 0.34);
-  steerPivot.rotation.x = 0.52;
-  car.add(steerPivot);
+  // Base inclinada fixa + grupo interno que gira no eixo Z local do volante
+  const steerBase = new THREE.Group();
+  steerBase.position.set(0.38, 0.76, 0.34);
+  steerBase.rotation.x = 0.52;
+  car.add(steerBase);
+
+  const wheelSpinGroup = new THREE.Group();
+  steerBase.add(wheelSpinGroup);
 
   const wheelRim = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.022, 8, 20), darkMetal);
-  steerPivot.add(wheelRim);
+  wheelSpinGroup.add(wheelRim);
   const wheelSpoke = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.028, 0.02), chromeMat);
-  steerPivot.add(wheelSpoke);
+  wheelSpinGroup.add(wheelSpoke);
+  const wheelBottomSpoke = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.14, 0.02), chromeMat);
+  wheelBottomSpoke.position.y = -0.07;
+  wheelSpinGroup.add(wheelBottomSpoke);
 
   [0.50, 0.38, 0.26].forEach((px) => {
     const pedal = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.09, 0.03), chromeMat);
@@ -442,7 +436,6 @@ window.buildCar = function (scene) {
     steerPivot.position.set(wx, wy, wz);
     car.add(steerPivot);
 
-    // Grupo interno que gira no eixo X (rotação real do pneu na pista)
     const spinGroup = new THREE.Group();
     steerPivot.add(spinGroup);
 
@@ -454,7 +447,6 @@ window.buildCar = function (scene) {
     hub.rotation.z = Math.PI / 2;
     spinGroup.add(hub);
 
-    // Raios/parafusos escuros e gomos no pneu para ver claramente a roda girar
     const sideSign = wx > 0 ? 1 : -1;
     const lugAngles = [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2];
     lugAngles.forEach((ang) => {
@@ -494,8 +486,8 @@ window.buildCar = function (scene) {
     tailLights.forEach((m) => m.color.setHex(on ? 0xef4444 : 0x7f1d1d));
     lightBtnMesh.material.color.setHex(G.headlights ? 0x22c55e : 0xef4444);
 
-    // Giro do volante e rotação real das 4 rodas
-    steerPivot.rotation.z = G.steerAngle * 6.5;
+    // Rotação no eixo local do volante (-steerAngle vira o topo para a esquerda ao virar à esquerda)
+    wheelSpinGroup.rotation.z = -G.steerAngle * 6.5;
     wheels.forEach((w) => {
       if (w.isFront) w.steerPivot.rotation.y = G.steerAngle;
       w.spinGroup.rotation.x += (G.speed / 0.26) * dt;
@@ -511,4 +503,4 @@ window.buildCar = function (scene) {
     shifterPivot.rotation.x = gearPos[1];
   };
 };
-  
+   
