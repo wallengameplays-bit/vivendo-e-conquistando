@@ -200,5 +200,165 @@ window.addEventListener('DOMContentLoaded', function () {
   });
 
   document.getElementById('btn-key-quick').addEventListener('click', () => triggerAction('ignition'));
-  document.getElementById('btn-light-quick').addEventListener('click', ()
-                        
+  document.getElementById('btn-light-quick').addEventListener('click', () => triggerAction('headlights'));
+  
+    document.getElementById('btn-audio').addEventListener('click', function (e) {
+    e.stopPropagation();
+    const on = window.GameAudio.toggle();
+    this.textContent = on ? '🔊' : '🔇';
+  });
+
+  const joyZone = document.getElementById('joy-zone');
+  const joyKnob = document.getElementById('joy-knob');
+
+  joyZone.addEventListener('pointerdown', function (e) {
+    e.stopPropagation();
+    joyId = e.pointerId;
+    try { joyZone.setPointerCapture(e.pointerId); } catch (_) {}
+    updateJoy(e);
+  });
+
+  joyZone.addEventListener('pointermove', function (e) {
+    if (e.pointerId === joyId) updateJoy(e);
+  });
+
+  function resetJoy(e) {
+    if (joyId !== null && e.pointerId !== joyId) return;
+    joyId = null;
+    G.input.joyX = 0;
+    G.input.joyY = 0;
+    joyKnob.style.transform = 'translate(0px, 0px)';
+  }
+  joyZone.addEventListener('pointerup', resetJoy);
+  joyZone.addEventListener('pointercancel', resetJoy);
+
+  function updateJoy(e) {
+    const rect = joyZone.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const maxR = rect.width * 0.36;
+    let dx = e.clientX - cx;
+    let dy = e.clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxR) {
+      dx = (dx / dist) * maxR;
+      dy = (dy / dist) * maxR;
+    }
+    joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+    G.input.joyX = dx / maxR;
+    G.input.joyY = dy / maxR;
+  }
+
+  renderer.domElement.addEventListener('pointerdown', function (e) {
+    if (lookId !== null) return;
+    lookId = e.pointerId;
+    lastLookX = e.clientX;
+    lastLookY = e.clientY;
+    tapStartTime = performance.now();
+    tapMoved = false;
+  });
+
+  renderer.domElement.addEventListener('pointermove', function (e) {
+    if (e.pointerId !== lookId) return;
+    const dx = e.clientX - lastLookX;
+    const dy = e.clientY - lastLookY;
+    if (Math.hypot(dx, dy) > 6) tapMoved = true;
+    lastLookX = e.clientX;
+    lastLookY = e.clientY;
+
+    G.player.yaw -= dx * 0.0045;
+    G.player.pitch = Math.max(-1.1, Math.min(1.1, G.player.pitch - dy * 0.0045));
+  });
+
+  function endLook(e) {
+    if (e.pointerId !== lookId) return;
+    lookId = null;
+    if (!tapMoved && performance.now() - tapStartTime < 280 && G.currentTarget) {
+      triggerAction(G.currentTarget.action);
+    }
+  }
+  renderer.domElement.addEventListener('pointerup', endLook);
+  renderer.domElement.addEventListener('pointercancel', endLook);
+
+  function bindHoldButton(id, key) {
+    const el = document.getElementById(id);
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      window.GameAudio.init();
+      G.input[key] = true;
+    });
+    const release = () => { G.input[key] = false; };
+    el.addEventListener('pointerup', release);
+    el.addEventListener('pointercancel', release);
+    el.addEventListener('pointerleave', release);
+  }
+  bindHoldButton('btn-left', 'left');
+  bindHoldButton('btn-right', 'right');
+  bindHoldButton('btn-brake', 'brake');
+  bindHoldButton('btn-gas', 'gas');
+
+  const knobPositions = {
+    '1': ['16%', '18%'], '3': ['50%', '18%'], '5': ['84%', '18%'],
+    'N': ['50%', '50%'],
+    '2': ['16%', '82%'], '4': ['50%', '82%'], 'R': ['84%', '82%']
+  };
+
+  function setGear(g) {
+    if (g === 'R' && G.speed > 1.5) return;
+    window.GameAudio.init();
+    if (G.gear !== g) window.GameAudio.playClick(780, 0.035);
+    G.gear = g;
+    const knob = document.getElementById('shifter-knob');
+    const pos = knobPositions[g] || ['50%', '50%'];
+    knob.style.left = pos[0];
+    knob.style.top = pos[1];
+    knob.textContent = g;
+    document.getElementById('hud-gear').textContent = g;
+  }
+
+  setGear(G.gear || 'N');
+
+  document.querySelectorAll('[data-gear]').forEach((btn) => {
+    btn.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      setGear(btn.getAttribute('data-gear'));
+    });
+  });
+
+  let lastTime = performance.now();
+  updateHudState();
+
+  function animate(now) {
+    requestAnimationFrame(animate);
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    window.updatePhysics(dt);
+    if (G.updateCarVisuals) G.updateCarVisuals(dt);
+    window.updatePlayerAndCamera(dt, raycaster);
+
+    if (window.GameAudio) {
+      const posX = G.mode === 'drive' ? G.carGroup.position.x : G.player.x;
+      const posZ = G.mode === 'drive' ? G.carGroup.position.z : G.player.z;
+      window.GameAudio.updateAmbient(posX, posZ, G.mode === 'drive');
+    }
+
+    const kmh = Math.round(Math.abs(G.speed) * 3.6);
+    document.getElementById('hud-speed').textContent = kmh + ' km/h';
+    document.getElementById('hud-rpm').textContent = Math.round(G.rpm) + ' RPM';
+    const rpmBar = document.getElementById('hud-rpm-bar');
+    const pct = Math.min(100, (G.rpm / 6500) * 100);
+    rpmBar.style.width = pct + '%';
+    rpmBar.style.backgroundColor = G.rpm >= 6200 ? '#ef4444' : '#22c55e';
+
+    renderer.render(scene, camera);
+  }
+  requestAnimationFrame(animate);
+
+  window.addEventListener('resize', function () {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+});
+      
