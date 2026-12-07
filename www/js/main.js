@@ -21,6 +21,17 @@ window.addEventListener('DOMContentLoaded', function () {
 
   const raycaster = new THREE.Raycaster();
 
+  // Ativa o áudio automaticamente no primeiro toque do jogador na tela
+  function autoEnableAudioOnce() {
+    if (window.GameAudio && !window.GameAudio.isEnabled()) {
+      window.GameAudio.init();
+      const btn = document.getElementById('btn-audio');
+      if (btn) btn.textContent = '🔊';
+    }
+    window.removeEventListener('pointerdown', autoEnableAudioOnce);
+  }
+  window.addEventListener('pointerdown', autoEnableAudioOnce);
+
   function triggerAction(action) {
     if (!action) return;
 
@@ -54,7 +65,6 @@ window.addEventListener('DOMContentLoaded', function () {
     }
   }
 
-  // Checa se um ponto (x, z) está livre de paredes/colunas antes de desembarcar
   function isSpotFree(x, z) {
     const r = 0.42;
     for (let i = 0; i < G.colliders.length; i++) {
@@ -75,7 +85,6 @@ window.addEventListener('DOMContentLoaded', function () {
 
   function toggleEnterCar() {
     window.GameAudio.init();
-    // Reseta ponteiros de toque ativos para nunca travar o analógico
     joyId = null;
     lookId = null;
     G.input.joyX = 0;
@@ -101,7 +110,6 @@ window.addEventListener('DOMContentLoaded', function () {
       G.mode = 'walk';
       G.carGroup.updateMatrixWorld(true);
 
-      // Testa pontos seguros ao redor do carro (porta esq, porta dir, atrás, frente)
       const candidates = [
         new THREE.Vector3( 1.95, 0,  0.0),
         new THREE.Vector3(-1.95, 0,  0.0),
@@ -153,7 +161,8 @@ window.addEventListener('DOMContentLoaded', function () {
   document.getElementById('btn-key-quick').addEventListener('click', () => triggerAction('ignition'));
   document.getElementById('btn-light-quick').addEventListener('click', () => triggerAction('headlights'));
 
-  document.getElementById('btn-audio').addEventListener('click', function () {
+  document.getElementById('btn-audio').addEventListener('click', function (e) {
+    e.stopPropagation();
     const on = window.GameAudio.toggle();
     this.textContent = on ? '🔊' : '🔇';
   });
@@ -284,6 +293,13 @@ window.addEventListener('DOMContentLoaded', function () {
     window.updatePhysics(dt);
     if (G.updateCarVisuals) G.updateCarVisuals(dt);
     window.updatePlayerAndCamera(dt, raycaster);
+
+    // Atualiza sons ambientes da fazenda (passarinhos perto da casa e gramado)
+    if (window.GameAudio) {
+      const posX = G.mode === 'drive' ? G.carGroup.position.x : G.player.x;
+      const posZ = G.mode === 'drive' ? G.carGroup.position.z : G.player.z;
+      window.GameAudio.updateAmbient(posX, posZ, G.mode === 'drive');
+    }
 
     const kmh = Math.round(Math.abs(G.speed) * 3.6);
     document.getElementById('hud-speed').textContent = kmh + ' km/h';
