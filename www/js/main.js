@@ -114,33 +114,43 @@ window.addEventListener('DOMContentLoaded', function () {
 
   function updateHandHud() {
     const dropBtn = document.getElementById('btn-drop-item');
-    if (dropBtn) dropBtn.classList.toggle('hidden', !G.holdingItem || G.holdingItem === 'wrench');
+    if (dropBtn) dropBtn.classList.toggle('hidden', !G.holdingItem);
   }
 
-  // Gravidade inteligente: pousa o objeto solto sobre a bancada, carro ou chão (nunca flutua)
   function dropObjectWithGravity(mesh, halfHeight) {
     if (!mesh) return;
     const x = mesh.position.x;
     const z = mesh.position.z;
-    // Bancada vermelha da garagem (x: 10.3..12.7, z: -9.5..-8.7, topo y=0.955)
     if (x >= 10.3 && x <= 12.7 && z >= -9.5 && z <= -8.7) {
       mesh.position.y = 0.955 + halfHeight;
       return;
     }
-    // Piso da varanda da casa (x: -18.5..-7.5, z: -10.5..-1.5, topo y=0.35)
     if (x >= -18.5 && x <= -7.5 && z >= -10.5 && z <= -1.5) {
       mesh.position.y = 0.35 + halfHeight;
       return;
     }
-    // Piso cimentado da garagem (x: -1.2..15.2, z: -9.8..-2.2, topo y=0.08)
     if (x >= -1.2 && x <= 15.2 && z >= -9.8 && z <= -2.2) {
       mesh.position.y = 0.08 + halfHeight;
       return;
     }
-    // Chão geral
     mesh.position.y = halfHeight;
   }
-    function startGameplay(isContinue) {
+
+  // Trava magnética automática quando o macaco encosta na marcação azul
+  G.onJackSnap = function (cd) {
+    G.holdingItem = null;
+    G.jackCorner = cd.corner;
+    G.jackLift = 0;
+    G.carGroup.updateMatrixWorld(true);
+    const worldPt = new THREE.Vector3(cd.x, 0.08, cd.z).applyMatrix4(G.carGroup.matrixWorld);
+    G.jackMesh.position.set(worldPt.x, 0.08, worldPt.z);
+    G.jackMesh.rotation.y = G.carGroup.rotation.y + (cd.x > 0 ? -Math.PI / 2 : Math.PI / 2);
+    if (window.GameAudio) window.GameAudio.playClick(640, 0.07);
+    if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+    updateHandHud();
+    if (window.GameSave) window.GameSave.save();
+  };
+      function startGameplay(isContinue) {
     inMainMenu = false;
     scene.remove(showroomGroup);
     scene.background = new THREE.Color(0x93c5fd);
@@ -224,78 +234,145 @@ window.addEventListener('DOMContentLoaded', function () {
     } catch (_) {}
   }
 
+  function enterOrExitCar(entering) {
+    window.GameAudio.init();
+    joyId = null;
+    activePointers.clear();
+    G.input.joyX = 0;
+    G.input.joyY = 0;
+    G.input.gas = false;
+    G.input.brake = false;
+    G.input.left = false;
+    G.input.right = false;
+    document.getElementById('joy-knob').style.transform = 'translate(0px, 0px)';
+
+    if (entering) {
+      const doorOpenOrMissing = !G.assembly.doorL || G.parts.doorL.open;
+      if (!doorOpenOrMissing) {
+        alert('Abra a porta esquerda antes de entrar no carro.');
+        return;
+      }
+      G.mode = 'drive';
+      G.camMode = 0;
+      G.player.yaw = 0;
+      G.player.pitch = 0;
+    } else {
+      const doorOpenOrMissing = !G.assembly.doorL || G.parts.doorL.open;
+      if (!doorOpenOrMissing) {
+        alert('Abra a porta esquerda antes de sair do carro.');
+        return;
+      }
+      G.mode = 'walk';
+      G.carGroup.updateMatrixWorld(true);
+      const exitPt = new THREE.Vector3(1.85, 0, 0.0).applyMatrix4(G.carGroup.matrixWorld);
+      G.player.x = exitPt.x;
+      G.player.z = exitPt.z;
+      G.player.yaw = G.carGroup.rotation.y + Math.PI / 2;
+      G.player.pitch = 0;
+    }
+    updateHudState();
+    if (window.GameSave) window.GameSave.save();
+  }
+
   function triggerAction(action, isLongPress) {
     if (!action || inMainMenu) return;
 
-    // Maleta: toque abre/pega/guarda chave; segurar carrega a maleta
-    if (action === 'toolboxInteract') {
+    if (action === 'enterDriverSeat' && G.mode === 'walk') {
+      enterOrExitCar(true);
+      return;
+    }
+    if (action === 'exitCar' && G.mode === 'drive') {
+      enterOrExitCar(false);
+      return;
+    }
+
+    // Maleta de ferramentas com ações independentes por parte
+    if (action === 'toolboxToggleLid') {
       window.GameAudio.init();
-      if (isLongPress) {
-        G.holdingItem = 'toolbox';
-        window.GameAudio.playClick(700, 0.05);
-      } else if (G.holdingItem === 'wrench') {
-        G.holdingItem = null;
-        window.GameAudio.playClick(820, 0.05);
-      } else if (!G.toolboxOpen) {
-        G.toolboxOpen = true;
-        window.GameAudio.playClick(620, 0.05);
-      } else {
-        G.holdingItem = 'wrench';
-        window.GameAudio.playClick(950, 0.05);
-      }
+      G.toolboxOpen = !G.toolboxOpen;
+      window.GameAudio.playClick(620, 0.05);
+      if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+      if (window.GameSave) window.GameSave.save();
+      return;
+    }
+    if (action === 'toolboxPickup') {
+      window.GameAudio.init();
+      G.holdingItem = 'toolbox';
+      window.GameAudio.playClick(700, 0.05);
       if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
       updateHandHud();
       return;
     }
+    if (action === 'toolboxTakeWrench') {
+      window.GameAudio.init();
+      G.holdingItem = 'wrench';
+      window.GameAudio.playClick(950, 0.05);
+      if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+      updateHandHud();
+      if (window.GameSave) window.GameSave.save();
+      return;
+    }
+    if (action === 'toolboxReturnWrench' && G.holdingItem === 'wrench') {
+      window.GameAudio.init();
+      G.holdingItem = null;
+      window.GameAudio.playClick(820, 0.05);
+      if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+      updateHandHud();
+      if (window.GameSave) window.GameSave.save();
+      return;
+    }
 
-    // Macaco jacaré: toque bombeia o canto; segurar recolhe o macaco
-    if (action === 'jackInteract') {
+    // Macaco jacaré: corpo guia/destrava, cabo bombeia (sobe/desce)
+    if (action === 'jackBody') {
       window.GameAudio.init();
       if (G.jackCorner) {
-        if (isLongPress) {
-          G.jackLift = 0;
-          G.jackCorner = null;
-          G.holdingItem = 'jack';
-          window.GameAudio.playClick(620, 0.06);
-        } else {
-          G.jackLift = G.jackLift > 0.5 ? 0 : 1;
-          window.GameAudio.playClick(520, 0.08);
+        if (G.jackLift > 0.1) {
+          alert('Abaixe o carro tocando no cabo do macaco antes de destravar!');
+          return;
         }
+        G.jackCorner = null;
+        G.holdingItem = 'jack';
       } else {
         G.holdingItem = 'jack';
-        window.GameAudio.playClick(700, 0.05);
       }
+      window.GameAudio.playClick(660, 0.05);
       if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
       updateHandHud();
+      if (window.GameSave) window.GameSave.save();
       return;
     }
 
-    // Posiciona o macaco jacaré em um dos 4 cantos do carro
+    if (action === 'jackPump') {
+      window.GameAudio.init();
+      if (!G.jackCorner) {
+        alert('Toque no corpo do macaco e guie ele até encostar na marcação azul do carro!');
+        return;
+      }
+      G.jackLift = G.jackLift > 0.5 ? 0 : 1;
+      window.GameAudio.playClick(520, 0.08);
+      if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+      if (window.GameSave) window.GameSave.save();
+      return;
+    }
+
     if (action === 'placeJack' && G.holdingItem === 'jack') {
       const spot = G.currentTarget;
-      G.holdingItem = null;
-      G.jackCorner = spot.corner;
-      G.jackLift = 0;
-      const worldPt = new THREE.Vector3(spot.localX, 0.08, spot.localZ).applyMatrix4(G.carGroup.matrixWorld);
-      G.jackMesh.position.set(worldPt.x, 0.08, worldPt.z);
-      G.jackMesh.rotation.y = G.carGroup.rotation.y + (spot.localX > 0 ? -Math.PI / 2 : Math.PI / 2);
-      window.GameAudio.playClick(600, 0.07);
-      if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
-      updateHandHud();
+      G.onJackSnap({ corner: spot.corner, x: spot.localX, z: spot.localZ });
       return;
     }
 
-    // Dobradiças do capô e porta-malas
     if (action === 'toggleHoodHinge') {
       G.parts.hood.hingeOpen = !G.parts.hood.hingeOpen;
       window.GameAudio.playClick(450, 0.06);
       if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+      if (window.GameSave) window.GameSave.save();
       return;
     }
     if (action === 'toggleTrunkHinge') {
       G.parts.trunk.hingeOpen = !G.parts.trunk.hingeOpen;
       window.GameAudio.playClick(450, 0.06);
       if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+      if (window.GameSave) window.GameSave.save();
       return;
     }
 
@@ -321,10 +398,10 @@ window.addEventListener('DOMContentLoaded', function () {
       window.GameAudio.playClick(840, 0.06);
       if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
       updateHandHud();
+      if (window.GameSave) window.GameSave.save();
       return;
     }
 
-    // Remover peça já montada (segurar o dedo quando todos os parafusos estiverem em 0/3)
     if (action === 'detachPart' || (G.parts[action] && isLongPress)) {
       const pid = G.currentTarget.partId || action;
       const boltsOfPart = G.bolts.filter((b) => b.partId === pid);
@@ -348,10 +425,10 @@ window.addEventListener('DOMContentLoaded', function () {
       }
       window.GameAudio.playClick(520, 0.06);
       if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+      if (window.GameSave) window.GameSave.save();
       return;
     }
 
-    // Parafuso com 3 etapas de aperto (toque aperta +1 até 3/3; segurar desparafusa -1 até 0/3)
     if (action === 'bolt' && G.holdingItem === 'wrench') {
       const b = G.currentTarget;
       if (isLongPress) {
@@ -362,6 +439,7 @@ window.addEventListener('DOMContentLoaded', function () {
         window.GameAudio.playClick(950 + b.tightness * 120, 0.05);
       }
       if (G.syncBoltVisuals) G.syncBoltVisuals();
+      if (window.GameSave) window.GameSave.save();
       return;
     }
 
@@ -398,74 +476,12 @@ window.addEventListener('DOMContentLoaded', function () {
       window.GameAudio.playClick(420, 0.06);
       if (window.GameSave) window.GameSave.save();
     }
-        }
-        function isSpotFree(x, z) {
-    const r = 0.42;
-    for (let i = 0; i < G.colliders.length; i++) {
-      const b = G.colliders[i];
-      if (x + r > b.minX && x - r < b.maxX && z + r > b.minZ && z - r < b.maxZ) {
-        return false;
       }
-    }
-    return true;
-  }
-
-  let joyId = null;
+        let joyId = null;
   const activePointers = new Map();
   let lastPinchDist = 0;
   let tapStartTime = 0;
   let tapMoved = false;
-
-  function toggleEnterCar() {
-    window.GameAudio.init();
-    joyId = null;
-    activePointers.clear();
-    G.input.joyX = 0;
-    G.input.joyY = 0;
-    G.input.gas = false;
-    G.input.brake = false;
-    G.input.left = false;
-    G.input.right = false;
-    document.getElementById('joy-knob').style.transform = 'translate(0px, 0px)';
-
-    if (G.mode === 'walk') {
-      const dx = G.player.x - G.carGroup.position.x;
-      const dz = G.player.z - G.carGroup.position.z;
-      if (Math.hypot(dx, dz) > 4.5) {
-        alert('Aproxime-se mais do Sedã Clássico 76 para entrar.');
-        return;
-      }
-      G.mode = 'drive';
-      G.camMode = 0;
-      G.player.yaw = 0;
-      G.player.pitch = 0;
-    } else {
-      G.mode = 'walk';
-      G.carGroup.updateMatrixWorld(true);
-
-      const candidates = [
-        new THREE.Vector3( 1.95, 0,  0.0),
-        new THREE.Vector3(-1.95, 0,  0.0),
-        new THREE.Vector3( 0.0,  0, -2.9),
-        new THREE.Vector3( 0.0,  0,  2.9)
-      ];
-      let chosen = candidates[0].clone().applyMatrix4(G.carGroup.matrixWorld);
-      for (let i = 0; i < candidates.length; i++) {
-        const worldPt = candidates[i].clone().applyMatrix4(G.carGroup.matrixWorld);
-        if (isSpotFree(worldPt.x, worldPt.z)) {
-          chosen = worldPt;
-          break;
-        }
-      }
-
-      G.player.x = chosen.x;
-      G.player.z = chosen.z;
-      G.player.yaw = G.carGroup.rotation.y + Math.PI / 2;
-      G.player.pitch = 0;
-    }
-    updateHudState();
-    if (window.GameSave) window.GameSave.save();
-  }
 
   function updateHudState() {
     if (inMainMenu) return;
@@ -476,15 +492,11 @@ window.addEventListener('DOMContentLoaded', function () {
     document.getElementById('btn-key-quick').classList.toggle('hidden', !isDrive);
     document.getElementById('btn-light-quick').classList.toggle('hidden', !isDrive);
 
-    document.getElementById('btn-enter-exit').textContent = isDrive ? 'Sair do Carro' : 'Entrar no Carro';
     document.getElementById('btn-cam').textContent = '📷 ' + G.camNames[G.camMode];
-
     const ignLabels = ['OFF', 'ACC', 'ON'];
     document.getElementById('btn-key-quick').textContent = '🔑 ' + ignLabels[G.ignition];
     document.getElementById('btn-light-quick').textContent = G.headlights ? '💡 ON' : '💡 OFF';
   }
-
-  document.getElementById('btn-enter-exit').addEventListener('click', toggleEnterCar);
 
   document.getElementById('btn-cam').addEventListener('click', function () {
     G.camMode = (G.camMode + 1) % G.camNames.length;
@@ -499,18 +511,27 @@ window.addEventListener('DOMContentLoaded', function () {
   document.getElementById('btn-drop-item').addEventListener('click', (e) => {
     e.stopPropagation();
     const item = G.holdingItem;
-    if (item === 'toolbox' && G.toolboxMesh) {
+    if (item === 'wrench') {
+      // Devolve a chave automaticamente para dentro da maleta
+      G.holdingItem = null;
+      if (window.GameAudio) window.GameAudio.playClick(820, 0.05);
+    } else if (item === 'toolbox' && G.toolboxMesh) {
       dropObjectWithGravity(G.toolboxMesh, 0.08);
+      G.holdingItem = null;
     } else if (item === 'jack' && G.jackMesh) {
       dropObjectWithGravity(G.jackMesh, 0.08);
+      G.holdingItem = null;
     } else if (item && G.looseMeshes[item]) {
       const m = G.looseMeshes[item];
       m.position.set(G.player.x - Math.sin(G.player.yaw) * 0.9, 1.0, G.player.z - Math.cos(G.player.yaw) * 0.9);
       dropObjectWithGravity(m, 0.14);
+      G.holdingItem = null;
+    } else {
+      G.holdingItem = null;
     }
-    G.holdingItem = null;
     if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
     updateHandHud();
+    if (window.GameSave) window.GameSave.save();
   });
 
   document.getElementById('btn-zoom').addEventListener('click', function (e) {
@@ -568,7 +589,6 @@ window.addEventListener('DOMContentLoaded', function () {
     G.input.joyY = dy / maxR;
   }
 
-  // Suporte a giro com 1 dedo + Pinça com 2 dedos na câmera externa 360°
   renderer.domElement.addEventListener('pointerdown', function (e) {
     activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (activePointers.size === 1) {
