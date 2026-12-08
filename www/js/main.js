@@ -1,4 +1,6 @@
 window.addEventListener('DOMContentLoaded', function () {
+  let inMainMenu = true;
+
   function exitAppNow(e) {
     if (e) e.stopPropagation();
     if (!inMainMenu && window.GameSave) window.GameSave.save();
@@ -40,14 +42,12 @@ window.addEventListener('DOMContentLoaded', function () {
   container.appendChild(renderer.domElement);
   G.renderer = renderer;
 
-  // Cor padrão inicial: verde clássico
   let selectedColorNum = 0x35b543;
   G.carColor = selectedColorNum;
 
   window.buildWorld(scene);
   window.buildCar(scene);
 
-  // Guarda a cor original da lataria para trocar em tempo real na plataforma giratória
   const originalCarColorHex = G.carColor;
   function applyCarPaint(hexNum) {
     G.carColor = hexNum;
@@ -60,15 +60,19 @@ window.addEventListener('DOMContentLoaded', function () {
         }
       }
     });
+    if (G.looseMeshes) {
+      Object.values(G.looseMeshes).forEach((m) => {
+        if (m && m.material && (m.userData.isBodyPaint || m.material.color.getHex() === originalCarColorHex)) {
+          m.userData.isBodyPaint = true;
+          m.material.color.setHex(hexNum);
+        }
+      });
+    }
   }
   applyCarPaint(selectedColorNum);
 
-  // ==========================================
-  // PALCO / PLATAFORMA GIRATÓRIA DO MENU INICIAL
-  // ==========================================
-  let inMainMenu = true;
+  // Palco / Plataforma giratória no menu inicial
   let turntableAngle = 0.55;
-
   const showroomGroup = new THREE.Group();
   const stageBase = new THREE.Mesh(
     new THREE.CylinderGeometry(2.75, 2.95, 0.22, 36),
@@ -90,23 +94,11 @@ window.addEventListener('DOMContentLoaded', function () {
   showroomGroup.add(stageSpot);
   scene.add(showroomGroup);
 
-  // Verifica se já existe progresso salvo no localStorage
-  function hasSavedProgress() {
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i) || '';
-      if (k.toLowerCase().includes('vivendo') || k.toLowerCase().includes('save') || k.toLowerCase().includes('seda')) {
-        if (localStorage.getItem(k)) return true;
-      }
-    }
-    return false;
-  }
-
   const btnContinue = document.getElementById('btn-menu-continue');
-  if (btnContinue) {
-    btnContinue.disabled = !hasSavedProgress();
+  if (btnContinue && window.GameSave) {
+    btnContinue.disabled = !window.GameSave.hasSave();
   }
 
-  // Paleta de cores interativa no menu
   document.querySelectorAll('.color-swatch').forEach((swatch) => {
     swatch.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -118,7 +110,11 @@ window.addEventListener('DOMContentLoaded', function () {
     });
   });
 
-  function startGameplay(isContinue) {
+  function updateHandHud() {
+    const dropBtn = document.getElementById('btn-drop-item');
+    if (dropBtn) dropBtn.classList.toggle('hidden', !G.holdingItem);
+  }
+    function startGameplay(isContinue) {
     inMainMenu = false;
     scene.remove(showroomGroup);
     scene.background = new THREE.Color(0x93c5fd);
@@ -131,18 +127,20 @@ window.addEventListener('DOMContentLoaded', function () {
     if (isContinue && window.GameSave) {
       window.GameSave.load();
       if (G.carColor) applyCarPaint(G.carColor);
+      if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
     } else {
-      // Novo jogo: limpa saves anteriores e inicia na fazenda com a cor escolhida
-      try {
-        const keysToRemove = [];
-        for (let i = 0; i < localStorage.length; i++) {
-          const k = localStorage.key(i) || '';
-          if (k.toLowerCase().includes('vivendo') || k.toLowerCase().includes('save') || k.toLowerCase().includes('seda')) {
-            keysToRemove.push(k);
-          }
-        }
-        keysToRemove.forEach((k) => localStorage.removeItem(k));
-      } catch (_) {}
+      if (window.GameSave) window.GameSave.clearSave();
+
+      // Novo jogo: carro totalmente desmontado na vaga da garagem
+      Object.keys(G.assembly).forEach((k) => { G.assembly[k] = false; });
+      G.bolts.forEach((b) => { b.tightened = false; b.head.position.y = 0.014; });
+      G.jackLift = 0;
+      G.jackPlaced = false;
+      G.holdingItem = null;
+
+      if (G.jackMesh) G.jackMesh.position.set(3.2, 0.12, -5.0);
+      if (G.toolboxMesh) G.toolboxMesh.position.set(10.0, 1.07, -9.1);
+      if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
 
       G.carGroup.position.set(5, 0, -6);
       G.carGroup.rotation.set(0, 0, 0);
@@ -164,6 +162,7 @@ window.addEventListener('DOMContentLoaded', function () {
       window.GameSave.initAutoSave();
     }
     setGear(G.gear || 'N');
+    updateHandHud();
     updateHudState();
   }
 
@@ -178,7 +177,8 @@ window.addEventListener('DOMContentLoaded', function () {
     enterFullScreenAndAudio();
     startGameplay(false);
   });
-          const raycaster = new THREE.Raycaster();
+
+  const raycaster = new THREE.Raycaster();
 
   function enterFullScreenAndAudio() {
     if (window.GameAudio && !window.GameAudio.isEnabled()) {
@@ -198,6 +198,72 @@ window.addEventListener('DOMContentLoaded', function () {
 
   function triggerAction(action) {
     if (!action || inMainMenu) return;
+
+    if (action === 'toolboxInteract') {
+      window.GameAudio.init();
+      if (G.holdingItem === 'wrench') {
+        G.holdingItem = 'toolbox';
+      } else {
+        G.holdingItem = 'wrench';
+      }
+      window.GameAudio.playClick(920, 0.05);
+      updateHandHud();
+      return;
+    }
+
+    if (action === 'jackInteract') {
+      window.GameAudio.init();
+      if (G.jackPlaced) {
+        G.jackLift = G.jackLift > 0.5 ? 0 : 1;
+        window.GameAudio.playClick(520, 0.08);
+      } else {
+        G.holdingItem = 'jack';
+        window.GameAudio.playClick(700, 0.05);
+      }
+      if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+      updateHandHud();
+      return;
+    }
+
+    if (action === 'placeJack' && G.holdingItem === 'jack') {
+      G.holdingItem = null;
+      G.jackPlaced = true;
+      G.jackMesh.position.set(G.carGroup.position.x + 1.05, 0.12, G.carGroup.position.z);
+      window.GameAudio.playClick(600, 0.07);
+      if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+      updateHandHud();
+      return;
+    }
+
+    if (action === 'pickupPart') {
+      G.holdingItem = G.currentTarget.partId;
+      window.GameAudio.playClick(680, 0.05);
+      if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+      updateHandHud();
+      return;
+    }
+
+    if (action === 'installPart' && G.holdingItem === G.currentTarget.partId) {
+      const pid = G.currentTarget.partId;
+      if (pid.startsWith('wheel') && G.jackLift < 0.8) {
+        alert('Levante o carro com o macaco hidráulico antes de encaixar a roda!');
+        return;
+      }
+      G.assembly[pid] = true;
+      G.holdingItem = null;
+      window.GameAudio.playClick(840, 0.06);
+      if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+      updateHandHud();
+      return;
+    }
+
+    if (action === 'bolt' && G.holdingItem === 'wrench') {
+      const b = G.currentTarget;
+      b.tightened = !b.tightened;
+      b.head.position.y = b.tightened ? 0 : 0.014;
+      window.GameAudio.playClick(b.tightened ? 1150 : 750, 0.05);
+      return;
+    }
 
     if (action === 'ignition') {
       window.GameAudio.init();
@@ -230,9 +296,8 @@ window.addEventListener('DOMContentLoaded', function () {
       window.GameAudio.playClick(420, 0.06);
       if (window.GameSave) window.GameSave.save();
     }
-  }
-
-  function isSpotFree(x, z) {
+                        }
+    function isSpotFree(x, z) {
     const r = 0.42;
     for (let i = 0; i < G.colliders.length; i++) {
       const b = G.colliders[i];
@@ -330,6 +395,23 @@ window.addEventListener('DOMContentLoaded', function () {
   document.getElementById('btn-key-quick').addEventListener('click', () => triggerAction('ignition'));
   document.getElementById('btn-light-quick').addEventListener('click', () => triggerAction('headlights'));
 
+  document.getElementById('btn-drop-item').addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (G.holdingItem === 'toolbox' && G.toolboxMesh) G.toolboxMesh.position.y = 0.11;
+    if (G.holdingItem === 'jack' && G.jackMesh) G.jackMesh.position.y = 0.12;
+    G.holdingItem = null;
+    if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+    updateHandHud();
+  });
+
+  document.getElementById('btn-zoom').addEventListener('click', function (e) {
+    e.stopPropagation();
+    G.zoomed = !G.zoomed;
+    camera.fov = G.zoomed ? 28 : 65;
+    camera.updateProjectionMatrix();
+    this.textContent = G.zoomed ? '🔍 1x' : '🔍 Zoom';
+  });
+
   document.getElementById('btn-audio').addEventListener('click', function (e) {
     e.stopPropagation();
     const on = window.GameAudio.toggle();
@@ -399,8 +481,9 @@ window.addEventListener('DOMContentLoaded', function () {
       return;
     }
 
-    G.player.yaw -= dx * 0.0045;
-    G.player.pitch = Math.max(-1.1, Math.min(1.1, G.player.pitch - dy * 0.0045));
+    const sens = G.zoomed ? 0.0020 : 0.0045;
+    G.player.yaw -= dx * sens;
+    G.player.pitch = Math.max(-1.1, Math.min(1.1, G.player.pitch - dy * sens));
   });
 
   function endLook(e) {
@@ -466,7 +549,6 @@ window.addEventListener('DOMContentLoaded', function () {
     lastTime = now;
 
     if (inMainMenu) {
-      // Gira a plataforma e o carro suavemente no centro da tela
       if (lookId === null) turntableAngle += dt * 0.65;
       showroomGroup.position.set(G.carGroup.position.x, 0, G.carGroup.position.z);
       G.carGroup.rotation.y = turntableAngle;
@@ -511,3 +593,4 @@ window.addEventListener('DOMContentLoaded', function () {
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
 });
+      
