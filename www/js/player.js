@@ -4,6 +4,9 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
   const car = G.carGroup;
   if (!cam || !car) return;
 
+  // Trava o ângulo vertical para nunca ultrapassar ±72° e virar de ponta-cabeça
+  G.player.pitch = Math.max(-1.25, Math.min(1.25, G.player.pitch || 0));
+
   function hitsCar(px, pz) {
     const dx = px - car.position.x;
     const dz = pz - car.position.z;
@@ -56,9 +59,11 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     G.player.y += (targetEyeY - G.player.y) * Math.min(1, dt * 12);
 
     cam.position.set(G.player.x, G.player.y, G.player.z);
+    cam.up.set(0, 1, 0);
     cam.rotation.order = 'YXZ';
     cam.rotation.y = G.player.yaw;
     cam.rotation.x = G.player.pitch;
+    cam.rotation.z = 0;
   }
 
   // ==========================================
@@ -72,13 +77,15 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       const headWorld = headLocal.applyMatrix4(car.matrixWorld);
       cam.position.copy(headWorld);
 
+      cam.up.set(0, 1, 0);
       cam.rotation.order = 'YXZ';
       cam.rotation.y = car.rotation.y + Math.PI + G.player.yaw;
       cam.rotation.x = G.player.pitch;
+      cam.rotation.z = 0;
     } else {
       let offsetLocal;
       if (G.camMode === 1) {
-        // Externa 360° corrigida: arrastar para cima baixa a câmera e olha para cima; arrastar para baixo sobe a câmera
+        // Externa 360° corrigida
         const dist = 5.4;
         const ang = G.player.yaw;
         const camHeight = Math.max(0.65, Math.min(4.6, 2.25 - G.player.pitch * 2.2));
@@ -93,6 +100,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
 
       const camPos = offsetLocal.applyMatrix4(car.matrixWorld);
       cam.position.copy(camPos);
+      cam.up.set(0, 1, 0);
 
       const lookTarget = new THREE.Vector3(0, 0.88, 0.4).applyMatrix4(car.matrixWorld);
       cam.lookAt(lookTarget);
@@ -125,4 +133,3 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     hintEl.classList.add('hidden');
   }
 };
-                                               
