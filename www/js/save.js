@@ -1,18 +1,12 @@
 window.GameSave = (function () {
-  const SAVE_KEY = 'vivendo_conquistando_save_v1';
+  const SAVE_KEY = 'vivendo_conquistando_save_v2';
 
   function hasSave() {
-    try {
-      return !!localStorage.getItem(SAVE_KEY);
-    } catch (_) {
-      return false;
-    }
+    try { return !!localStorage.getItem(SAVE_KEY); } catch (_) { return false; }
   }
 
   function clearSave() {
-    try {
-      localStorage.removeItem(SAVE_KEY);
-    } catch (_) {}
+    try { localStorage.removeItem(SAVE_KEY); } catch (_) {}
   }
 
   function save() {
@@ -20,6 +14,18 @@ window.GameSave = (function () {
     if (!G || !G.carGroup) return;
 
     try {
+      const boltStates = {};
+      if (G.bolts) {
+        G.bolts.forEach((b) => { boltStates[b.boltKey] = b.tightness; });
+      }
+      const loosePositions = {};
+      if (G.looseMeshes) {
+        Object.keys(G.looseMeshes).forEach((id) => {
+          const m = G.looseMeshes[id];
+          if (m) loosePositions[id] = [m.position.x, m.position.y, m.position.z];
+        });
+      }
+
       const data = {
         money: G.money,
         carColor: G.carColor,
@@ -28,6 +34,15 @@ window.GameSave = (function () {
         ignition: G.ignition,
         headlights: G.headlights,
         gear: G.gear,
+        assembly: Object.assign({}, G.assembly),
+        bolts: boltStates,
+        loosePositions,
+        jackCorner: G.jackCorner,
+        jackLift: G.jackLift,
+        jackPos: G.jackMesh ? [G.jackMesh.position.x, G.jackMesh.position.y, G.jackMesh.position.z, G.jackMesh.rotation.y] : null,
+        toolboxOpen: !!G.toolboxOpen,
+        toolboxPos: G.toolboxMesh ? [G.toolboxMesh.position.x, G.toolboxMesh.position.y, G.toolboxMesh.position.z] : null,
+        holdingItem: G.holdingItem,
         player: {
           x: G.player.x,
           y: G.player.y,
@@ -45,7 +60,9 @@ window.GameSave = (function () {
           doorL: !!(G.parts.doorL && G.parts.doorL.open),
           doorR: !!(G.parts.doorR && G.parts.doorR.open),
           hood: !!(G.parts.hood && G.parts.hood.open),
-          trunk: !!(G.parts.trunk && G.parts.trunk.open)
+          trunk: !!(G.parts.trunk && G.parts.trunk.open),
+          hoodHinge: !!(G.parts.hood && G.parts.hood.hingeOpen),
+          trunkHinge: !!(G.parts.trunk && G.parts.trunk.hingeOpen)
         }
       };
       localStorage.setItem(SAVE_KEY, JSON.stringify(data));
@@ -72,6 +89,36 @@ window.GameSave = (function () {
       if (typeof data.headlights === 'boolean') G.headlights = data.headlights;
       if (typeof data.gear === 'string') G.gear = data.gear;
 
+      if (data.assembly && G.assembly) {
+        Object.keys(data.assembly).forEach((k) => { G.assembly[k] = !!data.assembly[k]; });
+      }
+      if (data.bolts && G.bolts) {
+        G.bolts.forEach((b) => {
+          if (typeof data.bolts[b.boltKey] === 'number') b.tightness = data.bolts[b.boltKey];
+        });
+      }
+      if (data.loosePositions && G.looseMeshes) {
+        Object.keys(data.loosePositions).forEach((id) => {
+          const p = data.loosePositions[id];
+          if (G.looseMeshes[id] && Array.isArray(p)) {
+            G.looseMeshes[id].position.set(p[0], p[1], p[2]);
+          }
+        });
+      }
+
+      G.jackCorner = data.jackCorner || null;
+      G.jackLift = typeof data.jackLift === 'number' ? data.jackLift : 0;
+      if (data.jackPos && G.jackMesh) {
+        G.jackMesh.position.set(data.jackPos[0], data.jackPos[1], data.jackPos[2]);
+        G.jackMesh.rotation.y = data.jackPos[3] || 0;
+      }
+
+      G.toolboxOpen = !!data.toolboxOpen;
+      if (data.toolboxPos && G.toolboxMesh) {
+        G.toolboxMesh.position.set(data.toolboxPos[0], data.toolboxPos[1], data.toolboxPos[2]);
+      }
+      G.holdingItem = data.holdingItem || null;
+
       if (data.player) {
         G.player.x = data.player.x ?? G.player.x;
         G.player.y = data.player.y ?? G.player.y;
@@ -96,8 +143,11 @@ window.GameSave = (function () {
             G.parts[k].anim = data.parts[k] ? 1 : 0;
           }
         });
+        if (G.parts.hood) G.parts.hood.hingeOpen = !!data.parts.hoodHinge;
+        if (G.parts.trunk) G.parts.trunk.hingeOpen = !!data.parts.trunkHinge;
       }
 
+      if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
       const moneyEl = document.getElementById('hud-money');
       if (moneyEl) moneyEl.textContent = G.money;
       return true;
@@ -121,4 +171,4 @@ window.GameSave = (function () {
 
   return { save, load, hasSave, clearSave, initAutoSave };
 })();
-      
+          
