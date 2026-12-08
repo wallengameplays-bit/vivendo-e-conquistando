@@ -13,14 +13,11 @@ window.updatePhysics = function (dt) {
     'N': [0,     0,   0]
   };
 
-  // Verifica se motor e rodas essenciais estão montados
   const a = G.assembly || {};
   const engineReady = a.oilPan && a.block && a.piston1 && a.piston2 && a.piston3 && a.piston4 && a.head && a.radiator && a.battery;
   const wheelsReady = a.wheelFL && a.wheelFR && a.wheelRL && a.wheelRR;
 
-  if (!engineReady && G.ignition > 0) {
-    G.ignition = 0;
-  }
+  if (!engineReady && G.ignition > 0) G.ignition = 0;
 
   const running = G.ignition === 2 && engineReady;
   const spec = gearSpecs[G.gear] || gearSpecs['N'];
@@ -89,7 +86,6 @@ window.updatePhysics = function (dt) {
   car.position.x += Math.sin(car.rotation.y) * G.speed * dt;
   car.position.z += Math.cos(car.rotation.y) * G.speed * dt;
 
-  // Colisão densa em todo o perímetro e grade interna do carro (impede atravessar colunas finas)
   const sin = Math.sin(car.rotation.y);
   const cos = Math.cos(car.rotation.y);
   let collided = false;
@@ -118,4 +114,4 @@ window.updatePhysics = function (dt) {
     G.speed = -G.speed * 0.25;
   }
 };
-  
+      
