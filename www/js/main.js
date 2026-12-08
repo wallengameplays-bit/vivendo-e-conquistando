@@ -61,17 +61,19 @@ window.addEventListener('DOMContentLoaded', function () {
       }
     });
     if (G.looseMeshes) {
-      Object.values(G.looseMeshes).forEach((m) => {
-        if (m && m.material && (m.userData.isBodyPaint || m.material.color.getHex() === originalCarColorHex)) {
-          m.userData.isBodyPaint = true;
-          m.material.color.setHex(hexNum);
-        }
+      Object.values(G.looseMeshes).forEach((grp) => {
+        if (!grp) return;
+        grp.traverse((m) => {
+          if (m.isMesh && m.material && (m.userData.isBodyPaint || m.material.color.getHex() === originalCarColorHex)) {
+            m.userData.isBodyPaint = true;
+            m.material.color.setHex(hexNum);
+          }
+        });
       });
     }
   }
   applyCarPaint(selectedColorNum);
 
-  // Palco / Plataforma giratória no menu inicial
   let turntableAngle = 0.55;
   const showroomGroup = new THREE.Group();
   const stageBase = new THREE.Mesh(
@@ -112,7 +114,31 @@ window.addEventListener('DOMContentLoaded', function () {
 
   function updateHandHud() {
     const dropBtn = document.getElementById('btn-drop-item');
-    if (dropBtn) dropBtn.classList.toggle('hidden', !G.holdingItem);
+    if (dropBtn) dropBtn.classList.toggle('hidden', !G.holdingItem || G.holdingItem === 'wrench');
+  }
+
+  // Gravidade inteligente: pousa o objeto solto sobre a bancada, carro ou chão (nunca flutua)
+  function dropObjectWithGravity(mesh, halfHeight) {
+    if (!mesh) return;
+    const x = mesh.position.x;
+    const z = mesh.position.z;
+    // Bancada vermelha da garagem (x: 10.3..12.7, z: -9.5..-8.7, topo y=0.955)
+    if (x >= 10.3 && x <= 12.7 && z >= -9.5 && z <= -8.7) {
+      mesh.position.y = 0.955 + halfHeight;
+      return;
+    }
+    // Piso da varanda da casa (x: -18.5..-7.5, z: -10.5..-1.5, topo y=0.35)
+    if (x >= -18.5 && x <= -7.5 && z >= -10.5 && z <= -1.5) {
+      mesh.position.y = 0.35 + halfHeight;
+      return;
+    }
+    // Piso cimentado da garagem (x: -1.2..15.2, z: -9.8..-2.2, topo y=0.08)
+    if (x >= -1.2 && x <= 15.2 && z >= -9.8 && z <= -2.2) {
+      mesh.position.y = 0.08 + halfHeight;
+      return;
+    }
+    // Chão geral
+    mesh.position.y = halfHeight;
   }
     function startGameplay(isContinue) {
     inMainMenu = false;
@@ -131,15 +157,17 @@ window.addEventListener('DOMContentLoaded', function () {
     } else {
       if (window.GameSave) window.GameSave.clearSave();
 
-      // Novo jogo: carro totalmente desmontado na vaga da garagem
       Object.keys(G.assembly).forEach((k) => { G.assembly[k] = false; });
-      G.bolts.forEach((b) => { b.tightened = false; b.head.position.y = 0.014; });
+      G.bolts.forEach((b) => { b.tightness = 0; });
       G.jackLift = 0;
-      G.jackPlaced = false;
+      G.jackCorner = null;
       G.holdingItem = null;
+      G.toolboxOpen = false;
+      G.parts.hood.hingeOpen = false;
+      G.parts.trunk.hingeOpen = false;
 
-      if (G.jackMesh) G.jackMesh.position.set(3.2, 0.12, -5.0);
-      if (G.toolboxMesh) G.toolboxMesh.position.set(10.0, 1.07, -9.1);
+      if (G.jackMesh) G.jackMesh.position.set(3.2, 0.08, -5.0);
+      if (G.toolboxMesh) G.toolboxMesh.position.set(10.0, 1.04, -9.1);
       if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
 
       G.carGroup.position.set(5, 0, -6);
@@ -196,26 +224,43 @@ window.addEventListener('DOMContentLoaded', function () {
     } catch (_) {}
   }
 
-  function triggerAction(action) {
+  function triggerAction(action, isLongPress) {
     if (!action || inMainMenu) return;
 
+    // Maleta: toque abre/pega/guarda chave; segurar carrega a maleta
     if (action === 'toolboxInteract') {
       window.GameAudio.init();
-      if (G.holdingItem === 'wrench') {
+      if (isLongPress) {
         G.holdingItem = 'toolbox';
+        window.GameAudio.playClick(700, 0.05);
+      } else if (G.holdingItem === 'wrench') {
+        G.holdingItem = null;
+        window.GameAudio.playClick(820, 0.05);
+      } else if (!G.toolboxOpen) {
+        G.toolboxOpen = true;
+        window.GameAudio.playClick(620, 0.05);
       } else {
         G.holdingItem = 'wrench';
+        window.GameAudio.playClick(950, 0.05);
       }
-      window.GameAudio.playClick(920, 0.05);
+      if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
       updateHandHud();
       return;
     }
 
+    // Macaco jacaré: toque bombeia o canto; segurar recolhe o macaco
     if (action === 'jackInteract') {
       window.GameAudio.init();
-      if (G.jackPlaced) {
-        G.jackLift = G.jackLift > 0.5 ? 0 : 1;
-        window.GameAudio.playClick(520, 0.08);
+      if (G.jackCorner) {
+        if (isLongPress) {
+          G.jackLift = 0;
+          G.jackCorner = null;
+          G.holdingItem = 'jack';
+          window.GameAudio.playClick(620, 0.06);
+        } else {
+          G.jackLift = G.jackLift > 0.5 ? 0 : 1;
+          window.GameAudio.playClick(520, 0.08);
+        }
       } else {
         G.holdingItem = 'jack';
         window.GameAudio.playClick(700, 0.05);
@@ -225,13 +270,32 @@ window.addEventListener('DOMContentLoaded', function () {
       return;
     }
 
+    // Posiciona o macaco jacaré em um dos 4 cantos do carro
     if (action === 'placeJack' && G.holdingItem === 'jack') {
+      const spot = G.currentTarget;
       G.holdingItem = null;
-      G.jackPlaced = true;
-      G.jackMesh.position.set(G.carGroup.position.x + 1.05, 0.12, G.carGroup.position.z);
+      G.jackCorner = spot.corner;
+      G.jackLift = 0;
+      const worldPt = new THREE.Vector3(spot.localX, 0.08, spot.localZ).applyMatrix4(G.carGroup.matrixWorld);
+      G.jackMesh.position.set(worldPt.x, 0.08, worldPt.z);
+      G.jackMesh.rotation.y = G.carGroup.rotation.y + (spot.localX > 0 ? -Math.PI / 2 : Math.PI / 2);
       window.GameAudio.playClick(600, 0.07);
       if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
       updateHandHud();
+      return;
+    }
+
+    // Dobradiças do capô e porta-malas
+    if (action === 'toggleHoodHinge') {
+      G.parts.hood.hingeOpen = !G.parts.hood.hingeOpen;
+      window.GameAudio.playClick(450, 0.06);
+      if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+      return;
+    }
+    if (action === 'toggleTrunkHinge') {
+      G.parts.trunk.hingeOpen = !G.parts.trunk.hingeOpen;
+      window.GameAudio.playClick(450, 0.06);
+      if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
       return;
     }
 
@@ -245,9 +309,12 @@ window.addEventListener('DOMContentLoaded', function () {
 
     if (action === 'installPart' && G.holdingItem === G.currentTarget.partId) {
       const pid = G.currentTarget.partId;
-      if (pid.startsWith('wheel') && G.jackLift < 0.8) {
-        alert('Levante o carro com o macaco hidráulico antes de encaixar a roda!');
-        return;
+      if (pid.startsWith('wheel')) {
+        const neededCorner = pid.replace('wheel', '');
+        if (G.jackCorner !== neededCorner || G.jackLift < 0.8) {
+          alert('Coloque o macaco jacaré neste canto e levante o carro antes de encaixar a roda!');
+          return;
+        }
       }
       G.assembly[pid] = true;
       G.holdingItem = null;
@@ -257,11 +324,44 @@ window.addEventListener('DOMContentLoaded', function () {
       return;
     }
 
+    // Remover peça já montada (segurar o dedo quando todos os parafusos estiverem em 0/3)
+    if (action === 'detachPart' || (G.parts[action] && isLongPress)) {
+      const pid = G.currentTarget.partId || action;
+      const boltsOfPart = G.bolts.filter((b) => b.partId === pid);
+      if (boltsOfPart.some((b) => b.tightness > 0)) {
+        alert('Solte todos os parafusos desta peça com a Chave de Boca (0/3) antes de remover!');
+        return;
+      }
+      if (pid.startsWith('wheel')) {
+        const neededCorner = pid.replace('wheel', '');
+        if (G.jackCorner !== neededCorner || G.jackLift < 0.8) {
+          alert('Levante este canto com o macaco jacaré antes de tirar a roda!');
+          return;
+        }
+      }
+      G.assembly[pid] = false;
+      if (G.parts[pid]) G.parts[pid].open = false;
+      const loose = G.looseMeshes[pid];
+      if (loose) {
+        loose.position.set(G.player.x - Math.sin(G.player.yaw) * 0.9, 1.0, G.player.z - Math.cos(G.player.yaw) * 0.9);
+        dropObjectWithGravity(loose, 0.14);
+      }
+      window.GameAudio.playClick(520, 0.06);
+      if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+      return;
+    }
+
+    // Parafuso com 3 etapas de aperto (toque aperta +1 até 3/3; segurar desparafusa -1 até 0/3)
     if (action === 'bolt' && G.holdingItem === 'wrench') {
       const b = G.currentTarget;
-      b.tightened = !b.tightened;
-      b.head.position.y = b.tightened ? 0 : 0.014;
-      window.GameAudio.playClick(b.tightened ? 1150 : 750, 0.05);
+      if (isLongPress) {
+        b.tightness = Math.max(0, b.tightness - 1);
+        window.GameAudio.playClick(720, 0.05);
+      } else {
+        b.tightness = Math.min(3, b.tightness + 1);
+        window.GameAudio.playClick(950 + b.tightness * 120, 0.05);
+      }
+      if (G.syncBoltVisuals) G.syncBoltVisuals();
       return;
     }
 
@@ -292,12 +392,14 @@ window.addEventListener('DOMContentLoaded', function () {
 
     if (G.parts[action]) {
       window.GameAudio.init();
+      if (action === 'hood') G.parts.hood.hingeOpen = false;
+      if (action === 'trunk') G.parts.trunk.hingeOpen = false;
       G.parts[action].open = !G.parts[action].open;
       window.GameAudio.playClick(420, 0.06);
       if (window.GameSave) window.GameSave.save();
     }
-                        }
-    function isSpotFree(x, z) {
+        }
+        function isSpotFree(x, z) {
     const r = 0.42;
     for (let i = 0; i < G.colliders.length; i++) {
       const b = G.colliders[i];
@@ -309,16 +411,15 @@ window.addEventListener('DOMContentLoaded', function () {
   }
 
   let joyId = null;
-  let lookId = null;
-  let lastLookX = 0;
-  let lastLookY = 0;
+  const activePointers = new Map();
+  let lastPinchDist = 0;
   let tapStartTime = 0;
   let tapMoved = false;
 
   function toggleEnterCar() {
     window.GameAudio.init();
     joyId = null;
-    lookId = null;
+    activePointers.clear();
     G.input.joyX = 0;
     G.input.joyY = 0;
     G.input.gas = false;
@@ -392,13 +493,21 @@ window.addEventListener('DOMContentLoaded', function () {
     updateHudState();
   });
 
-  document.getElementById('btn-key-quick').addEventListener('click', () => triggerAction('ignition'));
-  document.getElementById('btn-light-quick').addEventListener('click', () => triggerAction('headlights'));
+  document.getElementById('btn-key-quick').addEventListener('click', () => triggerAction('ignition', false));
+  document.getElementById('btn-light-quick').addEventListener('click', () => triggerAction('headlights', false));
 
   document.getElementById('btn-drop-item').addEventListener('click', (e) => {
     e.stopPropagation();
-    if (G.holdingItem === 'toolbox' && G.toolboxMesh) G.toolboxMesh.position.y = 0.11;
-    if (G.holdingItem === 'jack' && G.jackMesh) G.jackMesh.position.y = 0.12;
+    const item = G.holdingItem;
+    if (item === 'toolbox' && G.toolboxMesh) {
+      dropObjectWithGravity(G.toolboxMesh, 0.08);
+    } else if (item === 'jack' && G.jackMesh) {
+      dropObjectWithGravity(G.jackMesh, 0.08);
+    } else if (item && G.looseMeshes[item]) {
+      const m = G.looseMeshes[item];
+      m.position.set(G.player.x - Math.sin(G.player.yaw) * 0.9, 1.0, G.player.z - Math.cos(G.player.yaw) * 0.9);
+      dropObjectWithGravity(m, 0.14);
+    }
     G.holdingItem = null;
     if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
     updateHandHud();
@@ -459,22 +568,39 @@ window.addEventListener('DOMContentLoaded', function () {
     G.input.joyY = dy / maxR;
   }
 
+  // Suporte a giro com 1 dedo + Pinça com 2 dedos na câmera externa 360°
   renderer.domElement.addEventListener('pointerdown', function (e) {
-    if (lookId !== null) return;
-    lookId = e.pointerId;
-    lastLookX = e.clientX;
-    lastLookY = e.clientY;
-    tapStartTime = performance.now();
-    tapMoved = false;
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (activePointers.size === 1) {
+      tapStartTime = performance.now();
+      tapMoved = false;
+      lastPinchDist = 0;
+    } else if (activePointers.size === 2) {
+      tapMoved = true;
+      const pts = Array.from(activePointers.values());
+      lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    }
   });
 
   renderer.domElement.addEventListener('pointermove', function (e) {
-    if (e.pointerId !== lookId) return;
-    const dx = e.clientX - lastLookX;
-    const dy = e.clientY - lastLookY;
+    if (!activePointers.has(e.pointerId)) return;
+    const prev = activePointers.get(e.pointerId);
+    const dx = e.clientX - prev.x;
+    const dy = e.clientY - prev.y;
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (activePointers.size === 2) {
+      const pts = Array.from(activePointers.values());
+      const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      if (lastPinchDist > 0 && G.mode === 'drive' && G.camMode === 1) {
+        const delta = dist - lastPinchDist;
+        G.extCamDist = Math.max(3.4, Math.min(13.5, (G.extCamDist || 6.8) - delta * 0.022));
+      }
+      lastPinchDist = dist;
+      return;
+    }
+
     if (Math.hypot(dx, dy) > 6) tapMoved = true;
-    lastLookX = e.clientX;
-    lastLookY = e.clientY;
 
     if (inMainMenu) {
       turntableAngle += dx * 0.012;
@@ -487,10 +613,13 @@ window.addEventListener('DOMContentLoaded', function () {
   });
 
   function endLook(e) {
-    if (e.pointerId !== lookId) return;
-    lookId = null;
-    if (!inMainMenu && !tapMoved && performance.now() - tapStartTime < 280 && G.currentTarget) {
-      triggerAction(G.currentTarget.action);
+    const wasSingle = (activePointers.size === 1 && activePointers.has(e.pointerId));
+    activePointers.delete(e.pointerId);
+    if (activePointers.size < 2) lastPinchDist = 0;
+
+    if (wasSingle && !inMainMenu && !tapMoved && G.currentTarget) {
+      const heldMs = performance.now() - tapStartTime;
+      triggerAction(G.currentTarget.action, heldMs >= 320);
     }
   }
   renderer.domElement.addEventListener('pointerup', endLook);
@@ -549,15 +678,15 @@ window.addEventListener('DOMContentLoaded', function () {
     lastTime = now;
 
     if (inMainMenu) {
-      if (lookId === null) turntableAngle += dt * 0.65;
+      if (activePointers.size === 0) turntableAngle += dt * 0.65;
       showroomGroup.position.set(G.carGroup.position.x, 0, G.carGroup.position.z);
       G.carGroup.rotation.y = turntableAngle;
       stageRing.rotation.z = turntableAngle;
 
-      const cx = G.carGroup.position.x + Math.sin(0.35) * 5.2;
-      const cz = G.carGroup.position.z + Math.cos(0.35) * 5.2;
+      const cx = G.carGroup.position.x + Math.sin(0.35) * 5.6;
+      const cz = G.carGroup.position.z + Math.cos(0.35) * 5.6;
       camera.up.set(0, 1, 0);
-      camera.position.set(cx, 1.85, cz);
+      camera.position.set(cx, 1.95, cz);
       camera.lookAt(G.carGroup.position.x, 0.85, G.carGroup.position.z);
       camera.rotation.z = 0;
 
@@ -593,4 +722,4 @@ window.addEventListener('DOMContentLoaded', function () {
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
 });
-      
+        
