@@ -4,7 +4,6 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
   const car = G.carGroup;
   if (!cam || !car) return;
 
-  // Trava o ângulo vertical para nunca ultrapassar ±72° e virar de ponta-cabeça
   G.player.pitch = Math.max(-1.25, Math.min(1.25, G.player.pitch || 0));
 
   function hitsCar(px, pz) {
@@ -17,9 +16,6 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     return Math.abs(localX) < 1.12 && Math.abs(localZ) < 2.38;
   }
 
-  // ==========================================
-  // 1. MODO A PÉ (1ª PESSOA NA FAZENDA)
-  // ==========================================
   if (G.mode === 'walk') {
     const moveSpeed = 4.2;
     const sinY = Math.sin(G.player.yaw);
@@ -64,19 +60,24 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     cam.rotation.y = G.player.yaw;
     cam.rotation.x = G.player.pitch;
     cam.rotation.z = 0;
+
+    // Atualiza posição da maleta ou macaco se estiver carregando na mão
+    const frontX = G.player.x - Math.sin(G.player.yaw) * 0.85;
+    const frontZ = G.player.z - Math.cos(G.player.yaw) * 0.85;
+    if (G.holdingItem === 'toolbox' && G.toolboxMesh) {
+      G.toolboxMesh.position.set(frontX, G.player.y - 0.55, frontZ);
+      G.toolboxMesh.rotation.y = G.player.yaw;
+    } else if (G.holdingItem === 'jack' && G.jackMesh) {
+      G.jackMesh.position.set(frontX, G.player.y - 0.65, frontZ);
+      G.jackMesh.rotation.y = G.player.yaw;
+    }
   }
 
-  // ==========================================
-  // 2. MODO DIRIGINDO (CÂMERAS DO VEÍCULO)
-  // ==========================================
   if (G.mode === 'drive') {
     car.updateMatrixWorld(true);
-
     if (G.camMode === 0) {
       const headLocal = new THREE.Vector3(0.38, 1.16, -0.10);
-      const headWorld = headLocal.applyMatrix4(car.matrixWorld);
-      cam.position.copy(headWorld);
-
+      cam.position.copy(headLocal.applyMatrix4(car.matrixWorld));
       cam.up.set(0, 1, 0);
       cam.rotation.order = 'YXZ';
       cam.rotation.y = car.rotation.y + Math.PI + G.player.yaw;
@@ -85,7 +86,6 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     } else {
       let offsetLocal;
       if (G.camMode === 1) {
-        // Externa 360° corrigida
         const dist = 5.4;
         const ang = G.player.yaw;
         const camHeight = Math.max(0.65, Math.min(4.6, 2.25 - G.player.pitch * 2.2));
@@ -97,19 +97,19 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       } else {
         offsetLocal = new THREE.Vector3(0, 2.15, -5.2);
       }
-
-      const camPos = offsetLocal.applyMatrix4(car.matrixWorld);
-      cam.position.copy(camPos);
+      cam.position.copy(offsetLocal.applyMatrix4(car.matrixWorld));
       cam.up.set(0, 1, 0);
-
-      const lookTarget = new THREE.Vector3(0, 0.88, 0.4).applyMatrix4(car.matrixWorld);
-      cam.lookAt(lookTarget);
+      cam.lookAt(new THREE.Vector3(0, 0.88, 0.4).applyMatrix4(car.matrixWorld));
     }
   }
 
-  // ==========================================
-  // 3. MIRA INTERATIVA (RAYCAST CENTRAL)
-  // ==========================================
+  // Limpa borda roxa de todos os parafusos antes do novo raycast
+  if (G.bolts) {
+    for (let i = 0; i < G.bolts.length; i++) {
+      G.bolts[i].outline.visible = false;
+    }
+  }
+
   const hintEl = document.getElementById('aim-hint');
   if (!hintEl || !raycaster) return;
 
@@ -123,10 +123,31 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
   raycaster.setFromCamera(new THREE.Vector2(0, 0), cam);
   const hits = raycaster.intersectObjects(G.interactables, false);
 
-  if (hits.length > 0 && hits[0].distance <= 3.2) {
-    const obj = hits[0].object;
-    G.currentTarget = obj.userData;
-    hintEl.textContent = 'Toque: ' + obj.userData.label;
+  let found = null;
+  for (let i = 0; i < hits.length; i++) {
+    if (hits[i].distance > 3.2) break;
+    const obj = hits[i].object;
+    // Ignora objetos invisíveis (peças já desmontadas ou fantasmas inativos)
+    let visibleChain = true;
+    obj.traverseAncestors((a) => { if (!a.visible) visibleChain = false; });
+    if (!obj.visible || !visibleChain) continue;
+    found = obj;
+    break;
+  }
+
+  if (found) {
+    const u = found.userData;
+    G.currentTarget = u;
+
+    // Se estiver com a chave de boca na mão e mirar num parafuso, acende a borda ROXA!
+    if (u.action === 'bolt' && G.holdingItem === 'wrench') {
+      u.outline.visible = true;
+      hintEl.textContent = (u.tightened ? '🔧 Soltar: ' : '🔧 Apertar: ') + u.label;
+    } else if (u.action === 'bolt') {
+      hintEl.textContent = 'Pegue a Chave na Maleta para mexer no parafuso';
+    } else {
+      hintEl.textContent = 'Toque: ' + u.label;
+    }
     hintEl.classList.remove('hidden');
   } else {
     G.currentTarget = null;
