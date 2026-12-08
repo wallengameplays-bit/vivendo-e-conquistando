@@ -16,6 +16,49 @@
     #canvas-container { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 1; }
     .hidden { display: none !important; }
 
+    /* MENU INICIAL SOBRE O PALCO 3D */
+    #main-menu {
+      position: fixed; inset: 0; z-index: 25;
+      display: flex; flex-direction: column; justify-content: space-between; align-items: center;
+      padding: max(16px, env(safe-area-inset-top)) 16px max(18px, env(safe-area-inset-bottom));
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 48%, rgba(15,23,42,0) 28%, rgba(2,6,23,0.72) 100%);
+    }
+    .menu-header { text-align: center; margin-top: 4px; }
+    .menu-title {
+      font-size: clamp(22px, 4.5vw, 34px); font-weight: 900; letter-spacing: 1px;
+      color: #4ade80; text-shadow: 0 3px 14px rgba(0, 0, 0, 0.85);
+      margin: 0;
+    }
+    .menu-sub {
+      font-size: 12px; font-weight: 700; color: #e2e8f0; letter-spacing: 1.5px;
+      text-transform: uppercase; margin-top: 2px; text-shadow: 0 2px 8px rgba(0,0,0,0.9);
+    }
+    .menu-bottom {
+      pointer-events: auto; display: flex; flex-direction: column; align-items: center; gap: 10px;
+      background: rgba(15, 23, 42, 0.72); backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 18px;
+      padding: 12px 18px; max-width: 94vw;
+    }
+    .palette-label { font-size: 11px; font-weight: 700; color: #cbd5e1; text-transform: uppercase; letter-spacing: 0.8px; }
+    .color-palette { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+    .color-swatch {
+      width: 30px; height: 30px; border-radius: 50%; border: 2.5px solid rgba(255,255,255,0.35);
+      cursor: pointer; transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+    .color-swatch.active { transform: scale(1.2); border-color: #ffffff; box-shadow: 0 0 12px rgba(74, 222, 128, 0.9); }
+    .menu-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 2px; }
+    .menu-btn {
+      border: none; border-radius: 12px; padding: 11px 20px; font-size: 14px; font-weight: 800;
+      cursor: pointer; color: #fff; letter-spacing: 0.4px;
+    }
+    .menu-btn:active { transform: scale(0.96); }
+    .menu-btn-continue { background: #16a34a; border: 1.5px solid #4ade80; }
+    .menu-btn-continue:disabled { background: #334155; border-color: #475569; color: #94a3b8; opacity: 0.65; cursor: not-allowed; }
+    .menu-btn-new { background: #0284c7; border: 1.5px solid #38bdf8; }
+    .menu-btn-exit { background: #dc2626; border: 1.5px solid #f87171; }
+
+    /* HUD DO JOGO */
     #top-bar {
       position: fixed;
       top: max(10px, env(safe-area-inset-top));
@@ -110,11 +153,40 @@
 </head>
 <body>
   <div id="canvas-container"></div>
-  <div id="crosshair"></div>
+  <div id="crosshair" class="hidden"></div>
   <div id="aim-hint" class="hidden"></div>
   <div id="err-box"></div>
 
-  <div id="top-bar">
+  <!-- TELA DE MENU PRINCIPAL COM PLATAFORMA GIRATÓRIA -->
+  <div id="main-menu">
+    <div class="menu-header">
+      <h1 class="menu-title">VIVENDO E CONQUISTANDO</h1>
+      <div class="menu-sub">Sedã Clássico 76 • Escolha a Cor e Inicie</div>
+    </div>
+
+    <div class="menu-bottom">
+      <div class="palette-label">Cor do Carro (Novo Jogo)</div>
+      <div class="color-palette" id="color-palette">
+        <div class="color-swatch active" data-hex="#35b543" style="background:#35b543;" title="Verde Clássico"></div>
+        <div class="color-swatch" data-hex="#18181b" style="background:#18181b;" title="Preto Ônix"></div>
+        <div class="color-swatch" data-hex="#f8fafc" style="background:#f8fafc;" title="Branco Pérola"></div>
+        <div class="color-swatch" data-hex="#dc2626" style="background:#dc2626;" title="Vermelho Rubi"></div>
+        <div class="color-swatch" data-hex="#0284c7" style="background:#0284c7;" title="Azul Celeste"></div>
+        <div class="color-swatch" data-hex="#eab308" style="background:#eab308;" title="Amarelo Ouro"></div>
+        <div class="color-swatch" data-hex="#94a3b8" style="background:#94a3b8;" title="Prata Metálico"></div>
+        <div class="color-swatch" data-hex="#d6c299" style="background:#d6c299;" title="Bege Areia"></div>
+      </div>
+
+      <div class="menu-actions">
+        <button id="btn-menu-continue" class="menu-btn menu-btn-continue">▶ Continuar</button>
+        <button id="btn-menu-new" class="menu-btn menu-btn-new">✨ Novo Jogo</button>
+        <button id="btn-menu-exit" class="menu-btn menu-btn-exit">Sair</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HUD DO JOGO (OCULTO ENQUANTO ESTIVER NO MENU) -->
+  <div id="top-bar" class="hidden">
     <div class="panel-pill">
       <div>
         <div style="font-weight:700; color:#4ade80;">SEDÃ CLÁSSICO 76</div>
@@ -143,7 +215,7 @@
     </div>
   </div>
 
-  <div id="walk-controls">
+  <div id="walk-controls" class="hidden">
     <div id="joy-zone"><div id="joy-knob"></div></div>
   </div>
 
@@ -174,13 +246,13 @@
     </div>
   </div>
 
-    <script>
+  <script>
     window.onerror = function (msg, url, line) {
       var box = document.getElementById('err-box');
       if (box) { box.style.display = 'block'; box.textContent = 'Erro: ' + msg + ' (Linha ' + line + ')'; }
     };
-    </script>
-  
+  </script>
+
   <script src="libs/three.min.js"></script>
   <script src="js/config.js"></script>
   <script src="js/save.js"></script>
