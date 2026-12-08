@@ -6,6 +6,22 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
 
   G.player.pitch = Math.max(-1.25, Math.min(1.25, G.player.pitch || 0));
 
+  // Cria modelo 3D da Chave de Boca na mão do jogador na primeira vez
+  if (!G.handWrenchMesh && G.scene) {
+    const wg = new THREE.Group();
+    const chrome = new THREE.MeshLambertMaterial({ color: 0xf1f5f9 });
+    const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.014, 0.24), chrome);
+    wg.add(shaft);
+    const head1 = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.030, 0.016, 6), chrome);
+    head1.position.z = -0.12;
+    wg.add(head1);
+    const head2 = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.016, 6), chrome);
+    head2.position.z = 0.12;
+    wg.add(head2);
+    G.scene.add(wg);
+    G.handWrenchMesh = wg;
+  }
+
   function hitsCar(px, pz) {
     const dx = px - car.position.x;
     const dz = pz - car.position.z;
@@ -61,49 +77,64 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     cam.rotation.x = G.player.pitch;
     cam.rotation.z = 0;
 
-    // Atualiza posição da maleta ou macaco se estiver carregando na mão
+    // Atualiza maleta ou macaco na mão
     const frontX = G.player.x - Math.sin(G.player.yaw) * 0.85;
     const frontZ = G.player.z - Math.cos(G.player.yaw) * 0.85;
     if (G.holdingItem === 'toolbox' && G.toolboxMesh) {
-      G.toolboxMesh.position.set(frontX, G.player.y - 0.55, frontZ);
+      G.toolboxMesh.position.set(frontX, G.player.y - 0.52, frontZ);
       G.toolboxMesh.rotation.y = G.player.yaw;
     } else if (G.holdingItem === 'jack' && G.jackMesh) {
       G.jackMesh.position.set(frontX, G.player.y - 0.65, frontZ);
       G.jackMesh.rotation.y = G.player.yaw;
     }
+
+    // Chave de boca 3D visível no canto direito da mão
+    if (G.handWrenchMesh) {
+      G.handWrenchMesh.visible = (G.holdingItem === 'wrench');
+      if (G.handWrenchMesh.visible) {
+        cam.updateMatrixWorld(true);
+        const wPos = new THREE.Vector3(0.24, -0.20, -0.46).applyMatrix4(cam.matrixWorld);
+        G.handWrenchMesh.position.copy(wPos);
+        G.handWrenchMesh.rotation.copy(cam.rotation);
+        G.handWrenchMesh.rotateX(0.32);
+        G.handWrenchMesh.rotateY(-0.28);
+      }
+    }
+  } else if (G.handWrenchMesh) {
+    G.handWrenchMesh.visible = false;
   }
 
   if (G.mode === 'drive') {
     car.updateMatrixWorld(true);
     if (G.camMode === 0) {
-      const headLocal = new THREE.Vector3(0.38, 1.16, -0.10);
+      // Câmera interna recuada para enxergar o topo do volante e o painel
+      const headLocal = new THREE.Vector3(0.38, 1.13, -0.25);
       cam.position.copy(headLocal.applyMatrix4(car.matrixWorld));
       cam.up.set(0, 1, 0);
       cam.rotation.order = 'YXZ';
       cam.rotation.y = car.rotation.y + Math.PI + G.player.yaw;
-      cam.rotation.x = G.player.pitch;
+      cam.rotation.x = G.player.pitch - 0.14;
       cam.rotation.z = 0;
     } else {
       let offsetLocal;
       if (G.camMode === 1) {
-        const dist = 5.4;
+        const dist = G.extCamDist || 6.8;
         const ang = G.player.yaw;
-        const camHeight = Math.max(0.65, Math.min(4.6, 2.25 - G.player.pitch * 2.2));
+        const camHeight = Math.max(0.85, Math.min(5.6, 2.55 - G.player.pitch * 2.4));
         offsetLocal = new THREE.Vector3(Math.sin(ang) * dist, camHeight, -Math.cos(ang) * dist);
       } else if (G.camMode === 2) {
-        offsetLocal = new THREE.Vector3(2.9, 1.85, 4.4);
+        offsetLocal = new THREE.Vector3(3.8, 2.15, 5.8);
       } else if (G.camMode === 3) {
-        offsetLocal = new THREE.Vector3(4.8, 1.65, 0.2);
+        offsetLocal = new THREE.Vector3(6.2, 1.95, 0.2);
       } else {
-        offsetLocal = new THREE.Vector3(0, 2.15, -5.2);
+        offsetLocal = new THREE.Vector3(0, 2.45, -6.8);
       }
       cam.position.copy(offsetLocal.applyMatrix4(car.matrixWorld));
       cam.up.set(0, 1, 0);
-      cam.lookAt(new THREE.Vector3(0, 0.88, 0.4).applyMatrix4(car.matrixWorld));
+      cam.lookAt(new THREE.Vector3(0, 0.85, 0.2).applyMatrix4(car.matrixWorld));
     }
   }
 
-  // Limpa borda roxa de todos os parafusos antes do novo raycast
   if (G.bolts) {
     for (let i = 0; i < G.bolts.length; i++) {
       G.bolts[i].outline.visible = false;
@@ -127,7 +158,6 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
   for (let i = 0; i < hits.length; i++) {
     if (hits[i].distance > 3.2) break;
     const obj = hits[i].object;
-    // Ignora objetos invisíveis (peças já desmontadas ou fantasmas inativos)
     let visibleChain = true;
     obj.traverseAncestors((a) => { if (!a.visible) visibleChain = false; });
     if (!obj.visible || !visibleChain) continue;
@@ -139,12 +169,26 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     const u = found.userData;
     G.currentTarget = u;
 
-    // Se estiver com a chave de boca na mão e mirar num parafuso, acende a borda ROXA!
     if (u.action === 'bolt' && G.holdingItem === 'wrench') {
       u.outline.visible = true;
-      hintEl.textContent = (u.tightened ? '🔧 Soltar: ' : '🔧 Apertar: ') + u.label;
+      hintEl.textContent = `🔧 Parafuso [${u.tightness}/3]: ${u.label} (Toque: Apertar | Segure: Soltar)`;
     } else if (u.action === 'bolt') {
-      hintEl.textContent = 'Pegue a Chave na Maleta para mexer no parafuso';
+      hintEl.textContent = `Parafuso [${u.tightness}/3] — Pegue a Chave na Maleta`;
+    } else if (u.action === 'toolboxInteract') {
+      if (G.holdingItem === 'wrench') hintEl.textContent = 'Toque: Guardar Chave na Maleta';
+      else if (G.toolboxOpen) hintEl.textContent = 'Toque: Pegar Chave de Boca | Segure: Carregar Maleta';
+      else hintEl.textContent = 'Toque: Abrir Maleta | Segure: Carregar Maleta';
+    } else if (u.action === 'jackInteract') {
+      if (G.jackCorner) hintEl.textContent = 'Toque: Bombear Macaco | Segure: Recolher Macaco';
+      else hintEl.textContent = 'Toque: Pegar Macaco Jacaré';
+    } else if (u.action === 'detachPart' || G.parts[u.action]) {
+      const boltsOfPart = G.bolts.filter((b) => b.partId === u.partId);
+      const anyTight = boltsOfPart.some((b) => b.tightness > 0);
+      if (!anyTight && G.holdingItem === null) {
+        hintEl.textContent = 'Toque: ' + u.label + ' (Segure para Remover Peça)';
+      } else {
+        hintEl.textContent = 'Toque: ' + u.label;
+      }
     } else {
       hintEl.textContent = 'Toque: ' + u.label;
     }
@@ -154,3 +198,4 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     hintEl.classList.add('hidden');
   }
 };
+      
