@@ -16,7 +16,6 @@
     #canvas-container { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 1; }
     .hidden { display: none !important; }
 
-    /* MENU INICIAL SOBRE O PALCO 3D */
     #main-menu {
       position: fixed; inset: 0; z-index: 25;
       display: flex; flex-direction: column; justify-content: space-between; align-items: center;
@@ -27,8 +26,7 @@
     .menu-header { text-align: center; margin-top: 4px; }
     .menu-title {
       font-size: clamp(22px, 4.5vw, 34px); font-weight: 900; letter-spacing: 1px;
-      color: #4ade80; text-shadow: 0 3px 14px rgba(0, 0, 0, 0.85);
-      margin: 0;
+      color: #4ade80; text-shadow: 0 3px 14px rgba(0, 0, 0, 0.85); margin: 0;
     }
     .menu-sub {
       font-size: 12px; font-weight: 700; color: #e2e8f0; letter-spacing: 1.5px;
@@ -58,7 +56,6 @@
     .menu-btn-new { background: #0284c7; border: 1.5px solid #38bdf8; }
     .menu-btn-exit { background: #dc2626; border: 1.5px solid #f87171; }
 
-    /* HUD DO JOGO */
     #top-bar {
       position: fixed;
       top: max(10px, env(safe-area-inset-top));
@@ -157,7 +154,6 @@
   <div id="aim-hint" class="hidden"></div>
   <div id="err-box"></div>
 
-  <!-- TELA DE MENU PRINCIPAL COM PLATAFORMA GIRATÓRIA -->
   <div id="main-menu">
     <div class="menu-header">
       <h1 class="menu-title">VIVENDO E CONQUISTANDO</h1>
@@ -168,6 +164,7 @@
       <div class="palette-label">Cor do Carro (Novo Jogo)</div>
       <div class="color-palette" id="color-palette">
         <div class="color-swatch active" data-hex="#35b543" style="background:#35b543;" title="Verde Clássico"></div>
+        <div class="color-swatch" data-hex="#14532d" style="background:#14532d;" title="Verde Escuro"></div>
         <div class="color-swatch" data-hex="#18181b" style="background:#18181b;" title="Preto Ônix"></div>
         <div class="color-swatch" data-hex="#f8fafc" style="background:#f8fafc;" title="Branco Pérola"></div>
         <div class="color-swatch" data-hex="#dc2626" style="background:#dc2626;" title="Vermelho Rubi"></div>
@@ -185,7 +182,6 @@
     </div>
   </div>
 
-  <!-- HUD DO JOGO (OCULTO ENQUANTO ESTIVER NO MENU) -->
   <div id="top-bar" class="hidden">
     <div class="panel-pill">
       <div>
@@ -209,6 +205,8 @@
       <button id="btn-cam" class="btn-top hidden">📷 Interna</button>
       <button id="btn-key-quick" class="btn-top hidden">🔑 OFF</button>
       <button id="btn-light-quick" class="btn-top hidden">💡 OFF</button>
+      <button id="btn-zoom" class="btn-top">🔍 Zoom</button>
+      <button id="btn-drop-item" class="btn-top hidden">✋ Soltar</button>
       <button id="btn-audio" class="btn-top">🔇</button>
       <button id="btn-enter-exit" class="btn-top btn-primary">Entrar no Carro</button>
       <button id="btn-exit-game" class="btn-top btn-danger">Sair</button>
@@ -263,4 +261,5 @@
   <script src="js/player.js"></script>
   <script src="js/main.js"></script>
 </body>
-</html>
+  </html>
+      
