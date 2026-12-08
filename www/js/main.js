@@ -1,34 +1,34 @@
 window.addEventListener('DOMContentLoaded', function () {
-  // Botão SAIR registrado logo no início para funcionar em qualquer situação
-  const btnExit = document.getElementById('btn-exit-game');
-  if (btnExit) {
-    btnExit.addEventListener('click', function (e) {
-      e.stopPropagation();
-      if (window.GameSave) window.GameSave.save();
-      try {
-        if (window.AndroidApp && window.AndroidApp.exitApp) {
-          window.AndroidApp.exitApp();
-          return;
-        }
-        if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
-          window.Capacitor.Plugins.App.exitApp();
-          return;
-        }
-        if (navigator.app && navigator.app.exitApp) {
-          navigator.app.exitApp();
-          return;
-        }
-      } catch (_) {}
-      window.close();
-    });
+  function exitAppNow(e) {
+    if (e) e.stopPropagation();
+    if (!inMainMenu && window.GameSave) window.GameSave.save();
+    try {
+      if (window.AndroidApp && window.AndroidApp.exitApp) {
+        window.AndroidApp.exitApp();
+        return;
+      }
+      if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
+        window.Capacitor.Plugins.App.exitApp();
+        return;
+      }
+      if (navigator.app && navigator.app.exitApp) {
+        navigator.app.exitApp();
+        return;
+      }
+    } catch (_) {}
+    window.close();
   }
+
+  const btnExit = document.getElementById('btn-exit-game');
+  if (btnExit) btnExit.addEventListener('click', exitAppNow);
+  const btnMenuExit = document.getElementById('btn-menu-exit');
+  if (btnMenuExit) btnMenuExit.addEventListener('click', exitAppNow);
 
   const G = window.Game;
   const container = document.getElementById('canvas-container');
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x93c5fd);
-  scene.fog = new THREE.Fog(0x93c5fd, 60, 230);
+  scene.background = new THREE.Color(0x0f172a);
   G.scene = scene;
 
   const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 300);
@@ -40,18 +40,146 @@ window.addEventListener('DOMContentLoaded', function () {
   container.appendChild(renderer.domElement);
   G.renderer = renderer;
 
+  // Cor padrão inicial: verde clássico
+  let selectedColorNum = 0x35b543;
+  G.carColor = selectedColorNum;
+
   window.buildWorld(scene);
   window.buildCar(scene);
 
-  // Carrega o progresso salvo anteriormente (posição do carro, jogador, marcha, dinheiro)
-  if (window.GameSave) {
-    window.GameSave.load();
-    window.GameSave.initAutoSave();
+  // Guarda a cor original da lataria para trocar em tempo real na plataforma giratória
+  const originalCarColorHex = G.carColor;
+  function applyCarPaint(hexNum) {
+    G.carColor = hexNum;
+    if (!G.carGroup) return;
+    G.carGroup.traverse((obj) => {
+      if (obj.isMesh && obj.material && obj.material.color) {
+        if (obj.userData.isBodyPaint || obj.material.color.getHex() === originalCarColorHex) {
+          obj.userData.isBodyPaint = true;
+          obj.material.color.setHex(hexNum);
+        }
+      }
+    });
+  }
+  applyCarPaint(selectedColorNum);
+
+  // ==========================================
+  // PALCO / PLATAFORMA GIRATÓRIA DO MENU INICIAL
+  // ==========================================
+  let inMainMenu = true;
+  let turntableAngle = 0.55;
+
+  const showroomGroup = new THREE.Group();
+  const stageBase = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.75, 2.95, 0.22, 36),
+    new THREE.MeshLambertMaterial({ color: 0x1e293b })
+  );
+  stageBase.position.y = -0.11;
+  showroomGroup.add(stageBase);
+
+  const stageRing = new THREE.Mesh(
+    new THREE.TorusGeometry(2.78, 0.045, 10, 48),
+    new THREE.MeshBasicMaterial({ color: 0x4ade80 })
+  );
+  stageRing.rotation.x = Math.PI / 2;
+  stageRing.position.y = 0.01;
+  showroomGroup.add(stageRing);
+
+  const stageSpot = new THREE.PointLight(0xffffff, 1.35, 14);
+  stageSpot.position.set(2.5, 4.2, 3.2);
+  showroomGroup.add(stageSpot);
+  scene.add(showroomGroup);
+
+  // Verifica se já existe progresso salvo no localStorage
+  function hasSavedProgress() {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i) || '';
+      if (k.toLowerCase().includes('vivendo') || k.toLowerCase().includes('save') || k.toLowerCase().includes('seda')) {
+        if (localStorage.getItem(k)) return true;
+      }
+    }
+    return false;
   }
 
-  const raycaster = new THREE.Raycaster();
+  const btnContinue = document.getElementById('btn-menu-continue');
+  if (btnContinue) {
+    btnContinue.disabled = !hasSavedProgress();
+  }
 
-  // Ativa tela cheia + áudio no primeiro toque
+  // Paleta de cores interativa no menu
+  document.querySelectorAll('.color-swatch').forEach((swatch) => {
+    swatch.addEventListener('click', (e) => {
+      e.stopPropagation();
+      document.querySelectorAll('.color-swatch').forEach((s) => s.classList.remove('active'));
+      swatch.classList.add('active');
+      const hexStr = swatch.getAttribute('data-hex').replace('#', '');
+      selectedColorNum = parseInt(hexStr, 16);
+      applyCarPaint(selectedColorNum);
+    });
+  });
+
+  function startGameplay(isContinue) {
+    inMainMenu = false;
+    scene.remove(showroomGroup);
+    scene.background = new THREE.Color(0x93c5fd);
+    scene.fog = new THREE.Fog(0x93c5fd, 60, 230);
+
+    document.getElementById('main-menu').classList.add('hidden');
+    document.getElementById('top-bar').classList.remove('hidden');
+    document.getElementById('crosshair').classList.remove('hidden');
+
+    if (isContinue && window.GameSave) {
+      window.GameSave.load();
+      if (G.carColor) applyCarPaint(G.carColor);
+    } else {
+      // Novo jogo: limpa saves anteriores e inicia na fazenda com a cor escolhida
+      try {
+        const keysToRemove = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i) || '';
+          if (k.toLowerCase().includes('vivendo') || k.toLowerCase().includes('save') || k.toLowerCase().includes('seda')) {
+            keysToRemove.push(k);
+          }
+        }
+        keysToRemove.forEach((k) => localStorage.removeItem(k));
+      } catch (_) {}
+
+      G.carGroup.position.set(5, 0, -6);
+      G.carGroup.rotation.set(0, 0, 0);
+      G.speed = 0;
+      G.rpm = 0;
+      G.gear = 'N';
+      G.ignition = 0;
+      G.headlights = false;
+      G.mode = 'walk';
+      G.player.x = 2.2;
+      G.player.z = -6.0;
+      G.player.yaw = -Math.PI / 2;
+      G.player.pitch = 0;
+      applyCarPaint(selectedColorNum);
+    }
+
+    if (window.GameSave) {
+      window.GameSave.save();
+      window.GameSave.initAutoSave();
+    }
+    setGear(G.gear || 'N');
+    updateHudState();
+  }
+
+  document.getElementById('btn-menu-continue').addEventListener('click', (e) => {
+    e.stopPropagation();
+    enterFullScreenAndAudio();
+    startGameplay(true);
+  });
+
+  document.getElementById('btn-menu-new').addEventListener('click', (e) => {
+    e.stopPropagation();
+    enterFullScreenAndAudio();
+    startGameplay(false);
+  });
+          const raycaster = new THREE.Raycaster();
+
   function enterFullScreenAndAudio() {
     if (window.GameAudio && !window.GameAudio.isEnabled()) {
       window.GameAudio.init();
@@ -67,10 +195,9 @@ window.addEventListener('DOMContentLoaded', function () {
       }
     } catch (_) {}
   }
-  window.addEventListener('pointerdown', enterFullScreenAndAudio, { once: true });
 
   function triggerAction(action) {
-    if (!action) return;
+    if (!action || inMainMenu) return;
 
     if (action === 'ignition') {
       window.GameAudio.init();
@@ -175,6 +302,7 @@ window.addEventListener('DOMContentLoaded', function () {
   }
 
   function updateHudState() {
+    if (inMainMenu) return;
     const isDrive = G.mode === 'drive';
     document.getElementById('walk-controls').classList.toggle('hidden', isDrive);
     document.getElementById('drive-controls').classList.toggle('hidden', !isDrive);
@@ -201,8 +329,8 @@ window.addEventListener('DOMContentLoaded', function () {
 
   document.getElementById('btn-key-quick').addEventListener('click', () => triggerAction('ignition'));
   document.getElementById('btn-light-quick').addEventListener('click', () => triggerAction('headlights'));
-  
-    document.getElementById('btn-audio').addEventListener('click', function (e) {
+
+  document.getElementById('btn-audio').addEventListener('click', function (e) {
     e.stopPropagation();
     const on = window.GameAudio.toggle();
     this.textContent = on ? '🔊' : '🔇';
@@ -266,6 +394,11 @@ window.addEventListener('DOMContentLoaded', function () {
     lastLookX = e.clientX;
     lastLookY = e.clientY;
 
+    if (inMainMenu) {
+      turntableAngle += dx * 0.012;
+      return;
+    }
+
     G.player.yaw -= dx * 0.0045;
     G.player.pitch = Math.max(-1.1, Math.min(1.1, G.player.pitch - dy * 0.0045));
   });
@@ -273,7 +406,7 @@ window.addEventListener('DOMContentLoaded', function () {
   function endLook(e) {
     if (e.pointerId !== lookId) return;
     lookId = null;
-    if (!tapMoved && performance.now() - tapStartTime < 280 && G.currentTarget) {
+    if (!inMainMenu && !tapMoved && performance.now() - tapStartTime < 280 && G.currentTarget) {
       triggerAction(G.currentTarget.action);
     }
   }
@@ -326,12 +459,29 @@ window.addEventListener('DOMContentLoaded', function () {
   });
 
   let lastTime = performance.now();
-  updateHudState();
 
   function animate(now) {
     requestAnimationFrame(animate);
     const dt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
+
+    if (inMainMenu) {
+      // Gira a plataforma e o carro suavemente no centro da tela
+      if (lookId === null) turntableAngle += dt * 0.65;
+      showroomGroup.position.set(G.carGroup.position.x, 0, G.carGroup.position.z);
+      G.carGroup.rotation.y = turntableAngle;
+      stageRing.rotation.z = turntableAngle;
+
+      const cx = G.carGroup.position.x + Math.sin(0.35) * 5.2;
+      const cz = G.carGroup.position.z + Math.cos(0.35) * 5.2;
+      camera.up.set(0, 1, 0);
+      camera.position.set(cx, 1.85, cz);
+      camera.lookAt(G.carGroup.position.x, 0.85, G.carGroup.position.z);
+      camera.rotation.z = 0;
+
+      renderer.render(scene, camera);
+      return;
+    }
 
     window.updatePhysics(dt);
     if (G.updateCarVisuals) G.updateCarVisuals(dt);
@@ -361,4 +511,3 @@ window.addEventListener('DOMContentLoaded', function () {
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
 });
-      
