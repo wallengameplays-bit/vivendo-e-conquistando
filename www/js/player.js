@@ -6,7 +6,6 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
 
   G.player.pitch = Math.max(-1.25, Math.min(1.25, G.player.pitch || 0));
 
-  // Cria modelo 3D da Chave de Boca na mão do jogador na primeira vez
   if (!G.handWrenchMesh && G.scene) {
     const wg = new THREE.Group();
     const chrome = new THREE.MeshLambertMaterial({ color: 0xf1f5f9 });
@@ -77,18 +76,33 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     cam.rotation.x = G.player.pitch;
     cam.rotation.z = 0;
 
-    // Atualiza maleta ou macaco na mão
-    const frontX = G.player.x - Math.sin(G.player.yaw) * 0.85;
-    const frontZ = G.player.z - Math.cos(G.player.yaw) * 0.85;
+    const frontX = G.player.x - Math.sin(G.player.yaw) * 0.90;
+    const frontZ = G.player.z - Math.cos(G.player.yaw) * 0.90;
+
     if (G.holdingItem === 'toolbox' && G.toolboxMesh) {
       G.toolboxMesh.position.set(frontX, G.player.y - 0.52, frontZ);
       G.toolboxMesh.rotation.y = G.player.yaw;
     } else if (G.holdingItem === 'jack' && G.jackMesh) {
-      G.jackMesh.position.set(frontX, G.player.y - 0.65, frontZ);
-      G.jackMesh.rotation.y = G.player.yaw;
+      // Guia o macaco jacaré deslizando sobre as rodinhas no chão
+      const inGarage = (frontX >= -1.2 && frontX <= 15.2 && frontZ >= -9.8 && frontZ <= -2.2);
+      const groundY = inGarage ? 0.08 : 0.0;
+      G.jackMesh.position.set(frontX, groundY, frontZ);
+      G.jackMesh.rotation.y = G.player.yaw + Math.PI;
+
+      // Trava magnética automática quando encosta perto de qualquer marcação azul
+      if (G.cornerDefs && G.onJackSnap) {
+        car.updateMatrixWorld(true);
+        for (let c = 0; c < G.cornerDefs.length; c++) {
+          const cd = G.cornerDefs[c];
+          const spotWorld = new THREE.Vector3(cd.x, 0.08, cd.z).applyMatrix4(car.matrixWorld);
+          if (Math.hypot(frontX - spotWorld.x, frontZ - spotWorld.z) < 0.58) {
+            G.onJackSnap(cd);
+            break;
+          }
+        }
+      }
     }
 
-    // Chave de boca 3D visível no canto direito da mão
     if (G.handWrenchMesh) {
       G.handWrenchMesh.visible = (G.holdingItem === 'wrench');
       if (G.handWrenchMesh.visible) {
@@ -107,7 +121,6 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
   if (G.mode === 'drive') {
     car.updateMatrixWorld(true);
     if (G.camMode === 0) {
-      // Câmera interna recuada para enxergar o topo do volante e o painel
       const headLocal = new THREE.Vector3(0.38, 1.13, -0.25);
       cam.position.copy(headLocal.applyMatrix4(car.matrixWorld));
       cam.up.set(0, 1, 0);
@@ -167,6 +180,13 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
 
   if (found) {
     const u = found.userData;
+    // Dentro do carro não mostra "Entrar no Carro" no próprio banco
+    if (G.mode === 'drive' && u.action === 'enterDriverSeat') {
+      G.currentTarget = null;
+      hintEl.classList.add('hidden');
+      return;
+    }
+
     G.currentTarget = u;
 
     if (u.action === 'bolt' && G.holdingItem === 'wrench') {
@@ -174,13 +194,21 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       hintEl.textContent = `🔧 Parafuso [${u.tightness}/3]: ${u.label} (Toque: Apertar | Segure: Soltar)`;
     } else if (u.action === 'bolt') {
       hintEl.textContent = `Parafuso [${u.tightness}/3] — Pegue a Chave na Maleta`;
-    } else if (u.action === 'toolboxInteract') {
-      if (G.holdingItem === 'wrench') hintEl.textContent = 'Toque: Guardar Chave na Maleta';
-      else if (G.toolboxOpen) hintEl.textContent = 'Toque: Pegar Chave de Boca | Segure: Carregar Maleta';
-      else hintEl.textContent = 'Toque: Abrir Maleta | Segure: Carregar Maleta';
-    } else if (u.action === 'jackInteract') {
-      if (G.jackCorner) hintEl.textContent = 'Toque: Bombear Macaco | Segure: Recolher Macaco';
-      else hintEl.textContent = 'Toque: Pegar Macaco Jacaré';
+    } else if (u.action === 'enterDriverSeat') {
+      const doorOpenOrMissing = !G.assembly.doorL || G.parts.doorL.open;
+      hintEl.textContent = doorOpenOrMissing ? 'Toque: Entrar no Carro' : 'Abra a Porta Esquerda para Entrar';
+    } else if (u.action === 'jackBody') {
+      if (G.jackCorner) {
+        hintEl.textContent = G.jackLift > 0.5 ? 'Abaixe no cabo antes de destravar o macaco' : 'Toque: Destravar Macaco do Carro';
+      } else {
+        hintEl.textContent = 'Toque: Guiar Macaco Jacaré no Chão';
+      }
+    } else if (u.action === 'jackPump') {
+      if (G.jackCorner) {
+        hintEl.textContent = G.jackLift > 0.5 ? 'Toque: Abaixar Carro' : 'Toque: Bombear Cabo (Levantar Canto)';
+      } else {
+        hintEl.textContent = 'Encoste o macaco na marcação azul do carro primeiro';
+      }
     } else if (u.action === 'detachPart' || G.parts[u.action]) {
       const boltsOfPart = G.bolts.filter((b) => b.partId === u.partId);
       const anyTight = boltsOfPart.some((b) => b.tightness > 0);
@@ -194,8 +222,19 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     }
     hintEl.classList.remove('hidden');
   } else {
+    // Dentro do carro na câmera interna: se a porta esquerda estiver aberta/removida e olhar para fora à esquerda, mostra Sair!
+    if (G.mode === 'drive' && G.camMode === 0) {
+      const doorOpenOrMissing = !G.assembly.doorL || G.parts.doorL.open;
+      const lookingOutLeft = Math.sin(G.player.yaw) > 0.45;
+      if (doorOpenOrMissing && lookingOutLeft) {
+        G.currentTarget = { action: 'exitCar', label: 'Sair do Carro' };
+        hintEl.textContent = 'Toque: Sair do Carro';
+        hintEl.classList.remove('hidden');
+        return;
+      }
+    }
     G.currentTarget = null;
     hintEl.classList.add('hidden');
   }
 };
-      
+  
