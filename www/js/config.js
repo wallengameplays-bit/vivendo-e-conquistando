@@ -6,6 +6,7 @@ window.Game = {
   camMode: 0,
   camNames: ['Interna', 'Externa 360°', 'Frente 3/4', 'Lateral', 'Traseira'],
   zoomed: false,
+  extCamDist: 6.8,
 
   ignition: 0,
   headlights: false,
@@ -15,20 +16,19 @@ window.Game = {
   steerAngle: 0,
   carColor: 0x35b543,
 
-  // Macaco e ferramentas
-  jackLift: 0,      // 0 = baixado, 1 = levantado
-  jackPlaced: false,
-  holdingItem: null, // null | 'wrench' | 'toolbox' | 'jack' | id da peça
-  hasWrench: false,
+  // Macaco jacaré por canto ('FL' | 'FR' | 'RL' | 'RR' | null)
+  jackCorner: null,
+  jackLift: 0,
+  holdingItem: null,
+  toolboxOpen: false,
 
   parts: {
     doorL: { open: false, anim: 0, pivot: null },
     doorR: { open: false, anim: 0, pivot: null },
-    hood:  { open: false, anim: 0, pivot: null },
-    trunk: { open: false, anim: 0, pivot: null }
+    hood:  { open: false, anim: 0, pivot: null, hingeOpen: false },
+    trunk: { open: false, anim: 0, pivot: null, hingeOpen: false }
   },
 
-  // Estado de montagem de cada peça (true = montada no carro)
   assembly: {},
   bolts: [],
 
