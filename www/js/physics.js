@@ -13,29 +13,33 @@ window.updatePhysics = function (dt) {
     'N': [0,     0,   0]
   };
 
-  const running = G.ignition === 2;
+  // Verifica se motor e rodas essenciais estão montados
+  const a = G.assembly || {};
+  const engineReady = a.oilPan && a.block && a.piston1 && a.piston2 && a.piston3 && a.piston4 && a.head && a.radiator && a.battery;
+  const wheelsReady = a.wheelFL && a.wheelFR && a.wheelRL && a.wheelRR;
+
+  if (!engineReady && G.ignition > 0) {
+    G.ignition = 0;
+  }
+
+  const running = G.ignition === 2 && engineReady;
   const spec = gearSpecs[G.gear] || gearSpecs['N'];
   let revLimiter = false;
 
-  // 1. Cálculo de RPM, tração e inércia realista ao soltar o acelerador
   if (!running) {
     G.rpm = Math.max(0, G.rpm - 2600 * dt);
     const coastFactor = G.gear === 'N' ? 0.94 : 0.87;
     G.speed *= Math.pow(coastFactor, dt);
   } else {
-    if (G.gear === 'N') {
+    if (G.gear === 'N' || !wheelsReady || G.jackLift > 0.1) {
       const targetRpm = G.input.gas ? 6600 : 1000;
       G.rpm += (targetRpm - G.rpm) * Math.min(1, dt * (G.input.gas ? 7 : 5));
       if (G.rpm >= 6450) revLimiter = true;
-      // Em ponto morto o carro embala solto bem devagar
-      G.speed *= Math.pow(0.95, dt);
+      G.speed *= Math.pow(0.92, dt);
     } else if (G.gear === 'R') {
       if (G.input.gas && G.speed <= 1.5) {
-        if (G.speed > spec[0]) {
-          G.speed -= spec[1] * dt;
-        } else {
-          revLimiter = true;
-        }
+        if (G.speed > spec[0]) G.speed -= spec[1] * dt;
+        else revLimiter = true;
       } else {
         G.speed *= Math.pow(0.86, dt);
       }
@@ -51,7 +55,6 @@ window.updatePhysics = function (dt) {
           revLimiter = true;
         }
       } else {
-        // Desaceleração bem suave (inércia + freio motor leve) ao soltar o gás
         G.speed *= Math.pow(0.88, dt);
       }
       G.rpm = Math.max(1000, Math.min(6600, Math.abs(G.speed) * spec[2] + (G.input.gas ? 420 : 0)));
@@ -59,13 +62,9 @@ window.updatePhysics = function (dt) {
     }
   }
 
-  // 2. Pedal de Freio
   if (G.input.brake) {
-    if (Math.abs(G.speed) < 0.35) {
-      G.speed = 0;
-    } else {
-      G.speed -= Math.sign(G.speed) * 18.0 * dt;
-    }
+    if (Math.abs(G.speed) < 0.35) G.speed = 0;
+    else G.speed -= Math.sign(G.speed) * 18.0 * dt;
   }
 
   if (Math.abs(G.speed) < 0.03 && !G.input.gas) G.speed = 0;
@@ -74,7 +73,6 @@ window.updatePhysics = function (dt) {
     window.GameAudio.updateEngine(G.rpm, running, revLimiter);
   }
 
-  // 3. Direção e esterçamento
   const targetSteer = (G.input.left ? 0.44 : 0) + (G.input.right ? -0.44 : 0);
   G.steerAngle += (targetSteer - G.steerAngle) * Math.min(1, dt * 9);
 
@@ -82,7 +80,7 @@ window.updatePhysics = function (dt) {
   const prevZ = car.position.z;
   const prevRot = car.rotation.y;
 
-  if (Math.abs(G.speed) > 0.05) {
+  if (Math.abs(G.speed) > 0.05 && wheelsReady && G.jackLift <= 0.1) {
     const turnDir = G.speed >= 0 ? 1 : -1;
     const speedFactor = Math.min(1, Math.abs(G.speed) / 3.5);
     car.rotation.y += G.steerAngle * 2.15 * speedFactor * turnDir * dt;
@@ -91,29 +89,24 @@ window.updatePhysics = function (dt) {
   car.position.x += Math.sin(car.rotation.y) * G.speed * dt;
   car.position.z += Math.cos(car.rotation.y) * G.speed * dt;
 
-  // 4. Colisão multi-pontos
+  // Colisão densa em todo o perímetro e grade interna do carro (impede atravessar colunas finas)
   const sin = Math.sin(car.rotation.y);
   const cos = Math.cos(car.rotation.y);
-  const checkOffsets = [
-    [0, 0],
-    [0, 2.05], [0, -2.00],
-    [0.82, 1.95], [-0.82, 1.95],
-    [0.82, -1.90], [-0.82, -1.90]
-  ];
-
   let collided = false;
-  for (let i = 0; i < checkOffsets.length; i++) {
-    const ox = checkOffsets[i][0];
-    const oz = checkOffsets[i][1];
-    const wx = car.position.x + ox * cos + oz * sin;
-    const wz = car.position.z - ox * sin + oz * cos;
 
-    for (let j = 0; j < G.colliders.length; j++) {
-      const b = G.colliders[j];
-      if (wx >= b.minX && wx <= b.maxX && wz >= b.minZ && wz <= b.maxZ) {
-        collided = true;
-        break;
+  for (let lx = -0.86; lx <= 0.861; lx += 0.215) {
+    for (let lz = -2.02; lz <= 2.121; lz += 0.345) {
+      const wx = car.position.x + lx * cos + lz * sin;
+      const wz = car.position.z - lx * sin + lz * cos;
+
+      for (let j = 0; j < G.colliders.length; j++) {
+        const b = G.colliders[j];
+        if (wx >= b.minX && wx <= b.maxX && wz >= b.minZ && wz <= b.maxZ) {
+          collided = true;
+          break;
+        }
       }
+      if (collided) break;
     }
     if (collided) break;
   }
@@ -122,6 +115,7 @@ window.updatePhysics = function (dt) {
     car.position.x = prevX;
     car.position.z = prevZ;
     car.rotation.y = prevRot;
-    G.speed = -G.speed * 0.2;
+    G.speed = -G.speed * 0.25;
   }
 };
+  
