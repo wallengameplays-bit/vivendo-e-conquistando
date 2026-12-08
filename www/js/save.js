@@ -1,6 +1,20 @@
 window.GameSave = (function () {
   const SAVE_KEY = 'vivendo_conquistando_save_v1';
 
+  function hasSave() {
+    try {
+      return !!localStorage.getItem(SAVE_KEY);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function clearSave() {
+    try {
+      localStorage.removeItem(SAVE_KEY);
+    } catch (_) {}
+  }
+
   function save() {
     const G = window.Game;
     if (!G || !G.carGroup) return;
@@ -8,6 +22,7 @@ window.GameSave = (function () {
     try {
       const data = {
         money: G.money,
+        carColor: G.carColor,
         mode: G.mode,
         camMode: G.camMode,
         ignition: G.ignition,
@@ -47,6 +62,7 @@ window.GameSave = (function () {
       const data = JSON.parse(raw);
 
       if (typeof data.money === 'number') G.money = data.money;
+      if (typeof data.carColor === 'number') G.carColor = data.carColor;
       if (data.mode === 'walk' || data.mode === 'drive') G.mode = data.mode;
       if (typeof data.camMode === 'number') G.camMode = data.camMode;
       if (typeof data.ignition === 'number') {
@@ -90,8 +106,10 @@ window.GameSave = (function () {
     }
   }
 
-  // Salva automaticamente ao minimizar (botão do meio do celular), fechar ou a cada 5s
+  let autoSaveStarted = false;
   function initAutoSave() {
+    if (autoSaveStarted) return;
+    autoSaveStarted = true;
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'hidden') save();
     });
@@ -101,6 +119,6 @@ window.GameSave = (function () {
     setInterval(save, 5000);
   }
 
-  return { save, load, initAutoSave };
+  return { save, load, hasSave, clearSave, initAutoSave };
 })();
-        
+      
