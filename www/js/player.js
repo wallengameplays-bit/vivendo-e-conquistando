@@ -164,7 +164,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     G.handWrenchMesh.visible = false;
   }
 
-  // ==================== CAMERAS DO CARRO (TRASEIRA ESTILO GTA SAN ANDREAS) ====================
+  // ==================== CAMERAS DO CARRO (TRASEIRA ESTILO GTA SAN ANDREAS SEM TREPIDACAO) ====================
   if (G.mode === 'drive') {
     car.updateMatrixWorld(true);
     if (G.camMode === 0) {
@@ -176,42 +176,40 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       cam.rotation.x = G.player.pitch - 0.14;
       cam.rotation.z = 0;
     } else if (G.camMode === 4) {
-      // Camera Traseira estilo GTA San Andreas:
-      // 1. Afasta com a velocidade/aceleracao e reaproxima ao frear/desacelerar
+      const smoothDist = 1 - Math.exp(-3.2 * dt);
+      const smoothSwing = 1 - Math.exp(-4.5 * dt);
+      const smoothCenter = 1 - Math.exp(-1.8 * dt);
+
       const speedAbs = Math.abs(G.speed || 0);
       const speedNorm = Math.min(1, speedAbs / 38);
-      const accelBoost = (G.input.gas && G.gear !== 'N' && G.gear !== 'R') ? 0.55 : (G.input.brake ? -0.45 : 0);
-      const targetDist = 5.4 + speedNorm * 2.5 + accelBoost;
-      G.gtaCamDist = (G.gtaCamDist || 5.4) + (targetDist - (G.gtaCamDist || 5.4)) * Math.min(1, dt * 3.0);
+      const accelBoost = (G.input.gas && G.gear !== 'N' && G.gear !== 'R') ? 0.48 : (G.input.brake ? -0.40 : 0);
+      const targetDist = 5.4 + speedNorm * 2.4 + accelBoost;
 
-      // 2. Molejo lateral suave acompanhando curvas e estercamento
-      const targetSwing = -(G.steerAngle || 0) * Math.min(1.0, speedAbs / 7) * 0.42;
-      G.gtaCamSwing = (G.gtaCamSwing || 0) + (targetSwing - (G.gtaCamSwing || 0)) * Math.min(1, dt * 4.2);
+      if (G.gtaCamDist === undefined) G.gtaCamDist = 5.4;
+      G.gtaCamDist += (targetDist - G.gtaCamDist) * smoothDist;
 
-      // 3. Retorna automaticamente para o centro 5 segundos apos soltar o dedo
+      const targetSwing = -(G.steerAngle || 0) * Math.min(1.0, speedAbs / 7) * 0.40;
+      if (G.gtaCamSwing === undefined) G.gtaCamSwing = 0;
+      G.gtaCamSwing += (targetSwing - G.gtaCamSwing) * smoothSwing;
+
       const idleSec = (performance.now() - (G.lastCamTouchTime || 0)) / 1000;
       if (idleSec > 5.0 && !G.isLookingCam) {
-        G.player.yaw += (0 - G.player.yaw) * Math.min(1, dt * 1.6);
-        G.player.pitch += (0 - G.player.pitch) * Math.min(1, dt * 1.6);
-        if (Math.abs(G.player.yaw) < 0.005) G.player.yaw = 0;
-        if (Math.abs(G.player.pitch) < 0.005) G.player.pitch = 0;
+        G.player.yaw += (0 - G.player.yaw) * smoothCenter;
+        G.player.pitch += (0 - G.player.pitch) * smoothCenter;
+        if (Math.abs(G.player.yaw) < 0.004) G.player.yaw = 0;
+        if (Math.abs(G.player.pitch) < 0.004) G.player.pitch = 0;
       }
 
       const totalAngle = G.player.yaw + G.gtaCamSwing;
       const dist = G.gtaCamDist;
-      const camHeight = Math.max(1.15, Math.min(4.8, 2.05 + speedNorm * 0.35 - G.player.pitch * 2.1));
+      const camHeight = Math.max(1.15, Math.min(4.8, 2.05 + speedNorm * 0.32 - G.player.pitch * 2.1));
       const offsetLocal = new THREE.Vector3(Math.sin(totalAngle) * dist, camHeight, -Math.cos(totalAngle) * dist);
 
-      const desiredPos = offsetLocal.applyMatrix4(car.matrixWorld);
-      if (!G.gtaCamPos) G.gtaCamPos = desiredPos.clone();
-      G.gtaCamPos.lerp(desiredPos, Math.min(1, dt * 11.0));
-
-      cam.position.copy(G.gtaCamPos);
+      cam.position.copy(offsetLocal.applyMatrix4(car.matrixWorld));
       cam.up.set(0, 1, 0);
-      const lookAhead = new THREE.Vector3(0, 0.95, 0.9 + speedNorm * 1.1).applyMatrix4(car.matrixWorld);
+      const lookAhead = new THREE.Vector3(0, 0.95, 0.9 + speedNorm * 1.0).applyMatrix4(car.matrixWorld);
       cam.lookAt(lookAhead);
     } else {
-      G.gtaCamPos = null;
       let offsetLocal;
       if (G.camMode === 1) {
         const dist = G.extCamDist || 6.8;
@@ -227,8 +225,6 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       cam.up.set(0, 1, 0);
       cam.lookAt(new THREE.Vector3(0, 0.85, 0.2).applyMatrix4(car.matrixWorld));
     }
-  } else {
-    G.gtaCamPos = null;
   }
 
   if (G.bolts) {
@@ -245,6 +241,60 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     hintEl.classList.add('hidden');
     G.currentTarget = null;
     return;
+  }
+
+  // ==================== DETECCAO DIRETA DE PROXIMIDADE NO POSTO (BOMBA E BOCAL DO TANQUE) ====================
+  if (G.mode === 'walk' && G.fuelPumps && G.fuelPumps.length > 0) {
+    const lookDirX = -Math.sin(G.player.yaw);
+    const lookDirZ = -Math.cos(G.player.yaw);
+
+    // 1. Se esta segurando o bico e chegou perto da traseira esquerda do carro (bocal do tanque)
+    if (G.heldPump) {
+      car.updateMatrixWorld(true);
+      const tankWorld = new THREE.Vector3(0.95, 0.82, -1.65).applyMatrix4(car.matrixWorld);
+      const distTank = Math.hypot(G.player.x - tankWorld.x, G.player.z - tankWorld.z);
+      if (distTank < 2.2) {
+        G.currentTarget = { action: 'refuelCar', label: 'Abastecer Barão 76' };
+        if (!G.parts.fuelDoor.open) {
+          G.parts.fuelDoor.open = true; // Abre a portinhola automaticamente ao encostar o bico!
+        }
+        hintEl.textContent = `⛽ Toque: Abastecer 5L de ${G.heldPump.label} (Tanque: ${Math.round(G.fuel)}%)`;
+        hintEl.classList.remove('hidden');
+        return;
+      }
+    }
+
+    // 2. Se esta perto de alguma bomba de combustivel olhando para ela
+    let nearestPump = null;
+    let bestPumpDist = 3.2;
+    for (let p = 0; p < G.fuelPumps.length; p++) {
+      const pump = G.fuelPumps[p];
+      const dxP = pump.position.x - G.player.x;
+      const dzP = pump.position.z - G.player.z;
+      const distP = Math.hypot(dxP, dzP);
+      if (distP < bestPumpDist) {
+        const dot = (dxP * lookDirX + dzP * lookDirZ) / Math.max(0.01, distP);
+        if (dot > 0.45) {
+          bestPumpDist = distP;
+          nearestPump = pump;
+        }
+      }
+    }
+
+    if (nearestPump) {
+      G.currentTarget = {
+        action: 'pumpNozzle',
+        pump: nearestPump,
+        label: `Pegar bico: ${nearestPump.label}`
+      };
+      if (G.heldPump && G.heldPump.id === nearestPump.id) {
+        hintEl.textContent = `⛽ Toque: Devolver bico de ${nearestPump.label} à bomba`;
+      } else {
+        hintEl.textContent = `⛽ Toque: Pegar bico de ${nearestPump.label} (R$ ${nearestPump.pricePerLiter.toFixed(2)}/L)`;
+      }
+      hintEl.classList.remove('hidden');
+      return;
+    }
   }
 
   raycaster.setFromCamera(new THREE.Vector2(0, 0), cam);
