@@ -53,7 +53,7 @@ window.GameAudio = (function () {
     if (!c) return;
     enabled = true;
     setupEngineNodes();
-    const btn = document.getElementById('btn-audio');
+    const btn = document.getElementById('btn-sound') || document.getElementById('btn-audio');
     if (btn) btn.textContent = '🔊';
   }
 
@@ -135,7 +135,7 @@ window.GameAudio = (function () {
   function updateAmbient(posX, posZ, inCar) {
     const G = window.Game;
     if (!G) return;
-    const running = (G.ignition === 2 && (G.rpm || 0) > 250);
+    const running = (G.ignition >= 2 && (G.rpm || 0) > 250);
     const throttle = (G.mode === 'drive' && !!G.input.gas);
     updateEngine(running, G.rpm || 0, throttle, inCar);
   }
@@ -150,4 +150,3 @@ window.GameAudio = (function () {
     updateAmbient
   };
 })();
-    
