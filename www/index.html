@@ -4,12 +4,170 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Vivendo e Conquistando — v0.4.1 Alpha</title>
-  <link rel="stylesheet" href="css/style.css" />
   <style>
-    /* Painel GPS de Mapeamento (Dev Mode — remover na versao final) */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: manipulation;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0f172a;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #f8fafc;
+    }
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+      touch-action: none;
+    }
+    .hidden {
+      display: none !important;
+    }
+
+    /* TELA INICIAL */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 16px 26px;
+      background: radial-gradient(circle at center, rgba(15, 23, 42, 0.25) 0%, rgba(15, 23, 42, 0.72) 100%);
+      pointer-events: auto;
+    }
+    .title-wrap {
+      text-align: center;
+      margin-top: 6px;
+    }
+    .title-wrap h1 {
+      font-size: clamp(24px, 4.8vw, 42px);
+      font-weight: 900;
+      letter-spacing: 2px;
+      background: linear-gradient(90deg, #4ade80 0%, #facc15 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.85));
+    }
+    .subtitle {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 5px 16px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      color: #e2e8f0;
+    }
+    .color-panel {
+      background: rgba(15, 23, 42, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 18px;
+      padding: 14px 20px;
+      text-align: center;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+      max-width: 94vw;
+    }
+    .panel-label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: #cbd5e1;
+      margin-bottom: 10px;
+    }
+    .swatches {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .swatch {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .swatch.active {
+      transform: scale(1.16);
+      border: 3px solid #ffffff;
+      box-shadow: 0 0 12px rgba(74, 222, 128, 0.9);
+    }
+    .start-buttons {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .btn {
+      border: none;
+      border-radius: 12px;
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: 800;
+      color: #ffffff;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    }
+    .btn:active { transform: scale(0.96); }
+    .btn-green { background: #16a34a; }
+    .btn-blue { background: #0284c7; }
+    .btn-orange { background: #d97706; }
+    .btn-red { background: #dc2626; }
+
+    /* HUD PRINCIPAL */
+    #hud {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      pointer-events: none;
+    }
+    .hud-top-left {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      pointer-events: none;
+    }
+    .status-pill {
+      background: rgba(15, 23, 42, 0.80);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 14px;
+      padding: 7px 14px;
+      backdrop-filter: blur(6px);
+    }
+    .status-pill strong {
+      display: block;
+      font-size: 13px;
+      color: #4ade80;
+      letter-spacing: 0.5px;
+    }
+    .status-pill span {
+      font-size: 12px;
+      color: #e2e8f0;
+    }
+
+    /* GPS DE MAPEAMENTO (DEV MODE) */
     #dev-gps-hud {
       position: fixed;
-      top: 54px;
+      top: 62px;
       left: 12px;
       z-index: 40;
       background: rgba(15, 23, 42, 0.82);
@@ -25,6 +183,232 @@
     }
     #dev-gps-hud b { color: #4ade80; }
     #dev-gps-hud .target-line { color: #facc15; margin-top: 2px; }
+
+    /* BARRA DE TELEMETRIA */
+    .telemetry-bar {
+      position: fixed;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 14px;
+      padding: 6px 14px;
+      text-align: center;
+      backdrop-filter: blur(6px);
+      pointer-events: none;
+    }
+    .telem-main {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      font-size: 13px;
+      font-weight: 800;
+    }
+    .gear-badge {
+      background: #eab308;
+      color: #0f172a;
+      padding: 1px 8px;
+      border-radius: 6px;
+      font-weight: 900;
+    }
+    #telem-rpm {
+      color: #94a3b8;
+      font-weight: 600;
+      font-size: 12px;
+    }
+    .telem-sub {
+      display: flex;
+      gap: 10px;
+      margin-top: 4px;
+      font-size: 11px;
+      color: #cbd5e1;
+    }
+    .telem-sub b { color: #f8fafc; }
+
+    /* BOTÕES TOPO DIREITO */
+    .hud-top-right {
+      position: fixed;
+      top: 12px;
+      right: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 6px;
+      max-width: 44vw;
+      pointer-events: auto;
+    }
+    .hud-btn {
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #f8fafc;
+      border-radius: 11px;
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+    }
+    .hud-btn:active { transform: scale(0.95); }
+    .hud-btn.btn-danger {
+      background: rgba(220, 38, 38, 0.9);
+      border-color: rgba(248, 113, 113, 0.45);
+    }
+
+    /* MIRA CENTRAL E BALÃO DE DICA */
+    #crosshair {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 8px;
+      height: 8px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      background: #ffffff;
+      border: 2px solid #0f172a;
+      pointer-events: none;
+    }
+    .aim-hint {
+      position: fixed;
+      top: 56%;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid #facc15;
+      color: #fef08a;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    /* JOYSTICK A PÉ */
+    .joy-zone {
+      position: fixed;
+      bottom: 24px;
+      left: 24px;
+      width: 116px;
+      height: 116px;
+      border-radius: 50%;
+      background: rgba(148, 163, 184, 0.28);
+      border: 2px solid rgba(255, 255, 255, 0.32);
+      pointer-events: auto;
+      touch-action: none;
+    }
+    .joy-stick {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 46px;
+      height: 46px;
+      margin: -23px 0 0 -23px;
+      border-radius: 50%;
+      background: #22c55e;
+      border: 3px solid #ffffff;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+    }
+
+    /* CONTROLES DE DIREÇÃO (VOLANTE, CÂMBIO E PEDAIS) */
+    .steer-group {
+      position: fixed;
+      bottom: 18px;
+      left: 18px;
+      display: flex;
+      gap: 10px;
+      pointer-events: auto;
+    }
+    .pedal-group {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      display: flex;
+      gap: 10px;
+      pointer-events: auto;
+    }
+    .ctrl-btn {
+      width: 68px;
+      height: 76px;
+      border-radius: 16px;
+      background: rgba(15, 23, 42, 0.62);
+      border: 1.5px solid rgba(255, 255, 255, 0.25);
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 800;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      touch-action: none;
+    }
+    .ctrl-btn span { font-size: 11px; letter-spacing: 0.6px; }
+    .ctrl-btn.pressed, .ctrl-btn:active {
+      background: rgba(34, 197, 94, 0.78);
+      border-color: #ffffff;
+    }
+
+    /* CÂMBIO H-SHIFTER */
+    .h-shifter {
+      position: fixed;
+      bottom: 104px;
+      right: 18px;
+      width: 146px;
+      height: 112px;
+      background: rgba(15, 23, 42, 0.66);
+      border: 1.5px solid rgba(255, 255, 255, 0.22);
+      border-radius: 16px;
+      pointer-events: auto;
+      touch-action: none;
+    }
+    .gear-slot {
+      position: absolute;
+      width: 30px;
+      height: 30px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 255, 255, 0.28);
+      background: rgba(30, 41, 59, 0.85);
+      color: #e2e8f0;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .gear-slot.active {
+      background: #16a34a;
+      border-color: #ffffff;
+      color: #ffffff;
+      box-shadow: 0 0 10px rgba(74, 222, 128, 0.8);
+    }
+
+    /* MODAL MALETA */
+    .modal {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(15, 23, 42, 0.75);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: auto;
+    }
+    .modal-card {
+      background: #1e293b;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 18px;
+      padding: 20px;
+      width: 290px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      text-align: center;
+    }
+    .modal-card h3 {
+      font-size: 16px;
+      margin-bottom: 4px;
+    }
   </style>
 </head>
 <body>
@@ -124,14 +508,13 @@
 
       <!-- CÂMBIO H-SHIFTER 5 MARCHAS + RÉ -->
       <div id="h-shifter" class="h-shifter">
-        <div class="h-gate-lines"></div>
-        <button class="gear-slot" data-gear="1" style="left:18%;top:18%">1</button>
-        <button class="gear-slot" data-gear="3" style="left:50%;top:18%">3</button>
-        <button class="gear-slot" data-gear="5" style="left:82%;top:18%">5</button>
+        <button class="gear-slot" data-gear="1" style="left:18%;top:22%">1</button>
+        <button class="gear-slot" data-gear="3" style="left:50%;top:22%">3</button>
+        <button class="gear-slot" data-gear="5" style="left:82%;top:22%">5</button>
         <button class="gear-slot active" data-gear="N" style="left:50%;top:50%">N</button>
-        <button class="gear-slot" data-gear="2" style="left:18%;top:82%">2</button>
-        <button class="gear-slot" data-gear="4" style="left:50%;top:82%">4</button>
-        <button class="gear-slot" data-gear="R" style="left:82%;top:82%;color:#f87171">R</button>
+        <button class="gear-slot" data-gear="2" style="left:18%;top:78%">2</button>
+        <button class="gear-slot" data-gear="4" style="left:50%;top:78%">4</button>
+        <button class="gear-slot" data-gear="R" style="left:82%;top:78%;color:#f87171">R</button>
       </div>
 
       <div class="pedal-group">
