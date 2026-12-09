@@ -137,21 +137,16 @@ window.addEventListener('DOMContentLoaded', function () {
     }
   }
 
+  // Soltar objetos com gravidade (inclui o tampo da nova bancada de madeira encostada na parede!)
   function dropObjectWithGravity(mesh, halfHeight) {
     if (!mesh) return;
     const x = mesh.position.x;
     const z = mesh.position.z;
     const terrainY = G.getTerrainHeight ? G.getTerrainHeight(x, z) : 0;
-    if (x >= 10.3 && x <= 12.7 && z >= -9.5 && z <= -8.7) {
-      mesh.position.y = 0.955 + halfHeight;
-      return;
-    }
-    if (x >= -18.5 && x <= -7.5 && z >= -10.5 && z <= -1.5) {
-      mesh.position.y = 0.35 + halfHeight;
-      return;
-    }
-    if (x >= -1.2 && x <= 15.2 && z >= -9.8 && z <= -2.2) {
-      mesh.position.y = 0.08 + halfHeight;
+
+    // Tampo da bancada de madeira encostada na parede (x = 7.7 ate 15.8, z = -11.6 ate -9.9 -> topo em y = 0.96)
+    if (x >= 7.7 && x <= 15.8 && z >= -11.6 && z <= -9.9) {
+      mesh.position.y = 0.96 + halfHeight;
       return;
     }
     mesh.position.y = terrainY + halfHeight;
@@ -216,16 +211,17 @@ window.addEventListener('DOMContentLoaded', function () {
       G.parts.fuelDoor.open = false;
 
       if (G.jackMesh) G.jackMesh.position.set(3.2, 0.08, -5.0);
-      if (G.toolboxMesh) G.toolboxMesh.position.set(10.0, 1.04, -9.1);
+      // Maleta apoiada sobre o tampo da nova bancada encostada na parede (y = 0.96 + 0.08 = 1.04)
+      if (G.toolboxMesh) G.toolboxMesh.position.set(11.2, 1.04, -10.8);
       if (G.fluidMeshes) {
         if (G.fluidMeshes.jerrycan) G.fluidMeshes.jerrycan.position.set(0.4, 0.25, -8.8);
-        if (G.fluidMeshes.coolantBottle) G.fluidMeshes.coolantBottle.position.set(13.2, 0.20, -8.8);
-        if (G.fluidMeshes.oilBottle) G.fluidMeshes.oilBottle.position.set(13.6, 0.19, -8.8);
-        if (G.fluidMeshes.brakeBottle) G.fluidMeshes.brakeBottle.position.set(14.0, 0.17, -8.8);
+        if (G.fluidMeshes.coolantBottle) G.fluidMeshes.coolantBottle.position.set(13.2, 1.10, -10.8);
+        if (G.fluidMeshes.oilBottle) G.fluidMeshes.oilBottle.position.set(13.6, 1.09, -10.8);
+        if (G.fluidMeshes.brakeBottle) G.fluidMeshes.brakeBottle.position.set(14.0, 1.07, -10.8);
       }
       if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
 
-      G.carGroup.position.set(5, 0, -6);
+      G.carGroup.position.set(5, 0.08, -6);
       G.carGroup.rotation.set(0, 0, 0);
       G.speed = 0;
       G.rpm = 0;
@@ -372,7 +368,6 @@ window.addEventListener('DOMContentLoaded', function () {
       return;
     }
 
-    // Pegar ou devolver bico da bomba de Gasolina / Diesel S10
     if (action === 'pumpNozzle') {
       window.GameAudio.init();
       const pump = G.currentTarget.pump;
@@ -482,7 +477,6 @@ window.addEventListener('DOMContentLoaded', function () {
       return;
     }
 
-    // Abastecer no tanque do Barao 76 (com bico da bomba do posto ou galao vermelho)
     if (action === 'refuelCar') {
       if (!G.parts.fuelDoor.open) {
         alert('Abra a portinhola do tanque primeiro!');
@@ -727,6 +721,7 @@ window.addEventListener('DOMContentLoaded', function () {
   let tapStartTime = 0;
   let tapMoved = false;
 
+  // Controle completo do HUD: a pe oculta BARAO 76 + telemetria; dentro do carro mostra tudo nas cameras externas
   function updateHudState() {
     if (inMainMenu) return;
     const isDrive = G.mode === 'drive';
@@ -736,9 +731,14 @@ window.addEventListener('DOMContentLoaded', function () {
     document.getElementById('btn-key-quick').classList.toggle('hidden', !isDrive);
     document.getElementById('btn-light-quick').classList.toggle('hidden', !isDrive);
 
-    const hideTopTelemetry = (isDrive && G.camMode === 0);
+    const locEl = document.getElementById('hud-location');
+    if (locEl && locEl.parentElement && locEl.parentElement.previousElementSibling) {
+      locEl.parentElement.previousElementSibling.classList.toggle('hidden', !isDrive);
+    }
+
+    const showTopTelemetry = (isDrive && G.camMode !== 0);
     const telPill = document.getElementById('hud-telemetry-pill');
-    if (telPill) telPill.classList.toggle('hidden', hideTopTelemetry);
+    if (telPill) telPill.classList.toggle('hidden', !showTopTelemetry);
 
     document.getElementById('btn-cam').textContent = '📷 ' + G.camNames[G.camMode];
     const ignLabels = ['OFF', 'ACC', 'ON'];
