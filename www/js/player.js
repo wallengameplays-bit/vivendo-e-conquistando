@@ -6,7 +6,6 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
 
   G.player.pitch = Math.max(-1.25, Math.min(1.25, G.player.pitch || 0));
 
-  // Cria modelo 3D da Chave Catraca com alavanca seletora na mão
   if (!G.handWrenchMesh && G.scene) {
     const wg = new THREE.Group();
     const chrome = new THREE.MeshLambertMaterial({ color: 0xf1f5f9 });
@@ -43,13 +42,31 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     return Math.abs(localX) < 1.05 && Math.abs(localZ) < 2.28;
   }
 
+  function hitsWorldCollider(px, pz, rad) {
+    for (let i = 0; i < G.colliders.length; i++) {
+      const b = G.colliders[i];
+      if (px + rad > b.minX && px - rad < b.maxX && pz + rad > b.minZ && pz - rad < b.maxZ) {
+        return b;
+      }
+    }
+    return null;
+  }
+
   if (G.mode === 'walk') {
-    // Anti-atolamento: se estiver preso dentro da caixa do carro, empurra para fora
-    if (hitsCar(G.player.x, G.player.z)) {
+    // Anti-atolamento duplo: libera tanto de dentro do carro quanto de qualquer colisor do mapa
+    if (hitsCar(G.player.x, G.player.z) || hitsWorldCollider(G.player.x, G.player.z, 0.28)) {
       car.updateMatrixWorld(true);
-      const safeOut = new THREE.Vector3(2.20, 0, -0.20).applyMatrix4(car.matrixWorld);
-      G.player.x = safeOut.x;
-      G.player.z = safeOut.z;
+      const candidates = [
+        [2.15, -0.25], [1.65, -0.25], [2.15, -1.45], [-2.15, -0.25], [-1.65, -0.25], [0, -2.85], [0, 2.85]
+      ];
+      for (let c = 0; c < candidates.length; c++) {
+        const pt = new THREE.Vector3(candidates[c][0], 0, candidates[c][1]).applyMatrix4(car.matrixWorld);
+        if (!hitsCar(pt.x, pt.z) && !hitsWorldCollider(pt.x, pt.z, 0.32)) {
+          G.player.x = pt.x;
+          G.player.z = pt.z;
+          break;
+        }
+      }
     }
 
     const moveSpeed = 4.2;
@@ -65,19 +82,8 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     const nextX = G.player.x + dx;
     const nextZ = G.player.z + dz;
 
-    let blockedX = false;
-    let blockedZ = false;
-    const r = 0.30;
-
-    for (let i = 0; i < G.colliders.length; i++) {
-      const b = G.colliders[i];
-      if (nextX + r > b.minX && nextX - r < b.maxX && G.player.z + r > b.minZ && G.player.z - r < b.maxZ) {
-        blockedX = true;
-      }
-      if (G.player.x + r > b.minX && G.player.x - r < b.maxX && nextZ + r > b.minZ && nextZ - r < b.maxZ) {
-        blockedZ = true;
-      }
-    }
+    let blockedX = !!hitsWorldCollider(nextX, G.player.z, 0.30);
+    let blockedZ = !!hitsWorldCollider(G.player.x, nextZ, 0.30);
 
     if (hitsCar(nextX, G.player.z)) blockedX = true;
     if (hitsCar(G.player.x, nextZ)) blockedZ = true;
@@ -85,8 +91,9 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     if (!blockedX) G.player.x = nextX;
     if (!blockedZ) G.player.z = nextZ;
 
+    const baseTerrainY = G.getTerrainHeight ? G.getTerrainHeight(G.player.x, G.player.z) : 0;
     const onPorch = (G.player.x >= -18.5 && G.player.x <= -7.5 && G.player.z >= -10.5 && G.player.z <= -1.5);
-    const targetEyeY = (onPorch ? 0.35 : 0) + 1.62;
+    const targetEyeY = baseTerrainY + (onPorch ? 0.35 : 0) + 1.62;
     G.player.y += (targetEyeY - G.player.y) * Math.min(1, dt * 12);
 
     cam.position.set(G.player.x, G.player.y, G.player.z);
@@ -104,7 +111,8 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       G.toolboxMesh.rotation.y = G.player.yaw;
     } else if (G.holdingItem === 'jack' && G.jackMesh) {
       const inGarage = (frontX >= -1.2 && frontX <= 15.2 && frontZ >= -9.8 && frontZ <= -2.2);
-      const groundY = inGarage ? 0.08 : 0.0;
+      const tY = G.getTerrainHeight ? G.getTerrainHeight(frontX, frontZ) : 0;
+      const groundY = inGarage ? 0.08 : tY;
       G.jackMesh.position.set(frontX, groundY, frontZ);
       G.jackMesh.rotation.y = G.player.yaw + Math.PI;
 
@@ -194,7 +202,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
 
   let found = null;
   for (let i = 0; i < hits.length; i++) {
-    if (hits[i].distance > 3.2) break;
+    if (hits[i].distance > 3.6) break;
     const obj = hits[i].object;
     let visibleChain = true;
     obj.traverseAncestors((a) => { if (!a.visible) visibleChain = false; });
@@ -235,13 +243,19 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       hintEl.textContent = G.holdingItem === 'brakeBottle'
         ? `Toque: Colocar Fluido de Freio (Atual: ${Math.round(G.brakeFluid)}%)`
         : `Reservatório Freio: ${Math.round(G.brakeFluid)}% (Segure para Remover)`;
+    } else if (u.action === 'stationRefuel') {
+      if (G.holdingItem === 'jerrycan') {
+        hintEl.textContent = `⛽ Toque: Encher Galão (R$ 6,45/L • Galão: ${Math.round(G.jerrycanFuel)}%)`;
+      } else {
+        hintEl.textContent = `⛽ Toque: Abastecer Barão 76 (R$ 6,45/L • Tanque: ${Math.round(G.fuel)}%)`;
+      }
     } else if (u.action === 'refuelCar') {
       if (!G.parts.fuelDoor.open) {
         hintEl.textContent = 'Abra a portinhola do tanque primeiro';
       } else if (G.holdingItem === 'jerrycan') {
         hintEl.textContent = `⛽ Toque: Abastecer Barão 76 (Tanque: ${Math.round(G.fuel)}% | Galão: ${Math.round(G.jerrycanFuel)}%)`;
       } else {
-        hintEl.textContent = `⛽ Tanque: ${Math.round(G.fuel)}% (Pegue o galão vermelho na garagem)`;
+        hintEl.textContent = `⛽ Tanque: ${Math.round(G.fuel)}% (Use o galão vermelho ou o Posto Happy City)`;
       }
     } else if (u.action === 'enterDriverSeat') {
       const doorOpenOrMissing = !G.assembly.doorL || G.parts.doorL.open;
@@ -285,4 +299,4 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     hintEl.classList.add('hidden');
   }
 };
-    
+      
