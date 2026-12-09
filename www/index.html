@@ -3,293 +3,156 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Vivendo e Conquistando - Barão 76</title>
+  <title>Vivendo e Conquistando — v0.4.1 Alpha</title>
+  <link rel="stylesheet" href="css/style.css" />
   <style>
-    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none; }
-    html, body {
-      margin: 0; padding: 0; width: 100vw; height: 100vh; overflow: hidden;
-      background: #0f172a; font-family: system-ui, -apple-system, sans-serif; color: #f8fafc;
-    }
-    #canvas-container { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 1; }
-    .hidden { display: none !important; }
-
-    #main-menu {
-      position: fixed; inset: 0; z-index: 25;
-      display: flex; flex-direction: column; justify-content: space-between; align-items: center;
-      padding: max(14px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+    /* Painel GPS de Mapeamento (Dev Mode — remover na versao final) */
+    #dev-gps-hud {
+      position: fixed;
+      top: 54px;
+      left: 12px;
+      z-index: 40;
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid rgba(74, 222, 128, 0.55);
+      color: #e2e8f0;
+      font-family: monospace;
+      font-size: 11px;
+      line-height: 1.35;
+      padding: 6px 10px;
+      border-radius: 8px;
       pointer-events: none;
-      background: radial-gradient(circle at 50% 48%, rgba(15,23,42,0) 26%, rgba(2,6,23,0.74) 100%);
+      backdrop-filter: blur(4px);
     }
-    .version-badge {
-      position: fixed;
-      top: max(12px, env(safe-area-inset-top));
-      right: max(14px, env(safe-area-inset-right));
-      background: rgba(2, 6, 23, 0.82);
-      border: 1px solid rgba(74, 222, 128, 0.45);
-      color: #4ade80;
-      font-size: 11px; font-weight: 800; letter-spacing: 0.8px;
-      padding: 4px 10px; border-radius: 999px;
-      z-index: 26;
-    }
-    .menu-header { text-align: center; margin-top: 2px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
-    .menu-title {
-      font-family: 'Arial Black', Impact, system-ui, sans-serif;
-      font-size: clamp(24px, 5vw, 38px); font-weight: 900; letter-spacing: 1.5px;
-      text-transform: uppercase; margin: 0;
-      -webkit-text-stroke: 1.5px #052e16;
-      text-shadow: 0 4px 0 #020617, 0 6px 18px rgba(0, 0, 0, 0.92);
-    }
-    .title-green { color: #4ade80; }
-    .title-gold { color: #facc15; }
-    .menu-sub-pill {
-      background: rgba(2, 6, 23, 0.84);
-      border: 1px solid rgba(250, 204, 21, 0.45);
-      border-radius: 999px;
-      padding: 5px 16px;
-      font-size: 12px; font-weight: 800; color: #f8fafc; letter-spacing: 1.4px;
-      text-transform: uppercase;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65);
-    }
-    .menu-bottom {
-      pointer-events: auto; display: flex; flex-direction: column; align-items: center; gap: 10px;
-      background: rgba(15, 23, 42, 0.80); backdrop-filter: blur(8px);
-      border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 18px;
-      padding: 12px 18px; max-width: 96vw;
-    }
-    .palette-label { font-size: 11px; font-weight: 700; color: #cbd5e1; text-transform: uppercase; letter-spacing: 0.8px; }
-    .color-palette { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
-    .color-swatch {
-      width: 28px; height: 28px; border-radius: 50%; border: 2.5px solid rgba(255,255,255,0.35);
-      cursor: pointer; transition: transform 0.12s ease, border-color 0.12s ease;
-    }
-    .color-swatch.active { transform: scale(1.2); border-color: #ffffff; box-shadow: 0 0 12px rgba(74, 222, 128, 0.9); }
-    .menu-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 2px; }
-    .menu-btn {
-      border: none; border-radius: 12px; padding: 10px 15px; font-size: 13px; font-weight: 800;
-      cursor: pointer; color: #fff; letter-spacing: 0.3px;
-    }
-    .menu-btn:active { transform: scale(0.96); }
-    .menu-btn-continue { background: #16a34a; border: 1.5px solid #4ade80; }
-    .menu-btn-continue:disabled { background: #334155; border-color: #475569; color: #94a3b8; opacity: 0.65; cursor: not-allowed; }
-    .menu-btn-new { background: #0284c7; border: 1.5px solid #38bdf8; }
-    .menu-btn-assembled { background: #d97706; border: 1.5px solid #facc15; color: #fffbeb; }
-    .menu-btn-exit { background: #dc2626; border: 1.5px solid #f87171; }
-
-    #top-bar {
-      position: fixed;
-      top: max(10px, env(safe-area-inset-top));
-      left: max(10px, env(safe-area-inset-left));
-      right: max(10px, env(safe-area-inset-right));
-      z-index: 10;
-      display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; pointer-events: none;
-    }
-    .panel-pill {
-      pointer-events: auto; background: rgba(15, 23, 42, 0.68); backdrop-filter: blur(6px);
-      border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 12px; padding: 6px 11px;
-      display: flex; align-items: center; gap: 8px; font-size: 12px;
-    }
-    .btn-top {
-      pointer-events: auto; background: rgba(15, 23, 42, 0.72); color: #f8fafc;
-      border: 1px solid rgba(255, 255, 255, 0.24); border-radius: 10px; padding: 8px 10px;
-      font-size: 12px; font-weight: 700; cursor: pointer;
-    }
-    .btn-top:active { transform: scale(0.96); }
-    .btn-ratchet-tight { background: rgba(22, 163, 74, 0.85); border-color: #4ade80; }
-    .btn-ratchet-loose { background: rgba(217, 119, 6, 0.88); border-color: #facc15; }
-    .btn-danger { background: rgba(185, 28, 28, 0.85); border-color: #f87171; }
-
-    .rpm-wrap { width: 96px; height: 5px; background: rgba(255,255,255,0.15); border-radius: 4px; overflow: hidden; margin-top: 3px; }
-    #hud-rpm-bar { width: 0%; height: 100%; background: #22c55e; transition: width 0.08s linear; }
-    .gear-badge {
-      background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.28);
-      border-radius: 6px; padding: 1px 7px; font-weight: 800; color: #facc15;
-    }
-    .telemetry-row {
-      display: flex; gap: 8px; flex-wrap: wrap; font-size: 10px; color: #cbd5e1; margin-top: 3px; font-weight: 600;
-    }
-
-    #crosshair {
-      position: fixed; top: 50%; left: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px;
-      border-radius: 50%; background: rgba(255, 255, 255, 0.85); border: 1px solid #0f172a;
-      z-index: 8; pointer-events: none;
-    }
-    #aim-hint {
-      position: fixed; top: calc(50% + 16px); left: 50%; transform: translateX(-50%);
-      z-index: 9; pointer-events: none; background: rgba(15, 23, 42, 0.84);
-      border: 1px solid rgba(250, 204, 21, 0.55); color: #fef08a;
-      padding: 4px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; white-space: nowrap;
-    }
-
-    #joy-zone {
-      position: fixed; bottom: 24px; left: max(24px, env(safe-area-inset-left));
-      width: 120px; height: 120px; z-index: 10;
-      border-radius: 50%; background: rgba(15, 23, 42, 0.28); border: 2px solid rgba(255, 255, 255, 0.22);
-      display: flex; align-items: center; justify-content: center;
-    }
-    #joy-knob {
-      width: 46px; height: 46px; border-radius: 50%;
-      background: rgba(34, 197, 94, 0.75); border: 2px solid #bbf7d0; pointer-events: none;
-    }
-
-    .steer-group { position: fixed; bottom: 20px; left: max(20px, env(safe-area-inset-left)); z-index: 10; display: flex; gap: 12px; }
-    .pedal-group { position: fixed; bottom: 20px; right: max(20px, env(safe-area-inset-right)); z-index: 10; display: flex; gap: 12px; }
-    .ctrl-btn {
-      width: 72px; height: 72px; border-radius: 16px;
-      background: rgba(15, 23, 42, 0.20); border: 1.5px solid rgba(255, 255, 255, 0.22);
-      color: rgba(255, 255, 255, 0.9); font-size: 13px; font-weight: 700;
-      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-    }
-    .ctrl-btn:active { background: rgba(34, 197, 94, 0.35); border-color: #4ade80; }
-
-    #shifter-box {
-      position: fixed; bottom: 106px; right: max(20px, env(safe-area-inset-right));
-      width: 146px; height: 126px; z-index: 10;
-      background: rgba(15, 23, 42, 0.20); border: 1.5px solid rgba(255, 255, 255, 0.20);
-      border-radius: 14px;
-    }
-    .h-line-h { position: absolute; top: 50%; left: 16%; right: 16%; height: 3px; background: rgba(255,255,255,0.22); transform: translateY(-50%); }
-    .h-line-v1 { position: absolute; left: 16%; top: 18%; bottom: 18%; width: 3px; background: rgba(255,255,255,0.22); }
-    .h-line-v2 { position: absolute; left: 50%; top: 18%; bottom: 18%; width: 3px; background: rgba(255,255,255,0.22); transform: translateX(-50%); }
-    .h-line-v3 { position: absolute; left: 84%; top: 18%; bottom: 18%; width: 3px; background: rgba(255,255,255,0.22); }
-    .gear-slot {
-      position: absolute; width: 34px; height: 34px; transform: translate(-50%, -50%);
-      display: flex; align-items: center; justify-content: center;
-      font-size: 12px; font-weight: 700; color: rgba(255,255,255,0.75); cursor: pointer;
-    }
-    #shifter-knob {
-      position: absolute; left: 50%; top: 50%; width: 30px; height: 30px;
-      transform: translate(-50%, -50%); border-radius: 50%;
-      background: rgba(34, 197, 94, 0.85); border: 2px solid #dcfce7;
-      color: #052e16; font-size: 12px; font-weight: 900;
-      display: flex; align-items: center; justify-content: center;
-      pointer-events: none; transition: left 0.12s ease, top 0.12s ease;
-    }
-    #err-box {
-      position: fixed; bottom: 160px; left: 20px; right: 20px; z-index: 99;
-      background: rgba(185, 28, 28, 0.9); color: #fff; padding: 10px; border-radius: 10px;
-      font-size: 12px; display: none;
-    }
+    #dev-gps-hud b { color: #4ade80; }
+    #dev-gps-hud .target-line { color: #facc15; margin-top: 2px; }
   </style>
 </head>
 <body>
-  <div id="canvas-container"></div>
-  <div id="crosshair" class="hidden"></div>
-  <div id="aim-hint" class="hidden"></div>
-  <div id="err-box"></div>
+  <canvas id="game-canvas"></canvas>
 
-  <div id="main-menu">
-    <div id="menu-version" class="version-badge">v0.4.0 Alpha</div>
+  <!-- TELA INICIAL -->
+  <div id="start-screen" class="overlay">
+    <div id="version-badge" style="position:fixed;top:14px;right:16px;background:rgba(15,23,42,0.82);border:1px solid rgba(74,222,128,0.45);color:#4ade80;font-weight:700;font-size:12px;padding:5px 12px;border-radius:999px;">v0.4.1 Alpha</div>
 
-    <div class="menu-header">
-      <h1 class="menu-title"><span class="title-green">VIVENDO E</span> <span class="title-gold">CONQUISTANDO</span></h1>
-      <div class="menu-sub-pill">BARÃO 76 • ESCOLHA A COR E INICIE</div>
+    <div class="title-wrap">
+      <h1>VIVENDO E CONQUISTANDO</h1>
+      <p class="subtitle">BARÃO 76 • ESCOLHA A COR E INICIE</p>
     </div>
 
-    <div class="menu-bottom">
-      <div class="palette-label">Cor do Barão 76 (Novo Jogo)</div>
-      <div class="color-palette" id="color-palette">
-        <div class="color-swatch active" data-hex="#35b543" style="background:#35b543;" title="Verde Clássico"></div>
-        <div class="color-swatch" data-hex="#14532d" style="background:#14532d;" title="Verde Escuro"></div>
-        <div class="color-swatch" data-hex="#18181b" style="background:#18181b;" title="Preto Ônix"></div>
-        <div class="color-swatch" data-hex="#f8fafc" style="background:#f8fafc;" title="Branco Pérola"></div>
-        <div class="color-swatch" data-hex="#dc2626" style="background:#dc2626;" title="Vermelho Rubi"></div>
-        <div class="color-swatch" data-hex="#0284c7" style="background:#0284c7;" title="Azul Celeste"></div>
-        <div class="color-swatch" data-hex="#eab308" style="background:#eab308;" title="Amarelo Ouro"></div>
-        <div class="color-swatch" data-hex="#94a3b8" style="background:#94a3b8;" title="Prata Metálico"></div>
-        <div class="color-swatch" data-hex="#d6c299" style="background:#d6c299;" title="Bege Areia"></div>
+    <div class="color-panel">
+      <span class="panel-label">COR DO BARÃO 76 (NOVO JOGO)</span>
+      <div id="color-swatches" class="swatches">
+        <button class="swatch active" data-color="0x22c55e" style="background:#22c55e" title="Verde Clássico"></button>
+        <button class="swatch" data-color="0x15803d" style="background:#15803d" title="Verde Musgo"></button>
+        <button class="swatch" data-color="0x1e293b" style="background:#1e293b" title="Preto Fosco"></button>
+        <button class="swatch" data-color="0xf8fafc" style="background:#f8fafc" title="Branco Pérola"></button>
+        <button class="swatch" data-color="0xdc2626" style="background:#dc2626" title="Vermelho Esportivo"></button>
+        <button class="swatch" data-color="0x0284c7" style="background:#0284c7" title="Azul Pacífico"></button>
+        <button class="swatch" data-color="0xeab308" style="background:#eab308" title="Amarelo Ouro"></button>
+        <button class="swatch" data-color="0x94a3b8" style="background:#94a3b8" title="Prata Metálico"></button>
+        <button class="swatch" data-color="0xd6c7b2" style="background:#d6c7b2" title="Bege Antigo"></button>
       </div>
 
-      <div class="menu-actions">
-        <button id="btn-menu-continue" class="menu-btn menu-btn-continue">▶ Continuar</button>
-        <button id="btn-menu-new" class="menu-btn menu-btn-new">✨ Novo Jogo</button>
-        <button id="btn-menu-assembled" class="menu-btn menu-btn-assembled">🚗 Iniciar Montado</button>
-        <button id="btn-menu-exit" class="menu-btn menu-btn-exit">Sair</button>
+      <div class="start-buttons">
+        <button id="btn-continue" class="btn btn-green hidden">▶ Continuar</button>
+        <button id="btn-new-game" class="btn btn-blue">✨ Novo Jogo</button>
+        <button id="btn-quick-start" class="btn btn-orange">🚗 Iniciar Montado</button>
+        <button id="btn-exit-app" class="btn btn-red">Sair</button>
       </div>
     </div>
   </div>
 
-  <div id="top-bar" class="hidden">
-    <div class="panel-pill">
-      <div>
-        <div style="font-weight:800; color:#4ade80; letter-spacing:0.4px;">BARÃO 76</div>
-        <div style="font-size:11px; color:#cbd5e1;"><span id="hud-location">Fazenda</span> • R$ <span id="hud-money">3000</span></div>
+  <!-- HUD PRINCIPAL -->
+  <div id="hud" class="hidden">
+    <div class="hud-top-left">
+      <div class="status-pill">
+        <strong id="hud-title">BARÃO 76</strong>
+        <span id="hud-location">Fazenda • R$ 500,00</span>
       </div>
     </div>
 
-    <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap; justify-content:flex-end;">
-      <div class="panel-pill" id="hud-telemetry-pill">
-        <div>
-          <div style="display:flex; align-items:center; gap:6px;">
-            <span id="hud-speed" style="font-weight:800;">0 km/h</span>
-            <span id="hud-gear" class="gear-badge">N</span>
-            <span id="hud-rpm" style="font-size:10px; color:#94a3b8;">0 RPM</span>
-          </div>
-          <div class="rpm-wrap"><div id="hud-rpm-bar"></div></div>
-          <div class="telemetry-row">
-            <span id="hud-fuel">⛽ 50%</span>
-            <span id="hud-temp">🌡️ 28°C</span>
-            <span id="hud-oil">🛢️ 0.0b</span>
-            <span id="hud-volt">🔋 12.6V</span>
-            <span id="hud-odo">🛣️ 0.0 km</span>
-          </div>
-        </div>
+    <!-- GPS DE MAPEAMENTO (DEV MODE) -->
+    <div id="dev-gps-hud">
+      <div><b>GPS:</b> <span id="dev-coords">X: 0.0 | Y: 0.0 | Z: 0.0</span> • <span id="dev-yaw">0°</span></div>
+      <div class="target-line" id="dev-target">Mira: Nenhum objeto</div>
+    </div>
+
+    <!-- PAINEL TELEMETRIA CARRO -->
+    <div id="car-telemetry" class="telemetry-bar hidden">
+      <div class="telem-main">
+        <span id="telem-speed">0 km/h</span>
+        <span id="telem-gear" class="gear-badge">N</span>
+        <span id="telem-rpm">900 RPM</span>
+      </div>
+      <div class="telem-sub">
+        <span>⛽ <b id="telem-fuel">100%</b></span>
+        <span>🌡️ <b id="telem-temp">90°C</b></span>
+        <span>🛢️ <b id="telem-oil">2.0b</b></span>
+        <span>🔋 <b id="telem-batt">14.1V</b></span>
+        <span>🛣️ <b id="telem-odo">0.0 km</b></span>
+      </div>
+    </div>
+
+    <div class="hud-top-right">
+      <button id="btn-cam" class="hud-btn hidden">📷 Interna</button>
+      <button id="btn-ignition" class="hud-btn hidden">🔑 OFF</button>
+      <button id="btn-lights" class="hud-btn hidden">💡 OFF</button>
+      <button id="btn-zoom" class="hud-btn">🔍 Zoom</button>
+      <button id="btn-drop" class="hud-btn hidden">✋ Soltar</button>
+      <button id="btn-ratchet-dir" class="hud-btn hidden">🔧 Apertar</button>
+      <button id="btn-sound" class="hud-btn">🔊</button>
+      <button id="btn-menu" class="hud-btn btn-danger">Sair</button>
+    </div>
+
+    <!-- MIRA CENTRAL -->
+    <div id="crosshair"></div>
+    <div id="aim-hint" class="aim-hint hidden"></div>
+
+    <!-- CONTROLES A PÉ -->
+    <div id="walk-controls">
+      <div id="joy-zone" class="joy-zone">
+        <div id="joy-stick" class="joy-stick"></div>
+      </div>
+    </div>
+
+    <!-- CONTROLES DIRIGINDO -->
+    <div id="drive-controls" class="hidden">
+      <div class="steer-group">
+        <button id="btn-left" class="ctrl-btn">◀<br><span>ESQ</span></button>
+        <button id="btn-right" class="ctrl-btn">▶<br><span>DIR</span></button>
       </div>
 
-      <button id="btn-ratchet-mode" class="btn-top btn-ratchet-tight hidden">🔧 Apertar</button>
-      <button id="btn-cam" class="btn-top hidden">📷 Interna</button>
-      <button id="btn-key-quick" class="btn-top hidden">🔑 OFF</button>
-      <button id="btn-light-quick" class="btn-top hidden">💡 OFF</button>
-      <button id="btn-zoom" class="btn-top">🔍 Zoom</button>
-      <button id="btn-drop-item" class="btn-top hidden">✋ Soltar</button>
-      <button id="btn-audio" class="btn-top">🔇</button>
-      <button id="btn-exit-game" class="btn-top btn-danger">Sair</button>
+      <!-- CÂMBIO H-SHIFTER 5 MARCHAS + RÉ -->
+      <div id="h-shifter" class="h-shifter">
+        <div class="h-gate-lines"></div>
+        <button class="gear-slot" data-gear="1" style="left:18%;top:18%">1</button>
+        <button class="gear-slot" data-gear="3" style="left:50%;top:18%">3</button>
+        <button class="gear-slot" data-gear="5" style="left:82%;top:18%">5</button>
+        <button class="gear-slot active" data-gear="N" style="left:50%;top:50%">N</button>
+        <button class="gear-slot" data-gear="2" style="left:18%;top:82%">2</button>
+        <button class="gear-slot" data-gear="4" style="left:50%;top:82%">4</button>
+        <button class="gear-slot" data-gear="R" style="left:82%;top:82%;color:#f87171">R</button>
+      </div>
+
+      <div class="pedal-group">
+        <button id="btn-brake" class="ctrl-btn">■<br><span>FREIO</span></button>
+        <button id="btn-gas" class="ctrl-btn">▲<br><span>GÁS</span></button>
+      </div>
+    </div>
+
+    <!-- MODAL MALETA DE FERRAMENTAS -->
+    <div id="toolbox-modal" class="modal hidden">
+      <div class="modal-card">
+        <h3>🧰 Maleta de Ferramentas</h3>
+        <button id="pick-wrench" class="btn btn-green">🔧 Chave Catraca (Parafusos)</button>
+        <button id="pick-toolbox-carry" class="btn btn-blue">📦 Carregar Maleta</button>
+        <button id="close-toolbox" class="btn btn-red">Fechar</button>
+      </div>
     </div>
   </div>
 
-  <div id="walk-controls" class="hidden">
-    <div id="joy-zone"><div id="joy-knob"></div></div>
-  </div>
-
-  <div id="drive-controls" class="hidden">
-    <div class="steer-group">
-      <button id="btn-left" class="ctrl-btn"><span>◀</span><span>ESQ</span></button>
-      <button id="btn-right" class="ctrl-btn"><span>▶</span><span>DIR</span></button>
-    </div>
-
-    <div id="shifter-box">
-      <div class="h-line-h"></div>
-      <div class="h-line-v1"></div>
-      <div class="h-line-v2"></div>
-      <div class="h-line-v3"></div>
-      <div class="gear-slot" data-gear="1" style="left:16%; top:18%;">1</div>
-      <div class="gear-slot" data-gear="3" style="left:50%; top:18%;">3</div>
-      <div class="gear-slot" data-gear="5" style="left:84%; top:18%;">5</div>
-      <div class="gear-slot" data-gear="N" style="left:50%; top:50%;">N</div>
-      <div class="gear-slot" data-gear="2" style="left:16%; top:82%;">2</div>
-      <div class="gear-slot" data-gear="4" style="left:50%; top:82%;">4</div>
-      <div class="gear-slot" data-gear="R" style="left:84%; top:82%; color:#fca5a5;">R</div>
-      <div id="shifter-knob">N</div>
-    </div>
-
-    <div class="pedal-group">
-      <button id="btn-brake" class="ctrl-btn"><span>■</span><span>FREIO</span></button>
-      <button id="btn-gas" class="ctrl-btn"><span>▲</span><span>GÁS</span></button>
-    </div>
-  </div>
-
-  <script>
-    window.onerror = function (msg, url, line) {
-      var box = document.getElementById('err-box');
-      if (box) { box.style.display = 'block'; box.textContent = 'Erro: ' + msg + ' (Linha ' + line + ')'; }
-    };
-  </script>
-
-  <script src="libs/three.min.js"></script>
-  <script src="js/config.js"></script>
-  <script src="js/save.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="js/state.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/world.js"></script>
   <script src="js/car.js"></script>
@@ -297,5 +160,4 @@
   <script src="js/player.js"></script>
   <script src="js/main.js"></script>
 </body>
-          </html>
-          
+</html>
