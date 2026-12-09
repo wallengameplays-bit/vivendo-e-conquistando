@@ -2,6 +2,20 @@ window.buildWorld = function (scene) {
   const G = window.Game;
   G.colliders = [];
   G.fuelPumps = [];
+  G.interactables = G.interactables || [];
+
+  const shedX = 7.2;
+  const shedZ = -7.2;
+  const shedW = 14.8;
+  const shedD = 8.4;
+  const hFront = 3.7; // Frente aberta (+Z)
+  const hBack = 5.2;  // Fundo elevado (-Z)
+
+  const benchX = 11.4;
+  const benchZ = -10.58; // Rente à parede do fundo do galpão
+  const benchW = 4.8;
+  const benchD = 1.05;
+  const benchTopY = 0.96; // 0.90 + 0.12/2
 
   function addBox(w, h, d, color, x, y, z, rx, ry, rz, cast, receive, collider) {
     const geo = new THREE.BoxGeometry(w, h, d);
@@ -25,7 +39,7 @@ window.buildWorld = function (scene) {
     return mesh;
   }
 
-  // ==================== CURVA DE ALTURA CONTÍNUA E SUAVE DA ESTRADA (ZERO DEGRAUS) ====================
+  // ==================== CURVA DE ALTURA CONTÍNUA E SUAVE DA ESTRADA ====================
   G.getTerrainHeight = function (x, z) {
     if (x >= -120) return 0;
     if (x <= -4250) return 42.0;
@@ -41,7 +55,33 @@ window.buildWorld = function (scene) {
     return baseClimb + hills;
   };
 
-  // ==================== TERRENO E RODOVIA ONDULADA EM MALHA CONTÍNUA ====================
+  // Altura exata da superfície de apoio para objetos soltos, rodas e macaco
+  G.getSurfaceY = function (x, z, currentY) {
+    const terrainY = G.getTerrainHeight ? G.getTerrainHeight(x, z) : 0;
+    let bestY = terrainY;
+
+    // Tampo da bancada se o objeto estiver sobre ela e não estiver bem acima
+    const onBenchX = Math.abs(x - benchX) <= benchW / 2 - 0.05;
+    const onBenchZ = Math.abs(z - benchZ) <= benchD / 2 - 0.05;
+    if (onBenchX && onBenchZ) {
+      if (typeof currentY !== 'number' || currentY >= benchTopY - 0.25) {
+        bestY = Math.max(bestY, benchTopY);
+      }
+    }
+
+    // Laje de concreto do galpão / pátio interno (para em Z = -2.2, fora da rodovia)
+    const shedMinX = shedX - shedW / 2;
+    const shedMaxX = shedX + shedW / 2;
+    const shedMinZ = shedZ - shedD / 2;
+    const shedMaxZ = -2.2;
+    if (x >= shedMinX && x <= shedMaxX && z >= shedMinZ && z <= shedMaxZ) {
+      bestY = Math.max(bestY, 0.02);
+    }
+
+    return bestY;
+  };
+
+  // ==================== TERRENO E RODOVIA ONDULADA ====================
   const roadStartX = 40;
   const roadEndX = -4650;
   const stepX = 6;
@@ -102,46 +142,95 @@ window.buildWorld = function (scene) {
   buildRibbon(4.85, 5.05, 0.025, 0xf8fafc, false);
   buildRibbon(-0.14, 0.14, 0.025, 0xfacc15, false);
 
-  // ==================== FAZENDA DO BARÃO 76 (ALINHADA COM O CARRO EM X=5, Z=-6) ====================
-  addBox(46, 0.06, 38, 0xfef3c7, 5, 0.01, -12, 0, 0, 0, false, true, false);
+  // ==================== ÁRVORES NA RODOVIA E NA FRENTE DA CASA ====================
+  const trunkMat = new THREE.MeshLambertMaterial({ color: 0x6b3e26 });
+  const foliageDarkMat = new THREE.MeshLambertMaterial({ color: 0x15803d });
+  const foliageBrightMat = new THREE.MeshLambertMaterial({ color: 0x22c55e });
+
+  function addTree(x, z, scale = 1, withCollider = true) {
+    const baseY = G.getTerrainHeight(x, z);
+    const tree = new THREE.Group();
+    tree.position.set(x, baseY, z);
+    tree.scale.setScalar(scale);
+
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 1.8, 8), trunkMat);
+    trunk.position.y = 0.9;
+    trunk.castShadow = true;
+    tree.add(trunk);
+
+    const crown1 = new THREE.Mesh(new THREE.ConeGeometry(1.45, 2.2, 8), foliageDarkMat);
+    crown1.position.y = 2.5;
+    crown1.castShadow = true;
+    tree.add(crown1);
+
+    const crown2 = new THREE.Mesh(new THREE.ConeGeometry(1.1, 1.9, 8), foliageBrightMat);
+    crown2.position.y = 3.7;
+    crown2.castShadow = true;
+    tree.add(crown2);
+
+    scene.add(tree);
+
+    if (withCollider) {
+      G.colliders.push({
+        minX: x - 0.35 * scale,
+        maxX: x + 0.35 * scale,
+        minZ: z - 0.35 * scale,
+        maxZ: z + 0.35 * scale
+      });
+    }
+  }
+
+  // Árvores à frente da casa / galpão (entre a área da casa e o acostamento Z = -7.2)
+  addTree(-14.5, -2.5, 1.05, true);
+  addTree(-9.0, -2.2, 1.15, true);
+  addTree(-3.2, -2.4, 0.95, true);
+  addTree(16.8, -2.3, 1.1, true);
+  addTree(23.5, -2.6, 1.0, true);
+
+  // Árvores ao longo da rodovia (lado norte e lado sul, fora da pista)
+  for (let tx = 28; tx >= -240; tx -= 22) {
+    addTree(tx, -10.5, 1.0 + ((Math.abs(tx) % 3) * 0.12), false);
+    addTree(tx, 10.5, 0.95 + ((Math.abs(tx) % 4) * 0.1), false);
+  }
+
+  // ==================== FAZENDA DO BARÃO 76 (RECUADA PARA NÃO INVADIR A RODOVIA) ====================
+  // Rodovia ocupa Z de -7.2 a +7.2; pátio vai de Z = -18.5 até Z = -2.2 (largura 16.3m, centro Z = -10.35)
+  addBox(44, 0.04, 16.3, 0xfef3c7, 5, 0.005, -10.35, 0, 0, 0, false, true, false);
 
   // Casa da Fazenda ao lado esquerdo do galpão
   addBox(10, 4.2, 8.5, 0xd9f99d, -8, 2.1, -9, 0, 0, 0, true, true, true);
   addBox(11.2, 0.35, 9.5, 0x78350f, -8, 4.35, -9, 0, 0, 0, true, true, false);
   addBox(10.8, 0.35, 9.2, 0xe2e8f0, -8, 0.18, -9, 0, 0, 0, false, true, false);
 
-  // ==================== GALPÃO / GARAGEM COM TELHADO INCLINADO (UMA ÁGUA) EM TELHA CERÂMICA ====================
-  const shedX = 7.2;
-  const shedZ = -7.2;
-  const shedW = 14.8;
-  const shedD = 8.4;
-  const hFront = 3.7; // Frente aberta (+Z)
-  const hBack = 5.2;  // Fundo elevado (-Z, +1.5m de caimento de uma água)
+  // ==================== GALPÃO / GARAGEM COM TELHADO INCLINADO (UMA ÁGUA) ====================
   const wallColor = 0x4ade80;
   const woodColor = 0x78350f;
   const tileRed = 0xb91c1c;
   const tileHighlight = 0xdc2626;
 
-  // Piso de concreto da oficina
-  addBox(shedW, 0.14, shedD, 0xe2e8f0, shedX, 0.07, shedZ, 0, 0, 0, false, true, false);
+  // Piso de concreto da oficina (topo rente ao solo para rodas e macaco não afundarem)
+  addBox(shedW, 0.04, shedD, 0xe2e8f0, shedX, 0.02, shedZ, 0, 0, 0, false, true, false);
 
   // Parede do fundo elevada até hBack = 5.2m
   addBox(shedW, hBack, 0.28, wallColor, shedX, hBack / 2, shedZ - shedD / 2 + 0.14, 0, 0, 0, true, true, true);
 
-  // Paredes laterais trapezoidais (acompanham a inclinação do telhado sem frestas!)
+  // Paredes laterais trapezoidais alinhadas com a queda do telhado (alto em -Z, baixo em +Z)
+  // Com rotation.y = Math.PI / 2, local +X aponta para -Z (fundo) e local -X aponta para +Z (frente)
   function buildSlopedSideWall(posX) {
     const shape = new THREE.Shape();
     const halfD = shedD / 2;
-    shape.moveTo(-halfD, 0);
-    shape.lineTo(halfD, 0);
-    shape.lineTo(halfD, hFront);
-    shape.lineTo(-halfD, hBack);
+    shape.moveTo(-halfD, 0);      // Frente (+Z), base
+    shape.lineTo(halfD, 0);       // Fundo (-Z), base
+    shape.lineTo(halfD, hBack);   // Fundo (-Z), topo alto
+    shape.lineTo(-halfD, hFront); // Frente (+Z), topo baixo
     shape.closePath();
 
     const extrude = new THREE.ExtrudeGeometry(shape, { depth: 0.28, bevelEnabled: false });
     const mesh = new THREE.Mesh(extrude, new THREE.MeshLambertMaterial({ color: wallColor }));
     mesh.rotation.y = Math.PI / 2;
     mesh.position.set(posX - 0.14, 0, shedZ);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
     scene.add(mesh);
 
     G.colliders.push({
@@ -160,7 +249,7 @@ window.buildWorld = function (scene) {
     addBox(0.32, hFront, 0.32, woodColor, pillarXs[i], hFront / 2, shedZ + shedD / 2 - 0.22, 0, 0, 0, true, true, true);
   }
 
-  // Telhado inclinado de uma água (alto atrás em -Z, caindo para frente em +Z) com telhas cerâmicas vermelhas
+  // Telhado inclinado de uma água (alto atrás em -Z, caindo para frente em +Z)
   const roofGroup = new THREE.Group();
   const rise = hBack - hFront;
   const roofSlopeAngle = Math.atan2(rise, shedD);
@@ -168,9 +257,8 @@ window.buildWorld = function (scene) {
   const roofWidth = shedW + 1.0;
 
   roofGroup.position.set(shedX, (hFront + hBack) / 2 + 0.08, shedZ);
-  roofGroup.rotation.x = roofSlopeAngle; // +Z desce (hFront), -Z sobe (hBack)!
+  roofGroup.rotation.x = roofSlopeAngle;
 
-  // Forro e caibros de madeira
   const deckMesh = new THREE.Mesh(
     new THREE.BoxGeometry(roofWidth, 0.14, roofLength),
     new THREE.MeshLambertMaterial({ color: woodColor })
@@ -186,7 +274,6 @@ window.buildWorld = function (scene) {
     roofGroup.add(rafter);
   }
 
-  // Telhas de cerâmica vermelha onduladas
   const tileGeo = new THREE.CylinderGeometry(0.16, 0.19, roofLength, 8, 1, false, 0, Math.PI);
   tileGeo.rotateX(Math.PI / 2);
   const tileMatA = new THREE.MeshLambertMaterial({ color: tileRed });
@@ -200,7 +287,6 @@ window.buildWorld = function (scene) {
     roofGroup.add(tile);
   }
 
-  // Cumeeira cerâmica na parte alta traseira (-Z)
   const ridgeCap = new THREE.Mesh(
     new THREE.BoxGeometry(roofWidth + 0.08, 0.22, 0.32),
     new THREE.MeshLambertMaterial({ color: 0x991b1b })
@@ -210,10 +296,8 @@ window.buildWorld = function (scene) {
 
   scene.add(roofGroup);
 
-  // Bancada de madeira no fundo do galpão (alinhada com maleta e peças em X=11.2, Z=-9.1)
-  const benchX = 11.4;
-  const benchZ = -9.1;
-  addBox(4.8, 0.12, 1.05, 0xc2410c, benchX, 0.90, benchZ, 0, 0, 0, true, true, true);
+  // Bancada de madeira encostada na parede do fundo do galpão
+  addBox(benchW, 0.12, benchD, 0xc2410c, benchX, 0.90, benchZ, 0, 0, 0, true, true, true);
   addBox(0.16, 0.88, 0.16, 0x7c2d12, benchX - 2.2, 0.44, benchZ - 0.4, 0, 0, 0, true, true, false);
   addBox(0.16, 0.88, 0.16, 0x7c2d12, benchX + 2.2, 0.44, benchZ - 0.4, 0, 0, 0, true, true, false);
   addBox(0.16, 0.88, 0.16, 0x7c2d12, benchX - 2.2, 0.44, benchZ + 0.4, 0, 0, 0, true, true, false);
