@@ -1,5 +1,5 @@
 window.GameSave = (function () {
-  const SAVE_KEY = 'vivendo_conquistando_save_v2';
+  const SAVE_KEY = 'barao76_save_v3';
 
   function hasSave() {
     try { return !!localStorage.getItem(SAVE_KEY); } catch (_) { return false; }
@@ -25,10 +25,24 @@ window.GameSave = (function () {
           if (m) loosePositions[id] = [m.position.x, m.position.y, m.position.z];
         });
       }
+      const bottlePositions = {};
+      if (G.fluidMeshes) {
+        Object.keys(G.fluidMeshes).forEach((id) => {
+          const m = G.fluidMeshes[id];
+          if (m) bottlePositions[id] = [m.position.x, m.position.y, m.position.z];
+        });
+      }
 
       const data = {
         money: G.money,
         carColor: G.carColor,
+        fuel: G.fuel,
+        jerrycanFuel: G.jerrycanFuel,
+        coolant: G.coolant,
+        engineOil: G.engineOil,
+        brakeFluid: G.brakeFluid,
+        engineTemp: G.engineTemp,
+        odometer: G.odometer,
         mode: G.mode,
         camMode: G.camMode,
         ignition: G.ignition,
@@ -37,12 +51,14 @@ window.GameSave = (function () {
         assembly: Object.assign({}, G.assembly),
         bolts: boltStates,
         loosePositions,
+        bottlePositions,
         jackCorner: G.jackCorner,
         jackLift: G.jackLift,
         jackPos: G.jackMesh ? [G.jackMesh.position.x, G.jackMesh.position.y, G.jackMesh.position.z, G.jackMesh.rotation.y] : null,
         toolboxOpen: !!G.toolboxOpen,
         toolboxPos: G.toolboxMesh ? [G.toolboxMesh.position.x, G.toolboxMesh.position.y, G.toolboxMesh.position.z] : null,
         holdingItem: G.holdingItem,
+        ratchetTighten: !!G.ratchetTighten,
         player: {
           x: G.player.x,
           y: G.player.y,
@@ -61,6 +77,9 @@ window.GameSave = (function () {
           doorR: !!(G.parts.doorR && G.parts.doorR.open),
           hood: !!(G.parts.hood && G.parts.hood.open),
           trunk: !!(G.parts.trunk && G.parts.trunk.open),
+          fuelDoor: !!(G.parts.fuelDoor && G.parts.fuelDoor.open),
+          doorLHinge: !!(G.parts.doorL && G.parts.doorL.hingeOpen),
+          doorRHinge: !!(G.parts.doorR && G.parts.doorR.hingeOpen),
           hoodHinge: !!(G.parts.hood && G.parts.hood.hingeOpen),
           trunkHinge: !!(G.parts.trunk && G.parts.trunk.hingeOpen)
         }
@@ -80,6 +99,13 @@ window.GameSave = (function () {
 
       if (typeof data.money === 'number') G.money = data.money;
       if (typeof data.carColor === 'number') G.carColor = data.carColor;
+      if (typeof data.fuel === 'number') G.fuel = data.fuel;
+      if (typeof data.jerrycanFuel === 'number') G.jerrycanFuel = data.jerrycanFuel;
+      if (typeof data.coolant === 'number') G.coolant = data.coolant;
+      if (typeof data.engineOil === 'number') G.engineOil = data.engineOil;
+      if (typeof data.brakeFluid === 'number') G.brakeFluid = data.brakeFluid;
+      if (typeof data.engineTemp === 'number') G.engineTemp = data.engineTemp;
+      if (typeof data.odometer === 'number') G.odometer = data.odometer;
       if (data.mode === 'walk' || data.mode === 'drive') G.mode = data.mode;
       if (typeof data.camMode === 'number') G.camMode = data.camMode;
       if (typeof data.ignition === 'number') {
@@ -88,6 +114,7 @@ window.GameSave = (function () {
       }
       if (typeof data.headlights === 'boolean') G.headlights = data.headlights;
       if (typeof data.gear === 'string') G.gear = data.gear;
+      if (typeof data.ratchetTighten === 'boolean') G.ratchetTighten = data.ratchetTighten;
 
       if (data.assembly && G.assembly) {
         Object.keys(data.assembly).forEach((k) => { G.assembly[k] = !!data.assembly[k]; });
@@ -102,6 +129,14 @@ window.GameSave = (function () {
           const p = data.loosePositions[id];
           if (G.looseMeshes[id] && Array.isArray(p)) {
             G.looseMeshes[id].position.set(p[0], p[1], p[2]);
+          }
+        });
+      }
+      if (data.bottlePositions && G.fluidMeshes) {
+        Object.keys(data.bottlePositions).forEach((id) => {
+          const p = data.bottlePositions[id];
+          if (G.fluidMeshes[id] && Array.isArray(p)) {
+            G.fluidMeshes[id].position.set(p[0], p[1], p[2]);
           }
         });
       }
@@ -137,12 +172,14 @@ window.GameSave = (function () {
       }
 
       if (data.parts) {
-        ['doorL', 'doorR', 'hood', 'trunk'].forEach((k) => {
+        ['doorL', 'doorR', 'hood', 'trunk', 'fuelDoor'].forEach((k) => {
           if (G.parts[k] && typeof data.parts[k] === 'boolean') {
             G.parts[k].open = data.parts[k];
             G.parts[k].anim = data.parts[k] ? 1 : 0;
           }
         });
+        if (G.parts.doorL) G.parts.doorL.hingeOpen = !!data.parts.doorLHinge;
+        if (G.parts.doorR) G.parts.doorR.hingeOpen = !!data.parts.doorRHinge;
         if (G.parts.hood) G.parts.hood.hingeOpen = !!data.parts.hoodHinge;
         if (G.parts.trunk) G.parts.trunk.hingeOpen = !!data.parts.trunkHinge;
       }
@@ -171,4 +208,3 @@ window.GameSave = (function () {
 
   return { save, load, hasSave, clearSave, initAutoSave };
 })();
-          
