@@ -1,6 +1,15 @@
 window.Game = {
   money: 500,
-  fuel: 85,
+
+  // Fluidos, tanque e hodômetro do Barão 76
+  fuel: 50,          // % (50% = meio tanque de 45L -> 22.5L)
+  jerrycanFuel: 100, // % do galão reserva vermelho na garagem (20L)
+  coolant: 0,        // % do reservatório de arrefecimento
+  engineOil: 0,      // % do cárter de óleo do motor
+  brakeFluid: 0,     // % do reservatório de fluido de freio
+  engineTemp: 28,    // °C
+  oilPressure: 0,    // BAR
+  odometer: 0,       // km rodados
 
   mode: 'walk',
   camMode: 0,
@@ -16,17 +25,18 @@ window.Game = {
   steerAngle: 0,
   carColor: 0x35b543,
 
-  // Macaco jacaré por canto ('FL' | 'FR' | 'RL' | 'RR' | null)
   jackCorner: null,
   jackLift: 0,
   holdingItem: null,
+  ratchetTighten: true, // true = Apertar, false = Folgar
   toolboxOpen: false,
 
   parts: {
-    doorL: { open: false, anim: 0, pivot: null },
-    doorR: { open: false, anim: 0, pivot: null },
+    doorL: { open: false, anim: 0, pivot: null, hingeOpen: false },
+    doorR: { open: false, anim: 0, pivot: null, hingeOpen: false },
     hood:  { open: false, anim: 0, pivot: null, hingeOpen: false },
-    trunk: { open: false, anim: 0, pivot: null, hingeOpen: false }
+    trunk: { open: false, anim: 0, pivot: null, hingeOpen: false },
+    fuelDoor: { open: false, anim: 0, pivot: null }
   },
 
   assembly: {},
