@@ -3,21 +3,29 @@ window.updateCarPhysics = function (dt) {
   const car = G.carGroup;
   if (!car) return;
 
+  const hasEngineParts =
+    G.assembly.oilPan &&
+    G.assembly.block &&
+    G.assembly.piston1 &&
+    G.assembly.piston2 &&
+    G.assembly.piston3 &&
+    G.assembly.piston4 &&
+    G.assembly.head;
+
   const canRun =
-    G.assembly.engine &&
+    hasEngineParts &&
     G.assembly.radiator &&
     G.assembly.battery &&
-    G.assembly.alternator &&
     G.fuel > 0.5 &&
     G.battery > 10.2 &&
     G.coolant > 5;
 
-  if (G.ignition && !canRun) {
-    G.ignition = false;
+  if (G.ignition >= 2 && !canRun) {
+    G.ignition = 1;
   }
 
   // ==================== TEMPERATURA, ÓLEO E BATERIA ====================
-  if (G.ignition) {
+  if (G.ignition >= 2) {
     const targetTemp = G.coolant > 35 ? 90 + (G.rpm / 6500) * 12 : 122;
     G.engineTemp += (targetTemp - G.engineTemp) * Math.min(1, dt * 0.25);
     G.battery = Math.min(14.4, G.battery + dt * 0.08);
@@ -29,8 +37,8 @@ window.updateCarPhysics = function (dt) {
 
   // ==================== DIREÇÃO PROGRESSIVA E MANSA EM ALTA VELOCIDADE ====================
   const speedAbs = Math.abs(G.speed || 0);
-  const speedRatio = Math.min(1, speedAbs / 34); // 0 parado -> 1 a ~122 km/h
-  const maxSteer = 0.44 * (1 - speedRatio * 0.62); // Reduz ângulo máximo em alta velocidade
+  const speedRatio = Math.min(1, speedAbs / 34);
+  const maxSteer = 0.44 * (1 - speedRatio * 0.62);
 
   let steerInput = 0;
   if (G.mode === 'drive') {
@@ -38,15 +46,11 @@ window.updateCarPhysics = function (dt) {
     if (G.input.right) steerInput -= 1;
   }
 
-  // Curva suave: responde devagar no primeiro instante de toque para ajustes finos na pista
   const steerSpeed = steerInput !== 0 ? (1.35 - speedRatio * 0.45) : 2.8;
   const targetSteer = steerInput * maxSteer;
   G.steerAngle += (targetSteer - G.steerAngle) * Math.min(1, dt * steerSpeed * 2.4);
 
-  if (G.wheelFLPivot) G.wheelFLPivot.rotation.y = G.steerAngle;
-  if (G.wheelFRPivot) G.wheelFRPivot.rotation.y = G.steerAngle;
-
-  // ==================== MARCHAS, TORQUE E INÉRCIA (CARRO SOLTO) ====================
+  // ==================== MARCHAS, TORQUE E INÉRCIA ====================
   const gearRatios = {
     R: -3.4,
     N: 0,
@@ -64,25 +68,22 @@ window.updateCarPhysics = function (dt) {
     2: 21.0,
     3: 30.5,
     4: 39.5,
-    5: 47.0 // ~169 km/h de final
+    5: 47.0
   };
 
   const ratio = gearRatios[G.gear] || 0;
   const hasWheels = G.assembly.wheelFL && G.assembly.wheelFR && G.assembly.wheelRL && G.assembly.wheelRR;
 
-  // Calcula inclinação longitudinal do terreno sob o carro
   const fwdX = Math.sin(car.rotation.y);
   const fwdZ = Math.cos(car.rotation.y);
   const hFront = G.getTerrainHeight ? G.getTerrainHeight(car.position.x + fwdX * 1.3, car.position.z + fwdZ * 1.3) : 0;
   const hBack = G.getTerrainHeight ? G.getTerrainHeight(car.position.x - fwdX * 1.3, car.position.z - fwdZ * 1.3) : 0;
   const roadPitch = Math.atan2(hFront - hBack, 2.6);
 
-  // Gravidade real na ladeira: negativo quando sobe (segura), positivo quando desce (embala!)
   const gravityForce = -Math.sin(roadPitch) * 19.5;
-
   let accelForce = 0;
 
-  if (G.ignition && hasWheels) {
+  if (G.ignition >= 2 && hasWheels) {
     const gas = G.mode === 'drive' && G.input.gas ? 1 : 0;
 
     if (G.gear === 'N') {
@@ -96,13 +97,11 @@ window.updateCarPhysics = function (dt) {
 
       if (gas > 0) {
         const dir = ratio > 0 ? 1 : -1;
-        // Mais torque para arrancar e subir serra sem ficar amarrado
         const torqueCurve = 1.15 - 0.35 * (speedAbs / gearTop);
         const drivePower = 13.8 * Math.min(2.4, Math.abs(ratio) * 0.72) * Math.max(0.45, torqueCurve);
         accelForce = dir * drivePower;
         G.fuel = Math.max(0, G.fuel - dt * (0.045 + (G.rpm / 6500) * 0.085));
       } else {
-        // Freio-motor bem leve ao soltar o acelerador para o carro embalar livremente!
         accelForce = -G.speed * 0.14;
       }
     }
@@ -110,7 +109,6 @@ window.updateCarPhysics = function (dt) {
     G.rpm += (0 - G.rpm) * Math.min(1, dt * 5);
   }
 
-  // Freio de serviço
   const braking = G.mode === 'drive' && G.input.brake;
   let brakeForce = 0;
   if (braking) {
@@ -122,10 +120,9 @@ window.updateCarPhysics = function (dt) {
     }
   }
 
-  // Resistência aerodinâmica e atrito de rolagem reduzidos (carro bem mais solto na reta e na descida)
   const rollingDrag = -G.speed * 0.055 - G.speed * Math.abs(G.speed) * 0.0022;
 
-  if (hasWheels) {
+  if (hasWheels && !G.jackCorner) {
     G.speed += (accelForce + gravityForce + brakeForce + rollingDrag) * dt;
     if (!braking && Math.abs(G.speed) < 0.03 && accelForce === 0 && Math.abs(gravityForce) < 0.35) {
       G.speed = 0;
@@ -134,7 +131,7 @@ window.updateCarPhysics = function (dt) {
     G.speed = 0;
   }
 
-  // ==================== MOVIMENTO, COLISÃO E ASSENTAMENTO SUAVE NO TERRENO ====================
+  // ==================== MOVIMENTO E COLISÃO ====================
   const prevX = car.position.x;
   const prevZ = car.position.z;
 
@@ -151,7 +148,6 @@ window.updateCarPhysics = function (dt) {
     G.odometer += Math.hypot(moveX, moveZ) / 1000;
   }
 
-  // Colisão com prédios e obstáculos
   for (let i = 0; i < G.colliders.length; i++) {
     const b = G.colliders[i];
     if (
@@ -167,30 +163,7 @@ window.updateCarPhysics = function (dt) {
     }
   }
 
-  // Altura e inclinação suaves sobre a malha ondulada (sem trancos!)
-  const centerH = G.getTerrainHeight ? G.getTerrainHeight(car.position.x, car.position.z) : 0;
-  const jackLiftOffset = G.jackCorner ? (G.jackLift || 0) * 0.32 : 0;
-  car.position.y = centerH + jackLiftOffset;
-
-  const newFwdX = Math.sin(car.rotation.y);
-  const newFwdZ = Math.cos(car.rotation.y);
-  const hF = G.getTerrainHeight ? G.getTerrainHeight(car.position.x + newFwdX * 1.3, car.position.z + newFwdZ * 1.3) : 0;
-  const hB = G.getTerrainHeight ? G.getTerrainHeight(car.position.x - newFwdX * 1.3, car.position.z - newFwdZ * 1.3) : 0;
-  const targetPitch = -Math.atan2(hF - hB, 2.6);
-  car.rotation.x += (targetPitch - car.rotation.x) * Math.min(1, dt * 14);
-
-  // Giro das rodas
-  const wheelSpin = (G.speed * dt) / 0.31;
-  if (G.wheelFL) G.wheelFL.rotation.x += wheelSpin;
-  if (G.wheelFR) G.wheelFR.rotation.x += wheelSpin;
-  if (G.wheelRL) G.wheelRL.rotation.x += wheelSpin;
-  if (G.wheelRR) G.wheelRR.rotation.x += wheelSpin;
-
-  if (G.steeringWheelMesh) {
-    G.steeringWheelMesh.rotation.z = -G.steerAngle * 7.5;
-  }
-
-  // ==================== CONTAGEM CONTÍNUA DE ABASTECIMENTO REALISTA ====================
+  // ==================== CONTAGEM CONTÍNUA DE ABASTECIMENTO ====================
   if (G.isRefueling) {
     const pump = G.heldPump;
     const usingJerry = !pump && G.holdingItem === 'jerrycan';
@@ -201,7 +174,7 @@ window.updateCarPhysics = function (dt) {
       G.fuel = Math.min(100, G.fuel);
       G.isRefueling = false;
     } else if (pump) {
-      const litersPerSec = 2.4; // ~2.4 litros por segundo (contagem sequencial realista)
+      const litersPerSec = 2.4;
       const dLiters = litersPerSec * dt;
       const dCost = dLiters * pump.pricePerLiter;
       const dFuelPct = (dLiters / 45) * 100;
