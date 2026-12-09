@@ -1,459 +1,603 @@
-window.buildWorld = function (scene) {
-  const G = window.Game;
-  G.colliders = [];
+window.GameWorld = function (G) {
+  const scene = G.scene;
 
-  function addBox(w, h, d, color, x, y, z, solid) {
-    const mat = new THREE.MeshLambertMaterial({ color });
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-    mesh.position.set(x, y, z);
-    scene.add(mesh);
+  const mat = (color, rough = 0.85, metal = 0.05) =>
+    new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
 
-    if (solid) {
-      G.colliders.push({
-        minX: x - w / 2,
-        maxX: x + w / 2,
-        minZ: z - d / 2,
-        maxZ: z + d / 2
-      });
+  const box = (w, h, d, material, x, y, z, rx = 0, ry = 0, rz = 0, shadow = true) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+    m.position.set(x, y, z);
+    m.rotation.set(rx, ry, rz);
+    if (shadow) {
+      m.castShadow = true;
+      m.receiveShadow = true;
     }
-    return mesh;
-  }
-
-  // Função global de altitude da rodovia e terreno (4 km para esquerda + 2 km até o posto)
-  // Fazenda: x >= -240 (y = 0)
-  // Subida leve: x = -240 até -1500 (sobe para y = 14m)
-  // Subida íngreme: x = -2200 até -3950 (sobe para y = 56m)
-  // Topo do Portal HAPPY CITY: x = -4000 (y = 56m)
-  // Descida para Happy City: x = -4050 até -5200 (desce para y = 12m)
-  // Avenida Happy City & Posto de Combustível (2 km após o portal): x = -6000 (y = 12m)
-  G.getTerrainHeight = function (x, z) {
-    const inRoadCorridor = Math.abs(z - 16) < 22;
-    let roadY = 0;
-
-    if (x >= -240) {
-      roadY = 0;
-    } else if (x >= -1500) {
-      const t = (-240 - x) / 1260;
-      const s = t * t * (3 - 2 * t);
-      roadY = s * 14;
-    } else if (x >= -2200) {
-      roadY = 14;
-    } else if (x >= -3950) {
-      const t = (-2200 - x) / 1750;
-      const s = t * t * (3 - 2 * t);
-      roadY = 14 + s * 42;
-    } else if (x >= -4050) {
-      roadY = 56;
-    } else if (x >= -5200) {
-      const t = (-4050 - x) / 1150;
-      const s = t * t * (3 - 2 * t);
-      roadY = 56 - s * 44;
-    } else {
-      roadY = 12;
-    }
-
-    // Lombadas suaves da estrada para testar o molejo da suspensão
-    let bump = 0;
-    if (Math.abs(z - 16) < 6.5) {
-      if (Math.abs(x - (-45)) < 1.1) bump = 0.14 * Math.cos(((x + 45) / 1.1) * (Math.PI / 2));
-      if (Math.abs(x - (-185)) < 1.1) bump = 0.14 * Math.cos(((x + 185) / 1.1) * (Math.PI / 2));
-      if (Math.abs(x - (-5880)) < 1.1) bump = 0.14 * Math.cos(((x + 5880) / 1.1) * (Math.PI / 2));
-    }
-
-    if (inRoadCorridor) return roadY + bump;
-    return roadY;
+    scene.add(m);
+    return m;
   };
 
-  // Luzes
-  const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x365314, 0.90);
-  scene.add(hemi);
+  function makeSignTexture(lines, bg = '#15803d', border = '#facc15', textCol = '#ffffff') {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 512, 256);
+    ctx.strokeStyle = border;
+    ctx.lineWidth = 14;
+    ctx.strokeRect(10, 10, 492, 236);
+    ctx.fillStyle = textCol;
+    ctx.textAlign = 'center';
+    lines.forEach((l, i) => {
+      ctx.font = l.font || 'bold 42px sans-serif';
+      ctx.fillStyle = l.color || textCol;
+      ctx.fillText(l.text, 256, l.y || (95 + i * 65));
+    });
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.needsUpdate = true;
+    return tex;
+  }
 
-  const sun = new THREE.DirectionalLight(0xfffbeb, 0.90);
-  sun.position.set(45, 70, 30);
-  scene.add(sun);
+  G.colliders = [];
+  function addCollider(x, z, w, d) {
+    G.colliders.push({ minX: x - w * 0.5, maxX: x + w * 0.5, minZ: z - d * 0.5, maxZ: z + d * 0.5 });
+  }
 
-  // Chão da fazenda e extensão do vale até Happy City
-  const groundMat = new THREE.MeshLambertMaterial({ color: 0x4d7c0f });
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(7600, 1400), groundMat);
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.set(-3100, -0.02, 0);
-  scene.add(ground);
+  // Perfil altimetrico da rodovia (X vai da Fazenda +90 ate Happy City -620)
+  // Fazenda: x >= -80 -> y = 0
+  // Serra: x de -80 ate -250 -> sobe de 0 ate 48m
+  // Portal + Cidade Happy City: x <= -250 -> y = 48m
+  G.roadHeightAtX = function (x) {
+    if (x >= -80) return 0;
+    if (x <= -250) return 48;
+    const t = (-80 - x) / 170;
+    const smooth = t * t * (3 - 2 * t);
+    return smooth * 48;
+  };
 
-  // Pátio de terra da fazenda
-  const dirt = new THREE.Mesh(
-    new THREE.PlaneGeometry(46, 36),
-    new THREE.MeshLambertMaterial({ color: 0xd6a868 })
-  );
+  // Lombadas na rodovia (coordenadas X)
+  G.speedBumps = [28, -42, -310, -455];
+
+  G.getBumpOffsetAt = function (x, z) {
+    if (z < 10.6 || z > 21.4) return 0;
+    let h = 0;
+    for (let i = 0; i < G.speedBumps.length; i++) {
+      const dx = Math.abs(x - G.speedBumps[i]);
+      const halfWidth = 1.35;
+      if (dx < halfWidth) {
+        const u = dx / halfWidth;
+        h = Math.max(h, Math.cos(u * Math.PI * 0.5) * 0.16);
+      }
+    }
+    return h;
+  };
+
+  G.getTerrainHeight = function (x, z) {
+    return G.roadHeightAtX(x) + G.getBumpOffsetAt(x, z);
+  };
+
+  // ==================== 1. TERRENO BASE E ENCOSTAS DA SERRA ====================
+  const grassMat = mat(0x529b36, 0.96, 0.0);
+  const hillMat = mat(0x45862c, 0.95, 0.0);
+  const rockMat = mat(0x64748b, 0.92, 0.04);
+  const dirtMat = mat(0xc8a46e, 0.96, 0.0);
+  const asphaltMat = mat(0x28303d, 0.88, 0.05);
+  const sidewalkMat = mat(0xcbd5e1, 0.9, 0.02);
+  const curbMat = mat(0x94a3b8, 0.88, 0.04);
+  const lineYellow = mat(0xfacc15, 0.6, 0.05);
+  const lineWhite = mat(0xf8fafc, 0.6, 0.05);
+
+  // Planicie inferior (Fazenda e Posto) - termina antes da subida da serra
+  const lowerGround = new THREE.Mesh(new THREE.PlaneGeometry(520, 900), grassMat);
+  lowerGround.rotation.x = -Math.PI / 2;
+  lowerGround.position.set(180, -0.02, 0);
+  lowerGround.receiveShadow = true;
+  scene.add(lowerGround);
+
+  // Planalto superior (Happy City) - nivelado em y = 47.92 (abaixo do asfalto em y = 48.0)
+  const upperGround = new THREE.Mesh(new THREE.PlaneGeometry(560, 900), grassMat);
+  upperGround.rotation.x = -Math.PI / 2;
+  upperGround.position.set(-530, 47.92, 0);
+  upperGround.receiveShadow = true;
+  scene.add(upperGround);
+
+  // Patio de terra da fazenda: vai de z = -18 ate z = +10.5 (exatamente na borda do acostamento, sem invadir o asfalto!)
+  const dirt = new THREE.Mesh(new THREE.PlaneGeometry(46, 28.5), dirtMat);
   dirt.rotation.x = -Math.PI / 2;
-  dirt.position.set(-3, 0.01, -4);
+  dirt.position.set(0, 0.005, -3.75);
+  dirt.receiveShadow = true;
   scene.add(dirt);
 
-  // ==========================================
-  // 1. GARAGEM DE ALVENARIA + BANCADA DE FERRAMENTAS
-  // ==========================================
-  addBox(17.5, 0.16, 8.6, 0x94a3b8, 7, 0.0, -6, false);
-  for (let gx = 1.5; gx <= 12.5; gx += 5.5) {
-    addBox(0.14, 0.17, 7.2, 0xfacc15, gx, 0.01, -6, false);
-  }
-  addBox(17.5, 3.8, 0.35, 0xbbf7d0, 7, 1.9, -10.1, true);
-  addBox(0.35, 3.8, 8.4, 0xbbf7d0, 15.6, 1.9, -6, true);
-  addBox(0.35, 3.8, 8.4, 0xbbf7d0, -1.6, 1.9, -6, true);
+  // ==================== 2. RODOVIA CONTINUA + ENCOSTAS LATERAIS ====================
+  const roadSegments = 68;
+  const xStart = 110;
+  const xEnd = -620;
+  const stepX = (xEnd - xStart) / roadSegments;
 
-  [1.5, 7.0, 12.5].forEach((px) => {
-    addBox(0.30, 3.7, 0.30, 0x78350f, px, 1.85, -2.0, true);
-  });
-
-  const garageRoof = addBox(18.4, 0.25, 9.4, 0x7c2d12, 7, 3.9, -6, false);
-  garageRoof.rotation.x = 0.08;
-
-  // Bancada vermelha encostada no fundo da garagem
-  addBox(2.5, 0.88, 0.85, 0xdc2626, 11.5, 0.52, -9.1, true);
-  addBox(2.56, 0.07, 0.91, 0x334155, 11.5, 0.96, -9.1, false);
-  addBox(0.65, 0.42, 0.48, 0xb91c1c, 9.8, 0.29, -9.1, true);
-
-  // ==========================================
-  // 2. CASA DA FAZENDA (COM VARANDA E PORTA ABERTA)
-  // ==========================================
-  addBox(11.6, 0.70, 9.6, 0x78716c, -13, 0.0, -6, false);
-  addBox(3.4, 0.20, 0.9, 0x9ca3af, -13, 0.10, -0.9, false);
-
-  addBox(10.6, 3.3, 0.35, 0xfef3c7, -13, 2.0, -10.1, true);
-  addBox(0.35, 3.3, 6.2, 0xfef3c7, -18.1, 2.0, -7.1, true);
-  addBox(0.35, 3.3, 6.2, 0xfef3c7, -7.9, 2.0, -7.1, true);
-
-  addBox(4.3, 3.3, 0.35, 0xfef3c7, -15.8, 2.0, -4.1, true);
-  addBox(4.3, 3.3, 0.35, 0xfef3c7, -10.2, 2.0, -4.1, true);
-  addBox(1.5, 1.0, 0.35, 0xfef3c7, -13.0, 3.15, -4.1, true);
-
-  const openHouseDoor = addBox(1.15, 2.25, 0.08, 0x78350f, -13.68, 1.48, -3.55, false);
-  openHouseDoor.rotation.y = 1.38;
-
-  [-17.9, -14.3, -11.7, -8.1].forEach((px) => {
-    addBox(0.24, 3.1, 0.24, 0x78350f, px, 1.9, -1.6, true);
-  });
-
-  const roofL = addBox(12.4, 0.25, 5.8, 0xc2410c, -13, 4.15, -8.2, false);
-  roofL.rotation.x = -0.24;
-  const roofR = addBox(12.4, 0.25, 5.8, 0xc2410c, -13, 4.15, -3.4, false);
-  roofR.rotation.x = 0.24;
-
-  // Interior da casa
-  addBox(1.5, 0.55, 2.1, 0x1d4ed8, -16.6, 0.62, -8.6, true);
-  addBox(1.4, 0.22, 0.5, 0xffffff, -16.6, 0.96, -9.2, false);
-  addBox(1.9, 0.82, 0.85, 0x92400e, -9.6, 0.76, -8.9, true);
-  addBox(0.85, 1.85, 0.85, 0xe2e8f0, -8.7, 1.28, -5.6, true);
-  addBox(2.2, 0.75, 1.0, 0xb45309, -13.2, 0.72, -7.2, true);
-     // ==========================================
-  // 3. RODOVIA 3D COM SUBIDAS, LOMBADAS, GUARD-RAILS E VEGETAÇÃO (ATÉ x = -6500m)
-  // ==========================================
-  const roadMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
-  const shoulderMat = new THREE.MeshLambertMaterial({ color: 0x94a3b8 });
-  const lineMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
-  const whiteLineMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
-  const railMat = new THREE.MeshLambertMaterial({ color: 0xcbd5e1 });
-  const grassSlopeMat = new THREE.MeshLambertMaterial({ color: 0x65a30d });
-
-  // Gera segmentos contínuos da rodovia desde a fazenda (+320m) até Happy City (-6500m)
-  const segLen = 25;
-  for (let x0 = 325; x0 > -6500; x0 -= segLen) {
-    const x1 = x0 - segLen;
+  for (let i = 0; i < roadSegments; i++) {
+    const x0 = xStart + i * stepX;
+    const x1 = x0 + stepX;
     const xm = (x0 + x1) * 0.5;
-    const y0 = G.getTerrainHeight(x0, 16);
-    const y1 = G.getTerrainHeight(x1, 16);
+    const y0 = G.roadHeightAtX(x0);
+    const y1 = G.roadHeightAtX(x1);
     const ym = (y0 + y1) * 0.5;
-    const slopeAngle = Math.atan2(y1 - y0, x1 - x0); // inclinação ao longo do eixo X
-    const fullLen = Math.hypot(x1 - x0, y1 - y0) + 0.35;
+    const dx = x1 - x0; // negativo
+    const dy = y1 - y0;
+    const segLen = Math.hypot(dx, dy) + 0.18;
+    // Em Three.js, rotation.z < 0 eleva o lado -X
+    const slopeAngle = Math.atan2(-dy, -dx);
 
-    // Aterro/talude verde sob a estrada elevada para não flutuar no ar
-    if (ym > 0.2) {
-      const bank = new THREE.Mesh(new THREE.BoxGeometry(fullLen, ym + 1.0, 26), grassSlopeMat);
-      bank.position.set(xm, (ym - 1.0) * 0.5, 16);
+    // Pista de asfalto
+    const road = new THREE.Mesh(new THREE.BoxGeometry(segLen, 0.24, 10.8), asphaltMat);
+    road.position.set(xm, ym - 0.11, 16);
+    road.rotation.z = slopeAngle;
+    road.receiveShadow = true;
+    scene.add(road);
+
+    // Aterro sob o asfalto (topo sempre 0.22m abaixo da pista para NUNCA atravessar o asfalto)
+    if (ym > 0.1) {
+      const bankH = ym + 2.0;
+      const bank = new THREE.Mesh(new THREE.BoxGeometry(segLen + 0.15, bankH, 11.4), hillMat);
+      bank.position.set(xm, ym - 0.24 - bankH * 0.5, 16);
+      bank.rotation.z = slopeAngle;
       scene.add(bank);
     }
 
-    // Pista asfáltica inclinada
-    const roadSeg = new THREE.Mesh(new THREE.BoxGeometry(fullLen, 0.24, 10.6), roadMat);
-    roadSeg.position.set(xm, ym - 0.11, 16);
-    roadSeg.rotation.z = slopeAngle;
-    scene.add(roadSeg);
+    // Encostas laterais continuas acompanhando toda a altura da serra (preenchendo o vazio nas bordas)
+    if (x0 < -65 && x1 > -265) {
+      const sideH = Math.max(4, ym + 6);
+      // Encosta lado esquerdo (z < 10.6)
+      const leftSlope = new THREE.Mesh(new THREE.BoxGeometry(segLen + 0.2, sideH, 180), hillMat);
+      leftSlope.position.set(xm, ym - 0.18 - sideH * 0.5, -79.4);
+      leftSlope.rotation.z = slopeAngle;
+      scene.add(leftSlope);
 
-    // Acostamentos laterais
-    const shSeg = new THREE.Mesh(new THREE.BoxGeometry(fullLen, 0.20, 14.2), shoulderMat);
-    shSeg.position.set(xm, ym - 0.12, 16);
-    shSeg.rotation.z = slopeAngle;
-    scene.add(shSeg);
+      // Encosta lado direito (z > 21.4)
+      const rightSlope = new THREE.Mesh(new THREE.BoxGeometry(segLen + 0.2, sideH, 180), hillMat);
+      rightSlope.position.set(xm, ym - 0.18 - sideH * 0.5, 111.4);
+      rightSlope.rotation.z = slopeAngle;
+      scene.add(rightSlope);
+    }
+
+    // Acostamentos brancos
+    const shoulderL = new THREE.Mesh(new THREE.BoxGeometry(segLen, 0.03, 0.22), lineWhite);
+    shoulderL.position.set(xm, ym + 0.015, 11.0);
+    shoulderL.rotation.z = slopeAngle;
+    scene.add(shoulderL);
+
+    const shoulderR = new THREE.Mesh(new THREE.BoxGeometry(segLen, 0.03, 0.22), lineWhite);
+    shoulderR.position.set(xm, ym + 0.015, 21.0);
+    shoulderR.rotation.z = slopeAngle;
+    scene.add(shoulderR);
 
     // Faixa dupla amarela central
-    [-0.14, 0.14].forEach((lz) => {
-      const yLine = new THREE.Mesh(new THREE.BoxGeometry(fullLen * 0.85, 0.03, 0.12), lineMat);
-      yLine.position.set(xm, ym + 0.02, 16 + lz);
-      yLine.rotation.z = slopeAngle;
-      scene.add(yLine);
-    });
+    const centerA = new THREE.Mesh(new THREE.BoxGeometry(segLen, 0.03, 0.14), lineYellow);
+    centerA.position.set(xm, ym + 0.015, 15.82);
+    centerA.rotation.z = slopeAngle;
+    scene.add(centerA);
 
-    // Faixas brancas laterais
-    [-4.6, 4.6].forEach((wz) => {
-      const wLine = new THREE.Mesh(new THREE.BoxGeometry(fullLen * 0.70, 0.03, 0.14), whiteLineMat);
-      wLine.position.set(xm, ym + 0.02, 16 + wz);
-      wLine.rotation.z = slopeAngle;
-      scene.add(wLine);
-    });
-
-    // Guard-rails nos trechos de serra (x < -220)
-    if (xm < -220 && xm > -5300) {
-      [-6.8, 6.8].forEach((rz) => {
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(fullLen, 0.24, 0.16), railMat);
-        rail.position.set(xm, ym + 0.58, 16 + rz);
-        rail.rotation.z = slopeAngle;
-        scene.add(rail);
-      });
-    }
+    const centerB = new THREE.Mesh(new THREE.BoxGeometry(segLen, 0.03, 0.14), lineYellow);
+    centerB.position.set(xm, ym + 0.015, 16.18);
+    centerB.rotation.z = slopeAngle;
+    scene.add(centerB);
   }
 
-  // Lombadas físicas visíveis na pista
-  [-45, -185, -5880].forEach((bx) => {
-    const by = G.getTerrainHeight(bx, 16);
-    const bumpMesh = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.16, 10.4), lineMat);
-    bumpMesh.position.set(bx, by - 0.05, 16);
+  // ==================== LOMBADAS ARREDONDADAS NA PISTA ====================
+  G.speedBumps.forEach((bx) => {
+    const by = G.roadHeightAtX(bx);
+    const bumpGeo = new THREE.CylinderGeometry(1.35, 1.35, 10.4, 20, 1, false, 0, Math.PI);
+    bumpGeo.rotateZ(Math.PI * 0.5);
+    bumpGeo.rotateY(Math.PI * 0.5);
+    bumpGeo.scale(1.0, 0.12, 1.0);
+    const bumpMesh = new THREE.Mesh(bumpGeo, lineYellow);
+    bumpMesh.position.set(bx, by + 0.005, 16);
+    bumpMesh.receiveShadow = true;
     scene.add(bumpMesh);
   });
 
-  // ==========================================
-  // 4. PORTAL DE ENTRADA "HAPPY CITY" NO TOPO DA SERRA (x = -4000m)
-  // ==========================================
-  (function buildHappyCityPortal() {
-    const px = -4000;
-    const pz = 16;
-    const py = G.getTerrainHeight(px, pz);
-    const portal = new THREE.Group();
-    portal.position.set(px, py, pz);
-    portal.rotation.y = Math.PI / 2; // De frente para quem vem da direita (+X -> -X)
-    scene.add(portal);
+  // ==================== 3. PORTAL HAPPY CITY (NO TOPO DA SERRA) ====================
+  const portalX = -250;
+  const portalY = G.roadHeightAtX(portalX);
+  const brickMat = mat(0x9a3412, 0.9, 0.05);
+  const portalGreenMat = mat(0x16a34a, 0.4, 0.25);
+  const pillarCapMat = mat(0xe2e8f0, 0.7, 0.1);
 
-    const brickMat = new THREE.MeshLambertMaterial({ color: 0xb4532a });
-    const stoneTrimMat = new THREE.MeshLambertMaterial({ color: 0xd6c299 });
-    const emeraldMat = new THREE.MeshLambertMaterial({ color: 0x22c55e });
-    const roofTileMat = new THREE.MeshLambertMaterial({ color: 0x9a3412 });
+  box(3.4, 7.6, 3.2, brickMat, portalX, portalY + 3.8, 9.2);
+  box(3.8, 0.5, 3.6, pillarCapMat, portalX, portalY + 7.75, 9.2);
+  addCollider(portalX, 9.2, 3.4, 3.2);
 
-    // Duas torres principais de tijolinhos + torres laterais com arco de passagem
-    [-8.4, 8.4].forEach((sideX) => {
-      const sign = sideX > 0 ? 1 : -1;
-      // Base de pedra e coluna principal
-      const base = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.4, 2.4), stoneTrimMat);
-      base.position.set(sideX, 0.7, 0);
-      portal.add(base);
+  box(3.4, 7.6, 3.2, brickMat, portalX, portalY + 3.8, 22.8);
+  box(3.8, 0.5, 3.6, pillarCapMat, portalX, portalY + 7.75, 22.8);
+  addCollider(portalX, 22.8, 3.4, 3.2);
 
-      const tower = new THREE.Mesh(new THREE.BoxGeometry(2.0, 9.6, 2.0), brickMat);
-      tower.position.set(sideX, 5.4, 0);
-      portal.add(tower);
+  box(3.0, 2.3, 17.2, brickMat, portalX, portalY + 7.2, 16);
+  box(3.2, 1.9, 16.4, portalGreenMat, portalX, portalY + 7.2, 16);
 
-      // Painel verde-esmeralda na torre
-      const gem = new THREE.Mesh(new THREE.BoxGeometry(1.15, 3.6, 2.12), emeraldMat);
-      gem.position.set(sideX, 5.6, 0);
-      portal.add(gem);
+  const portalTex = makeSignTexture(
+    [
+      { text: 'BEM-VINDO A', font: 'bold 28px sans-serif', color: '#fef08a', y: 86 },
+      { text: 'HAPPY CITY', font: 'bold 64px sans-serif', color: '#ffffff', y: 168 }
+    ],
+    '#15803d',
+    '#facc15'
+  );
+  const portalBoardMat = new THREE.MeshStandardMaterial({ map: portalTex, roughness: 0.4 });
+  box(0.2, 1.65, 11.5, portalBoardMat, portalX + 1.62, portalY + 7.2, 16);
+  box(0.2, 1.65, 11.5, portalBoardMat, portalX - 1.62, portalY + 7.2, 16);
 
-      // Cúpula superior da torre
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.45, 2.35), stoneTrimMat);
-      cap.position.set(sideX, 10.3, 0);
-      portal.add(cap);
-      const cupola = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.4, 1.5), brickMat);
-      cupola.position.set(sideX, 11.1, 0);
-      portal.add(cupola);
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(1.35, 1.1, 4), roofTileMat);
-      roof.rotation.y = Math.PI / 4;
-      roof.position.set(sideX, 12.3, 0);
-      portal.add(roof);
+  // ==================== 4. GARAGEM DA FAZENDA (SEM PAREDES INVISIVEIS NO PATIO) ====================
+  const wallMat = mat(0x86efac, 0.9, 0.02);
+  const woodMat = mat(0x78350f, 0.85, 0.05);
+  const floorMat = mat(0xe2e8f0, 0.8, 0.05);
+  const benchMat = mat(0xdc2626, 0.5, 0.35);
 
-      // Coluna externa formando o arco lateral de pedestres
-      const outerX = sideX + sign * 3.6;
-      const outerCol = new THREE.Mesh(new THREE.BoxGeometry(1.6, 6.2, 1.8), brickMat);
-      outerCol.position.set(outerX, 3.1, 0);
-      portal.add(outerCol);
-      const outerTop = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.45, 2.1), stoneTrimMat);
-      outerTop.position.set(outerX, 6.3, 0);
-      portal.add(outerTop);
-      const sideArchBeam = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.3, 1.6), brickMat);
-      sideArchBeam.position.set(sideX + sign * 1.8, 5.4, 0);
-      portal.add(sideArchBeam);
+  box(20, 0.14, 12, floorMat, 0, 0.07, -11);
+  box(20, 4.4, 0.35, wallMat, 0, 2.2, -16.8);
+  addCollider(0, -16.8, 20, 0.6);
 
-      // Colisor das bases das torres para o carro não atravessar os pilares
-      const worldCenter = new THREE.Vector3(sideX, 0, 0).applyMatrix4(portal.matrixWorld);
-      G.colliders.push({
-        minX: worldCenter.x - 1.2,
-        maxX: worldCenter.x + 1.2,
-        minZ: worldCenter.z - 1.2,
-        maxZ: worldCenter.z + 1.2
-      });
-    });
+  box(0.35, 4.4, 12, wallMat, -9.8, 2.2, -11);
+  addCollider(-9.8, -11, 0.6, 12);
 
-    // Arco principal verde-esmeralda e tijolinhos atravessando toda a pista
-    const mainArch = new THREE.Mesh(new THREE.BoxGeometry(15.2, 1.85, 1.7), emeraldMat);
-    mainArch.position.set(0, 7.6, 0);
-    portal.add(mainArch);
+  box(0.35, 4.4, 12, wallMat, 9.8, 2.2, -11);
+  addCollider(9.8, -11, 0.6, 12);
 
-    const archTopTrim = new THREE.Mesh(new THREE.BoxGeometry(15.6, 0.42, 1.9), brickMat);
-    archTopTrim.position.set(0, 8.65, 0);
-    portal.add(archTopTrim);
+  box(21.2, 0.25, 13.4, woodMat, 0, 4.5, -11, 0.04, 0, 0);
 
-    // Letreiro colorido "HAPPY CITY" no topo do portal (frente e verso)
-    const signCanvas = document.createElement('canvas');
-    signCanvas.width = 1024;
-    signCanvas.height = 256;
-    const sctx = signCanvas.getContext('2d');
-    sctx.fillStyle = '#e7d5b5';
-    sctx.fillRect(0, 0, 1024, 256);
-    sctx.strokeStyle = '#92400e';
-    sctx.lineWidth = 18;
-    sctx.strokeRect(9, 9, 1006, 238);
-
-    const letters = [
-      ['H', '#22c55e'], ['A', '#ef4444'], ['P', '#eab308'], ['P', '#3b82f6'], ['Y', '#22c55e'],
-      [' ', '#000000'],
-      ['C', '#ef4444'], ['I', '#0284c7'], ['T', '#22c55e'], ['Y', '#f59e0b']
-    ];
-    sctx.font = '900 132px "Arial Black", Impact, sans-serif';
-    sctx.textAlign = 'center';
-    sctx.textBaseline = 'middle';
-    letters.forEach(([ch, col], idx) => {
-      const lx = 110 + idx * 88;
-      sctx.fillStyle = '#1e293b';
-      sctx.fillText(ch, lx + 5, 138);
-      sctx.fillStyle = col;
-      sctx.fillText(ch, lx, 132);
-    });
-
-    const signTex = new THREE.CanvasTexture(signCanvas);
-    const signBoard = new THREE.Mesh(
-      new THREE.BoxGeometry(11.4, 2.5, 0.55),
-      new THREE.MeshBasicMaterial({ map: signTex })
-    );
-    signBoard.position.set(0, 10.3, 0);
-    portal.add(signBoard);
-  })();
-           // ==========================================
-  // 5. HAPPY CITY (VALE APÓS O PORTAL) + POSTO DE COMBUSTÍVEL A 2 KM DO PORTAL (x = -6000m)
-  // ==========================================
-  const cityColors = [0xfef3c7, 0xfed7aa, 0xbae6fd, 0xd9f99d, 0xfecdd3];
-  for (let cx = -5250; cx >= -6350; cx -= 55) {
-    // Não constrói prédio exatamente em cima da área do posto (-6000)
-    if (Math.abs(cx - (-6000)) < 55) continue;
-    const cy = G.getTerrainHeight(cx, 16);
-    const hL = 5 + ((Math.abs(cx) * 7) % 9);
-    const hR = 5 + ((Math.abs(cx) * 13) % 8);
-    const colL = cityColors[Math.abs(cx) % cityColors.length];
-    const colR = cityColors[(Math.abs(cx) + 2) % cityColors.length];
-
-    addBox(16, hL, 12, colL, cx, cy + hL / 2, 34, true);
-    addBox(16, hR, 12, colR, cx - 18, cy + hR / 2, -2, true);
-  }
-
-  // Posto de Combustível exatamente 2 km (2000m) após o Portal (-4000 - 2000 = -6000)
-  (function buildGasStation() {
-    const gx = -6000;
-    const gz = 31;
-    const gy = G.getTerrainHeight(gx, 16);
-
-    // Pátio de concreto do posto conectado à rodovia
-    addBox(36, 0.22, 22, 0xcbd5e1, gx, gy - 0.08, gz - 3, false);
-
-    // Cobertura iluminada do posto (verde e branco)
-    addBox(22, 0.75, 11, 0x16a34a, gx, gy + 5.2, gz, false);
-    addBox(22.4, 0.25, 11.4, 0xfacc15, gx, gy + 5.65, gz, false);
-
-    // 4 Pilares da cobertura
-    [[-8.5, gz - 3.6], [8.5, gz - 3.6], [-8.5, gz + 3.6], [8.5, gz + 3.6]].forEach(([px, pz]) => {
-      addBox(0.45, 5.2, 0.45, 0xf8fafc, gx + px, gy + 2.6, pz, true);
-    });
-
-    // Loja de conveniência ao fundo do posto
-    addBox(16, 4.2, 6.5, 0xf8fafc, gx, gy + 2.1, gz + 9.2, true);
-    addBox(16.4, 0.5, 6.9, 0x15803d, gx, gy + 4.3, gz + 9.2, false);
-
-    // 2 Ilhas de bombas de combustível
-    [-4.2, 4.2].forEach((bx, idx) => {
-      addBox(2.2, 0.22, 1.2, 0x64748b, gx + bx, gy + 0.11, gz, true);
-      const pump = addBox(0.85, 1.65, 0.55, 0x22c55e, gx + bx, gy + 1.0, gz, true);
-
-      // Hitbox de abastecimento na bomba (para abastecer o carro ou o galão)
-      const pumpHit = new THREE.Mesh(
-        new THREE.BoxGeometry(3.6, 2.2, 3.6),
-        new THREE.MeshBasicMaterial({ visible: false })
-      );
-      pumpHit.position.set(gx + bx, gy + 1.1, gz);
-      pumpHit.userData = {
-        action: 'stationRefuel',
-        pumpNum: idx + 1,
-        label: 'Bomba ' + (idx + 1) + ' • Gasolina R$ 6,45/L'
-      };
-      scene.add(pumpHit);
-      if (G.interactables) G.interactables.push(pumpHit);
-    });
-
-    // Totem luminoso na beira da pista mostrando o preço do Piauí (R$ 6,45/L)
-    addBox(0.35, 6.2, 0.35, 0x1e293b, gx + 14.5, gy + 3.1, gz - 8.5, true);
-    const priceCanvas = document.createElement('canvas');
-    priceCanvas.width = 256;
-    priceCanvas.height = 256;
-    const pctx = priceCanvas.getContext('2d');
-    pctx.fillStyle = '#052e16';
-    pctx.fillRect(0, 0, 256, 256);
-    pctx.strokeStyle = '#4ade80';
-    pctx.lineWidth = 10;
-    pctx.strokeRect(8, 8, 240, 240);
-    pctx.fillStyle = '#facc15';
-    pctx.font = 'bold 34px sans-serif';
-    pctx.textAlign = 'center';
-    pctx.fillText('POSTO HAPPY', 128, 56);
-    pctx.fillStyle = '#ffffff';
-    pctx.font = 'bold 26px sans-serif';
-    pctx.fillText('GASOLINA', 128, 112);
-    pctx.fillStyle = '#4ade80';
-    pctx.font = 'bold 54px monospace';
-    pctx.fillText('R$ 6,45', 128, 178);
-    pctx.fillStyle = '#cbd5e1';
-    pctx.font = 'bold 20px sans-serif';
-    pctx.fillText('PREÇO PIAUÍ / L', 128, 224);
-
-    const totemBoard = new THREE.Mesh(
-      new THREE.BoxGeometry(2.2, 2.2, 0.35),
-      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(priceCanvas) })
-    );
-    totemBoard.position.set(gx + 14.5, gy + 5.2, gz - 8.5);
-    scene.add(totemBoard);
-  })();
-
-  // ==========================================
-  // 6. ÁRVORES E MONTANHAS AO LONGO DA FAZENDA E DA SERRA
-  // ==========================================
-  function createTree(tx, tz) {
-    const ty = G.getTerrainHeight(tx, tz);
-    addBox(0.55, 2.6, 0.55, 0x78350f, tx, ty + 1.3, tz, true);
-    const leaves = new THREE.Mesh(
-      new THREE.DodecahedronGeometry(2.1, 0),
-      new THREE.MeshLambertMaterial({ color: 0x15803d })
-    );
-    leaves.position.set(tx, ty + 3.6, tz);
-    scene.add(leaves);
-  }
-
-  [
-    [-25, -16], [24, -14], [26, 4], [-26, 4],
-    [18, 30], [-14, 32], [44, -10], [-42, -12],
-    [-120, -4], [-320, -2], [-650, 34], [-1100, -4],
-    [-1800, 34], [-2500, -4], [-3100, 34], [-3700, -4],
-    [-4150, -4], [-4150, 36], [-4700, -4], [-5500, 36]
-  ].forEach(([tx, tz]) => createTree(tx, tz));
-
-  // Montanhas low-poly ao fundo perto de Happy City
-  [
-    [-3950, -85, 58, 70], [-4250, 105, 64, 80], [-3650, 95, 48, 65], [-4600, -95, 52, 75]
-  ].forEach(([mx, mz, mh, mr]) => {
-    const mtn = new THREE.Mesh(
-      new THREE.ConeGeometry(mr, mh, 6),
-      new THREE.MeshLambertMaterial({ color: 0x4d7c0f })
-    );
-    mtn.position.set(mx, mh * 0.5 - 2, mz);
-    scene.add(mtn);
+  [-9.6, -3.2, 3.2, 9.6].forEach((px) => {
+    box(0.35, 4.4, 0.35, woodMat, px, 2.2, -5.2);
+    addCollider(px, -5.2, 0.42, 0.42);
   });
+
+  const bayLineMat = mat(0xfacc15, 0.5, 0.1);
+  box(0.1, 0.02, 7.2, bayLineMat, -5.2, 0.15, -10.5);
+  box(0.1, 0.02, 7.2, bayLineMat, -1.2, 0.15, -10.5);
+  box(3.8, 0.02, 0.1, bayLineMat, -3.2, 0.15, -14.0);
+  box(3.8, 0.02, 0.1, bayLineMat, -3.2, 0.15, -6.9);
+
+  box(4.8, 1.0, 1.1, benchMat, 3.2, 0.64, -15.8);
+  box(5.0, 0.1, 1.25, mat(0x334155, 0.4, 0.6), 3.2, 1.16, -15.8);
+  addCollider(3.2, -15.8, 4.9, 1.2);
+
+  // ==================== 5. POSTO DE COMBUSTIVEL (GASOLINA + DIESEL + TOTENS) ====================
+  const gasX = 56;
+  const gasZ = 34.5; // Recuado para a borda dianteira terminar exatamente em z = 21.5 (sem invadir o asfalto!)
+  const stationFloor = mat(0xdbeafe, 0.85, 0.05);
+  const canopyGreen = mat(0x15803d, 0.5, 0.25);
+  const canopyYellow = mat(0xfacc15, 0.4, 0.3);
+
+  // Piso de concreto (z de 21.5 ate 47.5)
+  box(28, 0.14, 26, stationFloor, gasX, 0.07, gasZ);
+  // Loja de conveniencia
+  box(14, 3.8, 6.5, mat(0xfef3c7, 0.85), gasX, 1.9, gasZ + 8.5);
+  box(14.6, 0.45, 7.1, canopyGreen, gasX, 4.0, gasZ + 8.5);
+  addCollider(gasX, gasZ + 8.5, 14, 6.5);
+
+  // Cobertura do posto
+  box(22, 0.7, 11, canopyGreen, gasX, 5.2, gasZ - 2.0);
+  box(22.4, 0.25, 11.4, canopyYellow, gasX, 5.65, gasZ - 2.0);
+  [-7.5, 7.5].forEach((ox) => {
+    [-5.5, 1.5].forEach((oz) => {
+      box(0.55, 5.1, 0.55, mat(0x94a3b8, 0.5, 0.5), gasX + ox, 2.55, gasZ + oz);
+      addCollider(gasX + ox, gasZ + oz, 0.65, 0.65);
+    });
+  });
+
+  // Totem ALTO na entrada do posto
+  const signTexHigh = makeSignTexture(
+    [
+      { text: 'POSTO HAPPY CITY', font: 'bold 34px sans-serif', color: '#fef08a', y: 78 },
+      { text: 'GASOLINA  R$ 6,45', font: 'bold 38px sans-serif', color: '#ffffff', y: 145 },
+      { text: 'DIESEL S10 R$ 6,15', font: 'bold 36px sans-serif', color: '#fde047', y: 205 }
+    ],
+    '#14532d',
+    '#facc15'
+  );
+  const signHighMat = new THREE.MeshStandardMaterial({ map: signTexHigh, roughness: 0.4 });
+  box(0.45, 6.8, 0.45, mat(0x1e293b, 0.5, 0.6), gasX - 12.2, 3.4, gasZ - 11.0);
+  box(0.35, 2.2, 3.8, signHighMat, gasX - 12.2, 5.7, gasZ - 11.0);
+
+  // Placa BAIXA de precos na altura da visao do carro / personagem
+  const signTexLow = makeSignTexture(
+    [
+      { text: 'PRECOS / LITRO', font: 'bold 30px sans-serif', color: '#facc15', y: 68 },
+      { text: 'GASOLINA: R$ 6,45', font: 'bold 40px sans-serif', color: '#4ade80', y: 138 },
+      { text: 'DIESEL S10: R$ 6,15', font: 'bold 38px sans-serif', color: '#fde047', y: 205 }
+    ],
+    '#0f172a',
+    '#22c55e'
+  );
+  const signLowMat = new THREE.MeshStandardMaterial({ map: signTexLow, roughness: 0.35 });
+  box(0.14, 1.35, 0.14, mat(0x334155, 0.5, 0.6), gasX + 11.5, 0.68, gasZ - 11.3);
+  box(0.14, 1.35, 0.14, mat(0x334155, 0.5, 0.6), gasX + 11.5, 0.68, gasZ - 9.3);
+  box(0.24, 1.15, 2.3, signLowMat, gasX + 11.5, 1.25, gasZ - 10.3);
+
+  // Construcao das 2 Bombas detalhadas (Bomba 1 = Gasolina, Bomba 2 = Diesel)
+  G.fuelPumps = [];
+
+  function buildFuelPump(px, pz, fuelType, label, pricePerLiter, bodyHex, accentHex) {
+    const islandMat = mat(0x64748b, 0.85, 0.15);
+    box(2.6, 0.24, 1.4, islandMat, px, 0.19, pz);
+    addCollider(px, pz, 2.5, 1.3);
+
+    const pumpGroup = new THREE.Group();
+    pumpGroup.position.set(px, 0.31, pz);
+    scene.add(pumpGroup);
+
+    const addPart = (w, h, d, m, x, y, z) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = true;
+      pumpGroup.add(mesh);
+      return mesh;
+    };
+
+    // Base, colunas laterais, cabecote superior e painel central
+    addPart(1.05, 0.18, 0.68, mat(0x1e293b, 0.6, 0.5), 0, 0.09, 0);
+    addPart(0.92, 1.05, 0.56, mat(bodyHex, 0.45, 0.25), 0, 0.7, 0);
+    addPart(0.14, 0.65, 0.6, mat(0x334155, 0.5, 0.6), -0.45, 1.5, 0);
+    addPart(0.14, 0.65, 0.6, mat(0x334155, 0.5, 0.6), 0.45, 1.5, 0);
+    addPart(1.12, 0.32, 0.68, mat(accentHex, 0.4, 0.3), 0, 1.92, 0);
+
+    // Visor digital dinamico (CanvasTexture atualizavel)
+    const dispCanvas = document.createElement('canvas');
+    dispCanvas.width = 256;
+    dispCanvas.height = 192;
+    const dispCtx = dispCanvas.getContext('2d');
+    const dispTex = new THREE.CanvasTexture(dispCanvas);
+
+    function updatePumpScreen(liters = 0, total = 0, active = false) {
+      dispCtx.fillStyle = '#090d16';
+      dispCtx.fillRect(0, 0, 256, 192);
+      dispCtx.strokeStyle = active ? '#22c55e' : '#475569';
+      dispCtx.lineWidth = 8;
+      dispCtx.strokeRect(4, 4, 248, 184);
+
+      dispCtx.fillStyle = fuelType === 'gasoline' ? '#4ade80' : '#facc15';
+      dispCtx.font = 'bold 26px sans-serif';
+      dispCtx.textAlign = 'center';
+      dispCtx.fillText(label, 128, 36);
+
+      dispCtx.fillStyle = '#e2e8f0';
+      dispCtx.font = 'bold 32px monospace';
+      dispCtx.fillText(`R$ ${total.toFixed(2)}`, 128, 86);
+
+      dispCtx.fillStyle = '#38bdf8';
+      dispCtx.font = 'bold 28px monospace';
+      dispCtx.fillText(`${liters.toFixed(2)} L`, 128, 130);
+
+      dispCtx.fillStyle = '#94a3b8';
+      dispCtx.font = 'bold 20px sans-serif';
+      dispCtx.fillText(`R$ ${pricePerLiter.toFixed(2)} / L`, 128, 168);
+      dispTex.needsUpdate = true;
+    }
+    updatePumpScreen(0, 0, false);
+
+    const screenMat = new THREE.MeshStandardMaterial({
+      map: dispTex,
+      emissive: 0xffffff,
+      emissiveMap: dispTex,
+      emissiveIntensity: 0.45,
+      roughness: 0.3
+    });
+    addPart(0.74, 0.56, 0.58, screenMat, 0, 1.48, 0);
+
+    // Suporte lateral e bico/gatilho interativo
+    addPart(0.14, 0.36, 0.24, mat(0x0f172a, 0.6, 0.5), 0.55, 1.15, 0);
+
+    const nozzleGroup = new THREE.Group();
+    nozzleGroup.position.set(px + 0.58, 1.46, pz);
+    scene.add(nozzleGroup);
+
+    const nozzleMat = mat(fuelType === 'gasoline' ? 0x22c55e : 0xfacc15, 0.35, 0.45);
+    const spoutMat = mat(0xcbd5e1, 0.25, 0.85);
+    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.22, 0.14), nozzleMat);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.26), nozzleMat);
+    body.position.set(0, 0.08, -0.05);
+    const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.26, 10), spoutMat);
+    spout.rotation.x = Math.PI * 0.35;
+    spout.position.set(0, 0.14, -0.22);
+    nozzleGroup.add(grip, body, spout);
+
+    // Mangueira conectando a base lateral da bomba ate o bico
+    const hoseMat = mat(0x111827, 0.85, 0.1);
+    const hoseMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 1.0, 8), hoseMat);
+    scene.add(hoseMesh);
+
+    const anchorPos = new THREE.Vector3(px + 0.52, 0.95, pz);
+    const restPos = new THREE.Vector3(px + 0.58, 1.46, pz);
+
+    function syncHose() {
+      const tipPos = nozzleGroup.position;
+      const dist = anchorPos.distanceTo(tipPos);
+      hoseMesh.position.copy(anchorPos).lerp(tipPos, 0.5);
+      hoseMesh.position.y -= Math.min(0.28, dist * 0.18);
+      hoseMesh.scale.set(1, Math.max(0.2, dist * 1.15), 1);
+      hoseMesh.lookAt(tipPos);
+      hoseMesh.rotateX(Math.PI * 0.5);
+    }
+    syncHose();
+
+    const pumpObj = {
+      id: `pump_${fuelType}`,
+      fuelType,
+      label,
+      pricePerLiter,
+      position: new THREE.Vector3(px, 0.31, pz),
+      anchorPos,
+      restPos,
+      nozzleGroup,
+      hoseMesh,
+      syncHose,
+      updatePumpScreen,
+      litersDispensed: 0,
+      totalCost: 0
+    };
+    G.fuelPumps.push(pumpObj);
+    return pumpObj;
+  }
+
+  // Bomba 1 (esquerda): Gasolina Comum | Bomba 2 (direita): Diesel S10
+  buildFuelPump(gasX - 3.6, gasZ - 2.0, 'gasoline', 'GASOLINA', 6.45, 0x16a34a, 0xfacc15);
+  buildFuelPump(gasX + 3.6, gasZ - 2.0, 'diesel', 'DIESEL S10', 6.15, 0xca8a04, 0x1e293b);
+
+  // ==================== 6. HAPPY CITY (CALCADAS, PREDIOS COM BASE E ENTRADAS DE RUAS) ====================
+  const cityY = 48.0;
+  const buildingColors = [0xfde68a, 0xbae6fd, 0xfecdd3, 0xd9f99d, 0xe9d5ff, 0xfed7aa, 0xcbd5e1];
+  const windowMat = mat(0x1e293b, 0.25, 0.7);
+  const doorMat = mat(0x475569, 0.5, 0.4);
+
+  // Quarteiroes entre x = -270 e -565, deixando vaos de 13m para entradas de ruas transversais!
+  const cityBlocks = [
+    { xStart: -272, xEnd: -322 },
+    // Entrada de Rua Transversal 1 em x = -322 ate -336 (14m de largura)
+    { xStart: -336, xEnd: -392 },
+    // Entrada de Rua Transversal 2 em x = -392 ate -406 (14m de largura)
+    { xStart: -406, xEnd: -468 },
+    // Entrada de Rua Transversal 3 em x = -468 ate -482 (14m de largura)
+    { xStart: -482, xEnd: -555 }
+  ];
+
+  const crossStreetsX = [-329, -399, -475];
+
+  // Desenhar entradas de ruas transversais asfaltadas dos dois lados da avenida
+  crossStreetsX.forEach((sx) => {
+    // Lado esquerdo (z de -42 ate 10.6)
+    box(11.0, 0.2, 52.6, asphaltMat, sx, cityY - 0.09, -15.7);
+    box(0.18, 0.03, 50.0, lineYellow, sx, cityY + 0.015, -15.7);
+    // Lado direito (z de 21.4 ate 74)
+    box(11.0, 0.2, 52.6, asphaltMat, sx, cityY - 0.09, 47.7);
+    box(0.18, 0.03, 50.0, lineYellow, sx, cityY + 0.015, 47.7);
+  });
+
+  // Calcadas continuas nas quadras e predios apoiados firmemente sobre a calcada
+  cityBlocks.forEach((blk, bIdx) => {
+    const bw = Math.abs(blk.xEnd - blk.xStart);
+    const bxm = (blk.xStart + blk.xEnd) * 0.5;
+
+    // Calcada esquerda (z de -18 ate 10.6, topo em cityY + 0.14)
+    box(bw, 0.22, 28.6, sidewalkMat, bxm, cityY + 0.03, -3.7);
+    box(bw, 0.24, 0.35, curbMat, bxm, cityY + 0.04, 10.45);
+
+    // Calcada direita (z de 21.4 ate 50.0, topo em cityY + 0.14)
+    box(bw, 0.22, 28.6, sidewalkMat, bxm, cityY + 0.03, 35.7);
+    box(bw, 0.24, 0.35, curbMat, bxm, cityY + 0.04, 21.55);
+
+    // Predios dentro de cada quadra (base enterrada 0.2m na calcada para zero flutuacao!)
+    let cursorX = blk.xStart - 6;
+    let pCount = 0;
+    while (cursorX > blk.xEnd + 6) {
+      const pw = 10 + ((bIdx * 3 + pCount * 5) % 6);
+      const pdL = 11 + ((pCount * 4) % 5);
+      const phL = 8 + ((bIdx * 5 + pCount * 7) % 13);
+      const colL = buildingColors[(bIdx + pCount) % buildingColors.length];
+
+      // Predio lado esquerdo (frente voltada para a calcada em z = 5.5)
+      const bzL = 5.5 - pdL * 0.5;
+      box(pw, phL + 0.3, pdL, mat(colL, 0.82), cursorX, cityY + (phL - 0.3) * 0.5, bzL);
+      // Rodape/fundacao de concreto + porta + janelas
+      box(pw + 0.2, 0.55, pdL + 0.2, curbMat, cursorX, cityY + 0.25, bzL);
+      box(1.4, 2.3, 0.2, doorMat, cursorX, cityY + 1.25, 5.55);
+      for (let wy = 3.8; wy < phL - 1.5; wy += 3.0) {
+        box(pw * 0.65, 1.1, 0.2, windowMat, cursorX, cityY + wy, 5.55);
+      }
+      addCollider(cursorX, bzL, pw, pdL);
+
+      // Predio lado direito (frente voltada para a calcada em z = 26.5)
+      const pdR = 11 + (((pCount + 2) * 3) % 5);
+      const phR = 9 + ((bIdx * 4 + pCount * 6) % 14);
+      const colR = buildingColors[(bIdx + pCount + 3) % buildingColors.length];
+      const bzR = 26.5 + pdR * 0.5;
+      box(pw, phR + 0.3, pdR, mat(colR, 0.82), cursorX, cityY + (phR - 0.3) * 0.5, bzR);
+      box(pw + 0.2, 0.55, pdR + 0.2, curbMat, cursorX, cityY + 0.25, bzR);
+      box(1.4, 2.3, 0.2, doorMat, cursorX, cityY + 1.25, 26.45);
+      for (let wy = 3.8; wy < phR - 1.5; wy += 3.0) {
+        box(pw * 0.65, 1.1, 0.2, windowMat, cursorX, cityY + wy, 26.45);
+      }
+      addCollider(cursorX, bzR, pw, pdR);
+
+      cursorX -= pw + 3.2;
+      pCount++;
+    }
+  });
+
+  // ==================== 7. MATA DENSA, ARBUSTOS E MORROS ALEATORIOS ====================
+  const trunkMat = mat(0x713f12, 0.9);
+  const leafMats = [mat(0x15803d, 0.85), mat(0x166534, 0.85), mat(0x22c55e, 0.85)];
+
+  function addTree(x, z, scale = 1.0, solid = true) {
+    const ty = G.roadHeightAtX(x);
+    const th = 2.6 * scale;
+    const crownR = 1.75 * scale;
+    const lMat = leafMats[Math.abs(Math.floor(x + z)) % leafMats.length];
+    box(0.45 * scale, th, 0.45 * scale, trunkMat, x, ty + th * 0.5, z);
+    const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(crownR, 0), lMat);
+    crown.position.set(x, ty + th + crownR * 0.65, z);
+    crown.castShadow = true;
+    scene.add(crown);
+    if (solid) addCollider(x, z, 0.5 * scale, 0.5 * scale);
+  }
+
+  function addHill(x, z, radius, height) {
+    const hy = G.roadHeightAtX(x);
+    const geo = new THREE.ConeGeometry(radius, height, 7);
+    const hill = new THREE.Mesh(geo, height > 24 ? rockMat : hillMat);
+    hill.position.set(x, hy + height * 0.42, z);
+    hill.rotation.y = (x * 0.13) % Math.PI;
+    scene.add(hill);
+  }
+
+  // Arvores principais ao redor da fazenda (mantendo o corredor do patio 100% livre!)
+  const farmTrees = [
+    [-16, -24, 1.1], [16, -24, 1.15], [-24, -4, 1.05], [24, -14, 1.1],
+    [-26, 30, 1.2], [18, 32, 1.15], [34, -12, 1.0], [88, -10, 1.25], [92, 34, 1.2]
+  ];
+  farmTrees.forEach(([tx, tz, sc]) => addTree(tx, tz, sc, true));
+
+  // Mata e morros ao longo da serra e dos dois lados da rodovia (deterministico para nao pesar)
+  let seed = 42;
+  function rand() {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  }
+
+  // Morros e montanhas no horizonte e nas encostas da serra
+  for (let i = 0; i < 34; i++) {
+    const mx = 80 - rand() * 640;
+    const side = rand() > 0.5 ? 1 : -1;
+    const mz = 16 + side * (52 + rand() * 140);
+    const rad = 18 + rand() * 28;
+    const h = 14 + rand() * 32;
+    addHill(mx, mz, rad, h);
+  }
+
+  // Arvores de mata nas margens da rodovia e na serra (mantendo distancia segura da pista e do posto)
+  for (let i = 0; i < 115; i++) {
+    const tx = 75 - rand() * 320;
+    const side = rand() > 0.5 ? 1 : -1;
+    const tz = 16 + side * (11.5 + rand() * 58);
+    // Evitar area da garagem (-24..24, -20..12) e posto (38..74, 20..50)
+    if (tx > -26 && tx < 26 && tz < 14) continue;
+    if (tx > 36 && tx < 76 && tz > 19 && tz < 52) continue;
+    addTree(tx, tz, 0.85 + rand() * 0.65, Math.abs(tz - 16) < 26);
+  }
+
+  // ==================== 8. PLACAS DE LIMITE DE VELOCIDADE ====================
+  function addSpeedSign(x, z, limitText) {
+    const sy = G.roadHeightAtX(x);
+    box(0.14, 2.6, 0.14, mat(0x94a3b8, 0.5, 0.6), x, sy + 1.3, z);
+    const tex = makeSignTexture(
+      [
+        { text: 'MAXIMA', font: 'bold 34px sans-serif', color: '#0f172a', y: 78 },
+        { text: limitText, font: 'bold 78px sans-serif', color: '#dc2626', y: 175 }
+      ],
+      '#ffffff',
+      '#dc2626'
+    );
+    const sMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.4 });
+    box(0.12, 1.0, 1.0, sMat, x, sy + 2.55, z);
+  }
+
+  addSpeedSign(-15, 22.2, '60');
+  addSpeedSign(-160, 22.2, '40');
+  addSpeedSign(-262, 22.2, '40');
 };
-        
