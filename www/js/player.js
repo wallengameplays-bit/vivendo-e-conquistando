@@ -52,6 +52,18 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     return null;
   }
 
+  // Helper de interpolação suave (pegar, carregar e soltar em superfícies)
+  function smoothMoveObject(mesh, targetX, targetY, targetZ, targetRotY, speed) {
+    if (!mesh) return;
+    const factor = 1 - Math.exp(-speed * dt);
+    mesh.position.x += (targetX - mesh.position.x) * factor;
+    mesh.position.y += (targetY - mesh.position.y) * factor;
+    mesh.position.z += (targetZ - mesh.position.z) * factor;
+    if (typeof targetRotY === 'number') {
+      mesh.rotation.y += (targetRotY - mesh.rotation.y) * factor;
+    }
+  }
+
   if (G.mode === 'walk') {
     if (hitsCar(G.player.x, G.player.z) || hitsWorldCollider(G.player.x, G.player.z, 0.28)) {
       car.updateMatrixWorld(true);
@@ -90,7 +102,9 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     if (!blockedX) G.player.x = nextX;
     if (!blockedZ) G.player.z = nextZ;
 
-    const baseTerrainY = G.getTerrainHeight ? G.getTerrainHeight(G.player.x, G.player.z) : 0;
+    const baseTerrainY = G.getSurfaceY
+      ? G.getSurfaceY(G.player.x, G.player.z, G.player.y)
+      : (G.getTerrainHeight ? G.getTerrainHeight(G.player.x, G.player.z) : 0);
     const targetEyeY = baseTerrainY + 1.62;
     G.player.y += (targetEyeY - G.player.y) * Math.min(1, dt * 12);
 
@@ -116,35 +130,84 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       } else {
         cam.updateMatrixWorld(true);
         const nPos = new THREE.Vector3(0.26, -0.22, -0.58).applyMatrix4(cam.matrixWorld);
-        G.heldPump.nozzleGroup.position.copy(nPos);
-        G.heldPump.nozzleGroup.rotation.set(0, G.player.yaw, 0);
+        G.heldPump.nozzleGroup.position.lerp(nPos, 1 - Math.exp(-16 * dt));
+        G.heldPump.nozzleGroup.rotation.y += (G.player.yaw - G.heldPump.nozzleGroup.rotation.y) * (1 - Math.exp(-14 * dt));
         G.heldPump.syncHose();
       }
     }
 
-    if (G.holdingItem === 'toolbox' && G.toolboxMesh) {
-      G.toolboxMesh.position.set(frontX, G.player.y - 0.52, frontZ);
-      G.toolboxMesh.rotation.y = G.player.yaw;
-    } else if (G.holdingItem === 'jack' && G.jackMesh) {
-      const tY = G.getTerrainHeight ? G.getTerrainHeight(frontX, frontZ) : 0;
-      G.jackMesh.position.set(frontX, tY, frontZ);
-      G.jackMesh.rotation.y = G.player.yaw + Math.PI;
+    // Maleta: desliza suave ao pegar/carregar e desce suave ao soltar na superfície
+    if (G.toolboxMesh) {
+      if (G.holdingItem === 'toolbox') {
+        smoothMoveObject(G.toolboxMesh, frontX, G.player.y - 0.52, frontZ, G.player.yaw, 14);
+      } else {
+        const surfY = G.getSurfaceY
+          ? G.getSurfaceY(G.toolboxMesh.position.x, G.toolboxMesh.position.z, G.toolboxMesh.position.y)
+          : 0;
+        smoothMoveObject(G.toolboxMesh, G.toolboxMesh.position.x, surfY + 0.07, G.toolboxMesh.position.z, null, 9);
+      }
+    }
 
-      if (G.cornerDefs && G.onJackSnap) {
-        car.updateMatrixWorld(true);
-        for (let c = 0; c < G.cornerDefs.length; c++) {
-          const cd = G.cornerDefs[c];
-          const spotWorld = new THREE.Vector3(cd.x, 0.08, cd.z).applyMatrix4(car.matrixWorld);
-          if (Math.hypot(frontX - spotWorld.x, frontZ - spotWorld.z) < 0.58) {
-            G.onJackSnap(cd);
-            break;
+    // Macaco jacaré: apoia na superfície real (nunca afunda) e desliza suave
+    if (G.jackMesh) {
+      if (G.holdingItem === 'jack') {
+        const surfY = G.getSurfaceY
+          ? G.getSurfaceY(frontX, frontZ, G.jackMesh.position.y)
+          : (G.getTerrainHeight ? G.getTerrainHeight(frontX, frontZ) : 0);
+        smoothMoveObject(G.jackMesh, frontX, surfY + 0.04, frontZ, G.player.yaw + Math.PI, 15);
+
+        if (G.cornerDefs && G.onJackSnap) {
+          car.updateMatrixWorld(true);
+          for (let c = 0; c < G.cornerDefs.length; c++) {
+            const cd = G.cornerDefs[c];
+            const spotWorld = new THREE.Vector3(cd.x, 0.08, cd.z).applyMatrix4(car.matrixWorld);
+            if (Math.hypot(frontX - spotWorld.x, frontZ - spotWorld.z) < 0.58) {
+              G.onJackSnap(cd);
+              break;
+            }
           }
         }
+      } else if (!G.jackCorner) {
+        const surfY = G.getSurfaceY
+          ? G.getSurfaceY(G.jackMesh.position.x, G.jackMesh.position.z, G.jackMesh.position.y)
+          : 0;
+        smoothMoveObject(G.jackMesh, G.jackMesh.position.x, surfY + 0.04, G.jackMesh.position.z, null, 10);
       }
-    } else if (G.holdingItem && G.fluidMeshes && G.fluidMeshes[G.holdingItem]) {
-      const fb = G.fluidMeshes[G.holdingItem];
-      fb.position.set(frontX, G.player.y - 0.48, frontZ);
-      fb.rotation.y = G.player.yaw;
+    }
+
+    // Galão e garrafas de fluidos: movimento suave ao pegar e descida suave ao soltar
+    const bottleHalfHeights = {
+      jerrycan: 0.17,
+      coolantBottle: 0.11,
+      oilBottle: 0.085,
+      brakeBottle: 0.0725
+    };
+    if (G.fluidMeshes) {
+      Object.keys(G.fluidMeshes).forEach((fid) => {
+        const fb = G.fluidMeshes[fid];
+        if (!fb) return;
+        if (G.holdingItem === fid) {
+          smoothMoveObject(fb, frontX, G.player.y - 0.45, frontZ, G.player.yaw, 14);
+        } else {
+          const halfH = bottleHalfHeights[fid] || 0.10;
+          const surfY = G.getSurfaceY
+            ? G.getSurfaceY(fb.position.x, fb.position.z, fb.position.y)
+            : 0;
+          smoothMoveObject(fb, fb.position.x, surfY + halfH, fb.position.z, null, 8.5);
+        }
+      });
+    }
+
+    // Peças soltas: descem suavemente até a superfície abaixo
+    if (G.looseMeshes) {
+      Object.keys(G.looseMeshes).forEach((pid) => {
+        const lm = G.looseMeshes[pid];
+        if (!lm || !lm.visible || G.holdingItem === pid) return;
+        const surfY = G.getSurfaceY
+          ? G.getSurfaceY(lm.position.x, lm.position.z, lm.position.y)
+          : 0;
+        smoothMoveObject(lm, lm.position.x, surfY + 0.08, lm.position.z, null, 8.5);
+      });
     }
 
     if (G.handWrenchMesh) {
@@ -152,7 +215,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       if (G.handWrenchMesh.visible) {
         cam.updateMatrixWorld(true);
         const wPos = new THREE.Vector3(0.24, -0.20, -0.46).applyMatrix4(cam.matrixWorld);
-        G.handWrenchMesh.position.copy(wPos);
+        G.handWrenchMesh.position.lerp(wPos, 1 - Math.exp(-16 * dt));
         G.handWrenchMesh.rotation.copy(cam.rotation);
         G.handWrenchMesh.rotateX(0.32);
         G.handWrenchMesh.rotateY(-0.28);
