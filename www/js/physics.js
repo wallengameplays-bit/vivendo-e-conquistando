@@ -5,12 +5,10 @@ window.updatePhysics = function (dt) {
 
   const asm = G.assembly || {};
 
-  // Verifica rodas instaladas (aceita se G.assembly ainda nao tiver chaves ou se todas as 4 estiverem true)
   const wheelKeys = ['wheelFL', 'wheelFR', 'wheelRL', 'wheelRR'];
   const hasWheelKeys = wheelKeys.some((k) => k in asm);
   const allWheelsOk = !hasWheelKeys || wheelKeys.every((k) => !!asm[k]);
 
-  // Verifica pecas principais instaladas dinamicamente (sem travar por nome divergente entre car.js e physics.js)
   const asmKeys = Object.keys(asm);
   const missingEssential = asmKeys.filter((k) => {
     if (k === 'doorL' || k === 'doorR' || k === 'hood' || k === 'trunk') return false;
@@ -18,7 +16,7 @@ window.updatePhysics = function (dt) {
   });
   const engineReady = (missingEssential.length === 0);
 
-  // Simulacao do motor, temperatura e pressao de oleo
+  // ==================== SIMULACAO DO MOTOR ====================
   if (G.ignition === 2) {
     if (engineReady && (G.fuel || 0) > 0.5 && (G.engineTemp || 28) < 120) {
       const gearRatios = { 'R': -3.4, 'N': 0, '1': 3.5, '2': 2.15, '3': 1.45, '4': 1.05, '5': 0.82 };
@@ -55,10 +53,16 @@ window.updatePhysics = function (dt) {
     G.engineTemp = (G.engineTemp || 28) + (28 - (G.engineTemp || 28)) * Math.min(1, dt * 0.05);
   }
 
-  // Direcao e aceleracao
+  // ==================== DIRECAO PROGRESSIVA DE VOLANTE REAL ====================
   const steerInput = (G.mode === 'drive') ? ((G.input.left ? 1 : 0) - (G.input.right ? 1 : 0)) : 0;
-  G.steerAngle += (steerInput * 0.42 - G.steerAngle) * Math.min(1, dt * 9);
+  // Reduz sensibilidade maxima em alta velocidade para manter o carro firme na faixa
+  const speedFactor = Math.min(1, Math.abs(G.speed) / 38);
+  const maxSteer = 0.42 - speedFactor * 0.20;
+  const targetSteer = steerInput * maxSteer;
+  const steerRate = (steerInput !== 0) ? 3.4 : 4.2;
+  G.steerAngle += (targetSteer - G.steerAngle) * Math.min(1, dt * steerRate);
 
+  // ==================== ACELERACAO E FRENAGEM ====================
   const gearMaxSpeed = { 'R': -10, 'N': 0, '1': 11.5, '2': 21, '3': 32, '4': 44, '5': 58 };
   const gearForce = { 'R': -13.5, 'N': 0, '1': 16.5, '2': 12.2, '3': 9.2, '4': 7.0, '5': 5.4 };
 
@@ -99,7 +103,8 @@ window.updatePhysics = function (dt) {
   car.position.z += Math.cos(car.rotation.y) * moveDist;
   G.odometer = (G.odometer || 0) + Math.abs(moveDist) / 1000;
 
-  // ==================== LEITURA INDEPENDENTE DOS EIXOS DIANTEIRO E TRASEIRO ====================
+  // ==================== LEITURA CORRETA DOS EIXOS DIANTEIRO E TRASEIRO NA LOMBADA ====================
+  // No Barao 76, +Z local e a dianteira (direcao de avanco com G.speed > 0) e -Z local e a traseira
   const axleHalfDist = 1.32;
   const sinY = Math.sin(car.rotation.y);
   const cosY = Math.cos(car.rotation.y);
@@ -112,6 +117,8 @@ window.updatePhysics = function (dt) {
   const frontGroundY = G.getTerrainHeight ? G.getTerrainHeight(frontX, frontZ) : 0;
   const rearGroundY = G.getTerrainHeight ? G.getTerrainHeight(rearX, rearZ) : 0;
   const centerGroundY = (frontGroundY + rearGroundY) * 0.5;
+  // Quando frontGroundY > rearGroundY (dianteira subindo), rotation.x negativo ergue +Z (nariz para cima)
+  // Quando rearGroundY > frontGroundY (traseira subindo), rotation.x positivo ergue -Z (traseira para cima)
   const terrainPitch = Math.atan2(rearGroundY - frontGroundY, axleHalfDist * 2);
 
   const prevGroundY = car.userData.prevGroundY !== undefined ? car.userData.prevGroundY : centerGroundY;
@@ -140,7 +147,8 @@ window.updatePhysics = function (dt) {
   G.suspBounce = Math.max(-0.038, Math.min(0.038, G.suspBounce + G.suspBounceVel * dt));
 
   const jackOffset = lifted ? 0.22 * G.jackLift : 0;
-  car.position.y = centerGroundY + jackOffset + G.suspBounce;
+  // Margem de +0.025m para a banda de rodagem do pneu encostar perfeitamente no asfalto/lombada sem afundar
+  car.position.y = centerGroundY + 0.025 + jackOffset + G.suspBounce;
   car.rotation.x = terrainPitch + G.suspPitch;
   car.rotation.z = G.suspRoll;
 
