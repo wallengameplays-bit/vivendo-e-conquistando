@@ -1,6 +1,6 @@
 window.buildCar = function (scene) {
   const G = window.Game;
-  G.interactables = [];
+  G.interactables = G.interactables || [];
   G.bolts = [];
   G.looseMeshes = {};
   G.ghostMeshes = {};
@@ -1082,10 +1082,143 @@ window.buildCar = function (scene) {
     G.fluidMeshes[id] = grp;
   }
 
-  createFluidBottle('jerrycan', 'Galão de Combustível (20L)', [0.4, 0.25, -8.8], [0.24, 0.34, 0.16], 0xdc2626);
-  createFluidBottle('coolantBottle', 'Galão de Água / Aditivo Radiador', [13.2, 0.20, -8.8], [0.16, 0.24, 0.12], 0x16a34a);
-  createFluidBottle('oilBottle', 'Frasco de Óleo de Motor', [13.6, 0.19, -8.8], [0.13, 0.22, 0.10], 0xfacc15);
-  createFluidBottle('brakeBottle', 'Fluido de Freio DOT 4', [14.0, 0.17, -8.8], [0.11, 0.18, 0.09], 0x2563eb);
+  function makeLabelMat(bgHex, stripeHex, titleText, subText) {
+    const cv = document.createElement('canvas');
+    cv.width = 128;
+    cv.height = 128;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = bgHex;
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.fillStyle = stripeHex;
+    ctx.fillRect(0, 14, 128, 34);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 24px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(titleText, 64, 39);
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 18px sans-serif';
+    ctx.fillText(subText, 64, 82);
+    return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv) });
+  }
+
+  function createFluidBottle(id, label, pos) {
+    const grp = new THREE.Group();
+    grp.position.set(pos[0], pos[1], pos[2]);
+    let hitSize = [0.24, 0.34, 0.24];
+
+    if (id === 'jerrycan') {
+      const red = new THREE.MeshLambertMaterial({ color: 0xdc2626 });
+      const darkRed = new THREE.MeshLambertMaterial({ color: 0x991b1b });
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 0.18), red);
+      grp.add(body);
+
+      [-0.11, 0, 0.11].forEach((hx) => {
+        const p = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.08, 0.14), red);
+        p.position.set(hx, 0.20, 0);
+        grp.add(p);
+      });
+      const hTop = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.032, 0.15), red);
+      hTop.position.set(0, 0.245, 0);
+      grp.add(hTop);
+
+      [-1, 1].forEach((side) => {
+        const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.025, 0.015), darkRed);
+        b1.position.set(0, 0, side * 0.092);
+        b1.rotation.z = 0.68;
+        grp.add(b1);
+        const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.025, 0.015), darkRed);
+        b2.position.set(0, 0, side * 0.092);
+        b2.rotation.z = -0.68;
+        grp.add(b2);
+      });
+
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, 0.06, 12), red);
+      neck.position.set(0.145, 0.185, 0);
+      neck.rotation.z = -0.55;
+      grp.add(neck);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.028, 12), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+      cap.position.set(0.165, 0.212, 0);
+      cap.rotation.z = -0.55;
+      grp.add(cap);
+      const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.022, 0.24, 10), darkMetal);
+      spout.position.set(-0.185, 0.05, 0);
+      spout.rotation.z = 0.15;
+      grp.add(spout);
+      hitSize = [0.42, 0.46, 0.28];
+    } else if (id === 'coolantBottle') {
+      const green = new THREE.MeshLambertMaterial({ color: 0x16a34a });
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.088, 0.22, 16), green);
+      grp.add(body);
+      const shoulder = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.085, 0.065, 16), green);
+      shoulder.position.y = 0.142;
+      grp.add(shoulder);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.032, 14), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+      cap.position.y = 0.188;
+      grp.add(cap);
+      const lbl = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.087, 0.087, 0.11, 16, 1, true, -0.9, 1.8),
+        makeLabelMat('#f8fafc', '#15803d', 'ADITIVO', 'RADIADOR')
+      );
+      grp.add(lbl);
+      hitSize = [0.24, 0.36, 0.24];
+    } else if (id === 'oilBottle') {
+      const yellow = new THREE.MeshLambertMaterial({ color: 0xeab308 });
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.17, 0.085), yellow);
+      grp.add(base);
+      const top = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.075, 0.082), yellow);
+      top.position.set(-0.02, 0.115, 0);
+      top.rotation.z = -0.25;
+      grp.add(top);
+      const hSide = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.11, 0.035), yellow);
+      hSide.position.set(0.068, 0.09, 0);
+      grp.add(hSide);
+      const hTop = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.022, 0.035), yellow);
+      hTop.position.set(0.045, 0.14, 0);
+      grp.add(hTop);
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 0.03, 12), yellow);
+      neck.position.set(-0.042, 0.16, 0);
+      grp.add(neck);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.024, 12), new THREE.MeshBasicMaterial({ color: 0xdc2626 }));
+      cap.position.set(-0.042, 0.183, 0);
+      grp.add(cap);
+      const lbl = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.11, 0.12),
+        makeLabelMat('#fef08a', '#dc2626', 'ÓLEO', '20W-50')
+      );
+      lbl.position.set(-0.005, 0.005, 0.044);
+      grp.add(lbl);
+      hitSize = [0.22, 0.34, 0.18];
+    } else {
+      const blue = new THREE.MeshLambertMaterial({ color: 0x0284c7 });
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.06, 0.145, 14), blue);
+      grp.add(body);
+      const shoulder = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.058, 0.045, 14), blue);
+      shoulder.position.y = 0.092;
+      grp.add(shoulder);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.028, 12), new THREE.MeshBasicMaterial({ color: 0xf8fafc }));
+      cap.position.y = 0.125;
+      grp.add(cap);
+      const lbl = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.060, 0.060, 0.085, 14, 1, true, -0.9, 1.8),
+        makeLabelMat('#ffffff', '#0369a1', 'DOT 4', 'FREIO')
+      );
+      grp.add(lbl);
+      hitSize = [0.18, 0.28, 0.18];
+    }
+
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(hitSize[0], hitSize[1], hitSize[2]), new THREE.MeshBasicMaterial({ visible: false }));
+    hit.userData = { action: 'pickupFluid', fluidId: id, fluid: id, label: 'Pegar ' + label };
+    grp.add(hit);
+    G.interactables.push(hit);
+    scene.add(grp);
+    G.fluidMeshes[id] = grp;
+  }
+
+  createFluidBottle('jerrycan', 'Galão de Combustível (20L)', [0.4, 0.25, -8.8]);
+  createFluidBottle('coolantBottle', 'Galão de Água / Aditivo Radiador', [13.2, 0.20, -8.8]);
+  createFluidBottle('oilBottle', 'Frasco de Óleo de Motor', [13.6, 0.19, -8.8]);
+  createFluidBottle('brakeBottle', 'Fluido de Freio DOT 4', [14.0, 0.17, -8.8]);
+  
 
   G.syncBoltVisuals = function () {
     G.bolts.forEach((b) => {
