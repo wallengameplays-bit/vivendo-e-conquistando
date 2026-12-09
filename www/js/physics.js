@@ -4,12 +4,12 @@ window.updatePhysics = function (dt) {
   if (!car) return;
 
   const gearSpecs = {
-    '1': [7.8,  10.5, 830],
-    '2': [15.3,  7.6, 425],
-    '3': [23.6,  5.6, 275],
-    '4': [31.9,  4.2, 203],
-    '5': [40.3,  3.2, 161],
-    'R': [-6.9,  8.5, 920],
+    '1': [7.8,  11.5, 830],
+    '2': [15.3,  8.4, 425],
+    '3': [23.6,  6.2, 275],
+    '4': [31.9,  4.6, 203],
+    '5': [40.3,  3.5, 161],
+    'R': [-6.9,  9.2, 920],
     'N': [0,     0,   0]
   };
 
@@ -27,6 +27,9 @@ window.updatePhysics = function (dt) {
   const spec = gearSpecs[G.gear] || gearSpecs['N'];
   let revLimiter = false;
 
+  const prevSpeed = G.speed;
+  const prevGroundY = G.getTerrainHeight ? G.getTerrainHeight(car.position.x, car.position.z) : 0;
+
   // Consumo real em quilômetros rodados (~11 km/l em tanque de 45L)
   const distMeters = Math.abs(G.speed) * dt;
   const distKm = distMeters / 1000;
@@ -37,7 +40,6 @@ window.updatePhysics = function (dt) {
     const driveConsumptionPct = (distKm / 495) * 100 * (G.input.gas ? 1.25 : 0.75);
     G.fuel = Math.max(0, G.fuel - idleConsumptionPct - driveConsumptionPct);
 
-    // Pressão do óleo e temperatura do motor
     const hasOil = (G.engineOil || 0) > 10;
     const targetOil = hasOil ? (1.4 + (G.rpm / 6500) * 3.2) : 0;
     G.oilPressure += (targetOil - G.oilPressure) * Math.min(1, dt * 5);
@@ -53,16 +55,24 @@ window.updatePhysics = function (dt) {
 
   const powerFactor = ((G.engineOil || 0) > 10 && G.engineTemp < 112) ? 1.0 : 0.45;
 
+  // Gravidade nas subidas e descidas da serra
+  if (wheelsReady && G.jackLift <= 0.1 && G.getTerrainHeight) {
+    const hF = G.getTerrainHeight(car.position.x + Math.sin(car.rotation.y), car.position.z + Math.cos(car.rotation.y));
+    const hB = G.getTerrainHeight(car.position.x - Math.sin(car.rotation.y), car.position.z - Math.cos(car.rotation.y));
+    const slopeSin = (hF - hB) / 2.0;
+    G.speed -= slopeSin * 6.5 * dt;
+  }
+
   if (!running) {
     G.rpm = Math.max(0, G.rpm - 2600 * dt);
-    const coastFactor = G.gear === 'N' ? 0.94 : 0.87;
+    const coastFactor = G.gear === 'N' ? 0.96 : 0.89;
     G.speed *= Math.pow(coastFactor, dt);
   } else {
     if (G.gear === 'N' || !wheelsReady || G.jackLift > 0.1) {
       const targetRpm = G.input.gas ? 6600 : 1000;
       G.rpm += (targetRpm - G.rpm) * Math.min(1, dt * (G.input.gas ? 7 : 5));
       if (G.rpm >= 6450) revLimiter = true;
-      G.speed *= Math.pow(0.92, dt);
+      G.speed *= Math.pow(0.94, dt);
     } else if (G.gear === 'R') {
       if (G.input.gas && G.speed <= 1.5) {
         if (G.speed > spec[0]) G.speed -= spec[1] * powerFactor * dt;
@@ -76,13 +86,13 @@ window.updatePhysics = function (dt) {
       if (G.input.gas) {
         if (G.speed < spec[0]) {
           const minSpeedForGear = (parseInt(G.gear, 10) - 1) * 4.2;
-          const bogFactor = G.speed < minSpeedForGear ? 0.38 : 1.0;
+          const bogFactor = G.speed < minSpeedForGear ? 0.42 : 1.0;
           G.speed += spec[1] * bogFactor * powerFactor * dt;
         } else {
           revLimiter = true;
         }
       } else {
-        G.speed *= Math.pow(0.88, dt);
+        G.speed *= Math.pow(0.89, dt);
       }
       G.rpm = Math.max(1000, Math.min(6600, Math.abs(G.speed) * spec[2] + (G.input.gas ? 420 : 0)));
       if (G.rpm >= 6450) revLimiter = true;
@@ -117,6 +127,28 @@ window.updatePhysics = function (dt) {
   car.position.x += Math.sin(car.rotation.y) * G.speed * dt;
   car.position.z += Math.cos(car.rotation.y) * G.speed * dt;
 
+  // ==========================================
+  // MOLEJO DA SUSPENSÃO (MOLA + AMORTECEDOR EM PITCH, ROLL E VERTICAL)
+  // ==========================================
+  const longAccel = (G.speed - prevSpeed) / Math.max(0.005, dt);
+  const targetPitch = Math.max(-0.048, Math.min(0.048, -longAccel * 0.0042));
+  G.suspPitchVel += (targetPitch - G.suspPitch) * 34 * dt;
+  G.suspPitchVel *= Math.pow(0.06, dt);
+  G.suspPitch += G.suspPitchVel * dt;
+
+  const latForce = G.steerAngle * Math.min(26, Math.abs(G.speed));
+  const targetRoll = Math.max(-0.075, Math.min(0.075, latForce * 0.0075));
+  G.suspRollVel += (targetRoll - G.suspRoll) * 30 * dt;
+  G.suspRollVel *= Math.pow(0.05, dt);
+  G.suspRoll += G.suspRollVel * dt;
+
+  const newGroundY = G.getTerrainHeight ? G.getTerrainHeight(car.position.x, car.position.z) : 0;
+  const groundDeltaY = newGroundY - prevGroundY;
+  G.suspBounceVel -= groundDeltaY * 18;
+  G.suspBounceVel += (0 - G.suspBounce) * 52 * dt;
+  G.suspBounceVel *= Math.pow(0.04, dt);
+  G.suspBounce = Math.max(-0.06, Math.min(0.06, G.suspBounce + G.suspBounceVel * dt));
+
   const sin = Math.sin(car.rotation.y);
   const cos = Math.cos(car.rotation.y);
   let collided = false;
@@ -145,4 +177,3 @@ window.updatePhysics = function (dt) {
     G.speed = -G.speed * 0.25;
   }
 };
-    
