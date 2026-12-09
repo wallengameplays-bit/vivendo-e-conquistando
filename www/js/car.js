@@ -23,7 +23,6 @@ window.buildCar = function (scene) {
   scene.add(car);
   G.carGroup = car;
 
-  // Grupo suspenso sobre as molas (balança nas curvas, frenagens e lombadas enquanto as rodas ficam no chão)
   const sprung = new THREE.Group();
   car.add(sprung);
   G.carSprungGroup = sprung;
@@ -188,7 +187,7 @@ window.buildCar = function (scene) {
   }
 
   // ==========================================
-  // 1. CHASSI, CARROCERIA E PORTINHOLA DE COMBUSTÍVEL (NO GRUPO SUSPENSO)
+  // 1. CHASSI, CARROCERIA E PORTINHOLA DE COMBUSTÍVEL
   // ==========================================
   const cabinFloor = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.08, 1.85), darkMetal);
   cabinFloor.position.set(0, 0.28, -0.10);
@@ -259,7 +258,6 @@ window.buildCar = function (scene) {
     sprung.add(rBack);
   });
 
-  // Portinhola de combustível na lateral traseira esquerda (+X)
   const fuelNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.04, 12), darkMetal);
   fuelNeck.rotation.z = Math.PI / 2;
   fuelNeck.position.set(0.845, 0.63, -1.68);
@@ -357,8 +355,9 @@ window.buildCar = function (scene) {
     sprung.add(tail);
     tailLights.push(tMat);
   });
-    // ==========================================
-  // 2. CABINE, VELOCÍMETRO DIGITAL + RELOGINHOS COLUNA A + MOTOR E FLUIDOS
+
+  // ==========================================
+  // 2. CABINE, VELOCÍMETRO DIGITAL + RELOGINHOS COLUNA A
   // ==========================================
   const roof = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.07, 1.24), bodyMat);
   roof.position.set(0, 1.62, -0.14);
@@ -502,10 +501,10 @@ window.buildCar = function (scene) {
     podCtx.fillRect(0, 0, 160, 512);
     const items = [
       { title: 'TEMP', val: Math.round(G.engineTemp) + '°C', color: G.engineTemp > 102 ? '#ef4444' : '#4ade80' },
-      { title: 'ÓLEO', val: G.oilPressure.toFixed(1) + 'b', color: (G.ignition === 2 && G.oilPressure < 0.8) ? '#ef4444' : '#38bdf8' },
+      { title: 'ÓLEO', val: G.oilPressure.toFixed(1) + 'b', color: (G.ignition >= 2 && G.oilPressure < 0.8) ? '#ef4444' : '#38bdf8' },
       { title: 'RPM / M', val: Math.round(G.rpm / 100) / 10 + 'k [' + G.gear + ']', color: '#facc15' },
       { title: 'COMB', val: Math.round(G.fuel) + '%', color: G.fuel < 15 ? '#ef4444' : '#4ade80' },
-      { title: 'BAT/KM', val: (G.ignition === 2 ? '14.1V' : '12.5V'), sub: G.odometer.toFixed(1) + 'km', color: '#cbd5e1' }
+      { title: 'BAT/KM', val: (G.ignition >= 2 ? '14.1V' : '12.5V'), sub: G.odometer.toFixed(1) + 'km', color: '#cbd5e1' }
     ];
     items.forEach((it, i) => {
       const y = 12 + i * 98;
@@ -583,7 +582,7 @@ window.buildCar = function (scene) {
   shifterPivot.add(shifterStick);
 
   // ==========================================
-  // 3. MOTOR, MANGUEIRAS, RESERVATÓRIOS TRANSPARENTES E VARETA DE ÓLEO NO BLOCO
+  // 3. MOTOR, RESERVATÓRIOS E VARETA DE ÓLEO
   // ==========================================
   function makeDetachHit(parent, partId, label, size) {
     const h = new THREE.Mesh(new THREE.BoxGeometry(size[0], size[1], size[2]), new THREE.MeshBasicMaterial({ visible: false }));
@@ -613,7 +612,6 @@ window.buildCar = function (scene) {
   addBolt(engineBlock, 'block', 'block_b2', -0.16, 0.10, -0.18, 'Bloco');
   makeDetachHit(engineBlock, 'block', 'Bloco do Motor', [0.36, 0.20, 0.48]);
 
-  // Vareta de Óleo encaixada na lateral do bloco (coordenada local relativa ao engineBlock!)
   const dipstickGroup = new THREE.Group();
   dipstickGroup.position.set(0.20, 0.05, 0.12);
   dipstickGroup.rotation.z = -0.25;
@@ -743,8 +741,9 @@ window.buildCar = function (scene) {
   registerRemovablePart('brakeReservoir', 'Reservatório de Freio', [8.2, 0.14, -8.5], engineBay, [0.42, 0.62, 0.90], [0.14, 0.14, 0.16]);
   addBolt(brakeResGroup, 'brakeReservoir', 'brk_b1', 0.045, -0.045, 0, 'Reservatório Freio 1');
   addBolt(brakeResGroup, 'brakeReservoir', 'brk_b2', -0.045, -0.045, 0, 'Reservatório Freio 2');
-      // ==========================================
-  // 4. PORTAS, CAPÔ, PORTA-MALAS E RODAS INTERCAMBIÁVEIS
+
+  // ==========================================
+  // 4. PORTAS, CAPÔ, PORTA-MALAS E RODAS
   // ==========================================
   function buildDoor(isLeft) {
     const partId = isLeft ? 'doorL' : 'doorR';
@@ -883,7 +882,6 @@ window.buildCar = function (scene) {
   G.mountedMeshes.trunk = trunkPanelGroup;
   registerRemovablePart('trunk', 'Tampa do Porta-Malas', [7.2, 0.11, -8.2], trunkPivot, [0, 0.02, -0.45], [1.28, 0.10, 0.88]);
 
-  // 4 Rodas intercambiáveis (qualquer roda pega no chão encaixa em qualquer cubo!)
   const wheels = [];
   const wheelDefs = [
     { id: 'wheelFL', corner: 'FL', slotName: 'Cubo Diant. Esq.', x:  0.76, y: 0.27, z:  1.36, isFront: true,  lx: 1.4, lz: -5.2 },
@@ -931,7 +929,7 @@ window.buildCar = function (scene) {
   });
 
   // ==========================================
-  // 5. MACACO JACARÉ, MALETA COM CATRACA E GALÕES DE FLUIDOS/COMBUSTÍVEL
+  // 5. MACACO JACARÉ, MALETA COM CATRACA E RECIPIENTES DETALHADOS
   // ==========================================
   const jackMesh = new THREE.Group();
   jackMesh.position.set(3.2, 0.08, -5.0);
@@ -1065,22 +1063,6 @@ window.buildCar = function (scene) {
 
   scene.add(toolboxMesh);
   G.toolboxMesh = toolboxMesh;
-
-  function createFluidBottle(id, label, pos, size, colorHex) {
-    const grp = new THREE.Group();
-    grp.position.set(pos[0], pos[1], pos[2]);
-    const body = new THREE.Mesh(new THREE.BoxGeometry(size[0], size[1], size[2]), new THREE.MeshLambertMaterial({ color: colorHex }));
-    grp.add(body);
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.03, 10), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
-    cap.position.y = size[1] * 0.5 + 0.015;
-    grp.add(cap);
-    const hit = new THREE.Mesh(new THREE.BoxGeometry(size[0] + 0.10, size[1] + 0.10, size[2] + 0.10), new THREE.MeshBasicMaterial({ visible: false }));
-    hit.userData = { action: 'pickupFluid', fluidId: id, label: 'Pegar ' + label };
-    grp.add(hit);
-    G.interactables.push(hit);
-    scene.add(grp);
-    G.fluidMeshes[id] = grp;
-  }
 
   function makeLabelMat(bgHex, stripeHex, titleText, subText) {
     const cv = document.createElement('canvas');
@@ -1218,7 +1200,6 @@ window.buildCar = function (scene) {
   createFluidBottle('coolantBottle', 'Galão de Água / Aditivo Radiador', [13.2, 0.20, -8.8]);
   createFluidBottle('oilBottle', 'Frasco de Óleo de Motor', [13.6, 0.19, -8.8]);
   createFluidBottle('brakeBottle', 'Fluido de Freio DOT 4', [14.0, 0.17, -8.8]);
-  
 
   G.syncBoltVisuals = function () {
     G.bolts.forEach((b) => {
@@ -1258,7 +1239,6 @@ window.buildCar = function (scene) {
   G.syncAssemblyVisuals();
 
   G.updateCarVisuals = function (dt) {
-    // Altura do terreno sob o carro (acompanha subidas, descidas e lombadas)
     const groundY = G.getTerrainHeight ? G.getTerrainHeight(car.position.x, car.position.z) : 0;
     const aheadX = car.position.x + Math.sin(car.rotation.y) * 1.5;
     const aheadZ = car.position.z + Math.cos(car.rotation.y) * 1.5;
@@ -1283,7 +1263,6 @@ window.buildCar = function (scene) {
     car.rotation.x += ((terrainPitch + jackPitch) - car.rotation.x) * Math.min(1, dt * 8);
     car.rotation.z += (jackRoll - car.rotation.z) * Math.min(1, dt * 6);
 
-    // Molejo da suspensão aplicado exclusivamente na carroceria (sprung)
     if (G.carSprungGroup) {
       G.carSprungGroup.position.y = G.suspBounce || 0;
       G.carSprungGroup.rotation.x = G.suspPitch || 0;
@@ -1317,7 +1296,7 @@ window.buildCar = function (scene) {
       p.anim += (target - p.anim) * Math.min(1, dt * 8);
     });
     G.parts.doorL.pivot.rotation.y = -1.12 * G.parts.doorL.anim;
-      G.parts.doorR.pivot.rotation.y =  1.12 * G.parts.doorR.anim;
+    G.parts.doorR.pivot.rotation.y =  1.12 * G.parts.doorR.anim;
     G.parts.hood.pivot.rotation.x  = -0.82 * G.parts.hood.anim;
     G.parts.trunk.pivot.rotation.x =  0.85 * G.parts.trunk.anim;
 
@@ -1350,4 +1329,3 @@ window.buildCar = function (scene) {
     shifterPivot.rotation.x = gearPos[1];
   };
 };
-    
