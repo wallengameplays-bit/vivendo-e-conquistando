@@ -91,8 +91,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     if (!blockedZ) G.player.z = nextZ;
 
     const baseTerrainY = G.getTerrainHeight ? G.getTerrainHeight(G.player.x, G.player.z) : 0;
-    const onPorch = (G.player.x >= -18.5 && G.player.x <= -7.5 && G.player.z >= -10.5 && G.player.z <= -1.5);
-    const targetEyeY = baseTerrainY + (onPorch ? 0.35 : 0) + 1.62;
+    const targetEyeY = baseTerrainY + 1.62;
     G.player.y += (targetEyeY - G.player.y) * Math.min(1, dt * 12);
 
     cam.position.set(G.player.x, G.player.y, G.player.z);
@@ -105,10 +104,9 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     const frontX = G.player.x - Math.sin(G.player.yaw) * 0.90;
     const frontZ = G.player.z - Math.cos(G.player.yaw) * 0.90;
 
-    // Atualizar bico da bomba de combustivel segurado na mao
     if (G.heldPump) {
       const distPump = Math.hypot(G.player.x - G.heldPump.position.x, G.player.z - G.heldPump.position.z);
-      if (distPump > 8.5) {
+      if (distPump > 9.5) {
         G.heldPump.nozzleGroup.position.copy(G.heldPump.restPos);
         G.heldPump.nozzleGroup.rotation.set(0, 0, 0);
         G.heldPump.syncHose();
@@ -127,10 +125,8 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       G.toolboxMesh.position.set(frontX, G.player.y - 0.52, frontZ);
       G.toolboxMesh.rotation.y = G.player.yaw;
     } else if (G.holdingItem === 'jack' && G.jackMesh) {
-      const inGarage = (frontX >= -1.2 && frontX <= 15.2 && frontZ >= -9.8 && frontZ <= -2.2);
       const tY = G.getTerrainHeight ? G.getTerrainHeight(frontX, frontZ) : 0;
-      const groundY = inGarage ? 0.08 : tY;
-      G.jackMesh.position.set(frontX, groundY, frontZ);
+      G.jackMesh.position.set(frontX, tY, frontZ);
       G.jackMesh.rotation.y = G.player.yaw + Math.PI;
 
       if (G.cornerDefs && G.onJackSnap) {
@@ -219,7 +215,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
 
   let found = null;
   for (let i = 0; i < hits.length; i++) {
-    if (hits[i].distance > 3.6) break;
+    if (hits[i].distance > 4.5) break;
     const obj = hits[i].object;
     let visibleChain = true;
     obj.traverseAncestors((a) => { if (!a.visible) visibleChain = false; });
@@ -318,4 +314,4 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     hintEl.classList.add('hidden');
   }
 };
-          
+        
