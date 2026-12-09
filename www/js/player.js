@@ -53,7 +53,6 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
   }
 
   if (G.mode === 'walk') {
-    // Anti-atolamento duplo: libera tanto de dentro do carro quanto de qualquer colisor do mapa
     if (hitsCar(G.player.x, G.player.z) || hitsWorldCollider(G.player.x, G.player.z, 0.28)) {
       car.updateMatrixWorld(true);
       const candidates = [
@@ -105,6 +104,24 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
 
     const frontX = G.player.x - Math.sin(G.player.yaw) * 0.90;
     const frontZ = G.player.z - Math.cos(G.player.yaw) * 0.90;
+
+    // Atualizar bico da bomba de combustivel segurado na mao
+    if (G.heldPump) {
+      const distPump = Math.hypot(G.player.x - G.heldPump.position.x, G.player.z - G.heldPump.position.z);
+      if (distPump > 8.5) {
+        G.heldPump.nozzleGroup.position.copy(G.heldPump.restPos);
+        G.heldPump.nozzleGroup.rotation.set(0, 0, 0);
+        G.heldPump.syncHose();
+        G.heldPump.updatePumpScreen(G.heldPump.litersDispensed, G.heldPump.totalCost, false);
+        G.heldPump = null;
+      } else {
+        cam.updateMatrixWorld(true);
+        const nPos = new THREE.Vector3(0.26, -0.22, -0.58).applyMatrix4(cam.matrixWorld);
+        G.heldPump.nozzleGroup.position.copy(nPos);
+        G.heldPump.nozzleGroup.rotation.set(0, G.player.yaw, 0);
+        G.heldPump.syncHose();
+      }
+    }
 
     if (G.holdingItem === 'toolbox' && G.toolboxMesh) {
       G.toolboxMesh.position.set(frontX, G.player.y - 0.52, frontZ);
@@ -221,7 +238,13 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
 
     G.currentTarget = u;
 
-    if (u.action === 'bolt' && G.holdingItem === 'wrench') {
+    if (u.action === 'pumpNozzle') {
+      if (G.heldPump && G.heldPump.id === u.pump.id) {
+        hintEl.textContent = `⛽ Toque: Devolver bico de ${u.pump.label} à bomba`;
+      } else {
+        hintEl.textContent = `⛽ Toque: Pegar bico de ${u.pump.label} (R$ ${u.pump.pricePerLiter.toFixed(2)}/L)`;
+      }
+    } else if (u.action === 'bolt' && G.holdingItem === 'wrench') {
       u.outline.visible = true;
       const modeTxt = G.ratchetTighten ? 'APERTAR (+)' : 'FOLGAR (-)';
       hintEl.textContent = `🔧 Catraca [${modeTxt}] • Parafuso [${u.tightness}/3]: ${u.label}`;
@@ -243,19 +266,15 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       hintEl.textContent = G.holdingItem === 'brakeBottle'
         ? `Toque: Colocar Fluido de Freio (Atual: ${Math.round(G.brakeFluid)}%)`
         : `Reservatório Freio: ${Math.round(G.brakeFluid)}% (Segure para Remover)`;
-    } else if (u.action === 'stationRefuel') {
-      if (G.holdingItem === 'jerrycan') {
-        hintEl.textContent = `⛽ Toque: Encher Galão (R$ 6,45/L • Galão: ${Math.round(G.jerrycanFuel)}%)`;
-      } else {
-        hintEl.textContent = `⛽ Toque: Abastecer Barão 76 (R$ 6,45/L • Tanque: ${Math.round(G.fuel)}%)`;
-      }
     } else if (u.action === 'refuelCar') {
       if (!G.parts.fuelDoor.open) {
         hintEl.textContent = 'Abra a portinhola do tanque primeiro';
+      } else if (G.heldPump) {
+        hintEl.textContent = `⛽ Toque: Abastecer 5L de ${G.heldPump.label} (Tanque: ${Math.round(G.fuel)}%)`;
       } else if (G.holdingItem === 'jerrycan') {
         hintEl.textContent = `⛽ Toque: Abastecer Barão 76 (Tanque: ${Math.round(G.fuel)}% | Galão: ${Math.round(G.jerrycanFuel)}%)`;
       } else {
-        hintEl.textContent = `⛽ Tanque: ${Math.round(G.fuel)}% (Use o galão vermelho ou o Posto Happy City)`;
+        hintEl.textContent = `⛽ Tanque: ${Math.round(G.fuel)}% (Pegue o bico da bomba ou o galão vermelho)`;
       }
     } else if (u.action === 'enterDriverSeat') {
       const doorOpenOrMissing = !G.assembly.doorL || G.parts.doorL.open;
@@ -299,4 +318,4 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     hintEl.classList.add('hidden');
   }
 };
-      
+          
