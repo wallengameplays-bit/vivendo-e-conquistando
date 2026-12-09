@@ -23,6 +23,11 @@ window.buildCar = function (scene) {
   scene.add(car);
   G.carGroup = car;
 
+  // Grupo suspenso sobre as molas (balança nas curvas, frenagens e lombadas enquanto as rodas ficam no chão)
+  const sprung = new THREE.Group();
+  car.add(sprung);
+  G.carSprungGroup = sprung;
+
   const bodyMat = new THREE.MeshLambertMaterial({ color: G.carColor });
   const darkMetal = new THREE.MeshLambertMaterial({ color: 0x1e293b });
   const castIron = new THREE.MeshLambertMaterial({ color: 0x475569 });
@@ -53,11 +58,6 @@ window.buildCar = function (scene) {
     return mesh;
   }
 
-  // Parafuso sextavado real com direção configurável:
-  // 'y'  = cabeça em cima, entra para baixo
-  // '-y' = cabeça em baixo, entra para cima (capô, porta-malas)
-  // '+x' = cabeça em +X, entra em -X
-  // '-x' = cabeça em -X, entra em +X
   function addBolt(parent, partId, boltKey, x, y, z, label, dirAxis) {
     const axis = dirAxis || 'y';
     const grp = new THREE.Group();
@@ -188,92 +188,92 @@ window.buildCar = function (scene) {
   }
 
   // ==========================================
-  // 1. CHASSI, CARROCERIA E PORTINHOLA DE COMBUSTÍVEL
+  // 1. CHASSI, CARROCERIA E PORTINHOLA DE COMBUSTÍVEL (NO GRUPO SUSPENSO)
   // ==========================================
   const cabinFloor = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.08, 1.85), darkMetal);
   cabinFloor.position.set(0, 0.28, -0.10);
-  car.add(cabinFloor);
+  sprung.add(cabinFloor);
 
   const trunkFloorFront = new THREE.Mesh(new THREE.BoxGeometry(1.44, 0.06, 0.22), darkMetal);
   trunkFloorFront.position.set(0, 0.42, -1.12);
-  car.add(trunkFloorFront);
+  sprung.add(trunkFloorFront);
 
   const trunkFloorRear = new THREE.Mesh(new THREE.BoxGeometry(1.44, 0.06, 0.20), darkMetal);
   trunkFloorRear.position.set(0, 0.42, -1.86);
-  car.add(trunkFloorRear);
+  sprung.add(trunkFloorRear);
 
   [-0.50, 0.50].forEach((tx) => {
     const trunkSideDeck = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.06, 0.56), darkMetal);
     trunkSideDeck.position.set(tx, 0.42, -1.49);
-    car.add(trunkSideDeck);
+    sprung.add(trunkSideDeck);
   });
 
   const wellBottom = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.05, 0.58), darkMetal);
   wellBottom.position.set(0, 0.24, -1.49);
-  car.add(wellBottom);
+  sprung.add(wellBottom);
 
   [-0.42, 0.42].forEach((lx) => {
     const rail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 1.25), darkMetal);
     rail.position.set(lx, 0.30, 1.35);
-    car.add(rail);
+    sprung.add(rail);
   });
 
   const firewallFront = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.42, 0.06), darkMetal);
   firewallFront.position.set(0, 0.49, 0.78);
-  car.add(firewallFront);
+  sprung.add(firewallFront);
 
   const firewallRear = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.42, 0.06), darkMetal);
   firewallRear.position.set(0, 0.49, -1.00);
-  car.add(firewallRear);
+  sprung.add(firewallRear);
 
   [-0.81, 0.81].forEach((sx) => {
     const midRocker = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.13, 2.04), bodyMat);
     midRocker.position.set(sx, 0.33, 0);
-    car.add(midRocker);
+    sprung.add(midRocker);
   });
 
   [-0.76, 0.76].forEach((fx) => {
     const fenderTopF = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.14, 1.26), bodyMat);
     fenderTopF.position.set(fx, 0.67, 1.38);
-    car.add(fenderTopF);
+    sprung.add(fenderTopF);
 
     const fFront = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.34, 0.32), bodyMat);
     fFront.position.set(fx, 0.48, 1.84);
-    car.add(fFront);
+    sprung.add(fFront);
 
     const fBack = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.34, 0.28), bodyMat);
     fBack.position.set(fx, 0.48, 0.90);
-    car.add(fBack);
+    sprung.add(fBack);
 
     const fenderTopR = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.15, 0.98), bodyMat);
     fenderTopR.position.set(fx, 0.68, -1.48);
     fenderTopR.rotation.x = -0.04;
-    car.add(fenderTopR);
+    sprung.add(fenderTopR);
 
     const rFront = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.34, 0.22), bodyMat);
     rFront.position.set(fx, 0.48, -0.95);
-    car.add(rFront);
+    sprung.add(rFront);
 
     const rBack = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.34, 0.30), bodyMat);
     rBack.position.set(fx, 0.48, -1.82);
-    car.add(rBack);
+    sprung.add(rBack);
   });
 
   // Portinhola de combustível na lateral traseira esquerda (+X)
   const fuelNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.04, 12), darkMetal);
   fuelNeck.rotation.z = Math.PI / 2;
   fuelNeck.position.set(0.845, 0.63, -1.68);
-  car.add(fuelNeck);
+  sprung.add(fuelNeck);
 
   const fuelFillerHit = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.14), new THREE.MeshBasicMaterial({ visible: false }));
   fuelFillerHit.position.set(0.86, 0.63, -1.68);
   fuelFillerHit.userData = { action: 'refuelCar', label: 'Bocal do Tanque de Combustível' };
-  car.add(fuelFillerHit);
+  sprung.add(fuelFillerHit);
   G.interactables.push(fuelFillerHit);
 
   const fuelDoorPivot = new THREE.Group();
   fuelDoorPivot.position.set(0.865, 0.63, -1.62);
-  car.add(fuelDoorPivot);
+  sprung.add(fuelDoorPivot);
   const fuelFlap = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.11, 0.12), bodyMat);
   fuelFlap.position.set(0, 0, -0.06);
   fuelDoorPivot.add(fuelFlap);
@@ -287,18 +287,18 @@ window.buildCar = function (scene) {
   const frontNose = new THREE.Mesh(new THREE.BoxGeometry(1.70, 0.34, 0.20), bodyMat);
   frontNose.position.set(0, 0.55, 1.98);
   frontNose.rotation.x = 0.20;
-  car.add(frontNose);
+  sprung.add(frontNose);
 
   const grilleInner = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.22, 0.06), darkMetal);
   grilleInner.position.set(0, 0.56, 2.06);
   grilleInner.rotation.x = 0.20;
-  car.add(grilleInner);
+  sprung.add(grilleInner);
 
   for (let i = 0; i < 4; i++) {
     const slat = new THREE.Mesh(new THREE.BoxGeometry(0.90, 0.018, 0.03), chromeMat);
     slat.position.set(0, 0.49 + i * 0.046, 2.075 + i * 0.009);
     slat.rotation.x = 0.20;
-    car.add(slat);
+    sprung.add(slat);
   }
 
   const headlightMeshes = [];
@@ -306,30 +306,30 @@ window.buildCar = function (scene) {
     const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.24, 0.07), darkMetal);
     bezel.position.set(hx, 0.56, 2.06);
     bezel.rotation.x = 0.20;
-    car.add(bezel);
+    sprung.add(bezel);
 
     const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.07, 16), chromeMat);
     rim.rotation.x = Math.PI / 2 + 0.20;
     rim.position.set(hx, 0.56, 2.075);
-    car.add(rim);
+    sprung.add(rim);
 
     const lensMat = new THREE.MeshBasicMaterial({ color: 0x94a3b8 });
     const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.08, 16), lensMat);
     lens.rotation.x = Math.PI / 2 + 0.20;
     lens.position.set(hx, 0.56, 2.08);
-    car.add(lens);
+    sprung.add(lens);
     headlightMeshes.push(lensMat);
 
     const turnSignal = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.045, 0.05), amberMat);
     turnSignal.position.set(hx, 0.31, 2.06);
-    car.add(turnSignal);
+    sprung.add(turnSignal);
   });
 
   const headBeam = new THREE.SpotLight(0xfef9c3, 0, 38, Math.PI / 4, 0.45, 1.1);
   headBeam.position.set(0, 0.66, 2.10);
   headBeam.target.position.set(0, 0.2, 16);
-  car.add(headBeam);
-  car.add(headBeam.target);
+  sprung.add(headBeam);
+  sprung.add(headBeam.target);
 
   function buildCartoonBumper(zPos, dir) {
     const grp = new THREE.Group();
@@ -340,21 +340,21 @@ window.buildCar = function (scene) {
       overRider.position.set(ox, 0.02, dir * 0.02);
       grp.add(overRider);
     });
-    car.add(grp);
+    sprung.add(grp);
   }
   buildCartoonBumper(2.13, 1);
   buildCartoonBumper(-2.04, -1);
 
   const rearPanel = new THREE.Mesh(new THREE.BoxGeometry(1.70, 0.32, 0.14), bodyMat);
   rearPanel.position.set(0, 0.55, -1.94);
-  car.add(rearPanel);
+  sprung.add(rearPanel);
 
   const tailLights = [];
   [-0.58, 0.58].forEach((tx) => {
     const tMat = new THREE.MeshBasicMaterial({ color: 0x7f1d1d });
     const tail = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.11, 0.06), tMat);
     tail.position.set(tx, 0.58, -2.00);
-    car.add(tail);
+    sprung.add(tail);
     tailLights.push(tMat);
   });
     // ==========================================
@@ -362,7 +362,7 @@ window.buildCar = function (scene) {
   // ==========================================
   const roof = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.07, 1.24), bodyMat);
   roof.position.set(0, 1.62, -0.14);
-  car.add(roof);
+  sprung.add(roof);
 
   const pillarSpecs = [
     [-0.66, 1.18,  0.60, -0.32, -0.18, 0.065],
@@ -376,7 +376,7 @@ window.buildCar = function (scene) {
     const p = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.94, depth), bodyMat);
     p.position.set(px, py, pz);
     p.rotation.set(rx, 0, rz);
-    car.add(p);
+    sprung.add(p);
   });
 
   [-0.71, 0.71].forEach((vx) => {
@@ -384,7 +384,7 @@ window.buildCar = function (scene) {
       const vent = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.11), darkMetal);
       vent.position.set(vx, 1.02 + v * 0.065, -0.88 + v * 0.016);
       vent.rotation.z = vx > 0 ? 0.18 : -0.18;
-      car.add(vent);
+      sprung.add(vent);
     }
   });
 
@@ -392,61 +392,60 @@ window.buildCar = function (scene) {
   windshield.position.set(0, 1.18, 0.61);
   windshield.rotation.x = -0.32;
   windshield.renderOrder = 2;
-  car.add(windshield);
+  sprung.add(windshield);
 
   const rearGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.26, 0.92), glassMat);
   rearGlass.position.set(0, 1.18, -0.89);
   rearGlass.rotation.x = Math.PI + 0.26;
   rearGlass.renderOrder = 2;
-  car.add(rearGlass);
+  sprung.add(rearGlass);
 
   [-0.81, 0.81].forEach((sx) => {
     const sign = sx > 0 ? 1 : -1;
     const quarterExt = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.30, 0.56), bodyMat);
     quarterExt.position.set(sx, 0.58, -0.54);
-    car.add(quarterExt);
+    sprung.add(quarterExt);
 
     const quarterTrim = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.26, 0.52), leatherMat);
     quarterTrim.position.set(sx - sign * 0.035, 0.58, -0.54);
-    car.add(quarterTrim);
+    sprung.add(quarterTrim);
 
     const rearSideFrame = new THREE.Group();
     rearSideFrame.position.set(sx, 0.73, 0);
     rearSideFrame.rotation.z = sign * 0.17;
-    car.add(rearSideFrame);
+    sprung.add(rearSideFrame);
     rearSideFrame.add(createSideGlass(-0.20, -0.96, -0.20, -0.75, 0.88));
   });
 
   [-0.38, 0.38].forEach((bx) => {
     const seatBase = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.12, 0.46), leatherMat);
     seatBase.position.set(bx, 0.39, -0.02);
-    car.add(seatBase);
+    sprung.add(seatBase);
     const seatBack = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.52, 0.11), leatherMat);
     seatBack.position.set(bx, 0.67, -0.23);
     seatBack.rotation.x = -0.14;
-    car.add(seatBack);
+    sprung.add(seatBack);
 
     if (bx > 0) {
       const seatHit = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.58, 0.52), new THREE.MeshBasicMaterial({ visible: false }));
       seatHit.position.set(bx, 0.55, -0.08);
       seatHit.userData = { action: 'enterDriverSeat', label: 'Entrar no Carro' };
-      car.add(seatHit);
+      sprung.add(seatHit);
       G.interactables.push(seatHit);
     }
   });
 
   const rearSeat = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.14, 0.46), leatherMat);
   rearSeat.position.set(0, 0.39, -0.60);
-  car.add(rearSeat);
+  sprung.add(rearSeat);
   const rearBack = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.50, 0.12), leatherMat);
   rearBack.position.set(0, 0.67, -0.81);
-  car.add(rearBack);
+  sprung.add(rearBack);
 
   const dash = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.22, 0.32), darkMetal);
   dash.position.set(0, 0.70, 0.62);
-  car.add(dash);
+  sprung.add(dash);
 
-  // Velocímetro Digital visto pelo vão superior do volante
   const speedoCanvas = document.createElement('canvas');
   speedoCanvas.width = 256;
   speedoCanvas.height = 128;
@@ -456,9 +455,8 @@ window.buildCar = function (scene) {
   const cluster = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.11, 0.03), clusterMat);
   cluster.position.set(0.38, 0.835, 0.46);
   cluster.rotation.y = Math.PI;
-  car.add(cluster);
+  sprung.add(cluster);
 
-  // 5 Reloginhos na Coluna A Esquerda (Temperatura, Óleo, RPM+Marcha, Combustível, Voltímetro+KM)
   const podCanvas = document.createElement('canvas');
   podCanvas.width = 160;
   podCanvas.height = 512;
@@ -467,7 +465,7 @@ window.buildCar = function (scene) {
   const podGroup = new THREE.Group();
   podGroup.position.set(0.65, 1.07, 0.54);
   podGroup.rotation.set(-0.24, Math.PI + 0.38, -0.14);
-  car.add(podGroup);
+  sprung.add(podGroup);
 
   const podHousing = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.44, 0.045), darkMetal);
   podGroup.add(podHousing);
@@ -477,7 +475,6 @@ window.buildCar = function (scene) {
 
   G.updateCockpitGauges = function () {
     const powered = G.ignition >= 1;
-    // 1. Velocímetro Digital no painel
     speedoCtx.fillStyle = powered ? '#061523' : '#090d16';
     speedoCtx.fillRect(0, 0, 256, 128);
     speedoCtx.strokeStyle = powered ? '#38bdf8' : '#1e293b';
@@ -501,7 +498,6 @@ window.buildCar = function (scene) {
     }
     speedoTex.needsUpdate = true;
 
-    // 2. Reloginhos da Coluna A
     podCtx.fillStyle = powered ? '#09111e' : '#05080f';
     podCtx.fillRect(0, 0, 160, 512);
     const items = [
@@ -543,13 +539,12 @@ window.buildCar = function (scene) {
   const steerCol = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.22, 8), darkMetal);
   steerCol.position.set(0.38, 0.71, 0.43);
   steerCol.rotation.x = Math.PI / 2 + 0.52;
-  car.add(steerCol);
+  sprung.add(steerCol);
 
-  // Volante clássico de 3 raios
   const steerBase = new THREE.Group();
   steerBase.position.set(0.38, 0.76, 0.34);
   steerBase.rotation.x = 0.52;
-  car.add(steerBase);
+  sprung.add(steerBase);
   const wheelSpinGroup = new THREE.Group();
   steerBase.add(wheelSpinGroup);
   wheelSpinGroup.add(new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.022, 8, 22), darkMetal));
@@ -563,7 +558,7 @@ window.buildCar = function (scene) {
 
   const keyPivot = new THREE.Group();
   keyPivot.position.set(0.22, 0.67, 0.45);
-  car.add(keyPivot);
+  sprung.add(keyPivot);
   const keyCylinder = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.04, 10), chromeMat);
   keyCylinder.rotation.x = Math.PI / 2;
   keyPivot.add(keyCylinder);
@@ -574,7 +569,7 @@ window.buildCar = function (scene) {
 
   const lightBtnMesh = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.055, 0.045), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
   lightBtnMesh.position.set(0.62, 0.73, 0.45);
-  car.add(lightBtnMesh);
+  sprung.add(lightBtnMesh);
   const lightHitbox = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.15), new THREE.MeshBasicMaterial({ visible: false }));
   lightHitbox.userData = { action: 'headlights', label: 'Interruptor Faróis' };
   lightBtnMesh.add(lightHitbox);
@@ -582,13 +577,13 @@ window.buildCar = function (scene) {
 
   const shifterPivot = new THREE.Group();
   shifterPivot.position.set(0, 0.33, 0.26);
-  car.add(shifterPivot);
+  sprung.add(shifterPivot);
   const shifterStick = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.017, 0.25, 8), chromeMat);
   shifterStick.position.y = 0.125;
   shifterPivot.add(shifterStick);
 
   // ==========================================
-  // 3. MOTOR, MANGUEIRAS, RESERVATÓRIOS TRANSPARENTES E VARETA DE ÓLEO
+  // 3. MOTOR, MANGUEIRAS, RESERVATÓRIOS TRANSPARENTES E VARETA DE ÓLEO NO BLOCO
   // ==========================================
   function makeDetachHit(parent, partId, label, size) {
     const h = new THREE.Mesh(new THREE.BoxGeometry(size[0], size[1], size[2]), new THREE.MeshBasicMaterial({ visible: false }));
@@ -598,9 +593,8 @@ window.buildCar = function (scene) {
   }
 
   const engineBay = new THREE.Group();
-  car.add(engineBay);
+  sprung.add(engineBay);
 
-  // Cárter / Carcaça
   const oilPan = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.09, 0.46), darkMetal);
   oilPan.position.set(0, 0.31, 1.32);
   engineBay.add(oilPan);
@@ -610,7 +604,6 @@ window.buildCar = function (scene) {
   addBolt(oilPan, 'oilPan', 'oilPan_b2', -0.14, 0.045, -0.18, 'Carcaça');
   makeDetachHit(oilPan, 'oilPan', 'Carcaça do Motor', [0.32, 0.09, 0.46]);
 
-  // Bloco do Motor + Vareta de Óleo
   const engineBlock = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.20, 0.48), castIron);
   engineBlock.position.set(0, 0.45, 1.32);
   engineBay.add(engineBlock);
@@ -620,21 +613,22 @@ window.buildCar = function (scene) {
   addBolt(engineBlock, 'block', 'block_b2', -0.16, 0.10, -0.18, 'Bloco');
   makeDetachHit(engineBlock, 'block', 'Bloco do Motor', [0.36, 0.20, 0.48]);
 
+  // Vareta de Óleo encaixada na lateral do bloco (coordenada local relativa ao engineBlock!)
   const dipstickGroup = new THREE.Group();
-  dipstickGroup.position.set(0.20, 0.52, 1.44);
+  dipstickGroup.position.set(0.20, 0.05, 0.12);
+  dipstickGroup.rotation.z = -0.25;
   engineBlock.add(dipstickGroup);
-  const dipTube = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.14, 8), darkMetal);
+  const dipTube = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.13, 8), darkMetal);
   dipstickGroup.add(dipTube);
-  const dipRing = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.005, 6, 12), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
-  dipRing.position.y = 0.08;
+  const dipRing = new THREE.Mesh(new THREE.TorusGeometry(0.017, 0.005, 6, 12), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+  dipRing.position.y = 0.075;
   dipstickGroup.add(dipRing);
-  const dipHit = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.16, 0.10), new THREE.MeshBasicMaterial({ visible: false }));
+  const dipHit = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.15, 0.10), new THREE.MeshBasicMaterial({ visible: false }));
   dipHit.position.y = 0.05;
   dipHit.userData = { action: 'checkDipstick', label: 'Puxar Vareta de Óleo' };
   dipstickGroup.add(dipHit);
   G.interactables.push(dipHit);
 
-  // 4 Pistões
   const pistonZs = [-0.16, -0.055, 0.055, 0.16];
   pistonZs.forEach((pz, idx) => {
     const pid = 'piston' + (idx + 1);
@@ -647,7 +641,6 @@ window.buildCar = function (scene) {
     makeDetachHit(piston, pid, 'Pistão ' + (idx + 1), [0.08, 0.07, 0.08]);
   });
 
-  // Cabeçote + Tampa de Óleo
   const headGroup = new THREE.Group();
   headGroup.position.set(0, 0.61, 1.32);
   headGroup.add(new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.07, 0.46), chromeMat));
@@ -671,7 +664,6 @@ window.buildCar = function (scene) {
   addBolt(headGroup, 'head', 'head_b2', -0.13, 0.04, -0.16, 'Cabeçote');
   makeDetachHit(headGroup, 'head', 'Cabeçote', [0.32, 0.13, 0.46]);
 
-  // Radiador + Mangueiras de Água
   const radGroup = new THREE.Group();
   radGroup.position.set(0, 0.48, 1.84);
   radGroup.add(new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.30, 0.06), darkMetal));
@@ -694,7 +686,6 @@ window.buildCar = function (scene) {
   addBolt(radGroup, 'radiator', 'rad_b2', -0.26, 0.155, 0, 'Radiador');
   makeDetachHit(radGroup, 'radiator', 'Radiador', [0.62, 0.30, 0.07]);
 
-  // Reservatório Transparente do Líquido de Arrefecimento
   const coolantGroup = new THREE.Group();
   coolantGroup.position.set(0.48, 0.54, 1.56);
   const coolantShell = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.14), clearPlasticMat);
@@ -719,7 +710,6 @@ window.buildCar = function (scene) {
   registerRemovablePart('coolantTank', 'Reservatório do Radiador', [7.6, 0.16, -8.5], engineBay, [0.48, 0.54, 1.56], [0.16, 0.18, 0.16]);
   addBolt(coolantGroup, 'coolantTank', 'cool_b1', 0, -0.08, 0.06, 'Reservatório Água');
 
-  // Bateria
   const batGroup = new THREE.Group();
   batGroup.position.set(-0.46, 0.46, 1.62);
   batGroup.add(new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.18, 0.16), darkMetal));
@@ -729,7 +719,6 @@ window.buildCar = function (scene) {
   addBolt(batGroup, 'battery', 'bat_b1', 0, 0.095, 0, 'Bateria');
   makeDetachHit(batGroup, 'battery', 'Bateria', [0.22, 0.18, 0.16]);
 
-  // Reservatório Transparente do Fluido de Freio + 2 Parafusos
   const brakeResGroup = new THREE.Group();
   brakeResGroup.position.set(0.42, 0.62, 0.90);
   const brakeShell = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.042, 0.10, 12), clearPlasticMat);
@@ -754,17 +743,16 @@ window.buildCar = function (scene) {
   registerRemovablePart('brakeReservoir', 'Reservatório de Freio', [8.2, 0.14, -8.5], engineBay, [0.42, 0.62, 0.90], [0.14, 0.14, 0.16]);
   addBolt(brakeResGroup, 'brakeReservoir', 'brk_b1', 0.045, -0.045, 0, 'Reservatório Freio 1');
   addBolt(brakeResGroup, 'brakeReservoir', 'brk_b2', -0.045, -0.045, 0, 'Reservatório Freio 2');
-        // ==========================================
-  // 4. PORTAS COM DOBRADIÇAS E PARAFUSOS INTERNOS, CAPÔ, PORTA-MALAS E RODAS
+      // ==========================================
+  // 4. PORTAS, CAPÔ, PORTA-MALAS E RODAS INTERCAMBIÁVEIS
   // ==========================================
   function buildDoor(isLeft) {
     const partId = isLeft ? 'doorL' : 'doorR';
     const sign = isLeft ? 1 : -1;
 
-    // Dobradiça articulada fixa na coluna dianteira da porta
     const hingePivot = new THREE.Group();
     hingePivot.position.set(sign * 0.80, 0.58, 0.68);
-    car.add(hingePivot);
+    sprung.add(hingePivot);
 
     [0.10, -0.10].forEach((hy) => {
       const hingeArm = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.03, 0.12), castIron);
@@ -798,14 +786,12 @@ window.buildCar = function (scene) {
     doorPanel.add(windowFrame);
     windowFrame.add(createSideGlass(0.0, -0.84, -0.25, -0.84, 0.88));
 
-    // Hitbox afastado das dobradiças (z = -0.52) para nunca bloquear os parafusos internos
     const hit = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.90, 0.66), new THREE.MeshBasicMaterial({ visible: false }));
     hit.position.set(0, 0.35, -0.54);
     hit.userData = { action: partId, partId, label: isLeft ? 'Abrir/Fechar Porta Esq.' : 'Abrir/Fechar Porta Dir.' };
     doorPanel.add(hit);
     G.interactables.push(hit);
 
-    // Parafusos internos da porta (cabeça apontando para dentro da cabine, visível com porta aberta)
     const innerBoltAxis = sign > 0 ? '-x' : '+x';
     addBolt(doorPanel, partId, partId + '_b1', -sign * 0.045,  0.10, -0.06, isLeft ? 'Dobradiça Sup. Porta Esq.' : 'Dobradiça Sup. Porta Dir.', innerBoltAxis);
     addBolt(doorPanel, partId, partId + '_b2', -sign * 0.045, -0.10, -0.06, isLeft ? 'Dobradiça Inf. Porta Esq.' : 'Dobradiça Inf. Porta Dir.', innerBoltAxis);
@@ -825,10 +811,9 @@ window.buildCar = function (scene) {
   G.parts.doorL.pivot = buildDoor(true);
   G.parts.doorR.pivot = buildDoor(false);
 
-  // Dobradiças do Capô + Parafusos com cabeça para baixo (não atravessa a lataria!)
   const hoodPivot = new THREE.Group();
   hoodPivot.position.set(0, 0.74, 0.76);
-  car.add(hoodPivot);
+  sprung.add(hoodPivot);
 
   [-0.58, 0.58].forEach((hx) => {
     const arm = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.03, 0.24), castIron);
@@ -853,7 +838,6 @@ window.buildCar = function (scene) {
   hoodPanelGroup.add(hoodHit);
   G.interactables.push(hoodHit);
 
-  // Cabeça para baixo ('-y') entrando para cima sem atravessar o capô
   addBolt(hoodPanelGroup, 'hood', 'hood_b1',  0.58, -0.014, 0.06, 'Dobradiça Esq. Capô 1', '-y');
   addBolt(hoodPanelGroup, 'hood', 'hood_b2',  0.58, -0.014, 0.20, 'Dobradiça Esq. Capô 2', '-y');
   addBolt(hoodPanelGroup, 'hood', 'hood_b3', -0.58, -0.014, 0.06, 'Dobradiça Dir. Capô 1', '-y');
@@ -863,10 +847,9 @@ window.buildCar = function (scene) {
   G.mountedMeshes.hood = hoodPanelGroup;
   registerRemovablePart('hood', 'Capô', [3.7, 0.11, -8.2], hoodPivot, [0, 0.02, 0.62], [1.28, 0.10, 1.22]);
 
-  // Dobradiças da Tampa do Porta-Malas + Parafusos com cabeça para baixo
   const trunkPivot = new THREE.Group();
   trunkPivot.position.set(0, 0.75, -1.02);
-  car.add(trunkPivot);
+  sprung.add(trunkPivot);
 
   [-0.56, 0.56].forEach((tx) => {
     const tArm = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.03, 0.22), castIron);
@@ -900,16 +883,16 @@ window.buildCar = function (scene) {
   G.mountedMeshes.trunk = trunkPanelGroup;
   registerRemovablePart('trunk', 'Tampa do Porta-Malas', [7.2, 0.11, -8.2], trunkPivot, [0, 0.02, -0.45], [1.28, 0.10, 0.88]);
 
-  // 4 Rodas
+  // 4 Rodas intercambiáveis (qualquer roda pega no chão encaixa em qualquer cubo!)
   const wheels = [];
   const wheelDefs = [
-    { id: 'wheelFL', corner: 'FL', name: 'Roda Diant. Esq.', x:  0.76, y: 0.27, z:  1.36, isFront: true,  lx: 1.4, lz: -5.2 },
-    { id: 'wheelFR', corner: 'FR', name: 'Roda Diant. Dir.', x: -0.76, y: 0.27, z:  1.36, isFront: true,  lx: 1.4, lz: -6.1 },
-    { id: 'wheelRL', corner: 'RL', name: 'Roda Tras. Esq.',  x:  0.76, y: 0.27, z: -1.36, isFront: false, lx: 1.4, lz: -7.0 },
-    { id: 'wheelRR', corner: 'RR', name: 'Roda Tras. Dir.',  x: -0.76, y: 0.27, z: -1.36, isFront: false, lx: 2.3, lz: -5.2 }
+    { id: 'wheelFL', corner: 'FL', slotName: 'Cubo Diant. Esq.', x:  0.76, y: 0.27, z:  1.36, isFront: true,  lx: 1.4, lz: -5.2 },
+    { id: 'wheelFR', corner: 'FR', slotName: 'Cubo Diant. Dir.', x: -0.76, y: 0.27, z:  1.36, isFront: true,  lx: 1.4, lz: -6.1 },
+    { id: 'wheelRL', corner: 'RL', slotName: 'Cubo Tras. Esq.',  x:  0.76, y: 0.27, z: -1.36, isFront: false, lx: 1.4, lz: -7.0 },
+    { id: 'wheelRR', corner: 'RR', slotName: 'Cubo Tras. Dir.',  x: -0.76, y: 0.27, z: -1.36, isFront: false, lx: 2.3, lz: -5.2 }
   ];
 
-  wheelDefs.forEach(({ id, corner, name, x: wx, y: wy, z: wz, isFront, lx, lz }) => {
+  wheelDefs.forEach(({ id, corner, slotName, x: wx, y: wy, z: wz, isFront, lx, lz }) => {
     const steerPivot = new THREE.Group();
     steerPivot.position.set(wx, wy, wz);
     car.add(steerPivot);
@@ -931,19 +914,20 @@ window.buildCar = function (scene) {
       addBolt(
         spinGroup, id, id + '_b' + bi,
         sideSign * 0.088, Math.sin(ang) * 0.075, Math.cos(ang) * 0.075,
-        name + ' (Parafuso ' + (bi + 1) + ')',
+        'Roda (Parafuso ' + (bi + 1) + ')',
         axis
       );
     });
 
     const wHit = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.52, 0.52), new THREE.MeshBasicMaterial({ visible: false }));
-    wHit.userData = { action: 'detachPart', partId: id, corner, label: 'Remover ' + name };
+    wHit.userData = { action: 'detachPart', partId: id, corner, label: 'Remover Roda' };
     spinGroup.add(wHit);
     G.interactables.push(wHit);
 
     G.mountedMeshes[id] = steerPivot;
-    registerRemovablePart(id, name, [lx, 0.17, lz], car, [wx, wy, wz], [0.22, 0.50, 0.50]);
-    wheels.push({ steerPivot, spinGroup, isFront });
+    registerRemovablePart(id, 'Roda', [lx, 0.17, lz], car, [wx, wy, wz], [0.22, 0.50, 0.50]);
+    if (G.ghostMeshes[id]) G.ghostMeshes[id].userData.label = 'Encaixar Roda no ' + slotName;
+    wheels.push({ steerPivot, spinGroup, isFront, baseY: wy });
   });
 
   // ==========================================
@@ -1019,7 +1003,6 @@ window.buildCar = function (scene) {
     G.jackSpots[corner] = spot;
   });
 
-  // Maleta com Chave Catraca
   const toolboxMesh = new THREE.Group();
   toolboxMesh.position.set(10.0, 1.04, -9.1);
   const boxRed = new THREE.MeshLambertMaterial({ color: 0xb91c1c });
@@ -1083,7 +1066,6 @@ window.buildCar = function (scene) {
   scene.add(toolboxMesh);
   G.toolboxMesh = toolboxMesh;
 
-  // Galões de Fluidos e Galão Reserva de Combustível na Garagem
   function createFluidBottle(id, label, pos, size, colorHex) {
     const grp = new THREE.Group();
     grp.position.set(pos[0], pos[1], pos[2]);
@@ -1100,7 +1082,7 @@ window.buildCar = function (scene) {
     G.fluidMeshes[id] = grp;
   }
 
-  createFluidBottle('jerrycan', 'Galão de Combustível (Cheio 20L)', [0.4, 0.25, -8.8], [0.24, 0.34, 0.16], 0xdc2626);
+  createFluidBottle('jerrycan', 'Galão de Combustível (20L)', [0.4, 0.25, -8.8], [0.24, 0.34, 0.16], 0xdc2626);
   createFluidBottle('coolantBottle', 'Galão de Água / Aditivo Radiador', [13.2, 0.20, -8.8], [0.16, 0.24, 0.12], 0x16a34a);
   createFluidBottle('oilBottle', 'Frasco de Óleo de Motor', [13.6, 0.19, -8.8], [0.13, 0.22, 0.10], 0xfacc15);
   createFluidBottle('brakeBottle', 'Fluido de Freio DOT 4', [14.0, 0.17, -8.8], [0.11, 0.18, 0.09], 0x2563eb);
@@ -1114,12 +1096,13 @@ window.buildCar = function (scene) {
   };
 
   G.syncAssemblyVisuals = function () {
+    const holdingAnyWheel = G.holdingItem && G.holdingItem.startsWith('wheel');
     ALL_PART_IDS.forEach((id) => {
       const mounted = !!G.assembly[id];
       if (G.mountedMeshes[id]) G.mountedMeshes[id].visible = mounted;
       if (G.looseMeshes[id]) G.looseMeshes[id].visible = !mounted && G.holdingItem !== id;
       if (G.ghostMeshes[id]) {
-        let canInstall = !mounted && G.holdingItem === id;
+        let canInstall = !mounted && (id.startsWith('wheel') ? holdingAnyWheel : G.holdingItem === id);
         if (id === 'doorL' && !G.parts.doorL.hingeOpen) canInstall = false;
         if (id === 'doorR' && !G.parts.doorR.hingeOpen) canInstall = false;
         if (id === 'hood' && !G.parts.hood.hingeOpen) canInstall = false;
@@ -1142,19 +1125,37 @@ window.buildCar = function (scene) {
   G.syncAssemblyVisuals();
 
   G.updateCarVisuals = function (dt) {
-    let targetY = 0;
-    let targetPitch = 0;
-    let targetRoll = 0;
+    // Altura do terreno sob o carro (acompanha subidas, descidas e lombadas)
+    const groundY = G.getTerrainHeight ? G.getTerrainHeight(car.position.x, car.position.z) : 0;
+    const aheadX = car.position.x + Math.sin(car.rotation.y) * 1.5;
+    const aheadZ = car.position.z + Math.cos(car.rotation.y) * 1.5;
+    const behindX = car.position.x - Math.sin(car.rotation.y) * 1.5;
+    const behindZ = car.position.z - Math.cos(car.rotation.y) * 1.5;
+    const terrainPitch = G.getTerrainHeight
+      ? Math.atan2(G.getTerrainHeight(behindX, behindZ) - G.getTerrainHeight(aheadX, aheadZ), 3.0)
+      : 0;
+
+    let jackY = 0;
+    let jackPitch = 0;
+    let jackRoll = 0;
     if (G.jackCorner && G.jackLift > 0) {
       const isFront = G.jackCorner.startsWith('F');
       const isLeft = G.jackCorner.endsWith('L');
-      targetY = G.jackLift * 0.14;
-      targetPitch = (isFront ? -1 : 1) * G.jackLift * 0.085;
-      targetRoll = (isLeft ? 1 : -1) * G.jackLift * 0.125;
+      jackY = G.jackLift * 0.14;
+      jackPitch = (isFront ? -1 : 1) * G.jackLift * 0.085;
+      jackRoll = (isLeft ? 1 : -1) * G.jackLift * 0.125;
     }
-    car.position.y += (targetY - car.position.y) * Math.min(1, dt * 6);
-    car.rotation.x += (targetPitch - car.rotation.x) * Math.min(1, dt * 6);
-    car.rotation.z += (targetRoll - car.rotation.z) * Math.min(1, dt * 6);
+
+    car.position.y += ((groundY + jackY) - car.position.y) * Math.min(1, dt * 10);
+    car.rotation.x += ((terrainPitch + jackPitch) - car.rotation.x) * Math.min(1, dt * 8);
+    car.rotation.z += (jackRoll - car.rotation.z) * Math.min(1, dt * 6);
+
+    // Molejo da suspensão aplicado exclusivamente na carroceria (sprung)
+    if (G.carSprungGroup) {
+      G.carSprungGroup.position.y = G.suspBounce || 0;
+      G.carSprungGroup.rotation.x = G.suspPitch || 0;
+      G.carSprungGroup.rotation.z = G.suspRoll || 0;
+    }
 
     if (G.jackLiftArm) G.jackLiftArm.rotation.x = G.jackCorner ? G.jackLift * 0.45 : 0;
     if (G.jackHandlePivot) G.jackHandlePivot.rotation.x = G.jackCorner ? G.jackLift * 0.35 : 0;
@@ -1164,7 +1165,6 @@ window.buildCar = function (scene) {
       G.boxLidPivot.rotation.x += (targetLid - G.boxLidPivot.rotation.x) * Math.min(1, dt * 10);
     }
 
-    // Atualiza nível visual dos líquidos dentro dos reservatórios transparentes
     if (G.coolantLiquidMesh) {
       const cRatio = Math.max(0.02, Math.min(1, (G.coolant || 0) / 100));
       G.coolantLiquidMesh.visible = (G.coolant || 0) > 0;
@@ -1184,7 +1184,7 @@ window.buildCar = function (scene) {
       p.anim += (target - p.anim) * Math.min(1, dt * 8);
     });
     G.parts.doorL.pivot.rotation.y = -1.12 * G.parts.doorL.anim;
-    G.parts.doorR.pivot.rotation.y =  1.12 * G.parts.doorR.anim;
+      G.parts.doorR.pivot.rotation.y =  1.12 * G.parts.doorR.anim;
     G.parts.hood.pivot.rotation.x  = -0.82 * G.parts.hood.anim;
     G.parts.trunk.pivot.rotation.x =  0.85 * G.parts.trunk.anim;
 
@@ -1195,7 +1195,7 @@ window.buildCar = function (scene) {
     keyPivot.rotation.z = -G.ignition * 0.55;
     if (G.updateCockpitGauges) G.updateCockpitGauges();
 
-      const on = G.headlights && G.ignition >= 1;
+    const on = G.headlights && G.ignition >= 1;
     headBeam.intensity = on ? 2.4 : 0;
     headlightMeshes.forEach((m) => m.color.setHex(on ? 0xfef08a : 0x94a3b8));
     tailLights.forEach((m) => m.color.setHex(on ? 0xef4444 : 0x7f1d1d));
@@ -1217,3 +1217,4 @@ window.buildCar = function (scene) {
     shifterPivot.rotation.x = gearPos[1];
   };
 };
+    
