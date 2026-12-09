@@ -1,8 +1,10 @@
 window.Game = {
-  money: 500,
+  version: 'v0.4.0 Alpha',
+  money: 3000,
+  fuelPricePerLiter: 6.45, // Preço médio da gasolina comum no Piauí (R$ 6,45/L)
 
-  // Fluidos, tanque e hodômetro do Barão 76
-  fuel: 50,          // % (50% = meio tanque de 45L -> 22.5L)
+  // Fluidos, tanque (45L) e hodômetro do Barão 76
+  fuel: 50,          // % (50% = meio tanque -> 22.5L)
   jerrycanFuel: 100, // % do galão reserva vermelho na garagem (20L)
   coolant: 0,        // % do reservatório de arrefecimento
   engineOil: 0,      // % do cárter de óleo do motor
@@ -10,6 +12,14 @@ window.Game = {
   engineTemp: 28,    // °C
   oilPressure: 0,    // BAR
   odometer: 0,       // km rodados
+
+  // Dinâmica da suspensão (molejo)
+  suspPitch: 0,
+  suspPitchVel: 0,
+  suspRoll: 0,
+  suspRollVel: 0,
+  suspBounce: 0,
+  suspBounceVel: 0,
 
   mode: 'walk',
   camMode: 0,
@@ -28,7 +38,7 @@ window.Game = {
   jackCorner: null,
   jackLift: 0,
   holdingItem: null,
-  ratchetTighten: true, // true = Apertar, false = Folgar
+  ratchetTighten: true,
   toolboxOpen: false,
 
   parts: {
@@ -55,6 +65,7 @@ window.Game = {
   camera: null,
   renderer: null,
   carGroup: null,
+  carSprungGroup: null,
   colliders: [],
   interactables: [],
 
