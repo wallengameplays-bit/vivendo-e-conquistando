@@ -6,17 +6,29 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
 
   G.player.pitch = Math.max(-1.25, Math.min(1.25, G.player.pitch || 0));
 
+  // Cria modelo 3D da Chave Catraca com alavanca seletora na mão
   if (!G.handWrenchMesh && G.scene) {
     const wg = new THREE.Group();
     const chrome = new THREE.MeshLambertMaterial({ color: 0xf1f5f9 });
-    const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.014, 0.24), chrome);
+    const gripMat = new THREE.MeshLambertMaterial({ color: 0x16a34a });
+
+    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.018, 0.11), gripMat);
+    grip.position.z = 0.06;
+    wg.add(grip);
+
+    const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.012, 0.12), chrome);
+    shaft.position.z = -0.05;
     wg.add(shaft);
-    const head1 = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.030, 0.016, 6), chrome);
-    head1.position.z = -0.12;
-    wg.add(head1);
-    const head2 = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.016, 6), chrome);
-    head2.position.z = 0.12;
-    wg.add(head2);
+
+    const head = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.018, 16), chrome);
+    head.position.z = -0.11;
+    wg.add(head);
+
+    const selectorLever = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.008, 0.008), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+    selectorLever.position.set(0, 0.012, -0.11);
+    wg.add(selectorLever);
+    G.ratchetLeverMesh = selectorLever;
+
     G.scene.add(wg);
     G.handWrenchMesh = wg;
   }
@@ -28,10 +40,18 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     const sin = Math.sin(-car.rotation.y);
     const localX = dx * cos - dz * sin;
     const localZ = dx * sin + dz * cos;
-    return Math.abs(localX) < 1.12 && Math.abs(localZ) < 2.38;
+    return Math.abs(localX) < 1.05 && Math.abs(localZ) < 2.28;
   }
 
   if (G.mode === 'walk') {
+    // Anti-atolamento: se estiver preso dentro da caixa do carro, empurra para fora
+    if (hitsCar(G.player.x, G.player.z)) {
+      car.updateMatrixWorld(true);
+      const safeOut = new THREE.Vector3(2.20, 0, -0.20).applyMatrix4(car.matrixWorld);
+      G.player.x = safeOut.x;
+      G.player.z = safeOut.z;
+    }
+
     const moveSpeed = 4.2;
     const sinY = Math.sin(G.player.yaw);
     const cosY = Math.cos(G.player.yaw);
@@ -47,7 +67,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
 
     let blockedX = false;
     let blockedZ = false;
-    const r = 0.32;
+    const r = 0.30;
 
     for (let i = 0; i < G.colliders.length; i++) {
       const b = G.colliders[i];
@@ -83,13 +103,11 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       G.toolboxMesh.position.set(frontX, G.player.y - 0.52, frontZ);
       G.toolboxMesh.rotation.y = G.player.yaw;
     } else if (G.holdingItem === 'jack' && G.jackMesh) {
-      // Guia o macaco jacaré deslizando sobre as rodinhas no chão
       const inGarage = (frontX >= -1.2 && frontX <= 15.2 && frontZ >= -9.8 && frontZ <= -2.2);
       const groundY = inGarage ? 0.08 : 0.0;
       G.jackMesh.position.set(frontX, groundY, frontZ);
       G.jackMesh.rotation.y = G.player.yaw + Math.PI;
 
-      // Trava magnética automática quando encosta perto de qualquer marcação azul
       if (G.cornerDefs && G.onJackSnap) {
         car.updateMatrixWorld(true);
         for (let c = 0; c < G.cornerDefs.length; c++) {
@@ -101,6 +119,10 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
           }
         }
       }
+    } else if (G.holdingItem && G.fluidMeshes && G.fluidMeshes[G.holdingItem]) {
+      const fb = G.fluidMeshes[G.holdingItem];
+      fb.position.set(frontX, G.player.y - 0.48, frontZ);
+      fb.rotation.y = G.player.yaw;
     }
 
     if (G.handWrenchMesh) {
@@ -112,6 +134,9 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
         G.handWrenchMesh.rotation.copy(cam.rotation);
         G.handWrenchMesh.rotateX(0.32);
         G.handWrenchMesh.rotateY(-0.28);
+        if (G.ratchetLeverMesh) {
+          G.ratchetLeverMesh.rotation.y = G.ratchetTighten ? 0.45 : -0.45;
+        }
       }
     }
   } else if (G.handWrenchMesh) {
@@ -180,7 +205,6 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
 
   if (found) {
     const u = found.userData;
-    // Dentro do carro não mostra "Entrar no Carro" no próprio banco
     if (G.mode === 'drive' && u.action === 'enterDriverSeat') {
       G.currentTarget = null;
       hintEl.classList.add('hidden');
@@ -191,9 +215,34 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
 
     if (u.action === 'bolt' && G.holdingItem === 'wrench') {
       u.outline.visible = true;
-      hintEl.textContent = `🔧 Parafuso [${u.tightness}/3]: ${u.label} (Toque: Apertar | Segure: Soltar)`;
+      const modeTxt = G.ratchetTighten ? 'APERTAR (+)' : 'FOLGAR (-)';
+      hintEl.textContent = `🔧 Catraca [${modeTxt}] • Parafuso [${u.tightness}/3]: ${u.label}`;
     } else if (u.action === 'bolt') {
-      hintEl.textContent = `Parafuso [${u.tightness}/3] — Pegue a Chave na Maleta`;
+      hintEl.textContent = `Parafuso [${u.tightness}/3] — Pegue a Chave Catraca na Maleta`;
+    } else if (u.action === 'checkDipstick') {
+      const oilPct = Math.round(G.engineOil || 0);
+      const status = oilPct <= 5 ? 'SECO!' : oilPct < 40 ? 'MÍNIMO' : oilPct < 80 ? 'MÉDIO' : 'CHEIO';
+      hintEl.textContent = `🛢️ Vareta de Óleo: ${status} (${oilPct}%)`;
+    } else if (u.action === 'fillCoolant') {
+      hintEl.textContent = G.holdingItem === 'coolantBottle'
+        ? `Toque: Encher Água/Aditivo (Atual: ${Math.round(G.coolant)}%)`
+        : `Reservatório Água/Aditivo: ${Math.round(G.coolant)}% (Segure para Remover)`;
+    } else if (u.action === 'fillEngineOil') {
+      hintEl.textContent = G.holdingItem === 'oilBottle'
+        ? `Toque: Colocar Óleo no Motor (Atual: ${Math.round(G.engineOil)}%)`
+        : `Tampa de Óleo do Motor (Atual: ${Math.round(G.engineOil)}%)`;
+    } else if (u.action === 'fillBrakeFluid') {
+      hintEl.textContent = G.holdingItem === 'brakeBottle'
+        ? `Toque: Colocar Fluido de Freio (Atual: ${Math.round(G.brakeFluid)}%)`
+        : `Reservatório Freio: ${Math.round(G.brakeFluid)}% (Segure para Remover)`;
+    } else if (u.action === 'refuelCar') {
+      if (!G.parts.fuelDoor.open) {
+        hintEl.textContent = 'Abra a portinhola do tanque primeiro';
+      } else if (G.holdingItem === 'jerrycan') {
+        hintEl.textContent = `⛽ Toque: Abastecer Barão 76 (Tanque: ${Math.round(G.fuel)}% | Galão: ${Math.round(G.jerrycanFuel)}%)`;
+      } else {
+        hintEl.textContent = `⛽ Tanque: ${Math.round(G.fuel)}% (Pegue o galão vermelho na garagem)`;
+      }
     } else if (u.action === 'enterDriverSeat') {
       const doorOpenOrMissing = !G.assembly.doorL || G.parts.doorL.open;
       hintEl.textContent = doorOpenOrMissing ? 'Toque: Entrar no Carro' : 'Abra a Porta Esquerda para Entrar';
@@ -222,7 +271,6 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     }
     hintEl.classList.remove('hidden');
   } else {
-    // Dentro do carro na câmera interna: se a porta esquerda estiver aberta/removida e olhar para fora à esquerda, mostra Sair!
     if (G.mode === 'drive' && G.camMode === 0) {
       const doorOpenOrMissing = !G.assembly.doorL || G.parts.doorL.open;
       const lookingOutLeft = Math.sin(G.player.yaw) > 0.45;
@@ -237,4 +285,4 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     hintEl.classList.add('hidden');
   }
 };
-  
+    
