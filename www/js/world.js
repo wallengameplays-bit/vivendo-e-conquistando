@@ -113,8 +113,9 @@ window.buildWorld = function (scene) {
     if (x >= -18.5 && x <= -7.5 && z >= -10.5 && z <= -1.5) {
       return 0.35;
     }
-    if (x >= -6016 && x <= -5984 && z >= 21.4 && z <= 47.5) {
-      return 56.03;
+    // Piso do Posto Happy City elevado 18cm acima do asfalto para evitar z-fighting a 6000m
+    if (x >= -6016 && x <= -5984 && z >= 21.45 && z <= 47.55) {
+      return 56.18;
     }
     return G.roadHeightAtX(x) + G.getBumpOffsetAt(x, z);
   };
@@ -132,12 +133,12 @@ window.buildWorld = function (scene) {
 
   const lowerGround = new THREE.Mesh(new THREE.PlaneGeometry(1180, 1100), grassMat);
   lowerGround.rotation.x = -Math.PI / 2;
-  lowerGround.position.set(-450, -0.04, 0);
+  lowerGround.position.set(-450, -0.05, 0);
   scene.add(lowerGround);
 
   const upperGround = new THREE.Mesh(new THREE.PlaneGeometry(2900, 1100), grassMat);
   upperGround.rotation.x = -Math.PI / 2;
-  upperGround.position.set(-5410, 55.90, 0);
+  upperGround.position.set(-5410, 55.82, 0);
   scene.add(upperGround);
 
   const dirt = new THREE.Mesh(new THREE.PlaneGeometry(54, 28.5), dirtMat);
@@ -363,27 +364,32 @@ window.buildWorld = function (scene) {
     }
   });
 
-  // ==================== 6. POSTO HAPPY CITY (INTERACAO DE BICO AMPLIADA + COLUNAS CENTRAIS) ====================
+  // ==================== 6. POSTO HAPPY CITY (PISO SEM Z-FIGHTING + BOMBAS INTERATIVAS) ====================
   const gasX = -6000;
-  const gasY = 56.0;
+  const gasY = 56.18; // Piso do posto 18cm acima do asfalto para evitar flicker/z-fighting a 6000m
   const gasZ = 34.5;
   const stationFloor = mat(0xdbeafe, 0.85, 0.05);
   const canopyGreen = mat(0x15803d, 0.5, 0.25);
   const canopyYellow = mat(0xfacc15, 0.4, 0.3);
 
-  box(32, 0.06, 26.1, stationFloor, gasX, gasY, gasZ);
+  // Laje grossa do posto (de 55.90 ate 56.18) com rampa suave na entrada (z = 21.4)
+  box(32, 0.28, 26.1, stationFloor, gasX, 56.04, gasZ);
+  box(32, 0.18, 1.4, curbMat, gasX, 56.06, 21.3, 0.14, 0, 0);
 
-  box(16, 4.0, 6.8, mat(0xfef3c7, 0.85), gasX, gasY + 2.03, gasZ + 8.6);
-  box(16.6, 0.45, 7.4, canopyGreen, gasX, gasY + 4.23, gasZ + 8.6);
+  // Loja de conveniencia
+  box(16, 4.0, 6.8, mat(0xfef3c7, 0.85), gasX, gasY + 2.0, gasZ + 8.6);
+  box(16.6, 0.45, 7.4, canopyGreen, gasX, gasY + 4.2, gasZ + 8.6);
   addCollider(gasX, gasZ + 8.6, 16, 6.8);
 
+  // Cobertura sustentada apenas por 3 COLUNAS CENTRAIS alinhadas na linha das bombas
   box(26, 0.75, 12.0, canopyGreen, gasX, gasY + 5.35, gasZ - 2.0);
   box(26.4, 0.25, 12.4, canopyYellow, gasX, gasY + 5.80, gasZ - 2.0);
   [-8.5, 0, 8.5].forEach((ox) => {
-    box(0.62, 5.2, 0.62, mat(0x94a3b8, 0.5, 0.5), gasX + ox, gasY + 2.63, gasZ - 2.0);
+    box(0.62, 5.2, 0.62, mat(0x94a3b8, 0.5, 0.5), gasX + ox, gasY + 2.6, gasZ - 2.0);
     addCollider(gasX + ox, gasZ - 2.0, 0.72, 0.72);
   });
 
+  // Totem ALTO na entrada do posto
   const signTexHigh = makeSignTexture(
     [
       { text: 'POSTO HAPPY CITY', font: 'bold 34px sans-serif', color: '#fef08a', y: 78 },
@@ -394,9 +400,10 @@ window.buildWorld = function (scene) {
     '#facc15'
   );
   const signHighMat = new THREE.MeshStandardMaterial({ map: signTexHigh, roughness: 0.4 });
-  box(0.45, 6.8, 0.45, mat(0x1e293b, 0.5, 0.6), gasX + 13.5, gasY + 3.43, gasZ - 11.0);
-  box(0.35, 2.2, 3.8, signHighMat, gasX + 13.5, gasY + 5.73, gasZ - 11.0);
+  box(0.45, 6.8, 0.45, mat(0x1e293b, 0.5, 0.6), gasX + 13.5, gasY + 3.4, gasZ - 11.0);
+  box(0.35, 2.2, 3.8, signHighMat, gasX + 13.5, gasY + 5.7, gasZ - 11.0);
 
+  // Placa BAIXA na altura da visao do carro e do personagem
   const signTexLow = makeSignTexture(
     [
       { text: 'PRECOS / LITRO', font: 'bold 30px sans-serif', color: '#facc15', y: 68 },
@@ -407,18 +414,18 @@ window.buildWorld = function (scene) {
     '#22c55e'
   );
   const signLowMat = new THREE.MeshStandardMaterial({ map: signTexLow, roughness: 0.35 });
-  box(0.14, 1.35, 0.14, mat(0x334155, 0.5, 0.6), gasX - 13.2, gasY + 0.70, gasZ - 11.3);
-  box(0.14, 1.35, 0.14, mat(0x334155, 0.5, 0.6), gasX - 13.2, gasY + 0.70, gasZ - 9.3);
-  box(0.24, 1.15, 2.3, signLowMat, gasX - 13.2, gasY + 1.28, gasZ - 10.3);
+  box(0.14, 1.35, 0.14, mat(0x334155, 0.5, 0.6), gasX - 13.2, gasY + 0.68, gasZ - 11.3);
+  box(0.14, 1.35, 0.14, mat(0x334155, 0.5, 0.6), gasX - 13.2, gasY + 0.68, gasZ - 9.3);
+  box(0.24, 1.15, 2.3, signLowMat, gasX - 13.2, gasY + 1.25, gasZ - 10.3);
 
   G.fuelPumps = [];
 
   function buildFuelPump(px, pz, fuelType, label, pricePerLiter, bodyHex, accentHex) {
-    box(2.8, 0.18, 1.5, mat(0x64748b, 0.85, 0.15), px, gasY + 0.12, pz);
-    addCollider(px, pz, 1.6, 1.0);
+    box(2.8, 0.18, 1.5, mat(0x64748b, 0.85, 0.15), px, gasY + 0.09, pz);
+    addCollider(px, pz, 1.4, 0.9);
 
     const pumpGroup = new THREE.Group();
-    pumpGroup.position.set(px, gasY + 0.21, pz);
+    pumpGroup.position.set(px, gasY + 0.18, pz);
     scene.add(pumpGroup);
 
     const addPart = (w, h, d, m, x, y, z) => {
@@ -475,13 +482,11 @@ window.buildWorld = function (scene) {
       roughness: 0.3
     });
     addPart(0.76, 0.58, 0.60, screenMat, 0, 1.50, 0);
-
-    // Suporte frontal/lateral destacado para o bico
     addPart(0.16, 0.36, 0.24, mat(0x0f172a, 0.6, 0.5), 0.56, 1.15, 0);
 
     const nozzleGroup = new THREE.Group();
-    const restPos = new THREE.Vector3(px + 0.64, gasY + 1.38, pz);
-    const anchorPos = new THREE.Vector3(px + 0.54, gasY + 0.86, pz);
+    const restPos = new THREE.Vector3(px + 0.64, gasY + 1.35, pz);
+    const anchorPos = new THREE.Vector3(px + 0.54, gasY + 0.83, pz);
     nozzleGroup.position.copy(restPos);
     scene.add(nozzleGroup);
 
@@ -495,20 +500,12 @@ window.buildWorld = function (scene) {
     spout.position.set(0, 0.14, -0.24);
     nozzleGroup.add(grip, body, spout);
 
-    // Zona ampla de interacao fixa na bomba inteira para pegar o bico de qualquer angulo!
-    const pumpHitBox = new THREE.Mesh(
-      getBoxGeo(2.2, 2.2, 2.2),
-      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
-    );
-    pumpHitBox.position.set(px, gasY + 1.25, pz);
-    scene.add(pumpHitBox);
-
     const pumpObj = {
       id: `pump_${fuelType}`,
       fuelType,
       label,
       pricePerLiter,
-      position: new THREE.Vector3(px, gasY + 0.21, pz),
+      position: new THREE.Vector3(px, gasY + 0.18, pz),
       anchorPos,
       restPos,
       nozzleGroup,
@@ -525,9 +522,11 @@ window.buildWorld = function (scene) {
       label: `Pegar bico: ${label} (R$ ${pricePerLiter.toFixed(2)}/L)`
     };
 
-    pumpHitBox.userData = targetData;
-    G.interactables.push(pumpHitBox);
-
+    // Registra TODAS as pecas visiveis da bomba e do bico para pegar de primeira!
+    pumpGroup.children.forEach((child) => {
+      child.userData = targetData;
+      G.interactables.push(child);
+    });
     nozzleGroup.children.forEach((child) => {
       child.userData = targetData;
       G.interactables.push(child);
