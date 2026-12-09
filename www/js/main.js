@@ -2,49 +2,41 @@ window.addEventListener('DOMContentLoaded', () => {
   window.Game = window.Game || {};
   const G = window.Game;
 
-  // Garante estrutura mínima de estado caso state.js ainda não tenha criado
-  G.mode = G.mode || 'walk';
-  G.camMode = G.camMode !== undefined ? G.camMode : 4;
-  G.money = G.money !== undefined ? G.money : 500;
-  G.fuel = G.fuel !== undefined ? G.fuel : 100;
-  G.jerrycanFuel = G.jerrycanFuel !== undefined ? G.jerrycanFuel : 100;
-  G.coolant = G.coolant !== undefined ? G.coolant : 100;
-  G.engineOil = G.engineOil !== undefined ? G.engineOil : 100;
-  G.brakeFluid = G.brakeFluid !== undefined ? G.brakeFluid : 100;
-  G.battery = G.battery !== undefined ? G.battery : 14.1;
-  G.engineTemp = G.engineTemp !== undefined ? G.engineTemp : 28;
-  G.oilPressure = G.oilPressure !== undefined ? G.oilPressure : 0;
-  G.odometer = G.odometer !== undefined ? G.odometer : 0;
-  G.rpm = G.rpm || 0;
-  G.speed = G.speed || 0;
-  G.gear = G.gear || 'N';
-  G.steerAngle = G.steerAngle || 0;
-  G.soundEnabled = G.soundEnabled !== false;
-  G.ratchetTighten = G.ratchetTighten !== false;
-  G.holdingItem = G.holdingItem || null;
-  G.heldPump = G.heldPump || null;
+  // Garante propriedades base sem sobrescrever o que state.js já definiu
+  if (G.carColor === undefined) G.carColor = 0x22c55e;
+  if (G.mode === undefined) G.mode = 'walk';
+  if (G.camMode === undefined) G.camMode = 4;
+  if (G.money === undefined) G.money = 500;
+  if (G.fuel === undefined) G.fuel = 100;
+  if (G.jerrycanFuel === undefined) G.jerrycanFuel = 100;
+  if (G.coolant === undefined) G.coolant = 100;
+  if (G.engineOil === undefined) G.engineOil = 100;
+  if (G.brakeFluid === undefined) G.brakeFluid = 100;
+  if (G.battery === undefined) G.battery = 14.1;
+  if (G.engineTemp === undefined) G.engineTemp = 28;
+  if (G.oilPressure === undefined) G.oilPressure = 0;
+  if (G.odometer === undefined) G.odometer = 0;
+  if (G.rpm === undefined) G.rpm = 0;
+  if (G.speed === undefined) G.speed = 0;
+  if (G.gear === undefined) G.gear = 'N';
+  if (G.steerAngle === undefined) G.steerAngle = 0;
+  if (G.soundEnabled === undefined) G.soundEnabled = true;
+  if (G.ratchetTighten === undefined) G.ratchetTighten = true;
   G.isRefueling = false;
-  G.player = G.player || { x: 0, y: 1.62, z: -15, yaw: 0, pitch: 0 };
+  G.player = G.player || { x: 2.2, y: 1.62, z: -4.5, yaw: -0.6, pitch: 0 };
   G.input = G.input || { joyX: 0, joyY: 0, left: false, right: false, gas: false, brake: false };
-  G.assembly = G.assembly || {
-    engine: true, radiator: true, battery: true, alternator: true,
-    wheelFL: true, wheelFR: true, wheelRL: true, wheelRR: true,
-    doorL: true, doorR: true, hood: true, trunk: true
-  };
+  G.assembly = G.assembly || {};
   G.parts = G.parts || {
-    doorL: { open: false },
-    doorR: { open: false },
-    hood: { open: false },
-    trunk: { open: false },
-    fuelDoor: { open: false }
+    doorL: { open: false, hingeOpen: false, anim: 0 },
+    doorR: { open: false, hingeOpen: false, anim: 0 },
+    hood: { open: false, hingeOpen: false, anim: 0 },
+    trunk: { open: false, hingeOpen: false, anim: 0 },
+    fuelDoor: { open: false, anim: 0 }
   };
-  if (!G.parts.fuelDoor) G.parts.fuelDoor = { open: false };
+  if (!G.parts.fuelDoor) G.parts.fuelDoor = { open: false, anim: 0 };
 
   const canvas = document.getElementById('game-canvas');
-  if (!canvas || typeof THREE === 'undefined') {
-    alert('Erro: Three.js não carregou. Verifique a internet ou o arquivo three.min.js.');
-    return;
-  }
+  if (!canvas || typeof THREE === 'undefined') return;
 
   // ==================== RENDERER, CENA E ILUMINAÇÃO ====================
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -56,9 +48,6 @@ window.addEventListener('DOMContentLoaded', () => {
   scene.fog = new THREE.Fog(0x7dd3fc, 140, 480);
 
   const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.12, 550);
-  camera.position.set(6, 3.2, -12);
-  camera.lookAt(2, 1.2, -21);
-
   const raycaster = new THREE.Raycaster();
 
   const hemiLight = new THREE.HemisphereLight(0xf8fafc, 0x334155, 0.95);
@@ -71,25 +60,23 @@ window.addEventListener('DOMContentLoaded', () => {
   G.renderer = renderer;
   G.scene = scene;
   G.camera = camera;
-  G.interactables = G.interactables || [];
+  G.interactables = [];
   G.lastCamTouchTime = performance.now();
 
-  // Constrói o mundo e o Barão 76 com proteção contra erros
-  try {
-    if (typeof window.buildWorld === 'function') window.buildWorld(scene);
-  } catch (errW) {
-    console.error('Erro em buildWorld:', errW);
-  }
+  if (typeof window.buildWorld === 'function') window.buildWorld(scene);
+  if (typeof window.buildCar === 'function') window.buildCar(scene);
 
-  try {
-    if (typeof window.buildCar === 'function') {
-      window.buildCar(scene);
-    } else if (typeof window.createCar === 'function') {
-      window.createCar(scene);
+  // Função auxiliar para pintar a carroceria na escolha de cor
+  window.setCarColor = window.setCarColor || function (hexColor) {
+    G.carColor = hexColor;
+    if (G.carGroup) {
+      G.carGroup.traverse((obj) => {
+        if (obj.isMesh && obj.material && obj.material.color && (obj.userData.isBodyPaint || obj.material.color.getHex() === 0x22c55e)) {
+          obj.material.color.setHex(hexColor);
+        }
+      });
     }
-  } catch (errC) {
-    console.error('Erro em buildCar:', errC);
-  }
+  };
 
   window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
@@ -97,20 +84,24 @@ window.addEventListener('DOMContentLoaded', () => {
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
 
-  // ==================== SAVE / LOAD (COMPATÍVEL COM SAVES ANTERIORES) ====================
-  const SAVE_KEYS = [
-    'vivendo_e_conquistando_save_v1',
-    'barao76_save_v1',
-    'vec_save_v1',
-    'vivendo_save'
-  ];
-
-  function findExistingSave() {
-    for (let i = 0; i < SAVE_KEYS.length; i++) {
-      const val = localStorage.getItem(SAVE_KEYS[i]);
-      if (val) return val;
-    }
+  // ==================== RECUPERAÇÃO AUTOMÁTICA DE QUALQUER SAVE DO LOCALSTORAGE ====================
+  function findExistingSaveEntry() {
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        const val = localStorage.getItem(key);
+        if (val && val.startsWith('{') && (val.includes('assembly') || val.includes('money') || val.includes('fuel') || val.includes('carPos') || val.includes('bolts'))) {
+          return { key, raw: val };
+        }
+      }
+    } catch (e) {}
     return null;
+  }
+
+  let activeSaveKey = 'vivendo_e_conquistando_save_v1';
+  const existingSave = findExistingSaveEntry();
+  if (existingSave) {
+    activeSaveKey = existingSave.key;
   }
 
   function saveGame() {
@@ -124,21 +115,22 @@ window.addEventListener('DOMContentLoaded', () => {
         brakeFluid: G.brakeFluid,
         battery: G.battery,
         odometer: G.odometer,
-        bodyColor: G.bodyColor,
+        carColor: G.carColor,
+        bodyColor: G.carColor,
         assembly: G.assembly,
-        bolts: G.bolts ? G.bolts.map((b) => ({ id: b.id, tightness: b.tightness })) : [],
+        bolts: G.bolts ? G.bolts.map((b) => ({ id: b.id, boltKey: b.boltKey, tightness: b.tightness })) : [],
         carPos: G.carGroup ? { x: G.carGroup.position.x, y: G.carGroup.position.y, z: G.carGroup.position.z, ry: G.carGroup.rotation.y } : null,
         playerPos: { x: G.player.x, y: G.player.y, z: G.player.z, yaw: G.player.yaw }
       };
-      localStorage.setItem(SAVE_KEYS[0], JSON.stringify(data));
+      localStorage.setItem(activeSaveKey, JSON.stringify(data));
     } catch (e) {}
   }
 
   function loadGame() {
     try {
-      const raw = findExistingSave();
-      if (!raw) return false;
-      const data = JSON.parse(raw);
+      const entry = findExistingSaveEntry();
+      if (!entry) return false;
+      const data = JSON.parse(entry.raw);
       if (typeof data.money === 'number') G.money = data.money;
       if (typeof data.fuel === 'number') G.fuel = data.fuel;
       if (typeof data.jerrycanFuel === 'number') G.jerrycanFuel = data.jerrycanFuel;
@@ -147,16 +139,18 @@ window.addEventListener('DOMContentLoaded', () => {
       if (typeof data.brakeFluid === 'number') G.brakeFluid = data.brakeFluid;
       if (typeof data.battery === 'number') G.battery = data.battery;
       if (typeof data.odometer === 'number') G.odometer = data.odometer;
-      if (data.bodyColor && window.setCarColor) window.setCarColor(data.bodyColor);
+      const savedCol = data.carColor || data.bodyColor;
+      if (savedCol && window.setCarColor) window.setCarColor(savedCol);
       if (data.assembly && G.assembly) {
         Object.assign(G.assembly, data.assembly);
         if (window.syncAssemblyVisuals) window.syncAssemblyVisuals();
       }
       if (Array.isArray(data.bolts) && G.bolts) {
         data.bolts.forEach((sb) => {
-          const b = G.bolts.find((item) => item.id === sb.id);
-          if (b) b.tightness = sb.tightness;
+          const b = G.bolts.find((item) => (sb.boltKey && item.boltKey === sb.boltKey) || item.id === sb.id);
+          if (b && typeof sb.tightness === 'number') b.tightness = sb.tightness;
         });
+        if (window.syncBoltVisuals) window.syncBoltVisuals();
       }
       if (data.carPos && G.carGroup) {
         G.carGroup.position.set(data.carPos.x, data.carPos.y, data.carPos.z);
@@ -183,7 +177,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
   // ==================== TELA INICIAL E CORES ====================
   const btnContinue = document.getElementById('btn-continue');
-  if (findExistingSave() && btnContinue) {
+  if (existingSave && btnContinue) {
     btnContinue.classList.remove('hidden');
   }
 
@@ -204,6 +198,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
     if (modeType === 'continue') {
       loadGame();
+      G.mode = 'walk';
     } else if (modeType === 'quick') {
       if (window.setCarColor) window.setCarColor(selectedColor);
       if (G.assembly) {
@@ -216,17 +211,18 @@ window.addEventListener('DOMContentLoaded', () => {
       G.engineOil = 100;
       G.brakeFluid = 100;
       G.battery = 14.1;
-      G.ignition = true;
+      G.ignition = 2;
       G.mode = 'drive';
       G.camMode = 4;
       G.player.yaw = 0;
       G.player.pitch = 0;
       G.lastCamTouchTime = performance.now();
+      saveGame();
     } else {
       if (window.setCarColor) window.setCarColor(selectedColor);
       G.mode = 'walk';
+      saveGame();
     }
-    saveGame();
     syncModeUI();
   }
 
@@ -236,13 +232,18 @@ window.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('btn-exit-app')?.addEventListener('click', () => {
     saveGame();
-    if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
-      window.Capacitor.Plugins.App.exitApp();
-    } else if (navigator.app && navigator.app.exitApp) {
-      navigator.app.exitApp();
-    } else {
+    try {
+      if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
+        window.Capacitor.Plugins.App.exitApp();
+        return;
+      }
+      if (navigator.app && navigator.app.exitApp) {
+        navigator.app.exitApp();
+        return;
+      }
       window.close();
-    }
+      window.history.back();
+    } catch (e) {}
   });
 
   document.getElementById('btn-menu')?.addEventListener('click', () => {
@@ -250,7 +251,7 @@ window.addEventListener('DOMContentLoaded', () => {
     G.isRefueling = false;
     document.getElementById('hud').classList.add('hidden');
     document.getElementById('start-screen').classList.remove('hidden');
-    if (findExistingSave() && btnContinue) btnContinue.classList.remove('hidden');
+    if (findExistingSaveEntry() && btnContinue) btnContinue.classList.remove('hidden');
   });
 
   // ==================== SINCRONIA DE INTERFACE ====================
@@ -306,14 +307,13 @@ window.addEventListener('DOMContentLoaded', () => {
   });
 
   document.getElementById('btn-ignition')?.addEventListener('click', () => {
-    G.ignition = !G.ignition;
+    G.ignition = G.ignition ? 0 : 2;
     if (window.playTone) window.playTone(G.ignition ? 440 : 190, 0.12);
     syncModeUI();
   });
 
   document.getElementById('btn-lights')?.addEventListener('click', () => {
     G.headlights = !G.headlights;
-    if (window.updateHeadlights) window.updateHeadlights(G.headlights);
     syncModeUI();
   });
 
@@ -336,6 +336,7 @@ window.addEventListener('DOMContentLoaded', () => {
     if (G.holdingItem) {
       if (G.holdingItem === 'jack') G.jackCorner = null;
       G.holdingItem = null;
+      if (window.syncAssemblyVisuals) window.syncAssemblyVisuals();
     }
     syncModeUI();
   });
@@ -348,20 +349,6 @@ window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-sound')?.addEventListener('click', (e) => {
     G.soundEnabled = !G.soundEnabled;
     e.currentTarget.textContent = G.soundEnabled ? '🔊' : '🔇';
-  });
-
-  document.getElementById('pick-wrench')?.addEventListener('click', () => {
-    G.holdingItem = 'wrench';
-    document.getElementById('toolbox-modal').classList.add('hidden');
-    syncModeUI();
-  });
-  document.getElementById('pick-toolbox-carry')?.addEventListener('click', () => {
-    G.holdingItem = 'toolbox';
-    document.getElementById('toolbox-modal').classList.add('hidden');
-    syncModeUI();
-  });
-  document.getElementById('close-toolbox')?.addEventListener('click', () => {
-    document.getElementById('toolbox-modal').classList.add('hidden');
   });
 
   // ==================== JOYSTICK VIRTUAL ====================
@@ -534,8 +521,15 @@ window.addEventListener('DOMContentLoaded', () => {
   function handleLongPressInteraction() {
     const u = G.currentTarget;
     if (!u || G.mode !== 'walk') return;
-    if ((u.action === 'detachPart' || G.parts[u.action]) && u.partId && window.tryDetachPart) {
-      window.tryDetachPart(u.partId);
+    if ((u.action === 'detachPart' || G.parts[u.action]) && u.partId) {
+      const partBolts = (G.bolts || []).filter((b) => b.partId === u.partId);
+      const allLoose = partBolts.every((b) => b.tightness <= 0);
+      if (allLoose) {
+        G.assembly[u.partId] = false;
+        G.holdingItem = u.partId;
+        if (window.syncAssemblyVisuals) window.syncAssemblyVisuals();
+        syncModeUI();
+      }
     }
   }
 
@@ -543,11 +537,9 @@ window.addEventListener('DOMContentLoaded', () => {
     const u = G.currentTarget;
     if (!u) return;
 
+    // 1. Abastecimento sequencial contínuo com 1 toque no bocal
     if (u.action === 'refuelCar') {
-      if (!G.parts.fuelDoor.open) {
-        if (window.playTone) window.playTone(220, 0.08);
-        return;
-      }
+      if (!G.parts.fuelDoor.open) return;
       if (G.heldPump || G.holdingItem === 'jerrycan') {
         G.isRefueling = !G.isRefueling;
         if (window.playTone) window.playTone(G.isRefueling ? 520 : 320, 0.09);
@@ -555,6 +547,12 @@ window.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
+    if (u.action === 'toggleFuelDoor') {
+      G.parts.fuelDoor.open = !G.parts.fuelDoor.open;
+      return;
+    }
+
+    // 2. Pegar/Devolver bico da bomba do posto
     if (u.action === 'pumpNozzle' && u.pump) {
       G.isRefueling = false;
       if (G.heldPump && G.heldPump.id === u.pump.id) {
@@ -574,11 +572,11 @@ window.addEventListener('DOMContentLoaded', () => {
         u.pump.totalCost = 0;
         u.pump.updatePumpScreen(0, 0, true);
       }
-      if (window.playTone) window.playTone(460, 0.08);
       syncModeUI();
       return;
     }
 
+    // 3. Entrar / Sair do carro
     if (u.action === 'enterDriverSeat') {
       const doorOk = !G.assembly.doorL || G.parts.doorL.open;
       if (doorOk) {
@@ -607,74 +605,128 @@ window.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    if (u.action === 'openToolbox') {
-      document.getElementById('toolbox-modal').classList.remove('hidden');
+    // 4. Maleta de ferramentas (tampa, chave catraca e carregar)
+    if (u.action === 'toolboxToggleLid') {
+      G.toolboxOpen = !G.toolboxOpen;
+      if (window.syncAssemblyVisuals) window.syncAssemblyVisuals();
+      return;
+    }
+    if (u.action === 'toolboxTakeWrench') {
+      G.holdingItem = 'wrench';
+      if (window.syncAssemblyVisuals) window.syncAssemblyVisuals();
+      syncModeUI();
+      return;
+    }
+    if (u.action === 'toolboxReturnWrench' && G.holdingItem === 'wrench') {
+      G.holdingItem = null;
+      if (window.syncAssemblyVisuals) window.syncAssemblyVisuals();
+      syncModeUI();
+      return;
+    }
+    if (u.action === 'toolboxPickup') {
+      G.holdingItem = G.holdingItem === 'toolbox' ? null : 'toolbox';
+      syncModeUI();
       return;
     }
 
+    // 5. Parafusos com chave catraca
     if (u.action === 'bolt' && G.holdingItem === 'wrench') {
       if (G.ratchetTighten) {
         u.tightness = Math.min(3, (u.tightness || 0) + 1);
       } else {
         u.tightness = Math.max(0, (u.tightness || 0) - 1);
       }
+      if (window.syncBoltVisuals) window.syncBoltVisuals();
       if (window.playTone) window.playTone(G.ratchetTighten ? 620 : 380, 0.06);
       return;
     }
 
-    if (u.action === 'pickupFluid' && u.fluid) {
+    // 6. Pegar peça solta ou encaixar peça
+    if (u.action === 'pickupPart' && u.partId) {
+      G.holdingItem = u.partId;
+      if (window.syncAssemblyVisuals) window.syncAssemblyVisuals();
+      syncModeUI();
+      return;
+    }
+    if (u.action === 'installPart' && u.partId && G.holdingItem) {
+      if (u.partId.startsWith('wheel') && G.holdingItem.startsWith('wheel')) {
+        G.assembly[u.partId] = true;
+        G.holdingItem = null;
+      } else if (G.holdingItem === u.partId) {
+        G.assembly[u.partId] = true;
+        G.holdingItem = null;
+      }
+      if (window.syncAssemblyVisuals) window.syncAssemblyVisuals();
+      syncModeUI();
+      return;
+    }
+
+    // 7. Fluidos e galão
+    const fId = u.fluidId || u.fluid;
+    if (u.action === 'pickupFluid' && fId) {
       if (G.heldPump) {
         G.heldPump.nozzleGroup.position.copy(G.heldPump.restPos);
         G.heldPump.syncHose();
         G.heldPump = null;
       }
-      G.holdingItem = u.fluid;
+      G.holdingItem = fId;
+      if (window.syncAssemblyVisuals) window.syncAssemblyVisuals();
       syncModeUI();
       return;
     }
-
-    if (u.action === 'jackBody') {
-      if (G.jackCorner) {
-        if ((G.jackLift || 0) <= 0.5) G.jackCorner = null;
-      } else {
-        G.holdingItem = G.holdingItem === 'jack' ? null : 'jack';
-      }
-      syncModeUI();
-      return;
-    }
-
-    if (u.action === 'jackPump' && G.jackCorner) {
-      G.jackLift = (G.jackLift || 0) > 0.5 ? 0 : 1;
-      if (window.playTone) window.playTone(280, 0.1);
-      return;
-    }
-
     if (u.action === 'fillCoolant' && G.holdingItem === 'coolantBottle') {
       G.coolant = Math.min(100, G.coolant + 25);
-      if (window.playTone) window.playTone(500, 0.08);
       return;
     }
     if (u.action === 'fillEngineOil' && G.holdingItem === 'oilBottle') {
       G.engineOil = Math.min(100, G.engineOil + 25);
-      if (window.playTone) window.playTone(500, 0.08);
       return;
     }
     if (u.action === 'fillBrakeFluid' && G.holdingItem === 'brakeBottle') {
       G.brakeFluid = Math.min(100, G.brakeFluid + 25);
-      if (window.playTone) window.playTone(500, 0.08);
       return;
     }
+
+    // 8. Macaco jacaré
+    if (u.action === 'jackBody') {
+      if (G.jackCorner) {
+        if ((G.jackLift || 0) <= 0.1) G.jackCorner = null;
+      } else {
+        G.holdingItem = G.holdingItem === 'jack' ? null : 'jack';
+      }
+      if (window.syncAssemblyVisuals) window.syncAssemblyVisuals();
+      syncModeUI();
+      return;
+    }
+    if (u.action === 'placeJack' && G.holdingItem === 'jack') {
+      G.jackCorner = u.corner;
+      G.holdingItem = null;
+      if (window.syncAssemblyVisuals) window.syncAssemblyVisuals();
+      syncModeUI();
+      return;
+    }
+    if (u.action === 'jackPump' && G.jackCorner) {
+      G.jackLift = (G.jackLift || 0) > 0.5 ? 0 : 1;
+      return;
+    }
+
+    // 9. Abrir/fechar portas, capô e porta-malas
+    if (u.action === 'toggleDoorLHinge') { G.parts.doorL.hingeOpen = !G.parts.doorL.hingeOpen; if (window.syncAssemblyVisuals) window.syncAssemblyVisuals(); return; }
+    if (u.action === 'toggleDoorRHinge') { G.parts.doorR.hingeOpen = !G.parts.doorR.hingeOpen; if (window.syncAssemblyVisuals) window.syncAssemblyVisuals(); return; }
+    if (u.action === 'toggleHoodHinge')  { G.parts.hood.hingeOpen  = !G.parts.hood.hingeOpen;  if (window.syncAssemblyVisuals) window.syncAssemblyVisuals(); return; }
+    if (u.action === 'toggleTrunkHinge') { G.parts.trunk.hingeOpen = !G.parts.trunk.hingeOpen; if (window.syncAssemblyVisuals) window.syncAssemblyVisuals(); return; }
 
     if (G.parts && G.parts[u.action]) {
       G.parts[u.action].open = !G.parts[u.action].open;
-      if (window.playTone) window.playTone(G.parts[u.action].open ? 360 : 260, 0.07);
-      return;
-    }
-
-    if (u.action === 'installPart' && u.partId && window.tryInstallPart) {
-      window.tryInstallPart(u.partId);
     }
   }
+
+  G.onJackSnap = function (cd) {
+    G.jackCorner = cd.corner;
+    G.holdingItem = null;
+    if (window.syncAssemblyVisuals) window.syncAssemblyVisuals();
+    syncModeUI();
+  };
 
   // ==================== LOOP PRINCIPAL (60 FPS) ====================
   let lastTime = performance.now();
@@ -689,12 +741,14 @@ window.addEventListener('DOMContentLoaded', () => {
     try { if (window.updatePlayerAndCamera) window.updatePlayerAndCamera(dt, raycaster); } catch (e) {}
     try { if (window.updateEngineAudio) window.updateEngineAudio(dt); } catch (e) {}
 
-    // Gira a câmera suavemente na tela inicial para mostrar o galpão e o Barão 76
+    // Câmera girando ao redor do Barão 76 na tela inicial
     const startHidden = document.getElementById('start-screen').classList.contains('hidden');
-    if (!startHidden) {
-      const t = now * 0.00035;
-      camera.position.set(2 + Math.sin(t) * 6.5, 2.8, -13 + Math.cos(t) * 3.5);
-      camera.lookAt(2, 1.3, -21);
+    if (!startHidden && G.carGroup) {
+      const t = now * 0.00045;
+      const cx = G.carGroup.position.x;
+      const cz = G.carGroup.position.z;
+      camera.position.set(cx + Math.sin(t) * 4.6, 1.85, cz + Math.cos(t) * 4.6);
+      camera.lookAt(cx, 0.85, cz);
     }
 
     if (G.mode === 'drive') {
