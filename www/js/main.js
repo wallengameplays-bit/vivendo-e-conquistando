@@ -27,13 +27,16 @@ window.addEventListener('DOMContentLoaded', function () {
   if (btnMenuExit) btnMenuExit.addEventListener('click', exitAppNow);
 
   const G = window.Game;
+  const verEl = document.getElementById('menu-version');
+  if (verEl && G.version) verEl.textContent = G.version;
+
   const container = document.getElementById('canvas-container');
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x0f172a);
   G.scene = scene;
 
-  const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 300);
+  const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 450);
   G.camera = camera;
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -129,6 +132,7 @@ window.addEventListener('DOMContentLoaded', function () {
     if (!mesh) return;
     const x = mesh.position.x;
     const z = mesh.position.z;
+    const terrainY = G.getTerrainHeight ? G.getTerrainHeight(x, z) : 0;
     if (x >= 10.3 && x <= 12.7 && z >= -9.5 && z <= -8.7) {
       mesh.position.y = 0.955 + halfHeight;
       return;
@@ -141,7 +145,7 @@ window.addEventListener('DOMContentLoaded', function () {
       mesh.position.y = 0.08 + halfHeight;
       return;
     }
-    mesh.position.y = halfHeight;
+    mesh.position.y = terrainY + halfHeight;
   }
 
   G.onJackSnap = function (cd) {
@@ -150,19 +154,19 @@ window.addEventListener('DOMContentLoaded', function () {
     G.jackLift = 0;
     G.carGroup.updateMatrixWorld(true);
     const worldPt = new THREE.Vector3(cd.x, 0.08, cd.z).applyMatrix4(G.carGroup.matrixWorld);
-    G.jackMesh.position.set(worldPt.x, 0.08, worldPt.z);
+    const tY = G.getTerrainHeight ? G.getTerrainHeight(worldPt.x, worldPt.z) : 0;
+    G.jackMesh.position.set(worldPt.x, Math.max(0.08, tY), worldPt.z);
     G.jackMesh.rotation.y = G.carGroup.rotation.y + (cd.x > 0 ? -Math.PI / 2 : Math.PI / 2);
     if (window.GameAudio) window.GameAudio.playClick(640, 0.07);
     if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
     updateHandHud();
     if (window.GameSave) window.GameSave.save();
   };
-          // modeType: 'continue' | 'new_disassembled' | 'new_assembled'
-  function startGameplay(modeType) {
+         function startGameplay(modeType) {
     inMainMenu = false;
     scene.remove(showroomGroup);
     scene.background = new THREE.Color(0x93c5fd);
-    scene.fog = new THREE.Fog(0x93c5fd, 60, 230);
+    scene.fog = new THREE.Fog(0x93c5fd, 80, 380);
 
     document.getElementById('main-menu').classList.add('hidden');
     document.getElementById('top-bar').classList.remove('hidden');
@@ -179,6 +183,7 @@ window.addEventListener('DOMContentLoaded', function () {
       Object.keys(G.assembly).forEach((k) => { G.assembly[k] = startAssembled; });
       G.bolts.forEach((b) => { b.tightness = startAssembled ? 3 : 0; });
 
+      G.money = 3000;
       G.fuel = 50;
       G.jerrycanFuel = 100;
       G.coolant = startAssembled ? 100 : 0;
@@ -223,6 +228,9 @@ window.addEventListener('DOMContentLoaded', function () {
       G.player.pitch = 0;
       applyCarPaint(selectedColorNum);
     }
+
+    const moneyEl = document.getElementById('hud-money');
+    if (moneyEl) moneyEl.textContent = G.money.toFixed(0);
 
     if (window.GameSave) {
       window.GameSave.save();
@@ -308,8 +316,29 @@ window.addEventListener('DOMContentLoaded', function () {
       }
       G.mode = 'walk';
       G.carGroup.updateMatrixWorld(true);
-      // Sai bem afastado da folha da porta aberta para nunca ficar preso
-      const exitPt = new THREE.Vector3(2.22, 0, -0.25).applyMatrix4(G.carGroup.matrixWorld);
+
+      // Escolhe o primeiro ponto livre de colisores ao redor do carro
+      const exitCandidates = [
+        [2.15, -0.25], [1.65, -0.25], [2.15, -1.45], [-2.15, -0.25], [-1.65, -0.25], [0, -2.85], [0, 2.85]
+      ];
+      let chosen = exitCandidates[0];
+      for (let i = 0; i < exitCandidates.length; i++) {
+        const pt = new THREE.Vector3(exitCandidates[i][0], 0, exitCandidates[i][1]).applyMatrix4(G.carGroup.matrixWorld);
+        let blocked = false;
+        for (let j = 0; j < G.colliders.length; j++) {
+          const b = G.colliders[j];
+          if (pt.x + 0.35 > b.minX && pt.x - 0.35 < b.maxX && pt.z + 0.35 > b.minZ && pt.z - 0.35 < b.maxZ) {
+            blocked = true;
+            break;
+          }
+        }
+        if (!blocked) {
+          chosen = exitCandidates[i];
+          break;
+        }
+      }
+
+      const exitPt = new THREE.Vector3(chosen[0], 0, chosen[1]).applyMatrix4(G.carGroup.matrixWorld);
       G.player.x = exitPt.x;
       G.player.z = exitPt.z;
       G.player.yaw = G.carGroup.rotation.y + Math.PI / 2;
@@ -366,7 +395,6 @@ window.addEventListener('DOMContentLoaded', function () {
       return;
     }
 
-    // Fluidos, vareta de óleo e abastecimento de combustível
     if (action === 'pickupFluid') {
       G.holdingItem = G.currentTarget.fluidId;
       window.GameAudio.playClick(680, 0.05);
@@ -417,6 +445,50 @@ window.addEventListener('DOMContentLoaded', function () {
       if (window.GameSave) window.GameSave.save();
       return;
     }
+
+    // Bomba do Posto Happy City (R$ 6,45/L - preço médio do Piauí)
+    if (action === 'stationRefuel') {
+      const price = G.fuelPricePerLiter || 6.45;
+      if (G.holdingItem === 'jerrycan') {
+        if ((G.jerrycanFuel || 0) >= 99.5) {
+          alert('O galão reserva já está 100% cheio (20L)!');
+          return;
+        }
+        const liters = Math.min(10, (100 - (G.jerrycanFuel || 0)) * 0.20);
+        const cost = liters * price;
+        if ((G.money || 0) < cost) {
+          alert('Saldo insuficiente! Necessário R$ ' + cost.toFixed(2));
+          return;
+        }
+        G.money = Math.max(0, (G.money || 0) - cost);
+        G.jerrycanFuel = Math.min(100, (G.jerrycanFuel || 0) + (liters / 20) * 100);
+        window.GameAudio.playClick(880, 0.07);
+        if (window.GameSave) window.GameSave.save();
+        return;
+      }
+
+      const distToCar = Math.hypot(G.carGroup.position.x - G.player.x, G.carGroup.position.z - G.player.z);
+      if (distToCar > 8.5) {
+        alert('Estacione o Barão 76 perto da bomba de combustível para abastecer!');
+        return;
+      }
+      if ((G.fuel || 0) >= 99.5) {
+        alert('O tanque do Barão 76 já está 100% cheio (45L)!');
+        return;
+      }
+      const liters = Math.min(15, (100 - (G.fuel || 0)) * 0.45);
+      const cost = liters * price;
+      if ((G.money || 0) < cost) {
+        alert('Saldo insuficiente! Necessário R$ ' + cost.toFixed(2));
+        return;
+      }
+      G.money = Math.max(0, (G.money || 0) - cost);
+      G.fuel = Math.min(100, (G.fuel || 0) + (liters / 45) * 100);
+      window.GameAudio.playClick(880, 0.07);
+      if (window.GameSave) window.GameSave.save();
+      return;
+    }
+
     if (action === 'refuelCar') {
       if (!G.parts.fuelDoor.open) {
         alert('Abra a portinhola do tanque primeiro!');
@@ -512,22 +584,42 @@ window.addEventListener('DOMContentLoaded', function () {
       return;
     }
 
-    if (action === 'installPart' && G.holdingItem === G.currentTarget.partId) {
-      const pid = G.currentTarget.partId;
-      if (pid.startsWith('wheel')) {
-        const neededCorner = pid.replace('wheel', '');
+    // Encaixe de peças (rodas são 100% intercambiáveis entre os 4 cubos)
+    if (action === 'installPart' && G.holdingItem) {
+      const slotPid = G.currentTarget.partId;
+      const isWheelSlot = slotPid.startsWith('wheel');
+      const holdingWheel = G.holdingItem.startsWith('wheel');
+
+      if (isWheelSlot && holdingWheel) {
+        const neededCorner = slotPid.replace('wheel', '');
         if (G.jackCorner !== neededCorner || G.jackLift < 0.8) {
           alert('Coloque o macaco jacaré neste canto e levante o carro antes de encaixar a roda!');
           return;
         }
+        // Troca os visuais soltos caso o jogador tenha pego a roda de outro canto
+        if (G.holdingItem !== slotPid && G.looseMeshes[G.holdingItem] && G.looseMeshes[slotPid]) {
+          const tempPos = G.looseMeshes[slotPid].position.clone();
+          G.looseMeshes[slotPid].position.copy(G.looseMeshes[G.holdingItem].position);
+          G.looseMeshes[G.holdingItem].position.copy(tempPos);
+        }
+        G.assembly[slotPid] = true;
+        G.holdingItem = null;
+        window.GameAudio.playClick(840, 0.06);
+        if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+        updateHandHud();
+        if (window.GameSave) window.GameSave.save();
+        return;
       }
-      G.assembly[pid] = true;
-      G.holdingItem = null;
-      window.GameAudio.playClick(840, 0.06);
-      if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
-      updateHandHud();
-      if (window.GameSave) window.GameSave.save();
-      return;
+
+      if (G.holdingItem === slotPid) {
+        G.assembly[slotPid] = true;
+        G.holdingItem = null;
+        window.GameAudio.playClick(840, 0.06);
+        if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+        updateHandHud();
+        if (window.GameSave) window.GameSave.save();
+        return;
+      }
     }
 
     if (action === 'detachPart' || (G.parts[action] && isLongPress)) {
@@ -557,7 +649,6 @@ window.addEventListener('DOMContentLoaded', function () {
       return;
     }
 
-    // Chave Catraca com alavanca seletora (toque simples aperta ou folga conforme o seletor)
     if (action === 'bolt' && G.holdingItem === 'wrench') {
       const b = G.currentTarget;
       if (G.ratchetTighten) {
@@ -579,7 +670,7 @@ window.addEventListener('DOMContentLoaded', function () {
         window.GameAudio.playClick(950, 0.05);
       } else if (G.ignition === 2) {
         if ((G.fuel || 0) <= 0) {
-          alert('Tanque vazio! Abasteça o Barão 76 com o galão de combustível.');
+          alert('Tanque vazio! Abasteça o Barão 76 com o galão de combustível ou no Posto Happy City.');
           G.ignition = 1;
         } else {
           window.GameAudio.playStarter();
@@ -609,8 +700,8 @@ window.addEventListener('DOMContentLoaded', function () {
       window.GameAudio.playClick(420, 0.06);
       if (window.GameSave) window.GameSave.save();
     }
-    }
-    let joyId = null;
+        }
+          let joyId = null;
   const activePointers = new Map();
   let lastPinchDist = 0;
   let tapStartTime = 0;
@@ -625,7 +716,6 @@ window.addEventListener('DOMContentLoaded', function () {
     document.getElementById('btn-key-quick').classList.toggle('hidden', !isDrive);
     document.getElementById('btn-light-quick').classList.toggle('hidden', !isDrive);
 
-    // Na câmera interna, oculta a pílula sobressalente do topo para dirigir olhando o painel 3D!
     const hideTopTelemetry = (isDrive && G.camMode === 0);
     const telPill = document.getElementById('hud-telemetry-pill');
     if (telPill) telPill.classList.toggle('hidden', hideTopTelemetry);
@@ -860,11 +950,23 @@ window.addEventListener('DOMContentLoaded', function () {
     if (G.updateCarVisuals) G.updateCarVisuals(dt);
     window.updatePlayerAndCamera(dt, raycaster);
 
+    const posX = G.mode === 'drive' ? G.carGroup.position.x : G.player.x;
+    const posZ = G.mode === 'drive' ? G.carGroup.position.z : G.player.z;
+
     if (window.GameAudio) {
-      const posX = G.mode === 'drive' ? G.carGroup.position.x : G.player.x;
-      const posZ = G.mode === 'drive' ? G.carGroup.position.z : G.player.z;
       window.GameAudio.updateAmbient(posX, posZ, G.mode === 'drive');
     }
+
+    const locEl = document.getElementById('hud-location');
+    if (locEl) {
+      if (posX <= -5850 && posX >= -6150) locEl.textContent = 'Posto Happy City';
+      else if (posX <= -4000) locEl.textContent = 'Happy City';
+      else if (posX <= -240) locEl.textContent = 'Serra Happy City';
+      else locEl.textContent = 'Fazenda';
+    }
+
+    const moneyEl = document.getElementById('hud-money');
+    if (moneyEl) moneyEl.textContent = (G.money || 0).toFixed(2).replace('.', ',');
 
     const kmh = Math.round(Math.abs(G.speed) * 3.6);
     document.getElementById('hud-speed').textContent = kmh + ' km/h';
@@ -890,4 +992,4 @@ window.addEventListener('DOMContentLoaded', function () {
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
 });
-      
+                                                            
