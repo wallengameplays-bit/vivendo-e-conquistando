@@ -55,7 +55,6 @@ window.updatePhysics = function (dt) {
 
   // ==================== DIRECAO PROGRESSIVA DE VOLANTE REAL ====================
   const steerInput = (G.mode === 'drive') ? ((G.input.left ? 1 : 0) - (G.input.right ? 1 : 0)) : 0;
-  // Reduz sensibilidade maxima em alta velocidade para manter o carro firme na faixa
   const speedFactor = Math.min(1, Math.abs(G.speed) / 38);
   const maxSteer = 0.42 - speedFactor * 0.20;
   const targetSteer = steerInput * maxSteer;
@@ -91,6 +90,7 @@ window.updatePhysics = function (dt) {
 
   const drag = -G.speed * 0.36 - Math.sign(G.speed) * 0.45;
   G.speed += (accel + drag) * dt;
+  if (Math.abs(G.speed) < 0.03 && accel === 0) G.speed = 0;
   if (!allWheelsOk || lifted) G.speed *= 0.85;
 
   if (Math.abs(G.speed) > 0.05) {
@@ -103,8 +103,7 @@ window.updatePhysics = function (dt) {
   car.position.z += Math.cos(car.rotation.y) * moveDist;
   G.odometer = (G.odometer || 0) + Math.abs(moveDist) / 1000;
 
-  // ==================== LEITURA CORRETA DOS EIXOS DIANTEIRO E TRASEIRO NA LOMBADA ====================
-  // No Barao 76, +Z local e a dianteira (direcao de avanco com G.speed > 0) e -Z local e a traseira
+  // ==================== LEITURA DOS EIXOS DIANTEIRO E TRASEIRO ====================
   const axleHalfDist = 1.32;
   const sinY = Math.sin(car.rotation.y);
   const cosY = Math.cos(car.rotation.y);
@@ -117,37 +116,46 @@ window.updatePhysics = function (dt) {
   const frontGroundY = G.getTerrainHeight ? G.getTerrainHeight(frontX, frontZ) : 0;
   const rearGroundY = G.getTerrainHeight ? G.getTerrainHeight(rearX, rearZ) : 0;
   const centerGroundY = (frontGroundY + rearGroundY) * 0.5;
-  // Quando frontGroundY > rearGroundY (dianteira subindo), rotation.x negativo ergue +Z (nariz para cima)
-  // Quando rearGroundY > frontGroundY (traseira subindo), rotation.x positivo ergue -Z (traseira para cima)
   const terrainPitch = Math.atan2(rearGroundY - frontGroundY, axleHalfDist * 2);
 
   const prevGroundY = car.userData.prevGroundY !== undefined ? car.userData.prevGroundY : centerGroundY;
   const groundDelta = centerGroundY - prevGroundY;
   car.userData.prevGroundY = centerGroundY;
 
-  // ==================== SUSPENSAO FIRME E REALISTA ====================
-  const longAccel = (G.speed - prevSpeed) / Math.max(0.005, dt);
-  const latAccel = G.speed * G.steerAngle * 2.0;
+  // ==================== SUSPENSAO ESTABILIZADA (ZERO TREMOR PARADO) ====================
+  if (Math.abs(G.speed) < 0.05 && Math.abs(groundDelta) < 0.002) {
+    G.suspPitchVel = 0;
+    G.suspRollVel = 0;
+    G.suspBounceVel = 0;
+    G.suspPitch *= Math.max(0, 1 - dt * 18);
+    G.suspRoll *= Math.max(0, 1 - dt * 18);
+    G.suspBounce *= Math.max(0, 1 - dt * 18);
+    if (Math.abs(G.suspBounce) < 0.0005) G.suspBounce = 0;
+    if (Math.abs(G.suspPitch) < 0.0005) G.suspPitch = 0;
+    if (Math.abs(G.suspRoll) < 0.0005) G.suspRoll = 0;
+  } else {
+    const longAccel = (G.speed - prevSpeed) / Math.max(0.005, dt);
+    const latAccel = G.speed * G.steerAngle * 2.0;
 
-  const targetPitch = Math.max(-0.018, Math.min(0.018, -longAccel * 0.0014));
-  G.suspPitchVel += (targetPitch - G.suspPitch) * 74 * dt;
-  G.suspPitchVel *= Math.exp(-13.5 * dt);
-  G.suspPitch += G.suspPitchVel * dt;
+    const targetPitch = Math.max(-0.018, Math.min(0.018, -longAccel * 0.0014));
+    G.suspPitchVel += (targetPitch - G.suspPitch) * 74 * dt;
+    G.suspPitchVel *= Math.exp(-13.5 * dt);
+    G.suspPitch += G.suspPitchVel * dt;
 
-  const targetRoll = Math.max(-0.024, Math.min(0.024, latAccel * 0.0022));
-  G.suspRollVel += (targetRoll - G.suspRoll) * 70 * dt;
-  G.suspRollVel *= Math.exp(-13.0 * dt);
-  G.suspRoll += G.suspRollVel * dt;
+    const targetRoll = Math.max(-0.024, Math.min(0.024, latAccel * 0.0022));
+    G.suspRollVel += (targetRoll - G.suspRoll) * 70 * dt;
+    G.suspRollVel *= Math.exp(-13.0 * dt);
+    G.suspRoll += G.suspRollVel * dt;
 
-  if (Math.abs(groundDelta) > 0.003) {
-    G.suspBounceVel -= groundDelta * 4.2;
+    if (Math.abs(groundDelta) > 0.003) {
+      G.suspBounceVel -= groundDelta * 4.2;
+    }
+    G.suspBounceVel += (0 - G.suspBounce) * 86 * dt;
+    G.suspBounceVel *= Math.exp(-14.0 * dt);
+    G.suspBounce = Math.max(-0.038, Math.min(0.038, G.suspBounce + G.suspBounceVel * dt));
   }
-  G.suspBounceVel += (0 - G.suspBounce) * 86 * dt;
-  G.suspBounceVel *= Math.exp(-14.0 * dt);
-  G.suspBounce = Math.max(-0.038, Math.min(0.038, G.suspBounce + G.suspBounceVel * dt));
 
   const jackOffset = lifted ? 0.22 * G.jackLift : 0;
-  // Margem de +0.025m para a banda de rodagem do pneu encostar perfeitamente no asfalto/lombada sem afundar
   car.position.y = centerGroundY + 0.025 + jackOffset + G.suspBounce;
   car.rotation.x = terrainPitch + G.suspPitch;
   car.rotation.z = G.suspRoll;
@@ -180,4 +188,3 @@ window.updatePhysics = function (dt) {
     }
   }
 };
-    
