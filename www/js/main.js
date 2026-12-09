@@ -115,6 +115,14 @@ window.addEventListener('DOMContentLoaded', function () {
   function updateHandHud() {
     const dropBtn = document.getElementById('btn-drop-item');
     if (dropBtn) dropBtn.classList.toggle('hidden', !G.holdingItem);
+
+    const ratchetBtn = document.getElementById('btn-ratchet-mode');
+    if (ratchetBtn) {
+      ratchetBtn.classList.toggle('hidden', G.holdingItem !== 'wrench');
+      ratchetBtn.textContent = G.ratchetTighten ? '🔧 Apertar' : '🔧 Folgar';
+      ratchetBtn.classList.toggle('btn-ratchet-tight', !!G.ratchetTighten);
+      ratchetBtn.classList.toggle('btn-ratchet-loose', !G.ratchetTighten);
+    }
   }
 
   function dropObjectWithGravity(mesh, halfHeight) {
@@ -136,7 +144,6 @@ window.addEventListener('DOMContentLoaded', function () {
     mesh.position.y = halfHeight;
   }
 
-  // Trava magnética automática quando o macaco encosta na marcação azul
   G.onJackSnap = function (cd) {
     G.holdingItem = null;
     G.jackCorner = cd.corner;
@@ -150,7 +157,8 @@ window.addEventListener('DOMContentLoaded', function () {
     updateHandHud();
     if (window.GameSave) window.GameSave.save();
   };
-      function startGameplay(isContinue) {
+          // modeType: 'continue' | 'new_disassembled' | 'new_assembled'
+  function startGameplay(modeType) {
     inMainMenu = false;
     scene.remove(showroomGroup);
     scene.background = new THREE.Color(0x93c5fd);
@@ -160,24 +168,45 @@ window.addEventListener('DOMContentLoaded', function () {
     document.getElementById('top-bar').classList.remove('hidden');
     document.getElementById('crosshair').classList.remove('hidden');
 
-    if (isContinue && window.GameSave) {
+    if (modeType === 'continue' && window.GameSave) {
       window.GameSave.load();
       if (G.carColor) applyCarPaint(G.carColor);
       if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
     } else {
       if (window.GameSave) window.GameSave.clearSave();
 
-      Object.keys(G.assembly).forEach((k) => { G.assembly[k] = false; });
-      G.bolts.forEach((b) => { b.tightness = 0; });
+      const startAssembled = (modeType === 'new_assembled');
+      Object.keys(G.assembly).forEach((k) => { G.assembly[k] = startAssembled; });
+      G.bolts.forEach((b) => { b.tightness = startAssembled ? 3 : 0; });
+
+      G.fuel = 50;
+      G.jerrycanFuel = 100;
+      G.coolant = startAssembled ? 100 : 0;
+      G.engineOil = startAssembled ? 100 : 0;
+      G.brakeFluid = startAssembled ? 100 : 0;
+      G.engineTemp = 28;
+      G.oilPressure = 0;
+      G.odometer = 0;
+
       G.jackLift = 0;
       G.jackCorner = null;
       G.holdingItem = null;
+      G.ratchetTighten = true;
       G.toolboxOpen = false;
+      G.parts.doorL.hingeOpen = false;
+      G.parts.doorR.hingeOpen = false;
       G.parts.hood.hingeOpen = false;
       G.parts.trunk.hingeOpen = false;
+      G.parts.fuelDoor.open = false;
 
       if (G.jackMesh) G.jackMesh.position.set(3.2, 0.08, -5.0);
       if (G.toolboxMesh) G.toolboxMesh.position.set(10.0, 1.04, -9.1);
+      if (G.fluidMeshes) {
+        if (G.fluidMeshes.jerrycan) G.fluidMeshes.jerrycan.position.set(0.4, 0.25, -8.8);
+        if (G.fluidMeshes.coolantBottle) G.fluidMeshes.coolantBottle.position.set(13.2, 0.20, -8.8);
+        if (G.fluidMeshes.oilBottle) G.fluidMeshes.oilBottle.position.set(13.6, 0.19, -8.8);
+        if (G.fluidMeshes.brakeBottle) G.fluidMeshes.brakeBottle.position.set(14.0, 0.17, -8.8);
+      }
       if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
 
       G.carGroup.position.set(5, 0, -6);
@@ -207,13 +236,28 @@ window.addEventListener('DOMContentLoaded', function () {
   document.getElementById('btn-menu-continue').addEventListener('click', (e) => {
     e.stopPropagation();
     enterFullScreenAndAudio();
-    startGameplay(true);
+    startGameplay('continue');
   });
 
   document.getElementById('btn-menu-new').addEventListener('click', (e) => {
     e.stopPropagation();
     enterFullScreenAndAudio();
-    startGameplay(false);
+    startGameplay('new_disassembled');
+  });
+
+  document.getElementById('btn-menu-assembled').addEventListener('click', (e) => {
+    e.stopPropagation();
+    enterFullScreenAndAudio();
+    startGameplay('new_assembled');
+  });
+
+  document.getElementById('btn-ratchet-mode').addEventListener('click', (e) => {
+    e.stopPropagation();
+    window.GameAudio.init();
+    G.ratchetTighten = !G.ratchetTighten;
+    window.GameAudio.playClick(G.ratchetTighten ? 980 : 720, 0.05);
+    updateHandHud();
+    if (window.GameSave) window.GameSave.save();
   });
 
   const raycaster = new THREE.Raycaster();
@@ -264,7 +308,8 @@ window.addEventListener('DOMContentLoaded', function () {
       }
       G.mode = 'walk';
       G.carGroup.updateMatrixWorld(true);
-      const exitPt = new THREE.Vector3(1.85, 0, 0.0).applyMatrix4(G.carGroup.matrixWorld);
+      // Sai bem afastado da folha da porta aberta para nunca ficar preso
+      const exitPt = new THREE.Vector3(2.22, 0, -0.25).applyMatrix4(G.carGroup.matrixWorld);
       G.player.x = exitPt.x;
       G.player.z = exitPt.z;
       G.player.yaw = G.carGroup.rotation.y + Math.PI / 2;
@@ -286,7 +331,6 @@ window.addEventListener('DOMContentLoaded', function () {
       return;
     }
 
-    // Maleta de ferramentas com ações independentes por parte
     if (action === 'toolboxToggleLid') {
       window.GameAudio.init();
       G.toolboxOpen = !G.toolboxOpen;
@@ -322,7 +366,77 @@ window.addEventListener('DOMContentLoaded', function () {
       return;
     }
 
-    // Macaco jacaré: corpo guia/destrava, cabo bombeia (sobe/desce)
+    // Fluidos, vareta de óleo e abastecimento de combustível
+    if (action === 'pickupFluid') {
+      G.holdingItem = G.currentTarget.fluidId;
+      window.GameAudio.playClick(680, 0.05);
+      if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+      updateHandHud();
+      return;
+    }
+    if (action === 'checkDipstick') {
+      const oilPct = Math.round(G.engineOil || 0);
+      alert('Nível do Óleo do Motor: ' + oilPct + '%');
+      return;
+    }
+    if (action === 'fillCoolant') {
+      if (isLongPress) {
+        triggerAction('detachPart', true);
+        return;
+      }
+      if (G.holdingItem === 'coolantBottle') {
+        G.coolant = Math.min(100, (G.coolant || 0) + 50);
+        window.GameAudio.playClick(760, 0.06);
+        if (window.GameSave) window.GameSave.save();
+      }
+      return;
+    }
+    if (action === 'fillEngineOil') {
+      if (G.holdingItem === 'oilBottle') {
+        G.engineOil = Math.min(100, (G.engineOil || 0) + 50);
+        window.GameAudio.playClick(760, 0.06);
+        if (window.GameSave) window.GameSave.save();
+      }
+      return;
+    }
+    if (action === 'fillBrakeFluid') {
+      if (isLongPress) {
+        triggerAction('detachPart', true);
+        return;
+      }
+      if (G.holdingItem === 'brakeBottle') {
+        G.brakeFluid = Math.min(100, (G.brakeFluid || 0) + 50);
+        window.GameAudio.playClick(760, 0.06);
+        if (window.GameSave) window.GameSave.save();
+      }
+      return;
+    }
+    if (action === 'toggleFuelDoor') {
+      G.parts.fuelDoor.open = !G.parts.fuelDoor.open;
+      window.GameAudio.playClick(520, 0.05);
+      if (window.GameSave) window.GameSave.save();
+      return;
+    }
+    if (action === 'refuelCar') {
+      if (!G.parts.fuelDoor.open) {
+        alert('Abra a portinhola do tanque primeiro!');
+        return;
+      }
+      if (G.holdingItem === 'jerrycan') {
+        if ((G.jerrycanFuel || 0) <= 0) {
+          alert('O galão reserva está vazio!');
+          return;
+        }
+        const need = Math.max(0, 100 - (G.fuel || 0));
+        const transfer = Math.min(need, (G.jerrycanFuel || 0) * 0.45);
+        G.fuel = Math.min(100, (G.fuel || 0) + transfer);
+        G.jerrycanFuel = Math.max(0, (G.jerrycanFuel || 0) - (transfer / 0.45));
+        window.GameAudio.playClick(820, 0.07);
+        if (window.GameSave) window.GameSave.save();
+      }
+      return;
+    }
+
     if (action === 'jackBody') {
       window.GameAudio.init();
       if (G.jackCorner) {
@@ -361,6 +475,20 @@ window.addEventListener('DOMContentLoaded', function () {
       return;
     }
 
+    if (action === 'toggleDoorLHinge') {
+      G.parts.doorL.hingeOpen = !G.parts.doorL.hingeOpen;
+      window.GameAudio.playClick(450, 0.06);
+      if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+      if (window.GameSave) window.GameSave.save();
+      return;
+    }
+    if (action === 'toggleDoorRHinge') {
+      G.parts.doorR.hingeOpen = !G.parts.doorR.hingeOpen;
+      window.GameAudio.playClick(450, 0.06);
+      if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+      if (window.GameSave) window.GameSave.save();
+      return;
+    }
     if (action === 'toggleHoodHinge') {
       G.parts.hood.hingeOpen = !G.parts.hood.hingeOpen;
       window.GameAudio.playClick(450, 0.06);
@@ -406,7 +534,7 @@ window.addEventListener('DOMContentLoaded', function () {
       const pid = G.currentTarget.partId || action;
       const boltsOfPart = G.bolts.filter((b) => b.partId === pid);
       if (boltsOfPart.some((b) => b.tightness > 0)) {
-        alert('Solte todos os parafusos desta peça com a Chave de Boca (0/3) antes de remover!');
+        alert('Solte todos os parafusos desta peça com a Chave Catraca (0/3) antes de remover!');
         return;
       }
       if (pid.startsWith('wheel')) {
@@ -429,14 +557,15 @@ window.addEventListener('DOMContentLoaded', function () {
       return;
     }
 
+    // Chave Catraca com alavanca seletora (toque simples aperta ou folga conforme o seletor)
     if (action === 'bolt' && G.holdingItem === 'wrench') {
       const b = G.currentTarget;
-      if (isLongPress) {
-        b.tightness = Math.max(0, b.tightness - 1);
-        window.GameAudio.playClick(720, 0.05);
-      } else {
+      if (G.ratchetTighten) {
         b.tightness = Math.min(3, b.tightness + 1);
         window.GameAudio.playClick(950 + b.tightness * 120, 0.05);
+      } else {
+        b.tightness = Math.max(0, b.tightness - 1);
+        window.GameAudio.playClick(720, 0.05);
       }
       if (G.syncBoltVisuals) G.syncBoltVisuals();
       if (window.GameSave) window.GameSave.save();
@@ -449,8 +578,13 @@ window.addEventListener('DOMContentLoaded', function () {
       if (G.ignition === 1) {
         window.GameAudio.playClick(950, 0.05);
       } else if (G.ignition === 2) {
-        window.GameAudio.playStarter();
-        G.rpm = 1000;
+        if ((G.fuel || 0) <= 0) {
+          alert('Tanque vazio! Abasteça o Barão 76 com o galão de combustível.');
+          G.ignition = 1;
+        } else {
+          window.GameAudio.playStarter();
+          G.rpm = 1000;
+        }
       } else {
         window.GameAudio.playClick(650, 0.05);
       }
@@ -470,14 +604,13 @@ window.addEventListener('DOMContentLoaded', function () {
 
     if (G.parts[action]) {
       window.GameAudio.init();
-      if (action === 'hood') G.parts.hood.hingeOpen = false;
-      if (action === 'trunk') G.parts.trunk.hingeOpen = false;
+      G.parts[action].hingeOpen = false;
       G.parts[action].open = !G.parts[action].open;
       window.GameAudio.playClick(420, 0.06);
       if (window.GameSave) window.GameSave.save();
     }
-      }
-        let joyId = null;
+    }
+    let joyId = null;
   const activePointers = new Map();
   let lastPinchDist = 0;
   let tapStartTime = 0;
@@ -491,6 +624,11 @@ window.addEventListener('DOMContentLoaded', function () {
     document.getElementById('btn-cam').classList.toggle('hidden', !isDrive);
     document.getElementById('btn-key-quick').classList.toggle('hidden', !isDrive);
     document.getElementById('btn-light-quick').classList.toggle('hidden', !isDrive);
+
+    // Na câmera interna, oculta a pílula sobressalente do topo para dirigir olhando o painel 3D!
+    const hideTopTelemetry = (isDrive && G.camMode === 0);
+    const telPill = document.getElementById('hud-telemetry-pill');
+    if (telPill) telPill.classList.toggle('hidden', hideTopTelemetry);
 
     document.getElementById('btn-cam').textContent = '📷 ' + G.camNames[G.camMode];
     const ignLabels = ['OFF', 'ACC', 'ON'];
@@ -512,7 +650,6 @@ window.addEventListener('DOMContentLoaded', function () {
     e.stopPropagation();
     const item = G.holdingItem;
     if (item === 'wrench') {
-      // Devolve a chave automaticamente para dentro da maleta
       G.holdingItem = null;
       if (window.GameAudio) window.GameAudio.playClick(820, 0.05);
     } else if (item === 'toolbox' && G.toolboxMesh) {
@@ -520,6 +657,11 @@ window.addEventListener('DOMContentLoaded', function () {
       G.holdingItem = null;
     } else if (item === 'jack' && G.jackMesh) {
       dropObjectWithGravity(G.jackMesh, 0.08);
+      G.holdingItem = null;
+    } else if (item && G.fluidMeshes && G.fluidMeshes[item]) {
+      const fb = G.fluidMeshes[item];
+      fb.position.set(G.player.x - Math.sin(G.player.yaw) * 0.9, 1.0, G.player.z - Math.cos(G.player.yaw) * 0.9);
+      dropObjectWithGravity(fb, 0.14);
       G.holdingItem = null;
     } else if (item && G.looseMeshes[item]) {
       const m = G.looseMeshes[item];
@@ -732,6 +874,12 @@ window.addEventListener('DOMContentLoaded', function () {
     rpmBar.style.width = pct + '%';
     rpmBar.style.backgroundColor = G.rpm >= 6200 ? '#ef4444' : '#22c55e';
 
+    document.getElementById('hud-fuel').textContent = '⛽ ' + Math.round(G.fuel || 0) + '%';
+    document.getElementById('hud-temp').textContent = '🌡️ ' + Math.round(G.engineTemp || 28) + '°C';
+    document.getElementById('hud-oil').textContent = '🛢️ ' + (G.oilPressure || 0).toFixed(1) + 'b';
+    document.getElementById('hud-volt').textContent = '🔋 ' + (G.ignition === 2 ? '14.1V' : '12.5V');
+    document.getElementById('hud-odo').textContent = '🛣️ ' + (G.odometer || 0).toFixed(1) + ' km';
+
     renderer.render(scene, camera);
   }
   requestAnimationFrame(animate);
@@ -742,4 +890,4 @@ window.addEventListener('DOMContentLoaded', function () {
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
 });
-        
+      
