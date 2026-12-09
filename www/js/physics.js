@@ -18,10 +18,40 @@ window.updatePhysics = function (dt) {
   const wheelsReady = a.wheelFL && a.wheelFR && a.wheelRL && a.wheelRR;
 
   if (!engineReady && G.ignition > 0) G.ignition = 0;
+  if (G.fuel <= 0 && G.ignition === 2) {
+    G.fuel = 0;
+    G.ignition = 1;
+  }
 
-  const running = G.ignition === 2 && engineReady;
+  const running = G.ignition === 2 && engineReady && G.fuel > 0;
   const spec = gearSpecs[G.gear] || gearSpecs['N'];
   let revLimiter = false;
+
+  // Consumo real em quilômetros rodados (~11 km/l em tanque de 45L)
+  const distMeters = Math.abs(G.speed) * dt;
+  const distKm = distMeters / 1000;
+  G.odometer = (G.odometer || 0) + distKm;
+
+  if (running) {
+    const idleConsumptionPct = 0.0018 * dt;
+    const driveConsumptionPct = (distKm / 495) * 100 * (G.input.gas ? 1.25 : 0.75);
+    G.fuel = Math.max(0, G.fuel - idleConsumptionPct - driveConsumptionPct);
+
+    // Pressão do óleo e temperatura do motor
+    const hasOil = (G.engineOil || 0) > 10;
+    const targetOil = hasOil ? (1.4 + (G.rpm / 6500) * 3.2) : 0;
+    G.oilPressure += (targetOil - G.oilPressure) * Math.min(1, dt * 5);
+
+    const hasCoolant = (G.coolant || 0) > 15 && a.coolantTank;
+    const maxTemp = (hasCoolant && hasOil) ? 90 : 122;
+    const heatRate = (hasCoolant && hasOil) ? 0.55 : 2.4;
+    G.engineTemp += (maxTemp - G.engineTemp) * Math.min(1, dt * 0.04 * heatRate);
+  } else {
+    G.oilPressure += (0 - G.oilPressure) * Math.min(1, dt * 6);
+    G.engineTemp += (28 - G.engineTemp) * Math.min(1, dt * 0.03);
+  }
+
+  const powerFactor = ((G.engineOil || 0) > 10 && G.engineTemp < 112) ? 1.0 : 0.45;
 
   if (!running) {
     G.rpm = Math.max(0, G.rpm - 2600 * dt);
@@ -35,7 +65,7 @@ window.updatePhysics = function (dt) {
       G.speed *= Math.pow(0.92, dt);
     } else if (G.gear === 'R') {
       if (G.input.gas && G.speed <= 1.5) {
-        if (G.speed > spec[0]) G.speed -= spec[1] * dt;
+        if (G.speed > spec[0]) G.speed -= spec[1] * powerFactor * dt;
         else revLimiter = true;
       } else {
         G.speed *= Math.pow(0.86, dt);
@@ -47,7 +77,7 @@ window.updatePhysics = function (dt) {
         if (G.speed < spec[0]) {
           const minSpeedForGear = (parseInt(G.gear, 10) - 1) * 4.2;
           const bogFactor = G.speed < minSpeedForGear ? 0.38 : 1.0;
-          G.speed += spec[1] * bogFactor * dt;
+          G.speed += spec[1] * bogFactor * powerFactor * dt;
         } else {
           revLimiter = true;
         }
@@ -60,8 +90,9 @@ window.updatePhysics = function (dt) {
   }
 
   if (G.input.brake) {
+    const brakePower = (a.brakeReservoir && (G.brakeFluid || 0) > 10) ? 18.0 : 4.2;
     if (Math.abs(G.speed) < 0.35) G.speed = 0;
-    else G.speed -= Math.sign(G.speed) * 18.0 * dt;
+    else G.speed -= Math.sign(G.speed) * brakePower * dt;
   }
 
   if (Math.abs(G.speed) < 0.03 && !G.input.gas) G.speed = 0;
@@ -114,4 +145,4 @@ window.updatePhysics = function (dt) {
     G.speed = -G.speed * 0.25;
   }
 };
-      
+    
