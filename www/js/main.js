@@ -115,9 +115,18 @@ window.addEventListener('DOMContentLoaded', function () {
     });
   });
 
+  function returnHeldPump() {
+    if (!G.heldPump) return;
+    G.heldPump.nozzleGroup.position.copy(G.heldPump.restPos);
+    G.heldPump.nozzleGroup.rotation.set(0, 0, 0);
+    G.heldPump.syncHose();
+    G.heldPump.updatePumpScreen(G.heldPump.litersDispensed, G.heldPump.totalCost, false);
+    G.heldPump = null;
+  }
+
   function updateHandHud() {
     const dropBtn = document.getElementById('btn-drop-item');
-    if (dropBtn) dropBtn.classList.toggle('hidden', !G.holdingItem);
+    if (dropBtn) dropBtn.classList.toggle('hidden', !G.holdingItem && !G.heldPump);
 
     const ratchetBtn = document.getElementById('btn-ratchet-mode');
     if (ratchetBtn) {
@@ -162,7 +171,8 @@ window.addEventListener('DOMContentLoaded', function () {
     updateHandHud();
     if (window.GameSave) window.GameSave.save();
   };
-         function startGameplay(modeType) {
+
+  function startGameplay(modeType) {
     inMainMenu = false;
     scene.remove(showroomGroup);
     scene.background = new THREE.Color(0x93c5fd);
@@ -196,6 +206,7 @@ window.addEventListener('DOMContentLoaded', function () {
       G.jackLift = 0;
       G.jackCorner = null;
       G.holdingItem = null;
+      G.heldPump = null;
       G.ratchetTighten = true;
       G.toolboxOpen = false;
       G.parts.doorL.hingeOpen = false;
@@ -288,6 +299,8 @@ window.addEventListener('DOMContentLoaded', function () {
 
   function enterOrExitCar(entering) {
     window.GameAudio.init();
+    returnHeldPump();
+    updateHandHud();
     joyId = null;
     activePointers.clear();
     G.input.joyX = 0;
@@ -317,7 +330,6 @@ window.addEventListener('DOMContentLoaded', function () {
       G.mode = 'walk';
       G.carGroup.updateMatrixWorld(true);
 
-      // Escolhe o primeiro ponto livre de colisores ao redor do carro
       const exitCandidates = [
         [2.15, -0.25], [1.65, -0.25], [2.15, -1.45], [-2.15, -0.25], [-1.65, -0.25], [0, -2.85], [0, 2.85]
       ];
@@ -360,6 +372,27 @@ window.addEventListener('DOMContentLoaded', function () {
       return;
     }
 
+    // Pegar ou devolver bico da bomba de Gasolina / Diesel S10
+    if (action === 'pumpNozzle') {
+      window.GameAudio.init();
+      const pump = G.currentTarget.pump;
+      if (!pump) return;
+      if (G.heldPump && G.heldPump.id === pump.id) {
+        returnHeldPump();
+        window.GameAudio.playClick(760, 0.05);
+      } else {
+        returnHeldPump();
+        G.holdingItem = null;
+        pump.litersDispensed = 0;
+        pump.totalCost = 0;
+        pump.updatePumpScreen(0, 0, true);
+        G.heldPump = pump;
+        window.GameAudio.playClick(920, 0.06);
+      }
+      updateHandHud();
+      return;
+    }
+
     if (action === 'toolboxToggleLid') {
       window.GameAudio.init();
       G.toolboxOpen = !G.toolboxOpen;
@@ -370,6 +403,7 @@ window.addEventListener('DOMContentLoaded', function () {
     }
     if (action === 'toolboxPickup') {
       window.GameAudio.init();
+      returnHeldPump();
       G.holdingItem = 'toolbox';
       window.GameAudio.playClick(700, 0.05);
       if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
@@ -378,6 +412,7 @@ window.addEventListener('DOMContentLoaded', function () {
     }
     if (action === 'toolboxTakeWrench') {
       window.GameAudio.init();
+      returnHeldPump();
       G.holdingItem = 'wrench';
       window.GameAudio.playClick(950, 0.05);
       if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
@@ -396,6 +431,7 @@ window.addEventListener('DOMContentLoaded', function () {
     }
 
     if (action === 'pickupFluid') {
+      returnHeldPump();
       G.holdingItem = G.currentTarget.fluidId;
       window.GameAudio.playClick(680, 0.05);
       if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
@@ -446,52 +482,35 @@ window.addEventListener('DOMContentLoaded', function () {
       return;
     }
 
-    // Bomba do Posto Happy City (R$ 6,45/L - preço médio do Piauí)
-    if (action === 'stationRefuel') {
-      const price = G.fuelPricePerLiter || 6.45;
-      if (G.holdingItem === 'jerrycan') {
-        if ((G.jerrycanFuel || 0) >= 99.5) {
-          alert('O galão reserva já está 100% cheio (20L)!');
+    // Abastecer no tanque do Barao 76 (com bico da bomba do posto ou galao vermelho)
+    if (action === 'refuelCar') {
+      if (!G.parts.fuelDoor.open) {
+        alert('Abra a portinhola do tanque primeiro!');
+        return;
+      }
+      if (G.heldPump) {
+        const pump = G.heldPump;
+        if (pump.fuelType !== 'gasoline') {
+          alert('Este carro usa GASOLINA! Não abasteça Diesel S10 no Barão 76.');
           return;
         }
-        const liters = Math.min(10, (100 - (G.jerrycanFuel || 0)) * 0.20);
-        const cost = liters * price;
+        if ((G.fuel || 0) >= 99.5) {
+          alert('O tanque do Barão 76 já está 100% cheio (45L)!');
+          return;
+        }
+        const liters = Math.min(5.0, (100 - (G.fuel || 0)) * 0.45);
+        const cost = liters * pump.pricePerLiter;
         if ((G.money || 0) < cost) {
           alert('Saldo insuficiente! Necessário R$ ' + cost.toFixed(2));
           return;
         }
-        G.money = Math.max(0, (G.money || 0) - cost);
-        G.jerrycanFuel = Math.min(100, (G.jerrycanFuel || 0) + (liters / 20) * 100);
+        G.money = Number(((G.money || 0) - cost).toFixed(2));
+        G.fuel = Math.min(100, (G.fuel || 0) + (liters / 45) * 100);
+        pump.litersDispensed += liters;
+        pump.totalCost += cost;
+        pump.updatePumpScreen(pump.litersDispensed, pump.totalCost, true);
         window.GameAudio.playClick(880, 0.07);
         if (window.GameSave) window.GameSave.save();
-        return;
-      }
-
-      const distToCar = Math.hypot(G.carGroup.position.x - G.player.x, G.carGroup.position.z - G.player.z);
-      if (distToCar > 8.5) {
-        alert('Estacione o Barão 76 perto da bomba de combustível para abastecer!');
-        return;
-      }
-      if ((G.fuel || 0) >= 99.5) {
-        alert('O tanque do Barão 76 já está 100% cheio (45L)!');
-        return;
-      }
-      const liters = Math.min(15, (100 - (G.fuel || 0)) * 0.45);
-      const cost = liters * price;
-      if ((G.money || 0) < cost) {
-        alert('Saldo insuficiente! Necessário R$ ' + cost.toFixed(2));
-        return;
-      }
-      G.money = Math.max(0, (G.money || 0) - cost);
-      G.fuel = Math.min(100, (G.fuel || 0) + (liters / 45) * 100);
-      window.GameAudio.playClick(880, 0.07);
-      if (window.GameSave) window.GameSave.save();
-      return;
-    }
-
-    if (action === 'refuelCar') {
-      if (!G.parts.fuelDoor.open) {
-        alert('Abra a portinhola do tanque primeiro!');
         return;
       }
       if (G.holdingItem === 'jerrycan') {
@@ -511,6 +530,7 @@ window.addEventListener('DOMContentLoaded', function () {
 
     if (action === 'jackBody') {
       window.GameAudio.init();
+      returnHeldPump();
       if (G.jackCorner) {
         if (G.jackLift > 0.1) {
           alert('Abaixe o carro tocando no cabo do macaco antes de destravar!');
@@ -577,6 +597,7 @@ window.addEventListener('DOMContentLoaded', function () {
     }
 
     if (action === 'pickupPart') {
+      returnHeldPump();
       G.holdingItem = G.currentTarget.partId;
       window.GameAudio.playClick(680, 0.05);
       if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
@@ -584,7 +605,6 @@ window.addEventListener('DOMContentLoaded', function () {
       return;
     }
 
-    // Encaixe de peças (rodas são 100% intercambiáveis entre os 4 cubos)
     if (action === 'installPart' && G.holdingItem) {
       const slotPid = G.currentTarget.partId;
       const isWheelSlot = slotPid.startsWith('wheel');
@@ -596,7 +616,6 @@ window.addEventListener('DOMContentLoaded', function () {
           alert('Coloque o macaco jacaré neste canto e levante o carro antes de encaixar a roda!');
           return;
         }
-        // Troca os visuais soltos caso o jogador tenha pego a roda de outro canto
         if (G.holdingItem !== slotPid && G.looseMeshes[G.holdingItem] && G.looseMeshes[slotPid]) {
           const tempPos = G.looseMeshes[slotPid].position.clone();
           G.looseMeshes[slotPid].position.copy(G.looseMeshes[G.holdingItem].position);
@@ -700,8 +719,9 @@ window.addEventListener('DOMContentLoaded', function () {
       window.GameAudio.playClick(420, 0.06);
       if (window.GameSave) window.GameSave.save();
     }
-        }
-          let joyId = null;
+  }
+
+  let joyId = null;
   const activePointers = new Map();
   let lastPinchDist = 0;
   let tapStartTime = 0;
@@ -738,6 +758,12 @@ window.addEventListener('DOMContentLoaded', function () {
 
   document.getElementById('btn-drop-item').addEventListener('click', (e) => {
     e.stopPropagation();
+    if (G.heldPump) {
+      returnHeldPump();
+      if (window.GameAudio) window.GameAudio.playClick(760, 0.05);
+      updateHandHud();
+      return;
+    }
     const item = G.holdingItem;
     if (item === 'wrench') {
       G.holdingItem = null;
@@ -960,7 +986,7 @@ window.addEventListener('DOMContentLoaded', function () {
     const locEl = document.getElementById('hud-location');
     if (locEl) {
       if (posX <= -5850 && posX >= -6150) locEl.textContent = 'Posto Happy City';
-      else if (posX <= -4000) locEl.textContent = 'Happy City';
+      else if (posX <= -3960) locEl.textContent = 'Happy City';
       else if (posX <= -240) locEl.textContent = 'Serra Happy City';
       else locEl.textContent = 'Fazenda';
     }
@@ -992,4 +1018,3 @@ window.addEventListener('DOMContentLoaded', function () {
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
 });
-                                                            
