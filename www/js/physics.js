@@ -1,179 +1,262 @@
-window.updatePhysics = function (dt) {
-  const G = window.Game;
-  const car = G.carGroup;
-  if (!car) return;
+window.GamePhysics = function (G) {
+  const playerPos = G.player.position;
+  let playerVelY = 0;
+  let playerGrounded = true;
 
-  const gearSpecs = {
-    '1': [7.8,  11.5, 830],
-    '2': [15.3,  8.4, 425],
-    '3': [23.6,  6.2, 275],
-    '4': [31.9,  4.6, 203],
-    '5': [40.3,  3.5, 161],
-    'R': [-6.9,  9.2, 920],
-    'N': [0,     0,   0]
-  };
-
-  const a = G.assembly || {};
-  const engineReady = a.oilPan && a.block && a.piston1 && a.piston2 && a.piston3 && a.piston4 && a.head && a.radiator && a.battery;
-  const wheelsReady = a.wheelFL && a.wheelFR && a.wheelRL && a.wheelRR;
-
-  if (!engineReady && G.ignition > 0) G.ignition = 0;
-  if (G.fuel <= 0 && G.ignition === 2) {
-    G.fuel = 0;
-    G.ignition = 1;
+  function circleIntersectsRect(cx, cz, r, box) {
+    const closestX = Math.max(box.minX, Math.min(cx, box.maxX));
+    const closestZ = Math.max(box.minZ, Math.min(cz, box.maxZ));
+    const dx = cx - closestX;
+    const dz = cz - closestZ;
+    return (dx * dx + dz * dz) < (r * r);
   }
 
-  const running = G.ignition === 2 && engineReady && G.fuel > 0;
-  const spec = gearSpecs[G.gear] || gearSpecs['N'];
-  let revLimiter = false;
-
-  const prevSpeed = G.speed;
-  const prevGroundY = G.getTerrainHeight ? G.getTerrainHeight(car.position.x, car.position.z) : 0;
-
-  // Consumo real em quilômetros rodados (~11 km/l em tanque de 45L)
-  const distMeters = Math.abs(G.speed) * dt;
-  const distKm = distMeters / 1000;
-  G.odometer = (G.odometer || 0) + distKm;
-
-  if (running) {
-    const idleConsumptionPct = 0.0018 * dt;
-    const driveConsumptionPct = (distKm / 495) * 100 * (G.input.gas ? 1.25 : 0.75);
-    G.fuel = Math.max(0, G.fuel - idleConsumptionPct - driveConsumptionPct);
-
-    const hasOil = (G.engineOil || 0) > 10;
-    const targetOil = hasOil ? (1.4 + (G.rpm / 6500) * 3.2) : 0;
-    G.oilPressure += (targetOil - G.oilPressure) * Math.min(1, dt * 5);
-
-    const hasCoolant = (G.coolant || 0) > 15 && a.coolantTank;
-    const maxTemp = (hasCoolant && hasOil) ? 90 : 122;
-    const heatRate = (hasCoolant && hasOil) ? 0.55 : 2.4;
-    G.engineTemp += (maxTemp - G.engineTemp) * Math.min(1, dt * 0.04 * heatRate);
-  } else {
-    G.oilPressure += (0 - G.oilPressure) * Math.min(1, dt * 6);
-    G.engineTemp += (28 - G.engineTemp) * Math.min(1, dt * 0.03);
-  }
-
-  const powerFactor = ((G.engineOil || 0) > 10 && G.engineTemp < 112) ? 1.0 : 0.45;
-
-  // Gravidade nas subidas e descidas da serra
-  if (wheelsReady && G.jackLift <= 0.1 && G.getTerrainHeight) {
-    const hF = G.getTerrainHeight(car.position.x + Math.sin(car.rotation.y), car.position.z + Math.cos(car.rotation.y));
-    const hB = G.getTerrainHeight(car.position.x - Math.sin(car.rotation.y), car.position.z - Math.cos(car.rotation.y));
-    const slopeSin = (hF - hB) / 2.0;
-    G.speed -= slopeSin * 6.5 * dt;
-  }
-
-  if (!running) {
-    G.rpm = Math.max(0, G.rpm - 2600 * dt);
-    const coastFactor = G.gear === 'N' ? 0.96 : 0.89;
-    G.speed *= Math.pow(coastFactor, dt);
-  } else {
-    if (G.gear === 'N' || !wheelsReady || G.jackLift > 0.1) {
-      const targetRpm = G.input.gas ? 6600 : 1000;
-      G.rpm += (targetRpm - G.rpm) * Math.min(1, dt * (G.input.gas ? 7 : 5));
-      if (G.rpm >= 6450) revLimiter = true;
-      G.speed *= Math.pow(0.94, dt);
-    } else if (G.gear === 'R') {
-      if (G.input.gas && G.speed <= 1.5) {
-        if (G.speed > spec[0]) G.speed -= spec[1] * powerFactor * dt;
-        else revLimiter = true;
-      } else {
-        G.speed *= Math.pow(0.86, dt);
+  function resolveCollisions(pos, radius) {
+    for (let i = 0; i < G.colliders.length; i++) {
+      const b = G.colliders[i];
+      if (circleIntersectsRect(pos.x, pos.z, radius, b)) {
+        const leftPen = Math.abs((pos.x + radius) - b.minX);
+        const rightPen = Math.abs(b.maxX - (pos.x - radius));
+        const topPen = Math.abs((pos.z + radius) - b.minZ);
+        const botPen = Math.abs(b.maxZ - (pos.z - radius));
+        const minPen = Math.min(leftPen, rightPen, topPen, botPen);
+        if (minPen === leftPen) pos.x = b.minX - radius;
+        else if (minPen === rightPen) pos.x = b.maxX + radius;
+        else if (minPen === topPen) pos.z = b.minZ - radius;
+        else pos.z = b.maxZ + radius;
       }
-      G.rpm = Math.max(1000, Math.min(6600, Math.abs(G.speed) * spec[2] + (G.input.gas ? 450 : 0)));
-      if (G.rpm >= 6450) revLimiter = true;
+    }
+  }
+
+  function updateEngineSimulation(dt) {
+    const p = G.parts;
+    const engineReady = p.block.installed && p.cylinderHead.installed && p.alternator.installed &&
+                        p.starter.installed && p.radiator.installed && p.battery.installed;
+
+    if (G.ignition >= 1 && p.battery.installed) {
+      G.batteryVoltage = Math.max(10.5, 12.6 - (G.headlights ? 0.4 : 0.1));
     } else {
-      if (G.input.gas) {
-        if (G.speed < spec[0]) {
-          const minSpeedForGear = (parseInt(G.gear, 10) - 1) * 4.2;
-          const bogFactor = G.speed < minSpeedForGear ? 0.42 : 1.0;
-          G.speed += spec[1] * bogFactor * powerFactor * dt;
+      G.batteryVoltage = 12.6;
+    }
+
+    if (G.ignition === 2) {
+      G.crankTimer += dt;
+      if (G.crankTimer > 0.45) {
+        G.ignition = 1;
+        if (engineReady && G.fuel > 1.0 && !G.engineOverheated) {
+          G.engineRunning = true;
+          G.oilPressure = 3.2;
+          if (G.audio) G.audio.playStarter(true);
+          G.notify('Motor em funcionamento!');
         } else {
-          revLimiter = true;
+          if (G.audio) G.audio.playStarter(false);
+          if (!engineReady) G.notify('Faltam pecas essenciais no motor!');
+          else if (G.fuel <= 1.0) G.notify('Tanque vazio! Abasteca no posto.');
+          else if (G.engineOverheated) G.notify('Motor superaquecido! Aguarde esfriar.');
         }
+      }
+    }
+
+    if (G.engineRunning) {
+      if (!engineReady || G.fuel <= 0.1 || G.ignition === 0) {
+        G.engineRunning = false;
+        G.notify('Motor desligado.');
       } else {
-        G.speed *= Math.pow(0.89, dt);
+        const throttle = G.mode === 'driving' ? G.controls.throttle : 0;
+        const gearRatios = { 'R': -3.4, 'N': 0, '1': 3.5, '2': 2.1, '3': 1.4, '4': 1.05, '5': 0.82 };
+        const ratio = Math.abs(gearRatios[G.gear] || 0);
+
+        let targetRpm = 900 + throttle * 5200;
+        if (G.gear !== 'N' && ratio > 0) {
+          const wheelRpm = Math.abs(G.speed) * 145 * ratio;
+          targetRpm = Math.max(850, Math.max(wheelRpm, 900 + throttle * 4600));
+        }
+
+        G.rpm += (targetRpm - G.rpm) * Math.min(1, dt * 7.5);
+        G.rpm = Math.min(6800, Math.max(0, G.rpm));
+
+        G.batteryVoltage = 14.1 - (G.headlights ? 0.2 : 0);
+        G.oilPressure = 1.6 + (G.rpm / 6500) * 3.1;
+
+        const coolFactor = G.coolantLevel > 20 ? 1.0 : 2.3;
+        const heatGain = (0.35 + (G.rpm / 6500) * 1.65) * coolFactor;
+        const targetTemp = Math.min(126, 86 + (G.rpm / 6500) * 24 + (100 - G.coolantLevel) * 0.22);
+        G.engineTemp += (targetTemp - G.engineTemp) * Math.min(1, dt * 0.16 * heatGain);
+
+        if (G.engineTemp >= 122 && !G.engineOverheated) {
+          G.engineOverheated = true;
+          G.engineRunning = false;
+          G.ignition = 1;
+          G.notify('ALERTA: Motor ferveu! Verifique o liquido de arrefecimento.');
+        }
+
+        const burn = (0.012 + (G.rpm / 6500) * 0.045 + throttle * 0.03) * dt;
+        G.fuel = Math.max(0, G.fuel - burn);
       }
-      G.rpm = Math.max(1000, Math.min(6600, Math.abs(G.speed) * spec[2] + (G.input.gas ? 420 : 0)));
-      if (G.rpm >= 6450) revLimiter = true;
+    } else {
+      G.rpm += (0 - G.rpm) * Math.min(1, dt * 6);
+      G.oilPressure += (0 - G.oilPressure) * Math.min(1, dt * 5);
+      G.engineTemp += (28 - G.engineTemp) * Math.min(1, dt * 0.05);
+      if (G.engineTemp < 95) G.engineOverheated = false;
     }
   }
 
-  if (G.input.brake) {
-    const brakePower = (a.brakeReservoir && (G.brakeFluid || 0) > 10) ? 18.0 : 4.2;
-    if (Math.abs(G.speed) < 0.35) G.speed = 0;
-    else G.speed -= Math.sign(G.speed) * brakePower * dt;
+  function updateWalking(dt) {
+    const yaw = G.cameraState.yaw;
+    const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+    const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+
+    const move = new THREE.Vector3();
+    move.addScaledVector(forward, -G.controls.moveY);
+    move.addScaledVector(right, G.controls.moveX);
+
+    if (move.lengthSq() > 0.001) {
+      move.normalize();
+      const speed = 4.4;
+      playerPos.x += move.x * speed * dt;
+      playerPos.z += move.z * speed * dt;
+    }
+
+    const groundY = G.getTerrainHeight(playerPos.x, playerPos.z);
+
+    if (G.controls.jump && playerGrounded) {
+      playerVelY = 5.4;
+      playerGrounded = false;
+      G.controls.jump = false;
+    }
+
+    playerVelY -= 14.5 * dt;
+    playerPos.y += playerVelY * dt;
+
+    if (playerPos.y <= groundY) {
+      playerPos.y = groundY;
+      playerVelY = 0;
+      playerGrounded = true;
+    }
+
+    resolveCollisions(playerPos, 0.42);
+    G.player.yaw = yaw;
+    G.player.pitch = G.cameraState.pitch;
   }
 
-  if (Math.abs(G.speed) < 0.03 && !G.input.gas) G.speed = 0;
+  function updateDriving(dt) {
+    const car = G.car;
+    const allWheelsOk = G.parts.wheelFL.installed && G.parts.wheelFR.installed &&
+                        G.parts.wheelRL.installed && G.parts.wheelRR.installed;
 
-  if (window.GameAudio) {
-    window.GameAudio.updateEngine(G.rpm, running, revLimiter);
-  }
+    const targetSteer = -G.controls.steer * 0.42;
+    G.steerAngle += (targetSteer - G.steerAngle) * Math.min(1, dt * 9);
 
-  const targetSteer = (G.input.left ? 0.44 : 0) + (G.input.right ? -0.44 : 0);
-  G.steerAngle += (targetSteer - G.steerAngle) * Math.min(1, dt * 9);
+    const gearMaxSpeed = { 'R': -10, 'N': 0, '1': 11, '2': 20, '3': 31, '4': 43, '5': 56 };
+    const gearForce = { 'R': -13.5, 'N': 0, '1': 16.5, '2': 12.2, '3': 9.2, '4': 7.0, '5': 5.4 };
 
-  const prevX = car.position.x;
-  const prevZ = car.position.z;
-  const prevRot = car.rotation.y;
+    let accel = 0;
+    const prevSpeed = G.speed;
 
-  if (Math.abs(G.speed) > 0.05 && wheelsReady && G.jackLift <= 0.1) {
-    const turnDir = G.speed >= 0 ? 1 : -1;
-    const speedFactor = Math.min(1, Math.abs(G.speed) / 3.5);
-    car.rotation.y += G.steerAngle * 2.15 * speedFactor * turnDir * dt;
-  }
-
-  car.position.x += Math.sin(car.rotation.y) * G.speed * dt;
-  car.position.z += Math.cos(car.rotation.y) * G.speed * dt;
-
-  // ==========================================
-  // MOLEJO DA SUSPENSÃO (MOLA + AMORTECEDOR EM PITCH, ROLL E VERTICAL)
-  // ==========================================
-  const longAccel = (G.speed - prevSpeed) / Math.max(0.005, dt);
-  const targetPitch = Math.max(-0.048, Math.min(0.048, -longAccel * 0.0042));
-  G.suspPitchVel += (targetPitch - G.suspPitch) * 34 * dt;
-  G.suspPitchVel *= Math.pow(0.06, dt);
-  G.suspPitch += G.suspPitchVel * dt;
-
-  const latForce = G.steerAngle * Math.min(26, Math.abs(G.speed));
-  const targetRoll = Math.max(-0.075, Math.min(0.075, latForce * 0.0075));
-  G.suspRollVel += (targetRoll - G.suspRoll) * 30 * dt;
-  G.suspRollVel *= Math.pow(0.05, dt);
-  G.suspRoll += G.suspRollVel * dt;
-
-  const newGroundY = G.getTerrainHeight ? G.getTerrainHeight(car.position.x, car.position.z) : 0;
-  const groundDeltaY = newGroundY - prevGroundY;
-  G.suspBounceVel -= groundDeltaY * 18;
-  G.suspBounceVel += (0 - G.suspBounce) * 52 * dt;
-  G.suspBounceVel *= Math.pow(0.04, dt);
-  G.suspBounce = Math.max(-0.06, Math.min(0.06, G.suspBounce + G.suspBounceVel * dt));
-
-  const sin = Math.sin(car.rotation.y);
-  const cos = Math.cos(car.rotation.y);
-  let collided = false;
-
-  for (let lx = -0.86; lx <= 0.861; lx += 0.215) {
-    for (let lz = -2.02; lz <= 2.121; lz += 0.345) {
-      const wx = car.position.x + lx * cos + lz * sin;
-      const wz = car.position.z - lx * sin + lz * cos;
-
-      for (let j = 0; j < G.colliders.length; j++) {
-        const b = G.colliders[j];
-        if (wx >= b.minX && wx <= b.maxX && wz >= b.minZ && wz <= b.maxZ) {
-          collided = true;
-          break;
+    if (G.engineRunning && allWheelsOk && !G.jackActive) {
+      const th = G.controls.throttle;
+      if (th > 0 && G.gear !== 'N') {
+        const maxS = gearMaxSpeed[G.gear];
+        const f = gearForce[G.gear];
+        if (G.gear === 'R') {
+          if (G.speed > maxS) accel = f * th;
+        } else {
+          if (G.speed < maxS) accel = f * th;
         }
       }
-      if (collided) break;
     }
-    if (collided) break;
+
+    const brakeEff = (G.brakeFluidLevel > 15 ? 1.0 : 0.35);
+    if (G.controls.brake > 0) {
+      const decel = 23 * brakeEff * G.controls.brake * dt;
+      if (Math.abs(G.speed) <= decel) G.speed = 0;
+      else G.speed -= Math.sign(G.speed) * decel;
+    }
+
+    const drag = -G.speed * 0.36 - Math.sign(G.speed) * 0.45;
+    G.speed += (accel + drag) * dt;
+
+    if (!allWheelsOk || G.jackActive) G.speed *= 0.85;
+
+    const fwdX = Math.sin(car.rotation.y);
+    const fwdZ = Math.cos(car.rotation.y);
+
+    if (Math.abs(G.speed) > 0.05) {
+      const turnRate = (G.speed / 2.62) * Math.tan(G.steerAngle);
+      car.rotation.y += turnRate * dt;
+    }
+
+    const moveDist = G.speed * dt;
+    car.position.x += Math.sin(car.rotation.y) * moveDist;
+    car.position.z += Math.cos(car.rotation.y) * moveDist;
+    G.odometer += Math.abs(moveDist) / 1000;
+
+    // ==================== LEITURA INDEPENDENTE DOS EIXOS DIANTEIRO E TRASEIRO ====================
+    // O pneu dianteiro sobe na lombada antes do centro do carro, evitando que o pneu afunde no quebra-molas
+    const axleHalfDist = 1.32;
+    const frontX = car.position.x + Math.sin(car.rotation.y) * axleHalfDist;
+    const frontZ = car.position.z + Math.cos(car.rotation.y) * axleHalfDist;
+    const rearX = car.position.x - Math.sin(car.rotation.y) * axleHalfDist;
+    const rearZ = car.position.z - Math.cos(car.rotation.y) * axleHalfDist;
+
+    const frontGroundY = G.getTerrainHeight(frontX, frontZ);
+    const rearGroundY = G.getTerrainHeight(rearX, rearZ);
+    const centerGroundY = (frontGroundY + rearGroundY) * 0.5;
+    const terrainPitch = Math.atan2(rearGroundY - frontGroundY, axleHalfDist * 2);
+
+    const prevGroundY = car.userData.prevGroundY !== undefined ? car.userData.prevGroundY : centerGroundY;
+    const groundDelta = centerGroundY - prevGroundY;
+    car.userData.prevGroundY = centerGroundY;
+
+    // ==================== SUSPENSAO FIRME E REALISTA ====================
+    const susp = G.suspension;
+    const longAccel = (G.speed - prevSpeed) / Math.max(0.005, dt);
+    const latAccel = G.speed * G.steerAngle * 2.1;
+
+    // Molas firmes (stiffness alto) e amortecedores rapidos (damping firme) sem balancar igual barco
+    const targetPitch = THREE.MathUtils.clamp(-longAccel * 0.0014, -0.018, 0.018);
+    susp.pitchVel += (targetPitch - susp.pitch) * 72 * dt;
+    susp.pitchVel *= Math.exp(-13.5 * dt);
+    susp.pitch += susp.pitchVel * dt;
+
+    const targetRoll = THREE.MathUtils.clamp(latAccel * 0.0022, -0.024, 0.024);
+    susp.rollVel += (targetRoll - susp.roll) * 68 * dt;
+    susp.rollVel *= Math.exp(-13.0 * dt);
+    susp.roll += susp.rollVel * dt;
+
+    if (Math.abs(groundDelta) > 0.003) {
+      susp.bounceVel -= groundDelta * 4.5;
+    }
+    susp.bounceVel += (0 - susp.bounce) * 85 * dt;
+    susp.bounceVel *= Math.exp(-14.0 * dt);
+    susp.bounce = THREE.MathUtils.clamp(susp.bounce + susp.bounceVel * dt, -0.04, 0.04);
+
+    const jackLift = G.jackActive ? 0.24 : 0;
+    car.position.y = centerGroundY + jackLift + susp.bounce;
+    car.rotation.x = terrainPitch + susp.pitch;
+    car.rotation.z = susp.roll;
+
+    const beforeX = car.position.x;
+    const beforeZ = car.position.z;
+    resolveCollisions(car.position, 1.38);
+    if (Math.hypot(car.position.x - beforeX, car.position.z - beforeZ) > 0.01) {
+      G.speed *= -0.25;
+    }
+
+    if (G.carBodyGroup) {
+      G.carBodyGroup.position.y = susp.bounce * 0.55;
+      G.carBodyGroup.rotation.x = susp.pitch * 0.7;
+      G.carBodyGroup.rotation.z = susp.roll * 0.75;
+    }
   }
 
-  if (collided) {
-    car.position.x = prevX;
-    car.position.z = prevZ;
-    car.rotation.y = prevRot;
-    G.speed = -G.speed * 0.25;
-  }
+  G.updatePhysics = function (dt) {
+    updateEngineSimulation(dt);
+    if (G.mode === 'walking') {
+      updateWalking(dt);
+    } else {
+      updateDriving(dt);
+    }
+  };
 };
+            
