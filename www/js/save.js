@@ -1,12 +1,28 @@
 window.GameSave = (function () {
-  const SAVE_KEY = 'barao76_save_v3';
+  const SAVE_KEY = 'barao76_save_v4';
+  const LEGACY_KEYS = ['barao76_save_v3', 'vivendo_conquistando_save_v2', 'vivendo_conquistando_save_v1'];
+
+  function readRawSave() {
+    try {
+      const current = localStorage.getItem(SAVE_KEY);
+      if (current) return current;
+      for (let i = 0; i < LEGACY_KEYS.length; i++) {
+        const legacy = localStorage.getItem(LEGACY_KEYS[i]);
+        if (legacy) return legacy;
+      }
+    } catch (_) {}
+    return null;
+  }
 
   function hasSave() {
-    try { return !!localStorage.getItem(SAVE_KEY); } catch (_) { return false; }
+    return !!readRawSave();
   }
 
   function clearSave() {
-    try { localStorage.removeItem(SAVE_KEY); } catch (_) {}
+    try {
+      localStorage.removeItem(SAVE_KEY);
+      LEGACY_KEYS.forEach((k) => localStorage.removeItem(k));
+    } catch (_) {}
   }
 
   function save() {
@@ -93,7 +109,7 @@ window.GameSave = (function () {
     if (!G || !G.carGroup) return false;
 
     try {
-      const raw = localStorage.getItem(SAVE_KEY);
+      const raw = readRawSave();
       if (!raw) return false;
       const data = JSON.parse(raw);
 
@@ -187,6 +203,7 @@ window.GameSave = (function () {
       if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
       const moneyEl = document.getElementById('hud-money');
       if (moneyEl) moneyEl.textContent = G.money;
+      save();
       return true;
     } catch (_) {
       return false;
@@ -208,3 +225,4 @@ window.GameSave = (function () {
 
   return { save, load, hasSave, clearSave, initAutoSave };
 })();
+                         
