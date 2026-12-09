@@ -90,7 +90,7 @@ window.updatePhysics = function (dt) {
 
   const drag = -G.speed * 0.36 - Math.sign(G.speed) * 0.45;
   G.speed += (accel + drag) * dt;
-  if (Math.abs(G.speed) < 0.03 && accel === 0) G.speed = 0;
+  if (Math.abs(G.speed) < 0.04 && accel === 0) G.speed = 0;
   if (!allWheelsOk || lifted) G.speed *= 0.85;
 
   if (Math.abs(G.speed) > 0.05) {
@@ -122,17 +122,14 @@ window.updatePhysics = function (dt) {
   const groundDelta = centerGroundY - prevGroundY;
   car.userData.prevGroundY = centerGroundY;
 
-  // ==================== SUSPENSAO ESTABILIZADA (ZERO TREMOR PARADO) ====================
-  if (Math.abs(G.speed) < 0.05 && Math.abs(groundDelta) < 0.002) {
+  // ==================== SUSPENSAO ESTABILIZADA (ZERO PULO PARADO) ====================
+  if (Math.abs(G.speed) < 0.05 && Math.abs(groundDelta) < 0.005) {
     G.suspPitchVel = 0;
     G.suspRollVel = 0;
     G.suspBounceVel = 0;
-    G.suspPitch *= Math.max(0, 1 - dt * 18);
-    G.suspRoll *= Math.max(0, 1 - dt * 18);
-    G.suspBounce *= Math.max(0, 1 - dt * 18);
-    if (Math.abs(G.suspBounce) < 0.0005) G.suspBounce = 0;
-    if (Math.abs(G.suspPitch) < 0.0005) G.suspPitch = 0;
-    if (Math.abs(G.suspRoll) < 0.0005) G.suspRoll = 0;
+    G.suspPitch = 0;
+    G.suspRoll = 0;
+    G.suspBounce = 0;
   } else {
     const longAccel = (G.speed - prevSpeed) / Math.max(0.005, dt);
     const latAccel = G.speed * G.steerAngle * 2.0;
@@ -188,3 +185,4 @@ window.updatePhysics = function (dt) {
     }
   }
 };
+    
