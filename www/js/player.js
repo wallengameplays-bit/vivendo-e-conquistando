@@ -164,6 +164,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     G.handWrenchMesh.visible = false;
   }
 
+  // ==================== CAMERAS DO CARRO (TRASEIRA ESTILO GTA SAN ANDREAS) ====================
   if (G.mode === 'drive') {
     car.updateMatrixWorld(true);
     if (G.camMode === 0) {
@@ -174,7 +175,43 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       cam.rotation.y = car.rotation.y + Math.PI + G.player.yaw;
       cam.rotation.x = G.player.pitch - 0.14;
       cam.rotation.z = 0;
+    } else if (G.camMode === 4) {
+      // Camera Traseira estilo GTA San Andreas:
+      // 1. Afasta com a velocidade/aceleracao e reaproxima ao frear/desacelerar
+      const speedAbs = Math.abs(G.speed || 0);
+      const speedNorm = Math.min(1, speedAbs / 38);
+      const accelBoost = (G.input.gas && G.gear !== 'N' && G.gear !== 'R') ? 0.55 : (G.input.brake ? -0.45 : 0);
+      const targetDist = 5.4 + speedNorm * 2.5 + accelBoost;
+      G.gtaCamDist = (G.gtaCamDist || 5.4) + (targetDist - (G.gtaCamDist || 5.4)) * Math.min(1, dt * 3.0);
+
+      // 2. Molejo lateral suave acompanhando curvas e estercamento
+      const targetSwing = -(G.steerAngle || 0) * Math.min(1.0, speedAbs / 7) * 0.42;
+      G.gtaCamSwing = (G.gtaCamSwing || 0) + (targetSwing - (G.gtaCamSwing || 0)) * Math.min(1, dt * 4.2);
+
+      // 3. Retorna automaticamente para o centro 5 segundos apos soltar o dedo
+      const idleSec = (performance.now() - (G.lastCamTouchTime || 0)) / 1000;
+      if (idleSec > 5.0 && !G.isLookingCam) {
+        G.player.yaw += (0 - G.player.yaw) * Math.min(1, dt * 1.6);
+        G.player.pitch += (0 - G.player.pitch) * Math.min(1, dt * 1.6);
+        if (Math.abs(G.player.yaw) < 0.005) G.player.yaw = 0;
+        if (Math.abs(G.player.pitch) < 0.005) G.player.pitch = 0;
+      }
+
+      const totalAngle = G.player.yaw + G.gtaCamSwing;
+      const dist = G.gtaCamDist;
+      const camHeight = Math.max(1.15, Math.min(4.8, 2.05 + speedNorm * 0.35 - G.player.pitch * 2.1));
+      const offsetLocal = new THREE.Vector3(Math.sin(totalAngle) * dist, camHeight, -Math.cos(totalAngle) * dist);
+
+      const desiredPos = offsetLocal.applyMatrix4(car.matrixWorld);
+      if (!G.gtaCamPos) G.gtaCamPos = desiredPos.clone();
+      G.gtaCamPos.lerp(desiredPos, Math.min(1, dt * 11.0));
+
+      cam.position.copy(G.gtaCamPos);
+      cam.up.set(0, 1, 0);
+      const lookAhead = new THREE.Vector3(0, 0.95, 0.9 + speedNorm * 1.1).applyMatrix4(car.matrixWorld);
+      cam.lookAt(lookAhead);
     } else {
+      G.gtaCamPos = null;
       let offsetLocal;
       if (G.camMode === 1) {
         const dist = G.extCamDist || 6.8;
@@ -183,15 +220,15 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
         offsetLocal = new THREE.Vector3(Math.sin(ang) * dist, camHeight, -Math.cos(ang) * dist);
       } else if (G.camMode === 2) {
         offsetLocal = new THREE.Vector3(3.8, 2.15, 5.8);
-      } else if (G.camMode === 3) {
-        offsetLocal = new THREE.Vector3(6.2, 1.95, 0.2);
       } else {
-        offsetLocal = new THREE.Vector3(0, 2.45, -6.8);
+        offsetLocal = new THREE.Vector3(6.2, 1.95, 0.2);
       }
       cam.position.copy(offsetLocal.applyMatrix4(car.matrixWorld));
       cam.up.set(0, 1, 0);
       cam.lookAt(new THREE.Vector3(0, 0.85, 0.2).applyMatrix4(car.matrixWorld));
     }
+  } else {
+    G.gtaCamPos = null;
   }
 
   if (G.bolts) {
@@ -215,7 +252,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
 
   let found = null;
   for (let i = 0; i < hits.length; i++) {
-    if (hits[i].distance > 4.5) break;
+    if (hits[i].distance > 5.5) break;
     const obj = hits[i].object;
     let visibleChain = true;
     obj.traverseAncestors((a) => { if (!a.visible) visibleChain = false; });
@@ -314,4 +351,3 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     hintEl.classList.add('hidden');
   }
 };
-        
