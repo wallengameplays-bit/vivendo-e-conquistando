@@ -4,9 +4,19 @@ window.updatePhysics = function (dt) {
   if (!car) return;
 
   const asm = G.assembly || {};
-  const allWheelsOk = asm.wheelFL && asm.wheelFR && asm.wheelRL && asm.wheelRR;
-  const engineReady = asm.block && asm.cylinderHead && asm.alternator &&
-                      asm.starter && asm.radiator && asm.battery;
+
+  // Verifica rodas instaladas (aceita se G.assembly ainda nao tiver chaves ou se todas as 4 estiverem true)
+  const wheelKeys = ['wheelFL', 'wheelFR', 'wheelRL', 'wheelRR'];
+  const hasWheelKeys = wheelKeys.some((k) => k in asm);
+  const allWheelsOk = !hasWheelKeys || wheelKeys.every((k) => !!asm[k]);
+
+  // Verifica pecas principais instaladas dinamicamente (sem travar por nome divergente entre car.js e physics.js)
+  const asmKeys = Object.keys(asm);
+  const missingEssential = asmKeys.filter((k) => {
+    if (k === 'doorL' || k === 'doorR' || k === 'hood' || k === 'trunk') return false;
+    return !asm[k];
+  });
+  const engineReady = (missingEssential.length === 0);
 
   // Simulacao do motor, temperatura e pressao de oleo
   if (G.ignition === 2) {
@@ -90,7 +100,6 @@ window.updatePhysics = function (dt) {
   G.odometer = (G.odometer || 0) + Math.abs(moveDist) / 1000;
 
   // ==================== LEITURA INDEPENDENTE DOS EIXOS DIANTEIRO E TRASEIRO ====================
-  // Faz o pneu dianteiro subir no contorno arredondado da lombada antes do centro do carro
   const axleHalfDist = 1.32;
   const sinY = Math.sin(car.rotation.y);
   const cosY = Math.cos(car.rotation.y);
@@ -109,7 +118,7 @@ window.updatePhysics = function (dt) {
   const groundDelta = centerGroundY - prevGroundY;
   car.userData.prevGroundY = centerGroundY;
 
-  // ==================== SUSPENSAO FIRME E REALISTA (SEM BALANCO EXAGERADO) ====================
+  // ==================== SUSPENSAO FIRME E REALISTA ====================
   const longAccel = (G.speed - prevSpeed) / Math.max(0.005, dt);
   const latAccel = G.speed * G.steerAngle * 2.0;
 
@@ -163,4 +172,4 @@ window.updatePhysics = function (dt) {
     }
   }
 };
-  
+    
