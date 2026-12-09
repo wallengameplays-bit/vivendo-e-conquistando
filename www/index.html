@@ -6,7 +6,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Vivendo e Conquistando - Sedã Clássico 76</title>
+  <title>Vivendo e Conquistando - Barão 76</title>
   <style>
     * { box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none; }
     html, body {
@@ -19,41 +19,52 @@
     #main-menu {
       position: fixed; inset: 0; z-index: 25;
       display: flex; flex-direction: column; justify-content: space-between; align-items: center;
-      padding: max(16px, env(safe-area-inset-top)) 16px max(18px, env(safe-area-inset-bottom));
+      padding: max(14px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
       pointer-events: none;
-      background: radial-gradient(circle at 50% 48%, rgba(15,23,42,0) 28%, rgba(2,6,23,0.72) 100%);
+      background: radial-gradient(circle at 50% 48%, rgba(15,23,42,0) 26%, rgba(2,6,23,0.74) 100%);
     }
-    .menu-header { text-align: center; margin-top: 4px; }
+    .menu-header { text-align: center; margin-top: 2px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
     .menu-title {
-      font-size: clamp(22px, 4.5vw, 34px); font-weight: 900; letter-spacing: 1px;
-      color: #4ade80; text-shadow: 0 3px 14px rgba(0, 0, 0, 0.85); margin: 0;
+      font-family: 'Arial Black', Impact, system-ui, sans-serif;
+      font-size: clamp(24px, 5vw, 38px); font-weight: 900; letter-spacing: 1.5px;
+      text-transform: uppercase; margin: 0;
+      -webkit-text-stroke: 1.5px #052e16;
+      text-shadow: 0 4px 0 #020617, 0 6px 18px rgba(0, 0, 0, 0.92);
     }
-    .menu-sub {
-      font-size: 12px; font-weight: 700; color: #e2e8f0; letter-spacing: 1.5px;
-      text-transform: uppercase; margin-top: 2px; text-shadow: 0 2px 8px rgba(0,0,0,0.9);
+    .title-green { color: #4ade80; }
+    .title-gold { color: #facc15; }
+    .menu-sub-pill {
+      background: rgba(2, 6, 23, 0.84);
+      border: 1px solid rgba(250, 204, 21, 0.45);
+      border-radius: 999px;
+      padding: 5px 16px;
+      font-size: 12px; font-weight: 800; color: #f8fafc; letter-spacing: 1.4px;
+      text-transform: uppercase;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65);
     }
     .menu-bottom {
       pointer-events: auto; display: flex; flex-direction: column; align-items: center; gap: 10px;
-      background: rgba(15, 23, 42, 0.72); backdrop-filter: blur(8px);
-      border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 18px;
-      padding: 12px 18px; max-width: 94vw;
+      background: rgba(15, 23, 42, 0.80); backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 18px;
+      padding: 12px 18px; max-width: 96vw;
     }
     .palette-label { font-size: 11px; font-weight: 700; color: #cbd5e1; text-transform: uppercase; letter-spacing: 0.8px; }
     .color-palette { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
     .color-swatch {
-      width: 30px; height: 30px; border-radius: 50%; border: 2.5px solid rgba(255,255,255,0.35);
+      width: 28px; height: 28px; border-radius: 50%; border: 2.5px solid rgba(255,255,255,0.35);
       cursor: pointer; transition: transform 0.12s ease, border-color 0.12s ease;
     }
     .color-swatch.active { transform: scale(1.2); border-color: #ffffff; box-shadow: 0 0 12px rgba(74, 222, 128, 0.9); }
-    .menu-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 2px; }
+    .menu-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 2px; }
     .menu-btn {
-      border: none; border-radius: 12px; padding: 11px 20px; font-size: 14px; font-weight: 800;
-      cursor: pointer; color: #fff; letter-spacing: 0.4px;
+      border: none; border-radius: 12px; padding: 10px 15px; font-size: 13px; font-weight: 800;
+      cursor: pointer; color: #fff; letter-spacing: 0.3px;
     }
     .menu-btn:active { transform: scale(0.96); }
     .menu-btn-continue { background: #16a34a; border: 1.5px solid #4ade80; }
     .menu-btn-continue:disabled { background: #334155; border-color: #475569; color: #94a3b8; opacity: 0.65; cursor: not-allowed; }
     .menu-btn-new { background: #0284c7; border: 1.5px solid #38bdf8; }
+    .menu-btn-assembled { background: #d97706; border: 1.5px solid #facc15; color: #fffbeb; }
     .menu-btn-exit { background: #dc2626; border: 1.5px solid #f87171; }
 
     #top-bar {
@@ -62,26 +73,31 @@
       left: max(10px, env(safe-area-inset-left));
       right: max(10px, env(safe-area-inset-right));
       z-index: 10;
-      display: flex; align-items: center; justify-content: space-between; gap: 6px; pointer-events: none;
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; pointer-events: none;
     }
     .panel-pill {
-      pointer-events: auto; background: rgba(15, 23, 42, 0.55); backdrop-filter: blur(6px);
-      border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 12px; padding: 6px 11px;
-      display: flex; align-items: center; gap: 8px; font-size: 13px;
+      pointer-events: auto; background: rgba(15, 23, 42, 0.68); backdrop-filter: blur(6px);
+      border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 12px; padding: 6px 11px;
+      display: flex; align-items: center; gap: 8px; font-size: 12px;
     }
     .btn-top {
-      pointer-events: auto; background: rgba(15, 23, 42, 0.68); color: #f8fafc;
-      border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 10px; padding: 8px 11px;
+      pointer-events: auto; background: rgba(15, 23, 42, 0.72); color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.24); border-radius: 10px; padding: 8px 10px;
       font-size: 12px; font-weight: 700; cursor: pointer;
     }
     .btn-top:active { transform: scale(0.96); }
+    .btn-ratchet-tight { background: rgba(22, 163, 74, 0.85); border-color: #4ade80; }
+    .btn-ratchet-loose { background: rgba(217, 119, 6, 0.88); border-color: #facc15; }
     .btn-danger { background: rgba(185, 28, 28, 0.85); border-color: #f87171; }
 
-    .rpm-wrap { width: 80px; height: 5px; background: rgba(255,255,255,0.15); border-radius: 4px; overflow: hidden; margin-top: 3px; }
+    .rpm-wrap { width: 96px; height: 5px; background: rgba(255,255,255,0.15); border-radius: 4px; overflow: hidden; margin-top: 3px; }
     #hud-rpm-bar { width: 0%; height: 100%; background: #22c55e; transition: width 0.08s linear; }
     .gear-badge {
-      background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.25);
-      border-radius: 6px; padding: 2px 7px; font-weight: 800; color: #facc15;
+      background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.28);
+      border-radius: 6px; padding: 1px 7px; font-weight: 800; color: #facc15;
+    }
+    .telemetry-row {
+      display: flex; gap: 8px; flex-wrap: wrap; font-size: 10px; color: #cbd5e1; margin-top: 3px; font-weight: 600;
     }
 
     #crosshair {
@@ -91,8 +107,8 @@
     }
     #aim-hint {
       position: fixed; top: calc(50% + 16px); left: 50%; transform: translateX(-50%);
-      z-index: 9; pointer-events: none; background: rgba(15, 23, 42, 0.78);
-      border: 1px solid rgba(250, 204, 21, 0.5); color: #fef08a;
+      z-index: 9; pointer-events: none; background: rgba(15, 23, 42, 0.84);
+      border: 1px solid rgba(250, 204, 21, 0.55); color: #fef08a;
       padding: 4px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; white-space: nowrap;
     }
 
@@ -155,12 +171,12 @@
 
   <div id="main-menu">
     <div class="menu-header">
-      <h1 class="menu-title">VIVENDO E CONQUISTANDO</h1>
-      <div class="menu-sub">Sedã Clássico 76 • Escolha a Cor e Inicie</div>
+      <h1 class="menu-title"><span class="title-green">VIVENDO E</span> <span class="title-gold">CONQUISTANDO</span></h1>
+      <div class="menu-sub-pill">BARÃO 76 • ESCOLHA A COR E INICIE</div>
     </div>
 
     <div class="menu-bottom">
-      <div class="palette-label">Cor do Carro (Novo Jogo)</div>
+      <div class="palette-label">Cor do Barão 76 (Novo Jogo)</div>
       <div class="color-palette" id="color-palette">
         <div class="color-swatch active" data-hex="#35b543" style="background:#35b543;" title="Verde Clássico"></div>
         <div class="color-swatch" data-hex="#14532d" style="background:#14532d;" title="Verde Escuro"></div>
@@ -176,6 +192,7 @@
       <div class="menu-actions">
         <button id="btn-menu-continue" class="menu-btn menu-btn-continue">▶ Continuar</button>
         <button id="btn-menu-new" class="menu-btn menu-btn-new">✨ Novo Jogo</button>
+        <button id="btn-menu-assembled" class="menu-btn menu-btn-assembled">🚗 Iniciar Montado</button>
         <button id="btn-menu-exit" class="menu-btn menu-btn-exit">Sair</button>
       </div>
     </div>
@@ -184,23 +201,31 @@
   <div id="top-bar" class="hidden">
     <div class="panel-pill">
       <div>
-        <div style="font-weight:700; color:#4ade80;">SEDÃ CLÁSSICO 76</div>
+        <div style="font-weight:800; color:#4ade80; letter-spacing:0.4px;">BARÃO 76</div>
         <div style="font-size:11px; color:#cbd5e1;">Fazenda • R$ <span id="hud-money">500</span></div>
       </div>
     </div>
 
     <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap; justify-content:flex-end;">
-      <div class="panel-pill">
+      <div class="panel-pill" id="hud-telemetry-pill">
         <div>
           <div style="display:flex; align-items:center; gap:6px;">
-            <span id="hud-speed" style="font-weight:700;">0 km/h</span>
+            <span id="hud-speed" style="font-weight:800;">0 km/h</span>
             <span id="hud-gear" class="gear-badge">N</span>
+            <span id="hud-rpm" style="font-size:10px; color:#94a3b8;">0 RPM</span>
           </div>
           <div class="rpm-wrap"><div id="hud-rpm-bar"></div></div>
-          <div id="hud-rpm" style="font-size:10px; color:#94a3b8; margin-top:2px;">0 RPM</div>
+          <div class="telemetry-row">
+            <span id="hud-fuel">⛽ 50%</span>
+            <span id="hud-temp">🌡️ 28°C</span>
+            <span id="hud-oil">🛢️ 0.0 bar</span>
+            <span id="hud-volt">🔋 12.6V</span>
+            <span id="hud-odo">🛣️ 0.0 km</span>
+          </div>
         </div>
       </div>
 
+      <button id="btn-ratchet-mode" class="btn-top btn-ratchet-tight hidden">🔧 Apertar</button>
       <button id="btn-cam" class="btn-top hidden">📷 Interna</button>
       <button id="btn-key-quick" class="btn-top hidden">🔑 OFF</button>
       <button id="btn-light-quick" class="btn-top hidden">💡 OFF</button>
@@ -259,5 +284,5 @@
   <script src="js/player.js"></script>
   <script src="js/main.js"></script>
 </body>
-  </html>
-  
+                             </html>
+                             
