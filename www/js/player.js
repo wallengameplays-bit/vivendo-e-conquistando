@@ -166,7 +166,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     if (G.handWrenchMesh) G.handWrenchMesh.visible = false;
   }
 
-  // ==================== CÂMERAS DO CARRO (GTA SAN ANDREAS SEM TREPIDAÇÃO) ====================
+  // ==================== CÂMERAS DO CARRO ====================
   if (G.mode === 'drive') {
     car.updateMatrixWorld(true);
     if (G.camMode === 0) {
@@ -229,7 +229,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     }
   }
 
-  // ==================== ATUALIZAÇÃO DO PAINEL GPS (DEV MODE) ====================
+  // ==================== PAINEL GPS (DEV MODE) ====================
   const coordsEl = document.getElementById('dev-coords');
   const yawEl = document.getElementById('dev-yaw');
   const devTargetEl = document.getElementById('dev-target');
@@ -251,7 +251,6 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
   const hintEl = document.getElementById('aim-hint');
   if (!hintEl || !raycaster) return;
 
-  // Faz raycast sempre para alimentar o GPS de mapeamento (até 45m)
   raycaster.setFromCamera(new THREE.Vector2(0, 0), cam);
   const allHits = raycaster.intersectObjects(G.interactables, false);
 
@@ -274,10 +273,28 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     }
   }
 
-  // ==================== DIRIGINDO: TELA 100% LIMPA (SEM BALÕES NA LATARIA/CAPÔ) ====================
+  // ==================== DIRIGINDO: INTERAÇÃO NA CÂMERA INTERNA ====================
   if (G.mode === 'drive') {
     G.currentTarget = null;
     if (G.camMode === 0) {
+      let insideHit = null;
+      for (let i = 0; i < allHits.length; i++) {
+        if (allHits[i].distance > 1.7) break;
+        const obj = allHits[i].object;
+        if (!obj.visible || (obj.userData && obj.userData.devLabel)) continue;
+        const a = obj.userData && obj.userData.action;
+        if (a === 'doorL' || a === 'doorR' || a === 'ignition' || a === 'headlights' || a === 'hood') {
+          insideHit = obj;
+          break;
+        }
+      }
+      if (insideHit) {
+        G.currentTarget = insideHit.userData;
+        hintEl.textContent = 'Toque: ' + insideHit.userData.label;
+        hintEl.classList.remove('hidden');
+        return;
+      }
+
       const doorOpenOrMissing = !G.assembly.doorL || G.parts.doorL.open;
       const lookingOutLeft = Math.sin(G.player.yaw) > 0.45;
       if (doorOpenOrMissing && lookingOutLeft) {
@@ -291,7 +308,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     return;
   }
 
-  // ==================== A PÉ: DETECÇÃO DE BOMBA DE COMBUSTÍVEL POR PROXIMIDADE ====================
+  // ==================== A PÉ: DETECÇÃO DE BOMBA DE COMBUSTÍVEL ====================
   if (G.fuelPumps && G.fuelPumps.length > 0 && !G.isRefueling) {
     const lookDirX = -Math.sin(G.player.yaw);
     const lookDirZ = -Math.cos(G.player.yaw);
@@ -333,7 +350,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
   for (let i = 0; i < allHits.length; i++) {
     if (allHits[i].distance > 2.6) break;
     const obj = allHits[i].object;
-    if (obj.userData && obj.userData.devLabel) continue; // Ignora prédios distantes
+    if (obj.userData && obj.userData.devLabel) continue;
     let visibleChain = true;
     obj.traverseAncestors((a) => { if (!a.visible) visibleChain = false; });
     if (!obj.visible || !visibleChain) continue;
@@ -341,7 +358,6 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     break;
   }
 
-  // Se estava abastecendo e tirou a mira do bocal do tanque, para automaticamente
   if (G.isRefueling && (!found || found.userData.action !== 'refuelCar')) {
     G.isRefueling = false;
   }
@@ -350,7 +366,6 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     const u = found.userData;
     G.currentTarget = u;
 
-    // 1. MIRA DIRETA NA TAMPA / BOCAL DO TANQUE DE COMBUSTÍVEL (ABASTECIMENTO SEQUENCIAL)
     if (u.action === 'refuelCar') {
       if (!G.parts.fuelDoor.open) {
         hintEl.textContent = 'Abra a portinhola do tanque primeiro';
@@ -375,13 +390,11 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       return;
     }
 
-    // 2. NÃO MOSTRA BALÃO DE TEXTO PARA PEÇAS DA LATARIA, CAPÔ, PORTAS E RODAS!
     if (u.action === 'detachPart' || G.parts[u.action] || u.action === 'enterDriverSeat') {
       hintEl.classList.add('hidden');
       return;
     }
 
-    // 3. MANTÉM AVISOS ÚTEIS APENAS PARA PARAFUSOS, FLUIDOS, FERRAMENTAS E MACACO
     if (u.action === 'pumpNozzle') {
       if (G.heldPump && G.heldPump.id === u.pump.id) {
         hintEl.textContent = `⛽ Toque: Devolver bico de ${u.pump.label} à bomba`;
