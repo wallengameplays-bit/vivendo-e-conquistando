@@ -107,6 +107,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     if (G.heldPump) {
       const distPump = Math.hypot(G.player.x - G.heldPump.position.x, G.player.z - G.heldPump.position.z);
       if (distPump > 9.5) {
+        G.isRefueling = false;
         G.heldPump.nozzleGroup.position.copy(G.heldPump.restPos);
         G.heldPump.nozzleGroup.rotation.set(0, 0, 0);
         G.heldPump.syncHose();
@@ -160,11 +161,12 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
         }
       }
     }
-  } else if (G.handWrenchMesh) {
-    G.handWrenchMesh.visible = false;
+  } else {
+    G.isRefueling = false;
+    if (G.handWrenchMesh) G.handWrenchMesh.visible = false;
   }
 
-  // ==================== CAMERAS DO CARRO (TRASEIRA ESTILO GTA SAN ANDREAS SEM TREPIDACAO) ====================
+  // ==================== CÂMERAS DO CARRO (GTA SAN ANDREAS SEM TREPIDAÇÃO) ====================
   if (G.mode === 'drive') {
     car.updateMatrixWorld(true);
     if (G.camMode === 0) {
@@ -227,6 +229,19 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     }
   }
 
+  // ==================== ATUALIZAÇÃO DO PAINEL GPS (DEV MODE) ====================
+  const coordsEl = document.getElementById('dev-coords');
+  const yawEl = document.getElementById('dev-yaw');
+  const devTargetEl = document.getElementById('dev-target');
+  if (coordsEl && yawEl) {
+    const px = G.mode === 'drive' ? car.position.x : G.player.x;
+    const py = G.mode === 'drive' ? car.position.y : G.player.y;
+    const pz = G.mode === 'drive' ? car.position.z : G.player.z;
+    const deg = Math.round(((G.mode === 'drive' ? car.rotation.y : G.player.yaw) * 180 / Math.PI) % 360);
+    coordsEl.textContent = `X: ${px.toFixed(1)} | Y: ${py.toFixed(1)} | Z: ${pz.toFixed(1)}`;
+    yawEl.textContent = `${deg}°`;
+  }
+
   if (G.bolts) {
     for (let i = 0; i < G.bolts.length; i++) {
       G.bolts[i].outline.visible = false;
@@ -236,37 +251,53 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
   const hintEl = document.getElementById('aim-hint');
   if (!hintEl || !raycaster) return;
 
-  const showCrosshair = (G.mode === 'walk' || (G.mode === 'drive' && G.camMode === 0));
-  if (!showCrosshair) {
-    hintEl.classList.add('hidden');
-    G.currentTarget = null;
-    return;
+  // Faz raycast sempre para alimentar o GPS de mapeamento (até 45m)
+  raycaster.setFromCamera(new THREE.Vector2(0, 0), cam);
+  const allHits = raycaster.intersectObjects(G.interactables, false);
+
+  if (devTargetEl) {
+    let devHit = null;
+    for (let h = 0; h < allHits.length; h++) {
+      if (allHits[h].distance > 45) break;
+      const o = allHits[h].object;
+      if (o.userData && (o.userData.devLabel || o.userData.label)) {
+        devHit = allHits[h];
+        break;
+      }
+    }
+    if (devHit) {
+      const pt = devHit.point;
+      const lbl = devHit.object.userData.devLabel || devHit.object.userData.label;
+      devTargetEl.textContent = `Mira: ${lbl} @ (${pt.x.toFixed(1)}, ${pt.z.toFixed(1)})`;
+    } else {
+      devTargetEl.textContent = 'Mira: Nenhum objeto';
+    }
   }
 
-  // ==================== DETECCAO DIRETA DE PROXIMIDADE NO POSTO (BOMBA E BOCAL DO TANQUE) ====================
-  if (G.mode === 'walk' && G.fuelPumps && G.fuelPumps.length > 0) {
-    const lookDirX = -Math.sin(G.player.yaw);
-    const lookDirZ = -Math.cos(G.player.yaw);
-
-    // 1. Se esta segurando o bico e chegou perto da traseira esquerda do carro (bocal do tanque)
-    if (G.heldPump) {
-      car.updateMatrixWorld(true);
-      const tankWorld = new THREE.Vector3(0.95, 0.82, -1.65).applyMatrix4(car.matrixWorld);
-      const distTank = Math.hypot(G.player.x - tankWorld.x, G.player.z - tankWorld.z);
-      if (distTank < 2.2) {
-        G.currentTarget = { action: 'refuelCar', label: 'Abastecer Barão 76' };
-        if (!G.parts.fuelDoor.open) {
-          G.parts.fuelDoor.open = true; // Abre a portinhola automaticamente ao encostar o bico!
-        }
-        hintEl.textContent = `⛽ Toque: Abastecer 5L de ${G.heldPump.label} (Tanque: ${Math.round(G.fuel)}%)`;
+  // ==================== DIRIGINDO: TELA 100% LIMPA (SEM BALÕES NA LATARIA/CAPÔ) ====================
+  if (G.mode === 'drive') {
+    G.currentTarget = null;
+    if (G.camMode === 0) {
+      const doorOpenOrMissing = !G.assembly.doorL || G.parts.doorL.open;
+      const lookingOutLeft = Math.sin(G.player.yaw) > 0.45;
+      if (doorOpenOrMissing && lookingOutLeft) {
+        G.currentTarget = { action: 'exitCar', label: 'Sair do Carro' };
+        hintEl.textContent = 'Toque: Sair do Carro';
         hintEl.classList.remove('hidden');
         return;
       }
     }
+    hintEl.classList.add('hidden');
+    return;
+  }
 
-    // 2. Se esta perto de alguma bomba de combustivel olhando para ela
+  // ==================== A PÉ: DETECÇÃO DE BOMBA DE COMBUSTÍVEL POR PROXIMIDADE ====================
+  if (G.fuelPumps && G.fuelPumps.length > 0 && !G.isRefueling) {
+    const lookDirX = -Math.sin(G.player.yaw);
+    const lookDirZ = -Math.cos(G.player.yaw);
+
     let nearestPump = null;
-    let bestPumpDist = 3.2;
+    let bestPumpDist = 3.0;
     for (let p = 0; p < G.fuelPumps.length; p++) {
       const pump = G.fuelPumps[p];
       const dxP = pump.position.x - G.player.x;
@@ -274,7 +305,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       const distP = Math.hypot(dxP, dzP);
       if (distP < bestPumpDist) {
         const dot = (dxP * lookDirX + dzP * lookDirZ) / Math.max(0.01, distP);
-        if (dot > 0.45) {
+        if (dot > 0.52) {
           bestPumpDist = distP;
           nearestPump = pump;
         }
@@ -297,13 +328,12 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     }
   }
 
-  raycaster.setFromCamera(new THREE.Vector2(0, 0), cam);
-  const hits = raycaster.intersectObjects(G.interactables, false);
-
+  // ==================== A PÉ: RAYCAST DE PERTO (< 2.6m) ====================
   let found = null;
-  for (let i = 0; i < hits.length; i++) {
-    if (hits[i].distance > 5.5) break;
-    const obj = hits[i].object;
+  for (let i = 0; i < allHits.length; i++) {
+    if (allHits[i].distance > 2.6) break;
+    const obj = allHits[i].object;
+    if (obj.userData && obj.userData.devLabel) continue; // Ignora prédios distantes
     let visibleChain = true;
     obj.traverseAncestors((a) => { if (!a.visible) visibleChain = false; });
     if (!obj.visible || !visibleChain) continue;
@@ -311,92 +341,103 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     break;
   }
 
+  // Se estava abastecendo e tirou a mira do bocal do tanque, para automaticamente
+  if (G.isRefueling && (!found || found.userData.action !== 'refuelCar')) {
+    G.isRefueling = false;
+  }
+
   if (found) {
     const u = found.userData;
-    if (G.mode === 'drive' && u.action === 'enterDriverSeat') {
-      G.currentTarget = null;
+    G.currentTarget = u;
+
+    // 1. MIRA DIRETA NA TAMPA / BOCAL DO TANQUE DE COMBUSTÍVEL (ABASTECIMENTO SEQUENCIAL)
+    if (u.action === 'refuelCar') {
+      if (!G.parts.fuelDoor.open) {
+        hintEl.textContent = 'Abra a portinhola do tanque primeiro';
+        hintEl.classList.remove('hidden');
+      } else if (G.heldPump) {
+        if (G.isRefueling) {
+          hintEl.textContent = `⛽ Abastecendo ${G.heldPump.label}: ${G.heldPump.litersDispensed.toFixed(1)}L (R$ ${G.heldPump.totalCost.toFixed(2)}) • Tanque: ${Math.round(G.fuel)}% [Toque p/ Parar]`;
+        } else {
+          hintEl.textContent = `⛽ Toque no Bocal: Iniciar Abastecimento (${G.heldPump.label} • Tanque: ${Math.round(G.fuel)}%)`;
+        }
+        hintEl.classList.remove('hidden');
+      } else if (G.holdingItem === 'jerrycan') {
+        if (G.isRefueling) {
+          hintEl.textContent = `⛽ Enchendo Tanque: ${Math.round(G.fuel)}% (Galão: ${Math.round(G.jerrycanFuel)}%) [Toque p/ Parar]`;
+        } else {
+          hintEl.textContent = `⛽ Toque no Bocal: Despejar Galão (Tanque: ${Math.round(G.fuel)}% | Galão: ${Math.round(G.jerrycanFuel)}%)`;
+        }
+        hintEl.classList.remove('hidden');
+      } else {
+        hintEl.classList.add('hidden');
+      }
+      return;
+    }
+
+    // 2. NÃO MOSTRA BALÃO DE TEXTO PARA PEÇAS DA LATARIA, CAPÔ, PORTAS E RODAS!
+    if (u.action === 'detachPart' || G.parts[u.action] || u.action === 'enterDriverSeat') {
       hintEl.classList.add('hidden');
       return;
     }
 
-    G.currentTarget = u;
-
+    // 3. MANTÉM AVISOS ÚTEIS APENAS PARA PARAFUSOS, FLUIDOS, FERRAMENTAS E MACACO
     if (u.action === 'pumpNozzle') {
       if (G.heldPump && G.heldPump.id === u.pump.id) {
         hintEl.textContent = `⛽ Toque: Devolver bico de ${u.pump.label} à bomba`;
       } else {
         hintEl.textContent = `⛽ Toque: Pegar bico de ${u.pump.label} (R$ ${u.pump.pricePerLiter.toFixed(2)}/L)`;
       }
+      hintEl.classList.remove('hidden');
     } else if (u.action === 'bolt' && G.holdingItem === 'wrench') {
       u.outline.visible = true;
       const modeTxt = G.ratchetTighten ? 'APERTAR (+)' : 'FOLGAR (-)';
       hintEl.textContent = `🔧 Catraca [${modeTxt}] • Parafuso [${u.tightness}/3]: ${u.label}`;
+      hintEl.classList.remove('hidden');
     } else if (u.action === 'bolt') {
       hintEl.textContent = `Parafuso [${u.tightness}/3] — Pegue a Chave Catraca na Maleta`;
+      hintEl.classList.remove('hidden');
     } else if (u.action === 'checkDipstick') {
       const oilPct = Math.round(G.engineOil || 0);
       const status = oilPct <= 5 ? 'SECO!' : oilPct < 40 ? 'MÍNIMO' : oilPct < 80 ? 'MÉDIO' : 'CHEIO';
       hintEl.textContent = `🛢️ Vareta de Óleo: ${status} (${oilPct}%)`;
+      hintEl.classList.remove('hidden');
     } else if (u.action === 'fillCoolant') {
       hintEl.textContent = G.holdingItem === 'coolantBottle'
         ? `Toque: Encher Água/Aditivo (Atual: ${Math.round(G.coolant)}%)`
-        : `Reservatório Água/Aditivo: ${Math.round(G.coolant)}% (Segure para Remover)`;
+        : `Reservatório Água/Aditivo: ${Math.round(G.coolant)}%`;
+      hintEl.classList.remove('hidden');
     } else if (u.action === 'fillEngineOil') {
       hintEl.textContent = G.holdingItem === 'oilBottle'
         ? `Toque: Colocar Óleo no Motor (Atual: ${Math.round(G.engineOil)}%)`
         : `Tampa de Óleo do Motor (Atual: ${Math.round(G.engineOil)}%)`;
+      hintEl.classList.remove('hidden');
     } else if (u.action === 'fillBrakeFluid') {
       hintEl.textContent = G.holdingItem === 'brakeBottle'
         ? `Toque: Colocar Fluido de Freio (Atual: ${Math.round(G.brakeFluid)}%)`
-        : `Reservatório Freio: ${Math.round(G.brakeFluid)}% (Segure para Remover)`;
-    } else if (u.action === 'refuelCar') {
-      if (!G.parts.fuelDoor.open) {
-        hintEl.textContent = 'Abra a portinhola do tanque primeiro';
-      } else if (G.heldPump) {
-        hintEl.textContent = `⛽ Toque: Abastecer 5L de ${G.heldPump.label} (Tanque: ${Math.round(G.fuel)}%)`;
-      } else if (G.holdingItem === 'jerrycan') {
-        hintEl.textContent = `⛽ Toque: Abastecer Barão 76 (Tanque: ${Math.round(G.fuel)}% | Galão: ${Math.round(G.jerrycanFuel)}%)`;
-      } else {
-        hintEl.textContent = `⛽ Tanque: ${Math.round(G.fuel)}% (Pegue o bico da bomba ou o galão vermelho)`;
-      }
-    } else if (u.action === 'enterDriverSeat') {
-      const doorOpenOrMissing = !G.assembly.doorL || G.parts.doorL.open;
-      hintEl.textContent = doorOpenOrMissing ? 'Toque: Entrar no Carro' : 'Abra a Porta Esquerda para Entrar';
+        : `Reservatório Freio: ${Math.round(G.brakeFluid)}%`;
+      hintEl.classList.remove('hidden');
     } else if (u.action === 'jackBody') {
       if (G.jackCorner) {
         hintEl.textContent = G.jackLift > 0.5 ? 'Abaixe no cabo antes de destravar o macaco' : 'Toque: Destravar Macaco do Carro';
       } else {
         hintEl.textContent = 'Toque: Guiar Macaco Jacaré no Chão';
       }
+      hintEl.classList.remove('hidden');
     } else if (u.action === 'jackPump') {
       if (G.jackCorner) {
         hintEl.textContent = G.jackLift > 0.5 ? 'Toque: Abaixar Carro' : 'Toque: Bombear Cabo (Levantar Canto)';
       } else {
         hintEl.textContent = 'Encoste o macaco na marcação azul do carro primeiro';
       }
-    } else if (u.action === 'detachPart' || G.parts[u.action]) {
-      const boltsOfPart = G.bolts.filter((b) => b.partId === u.partId);
-      const anyTight = boltsOfPart.some((b) => b.tightness > 0);
-      if (!anyTight && G.holdingItem === null) {
-        hintEl.textContent = 'Toque: ' + u.label + ' (Segure para Remover Peça)';
-      } else {
-        hintEl.textContent = 'Toque: ' + u.label;
-      }
-    } else {
+      hintEl.classList.remove('hidden');
+    } else if (u.label) {
       hintEl.textContent = 'Toque: ' + u.label;
+      hintEl.classList.remove('hidden');
+    } else {
+      hintEl.classList.add('hidden');
     }
-    hintEl.classList.remove('hidden');
   } else {
-    if (G.mode === 'drive' && G.camMode === 0) {
-      const doorOpenOrMissing = !G.assembly.doorL || G.parts.doorL.open;
-      const lookingOutLeft = Math.sin(G.player.yaw) > 0.45;
-      if (doorOpenOrMissing && lookingOutLeft) {
-        G.currentTarget = { action: 'exitCar', label: 'Sair do Carro' };
-        hintEl.textContent = 'Toque: Sair do Carro';
-        hintEl.classList.remove('hidden');
-        return;
-      }
-    }
     G.currentTarget = null;
     hintEl.classList.add('hidden');
   }
