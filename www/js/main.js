@@ -36,7 +36,8 @@ window.addEventListener('DOMContentLoaded', function () {
   scene.background = new THREE.Color(0x0f172a);
   G.scene = scene;
 
-  const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 450);
+  // Near plane em 0.30 aumenta em 3x a precisao do depth buffer a 6000m (elimina pulos/tremores no posto!)
+  const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.30, 450);
   G.camera = camera;
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -137,14 +138,12 @@ window.addEventListener('DOMContentLoaded', function () {
     }
   }
 
-  // Soltar objetos com gravidade (inclui o tampo da nova bancada de madeira encostada na parede!)
   function dropObjectWithGravity(mesh, halfHeight) {
     if (!mesh) return;
     const x = mesh.position.x;
     const z = mesh.position.z;
     const terrainY = G.getTerrainHeight ? G.getTerrainHeight(x, z) : 0;
 
-    // Tampo da bancada de madeira encostada na parede (x = 7.7 ate 15.8, z = -11.6 ate -9.9 -> topo em y = 0.96)
     if (x >= 7.7 && x <= 15.8 && z >= -11.6 && z <= -9.9) {
       mesh.position.y = 0.96 + halfHeight;
       return;
@@ -211,7 +210,6 @@ window.addEventListener('DOMContentLoaded', function () {
       G.parts.fuelDoor.open = false;
 
       if (G.jackMesh) G.jackMesh.position.set(3.2, 0.08, -5.0);
-      // Maleta apoiada sobre o tampo da nova bancada encostada na parede (y = 0.96 + 0.08 = 1.04)
       if (G.toolboxMesh) G.toolboxMesh.position.set(11.2, 1.04, -10.8);
       if (G.fluidMeshes) {
         if (G.fluidMeshes.jerrycan) G.fluidMeshes.jerrycan.position.set(0.4, 0.25, -8.8);
@@ -299,6 +297,7 @@ window.addEventListener('DOMContentLoaded', function () {
     updateHandHud();
     joyId = null;
     activePointers.clear();
+    G.isLookingCam = false;
     G.input.joyX = 0;
     G.input.joyY = 0;
     G.input.gas = false;
@@ -721,7 +720,6 @@ window.addEventListener('DOMContentLoaded', function () {
   let tapStartTime = 0;
   let tapMoved = false;
 
-  // Controle completo do HUD: a pe oculta BARAO 76 + telemetria; dentro do carro mostra tudo nas cameras externas
   function updateHudState() {
     if (inMainMenu) return;
     const isDrive = G.mode === 'drive';
@@ -750,6 +748,8 @@ window.addEventListener('DOMContentLoaded', function () {
     G.camMode = (G.camMode + 1) % G.camNames.length;
     G.player.yaw = 0;
     G.player.pitch = 0;
+    G.gtaCamPos = null;
+    G.lastCamTouchTime = performance.now();
     updateHudState();
   });
 
@@ -849,6 +849,8 @@ window.addEventListener('DOMContentLoaded', function () {
 
   renderer.domElement.addEventListener('pointerdown', function (e) {
     activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    G.isLookingCam = true;
+    G.lastCamTouchTime = performance.now();
     if (activePointers.size === 1) {
       tapStartTime = performance.now();
       tapMoved = false;
@@ -866,6 +868,7 @@ window.addEventListener('DOMContentLoaded', function () {
     const dx = e.clientX - prev.x;
     const dy = e.clientY - prev.y;
     activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    G.lastCamTouchTime = performance.now();
 
     if (activePointers.size === 2) {
       const pts = Array.from(activePointers.values());
@@ -893,6 +896,10 @@ window.addEventListener('DOMContentLoaded', function () {
   function endLook(e) {
     const wasSingle = (activePointers.size === 1 && activePointers.has(e.pointerId));
     activePointers.delete(e.pointerId);
+    if (activePointers.size === 0) {
+      G.isLookingCam = false;
+      G.lastCamTouchTime = performance.now();
+    }
     if (activePointers.size < 2) lastPinchDist = 0;
 
     if (wasSingle && !inMainMenu && !tapMoved && G.currentTarget) {
