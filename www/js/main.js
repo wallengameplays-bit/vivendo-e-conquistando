@@ -18,6 +18,8 @@ window.addEventListener('DOMContentLoaded', () => {
   G.carColor = G.carColor || 0x22c55e;
   G.mode = 'walk';
   G.camMode = 4;
+  G.motoCamMode = 0; // 0 = estilo GTA, 1 = primeira pessoa (tanque + guidão)
+  G.motoWheelie = 0; // 0 = no chão, até ~0.52 rad empinando
   G.money = 500;
   G.fuel = 100;
   G.motoFuel = 100;
@@ -316,6 +318,7 @@ window.addEventListener('DOMContentLoaded', () => {
     G.isRefueling = false;
     G.ignition = 0;
     G.motoSpeed = 0;
+    G.motoWheelie = 0;
     if (G.mode === 'moto') G.mode = 'walk';
     document.getElementById('hud').classList.add('hidden');
     document.getElementById('start-screen').classList.remove('hidden');
@@ -330,11 +333,34 @@ window.addEventListener('DOMContentLoaded', () => {
     2: '📷 Capô / Frente',
     3: '📷 Lateral'
   };
+  const motoCamNames = {
+    0: '📷 Moto GTA',
+    1: '📷 Moto 1ª Pessoa'
+  };
   const camOrder = [0, 4, 1, 2, 3];
+
+  function clearInteractionPrompt() {
+    G.currentTarget = null;
+    const ids = ['interact-prompt', 'prompt-box', 'target-prompt', 'action-prompt', 'hud-prompt'];
+    ids.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.textContent = '';
+        el.classList.add('hidden');
+        el.style.display = 'none';
+      }
+    });
+    document.querySelectorAll('[data-interaction-prompt], .interaction-prompt').forEach((el) => {
+      el.textContent = '';
+      el.classList.add('hidden');
+      el.style.display = 'none';
+    });
+  }
 
   function syncModeUI() {
     const isCarDrive = G.mode === 'drive';
-    const isVehicleControl = G.mode === 'drive' || G.mode === 'moto';
+    const isMotoDrive = G.mode === 'moto';
+    const isVehicleControl = isCarDrive || isMotoDrive;
 
     document.getElementById('walk-controls').classList.toggle('hidden', isVehicleControl);
     document.getElementById('drive-controls').classList.toggle('hidden', !isVehicleControl);
@@ -347,7 +373,7 @@ window.addEventListener('DOMContentLoaded', () => {
     const btnRatchet = document.getElementById('btn-ratchet-dir');
     const crosshair = document.getElementById('crosshair');
 
-    btnCam.classList.toggle('hidden', !isCarDrive);
+    btnCam.classList.toggle('hidden', !isVehicleControl);
     btnIgn.classList.toggle('hidden', !isCarDrive);
     btnLights.classList.toggle('hidden', !isCarDrive);
 
@@ -356,6 +382,8 @@ window.addEventListener('DOMContentLoaded', () => {
         btnCam.textContent = camNames[G.camMode] || '📷 Câmera';
         btnIgn.textContent = G.ignition >= 2 ? '🔑 ON' : '🔑 OFF';
         btnLights.textContent = G.headlights ? '💡 ON' : '💡 OFF';
+      } else if (isMotoDrive) {
+        btnCam.textContent = motoCamNames[G.motoCamMode || 0] || '📷 Moto GTA';
       }
       btnDrop.classList.add('hidden');
       btnRatchet.classList.add('hidden');
@@ -370,6 +398,15 @@ window.addEventListener('DOMContentLoaded', () => {
   }
 
   document.getElementById('btn-cam')?.addEventListener('click', () => {
+    if (G.mode === 'moto') {
+      G.motoCamMode = ((G.motoCamMode || 0) + 1) % 2;
+      G.player.yaw = 0;
+      G.player.pitch = 0;
+      G.lastCamTouchTime = performance.now();
+      if (window.GameAudio) window.GameAudio.playClick(520, 0.04);
+      syncModeUI();
+      return;
+    }
     const idx = camOrder.indexOf(G.camMode);
     G.camMode = camOrder[(idx + 1) % camOrder.length];
     G.player.yaw = 0;
@@ -617,6 +654,8 @@ window.addEventListener('DOMContentLoaded', () => {
     if (G.mode === 'moto' && Math.abs(G.motoSpeed || 0) < 0.8 && G.motoGroup) {
       G.mode = 'walk';
       G.motoSpeed = 0;
+      G.motoWheelie = 0;
+      G.motoGroup.rotation.x = 0;
       G.player.x = G.motoGroup.position.x + Math.cos(G.motoGroup.rotation.y) * 0.9;
       G.player.z = G.motoGroup.position.z - Math.sin(G.motoGroup.rotation.y) * 0.9;
       G.player.pitch = 0;
@@ -656,12 +695,18 @@ window.addEventListener('DOMContentLoaded', () => {
 
       G.isRefueling = false;
       G.mode = 'moto';
+      G.motoCamMode = 0;
       G.motoSpeed = 0;
       G.motoSteer = 0;
+      G.motoWheelie = 0;
       G.player.yaw = 0;
       G.player.pitch = 0;
       G.lastCamTouchTime = performance.now();
-      if (window.GameAudio) window.GameAudio.playStarter();
+      clearInteractionPrompt();
+      if (window.GameAudio) {
+        window.GameAudio.playStarter();
+        if (typeof window.GameAudio.playMotoMount === 'function') window.GameAudio.playMotoMount();
+      }
       syncModeUI();
       return;
     }
@@ -714,6 +759,7 @@ window.addEventListener('DOMContentLoaded', () => {
         G.player.yaw = 0;
         G.player.pitch = 0;
         G.lastCamTouchTime = performance.now();
+        clearInteractionPrompt();
         if (window.GameAudio) window.GameAudio.playClick(420, 0.06);
         syncModeUI();
       }
@@ -885,7 +931,7 @@ window.addEventListener('DOMContentLoaded', () => {
     syncModeUI();
   };
 
-  // ==================== FÍSICA DA TITAN 99 ====================
+  // ==================== FÍSICA E CÂMERAS DA TITAN 99 ====================
   function updateTitanMoto(dt) {
     if (!G.motoGroup) return;
     const mx = G.motoGroup.position.x;
@@ -894,26 +940,65 @@ window.addEventListener('DOMContentLoaded', () => {
       ? G.getSurfaceY(mx, mz, G.motoGroup.position.y)
       : (G.getTerrainHeight ? G.getTerrainHeight(mx, mz) : 0);
 
-    G.motoGroup.position.y += (groundY - G.motoGroup.position.y) * Math.min(1, dt * 12);
-
     if (G.mode === 'moto') {
+      clearInteractionPrompt();
       const hasFuel = (G.motoFuel || 0) > 0.2;
-      const steerInput = (G.input.left ? 1 : 0) - (G.input.right ? 1 : 0);
-      G.motoSteer += (steerInput * 0.48 - G.motoSteer) * Math.min(1, dt * 9);
+
+      // Direção pelo analógico esquerdo (joyX), com fallback para teclas/setas se usadas
+      const joyXVal = G.input.joyX || 0;
+      const steerInput = Math.abs(joyXVal) > 0.05
+        ? -joyXVal
+        : ((G.input.left ? 1 : 0) - (G.input.right ? 1 : 0));
+
+      G.motoSteer += (steerInput * 0.56 - G.motoSteer) * Math.min(1, dt * 10);
 
       let accel = 0;
-      if (hasFuel && G.input.gas) accel += 15.0;
-      if (G.input.brake) accel -= 19.0;
+      if (hasFuel && G.input.gas) accel += 15.5;
+      if (G.input.brake) accel -= 19.5;
 
       G.motoSpeed = (G.motoSpeed || 0) + accel * dt;
       if (!G.input.gas && !G.input.brake) {
         G.motoSpeed *= Math.pow(0.25, dt);
       }
-      G.motoSpeed = Math.max(-6, Math.min(30, G.motoSpeed));
+      G.motoSpeed = Math.max(-6, Math.min(32, G.motoSpeed));
+
+      // Grau: puxar analógico para baixo (joyY > 0.25) levanta a frente da moto;
+      // em alta velocidade (acima de ~16 m/s) fica mais difícil subir e o ponto de equilíbrio fica mais instável
+      const speedAbs = Math.abs(G.motoSpeed || 0);
+      const speedFactor = Math.max(0, Math.min(1, speedAbs / 6.5));
+      const highSpeedPenalty = Math.max(0, Math.min(0.82, (speedAbs - 15) / 15));
+      const pullingDown = (G.input.joyY || 0) > 0.25;
+      const pullAmount = pullingDown ? Math.min(1, ((G.input.joyY || 0) - 0.25) / 0.75) : 0;
+
+      if (pullingDown && hasFuel && speedAbs > 1.2) {
+        const liftPower = (1.65 * (1 - highSpeedPenalty)) * pullAmount * speedFactor;
+        G.motoWheelie = (G.motoWheelie || 0) + liftPower * dt;
+        // Em alta velocidade, a moto tende a cair/escorregar da frente com mais facilidade
+        if (highSpeedPenalty > 0.2) {
+          G.motoWheelie -= highSpeedPenalty * 1.35 * dt;
+        }
+      } else {
+        const dropRate = speedAbs > 16 ? 2.4 : 1.75;
+        G.motoWheelie = Math.max(0, (G.motoWheelie || 0) - dropRate * dt);
+      }
+
+      const maxWheelieAngle = Math.max(0.18, 0.54 * (1 - highSpeedPenalty * 0.55));
+      G.motoWheelie = Math.max(0, Math.min(maxWheelieAngle, G.motoWheelie || 0));
+
+      // Leve balanço lateral quando empinando em alta velocidade
+      const wheelieWobble = G.motoWheelie > 0.12
+        ? Math.sin(performance.now() * 0.016) * G.motoWheelie * (0.04 + highSpeedPenalty * 0.14)
+        : 0;
+
+      // Elevação do eixo dianteiro ao empinar (pivô próximo da roda traseira, z = -0.66)
+      const wheelieLiftY = Math.sin(G.motoWheelie) * 0.58;
+      G.motoGroup.position.y += ((groundY + wheelieLiftY) - G.motoGroup.position.y) * Math.min(1, dt * 14);
 
       if (Math.abs(G.motoSpeed) > 0.05) {
-        const turnFactor = Math.sign(G.motoSpeed) * Math.min(1, Math.abs(G.motoSpeed) / 3.5);
-        G.motoGroup.rotation.y += G.motoSteer * 2.3 * turnFactor * dt;
+        const turnFactor = Math.sign(G.motoSpeed) * Math.min(1, Math.abs(G.motoSpeed) / 3.2);
+        // Com a roda da frente no ar (grau), esterçar perde um pouco de precisão
+        const wheelieSteerScale = Math.max(0.35, 1 - (G.motoWheelie / 0.54) * 0.55);
+        G.motoGroup.rotation.y += G.motoSteer * 2.45 * turnFactor * wheelieSteerScale * dt;
         G.motoGroup.position.x += Math.sin(G.motoGroup.rotation.y) * G.motoSpeed * dt;
         G.motoGroup.position.z += Math.cos(G.motoGroup.rotation.y) * G.motoSpeed * dt;
 
@@ -922,26 +1007,54 @@ window.addEventListener('DOMContentLoaded', () => {
         }
       }
 
-      G.motoGroup.rotation.z = -G.motoSteer * 0.24;
+      // Inclinação lateral mais marcante na curva + grau no eixo X
+      const leanAngle = -G.motoSteer * 0.44 + wheelieWobble;
+      G.motoGroup.rotation.z += (leanAngle - G.motoGroup.rotation.z) * Math.min(1, dt * 12);
+      G.motoGroup.rotation.x = -G.motoWheelie;
+
       G.player.x = G.motoGroup.position.x;
       G.player.z = G.motoGroup.position.z;
 
-      const dist = 4.2;
-      const height = 1.95;
-      const yawCam = G.motoGroup.rotation.y + (G.player.yaw || 0);
-      const camX = G.motoGroup.position.x - Math.sin(yawCam) * dist;
-      const camZ = G.motoGroup.position.z - Math.cos(yawCam) * dist;
-      const camY = G.getSurfaceY
-        ? G.getSurfaceY(camX, camZ, G.motoGroup.position.y + height) + height
-        : G.motoGroup.position.y + height;
+      const sinY = Math.sin(G.motoGroup.rotation.y);
+      const cosY = Math.cos(G.motoGroup.rotation.y);
 
-      camera.position.lerp(new THREE.Vector3(camX, camY, camZ), Math.min(1, dt * 10));
-      camera.lookAt(
-        G.motoGroup.position.x + Math.sin(G.motoGroup.rotation.y) * 2.2,
-        G.motoGroup.position.y + 1.05,
-        G.motoGroup.position.z + Math.cos(G.motoGroup.rotation.y) * 2.2
-      );
+      if ((G.motoCamMode || 0) === 1) {
+        // Câmera em primeira pessoa mostrando um pouco do tanque e do guidão
+        const riderWorld = new THREE.Vector3(0, 1.08, -0.02);
+        G.motoGroup.updateMatrixWorld(true);
+        riderWorld.applyMatrix4(G.motoGroup.matrixWorld);
+
+        const yawCam = G.motoGroup.rotation.y + (G.player.yaw || 0) * 0.65;
+        const pitchCam = (G.player.pitch || 0) * 0.55 - G.motoWheelie * 0.45;
+        camera.position.lerp(riderWorld, Math.min(1, dt * 18));
+
+        const lookDist = 6.0;
+        const lookX = camera.position.x + Math.sin(yawCam) * Math.cos(pitchCam) * lookDist;
+        const lookY = camera.position.y + Math.sin(pitchCam) * lookDist - 0.22;
+        const lookZ = camera.position.z + Math.cos(yawCam) * Math.cos(pitchCam) * lookDist;
+        camera.lookAt(lookX, lookY, lookZ);
+      } else {
+        // Câmera estilo GTA (terceira pessoa atrás da moto)
+        const dist = 4.2;
+        const height = 1.95;
+        const yawCam = G.motoGroup.rotation.y + (G.player.yaw || 0);
+        const camX = G.motoGroup.position.x - Math.sin(yawCam) * dist;
+        const camZ = G.motoGroup.position.z - Math.cos(yawCam) * dist;
+        const camY = G.getSurfaceY
+          ? G.getSurfaceY(camX, camZ, G.motoGroup.position.y + height) + height
+          : G.motoGroup.position.y + height;
+
+        camera.position.lerp(new THREE.Vector3(camX, camY, camZ), Math.min(1, dt * 10));
+        camera.lookAt(
+          G.motoGroup.position.x + sinY * 2.2,
+          G.motoGroup.position.y + 1.05 + G.motoWheelie * 0.6,
+          G.motoGroup.position.z + cosY * 2.2
+        );
+      }
     } else {
+      G.motoWheelie = Math.max(0, (G.motoWheelie || 0) - 2.5 * dt);
+      G.motoGroup.position.y += (groundY - G.motoGroup.position.y) * Math.min(1, dt * 12);
+      G.motoGroup.rotation.x = -G.motoWheelie;
       G.motoGroup.rotation.z *= Math.pow(0.05, dt);
     }
   }
@@ -970,6 +1083,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
     if (G.mode === 'moto') {
       updateTitanMoto(dt);
+      clearInteractionPrompt();
     } else if (typeof window.updatePlayerAndCamera === 'function') {
       window.updatePlayerAndCamera(dt, raycaster);
       updateTitanMoto(dt);
