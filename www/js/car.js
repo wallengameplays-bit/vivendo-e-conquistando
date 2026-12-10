@@ -8,6 +8,12 @@ window.buildCar = function (scene) {
   G.jackSpots = {};
   G.fluidMeshes = {};
 
+  const dz = -28;
+  const carX = 5;
+  const carZ = -12.2 + dz; // -40.2
+  const benchZ = -17.08 + dz; // -45.08
+  const benchTopY = 0.96;
+
   const ALL_PART_IDS = [
     'doorL', 'doorR', 'hood', 'trunk',
     'wheelFL', 'wheelFR', 'wheelRL', 'wheelRR',
@@ -18,11 +24,8 @@ window.buildCar = function (scene) {
     if (typeof G.assembly[id] !== 'boolean') G.assembly[id] = true;
   });
 
-  const benchZ = -17.08;
-  const benchTopY = 0.96;
-
   const car = new THREE.Group();
-  car.position.set(5, 0, -12.2);
+  car.position.set(carX, 0, carZ);
   scene.add(car);
   G.carGroup = car;
 
@@ -682,7 +685,7 @@ window.buildCar = function (scene) {
 
   engineBay.add(radGroup);
   G.mountedMeshes.radiator = radGroup;
-  registerRemovablePart('radiator', 'Radiador', [9.5, 0.19, -11.4], engineBay, [0, 0.48, 1.84], [0.64, 0.32, 0.10]);
+  registerRemovablePart('radiator', 'Radiador', [9.5, 0.19, -11.4 + dz], engineBay, [0, 0.48, 1.84], [0.64, 0.32, 0.10]);
   addBolt(radGroup, 'radiator', 'rad_b1', 0.26, 0.155, 0, 'Radiador');
   addBolt(radGroup, 'radiator', 'rad_b2', -0.26, 0.155, 0, 'Radiador');
   makeDetachHit(radGroup, 'radiator', 'Radiador', [0.62, 0.30, 0.07]);
@@ -708,7 +711,7 @@ window.buildCar = function (scene) {
 
   engineBay.add(coolantGroup);
   G.mountedMeshes.coolantTank = coolantGroup;
-  registerRemovablePart('coolantTank', 'Reservatório do Radiador', [7.6, 0.12, -11.4], engineBay, [0.48, 0.54, 1.56], [0.16, 0.18, 0.16]);
+  registerRemovablePart('coolantTank', 'Reservatório do Radiador', [7.6, 0.12, -11.4 + dz], engineBay, [0.48, 0.54, 1.56], [0.16, 0.18, 0.16]);
   addBolt(coolantGroup, 'coolantTank', 'cool_b1', 0, -0.08, 0.06, 'Reservatório Água');
 
   const batGroup = new THREE.Group();
@@ -716,7 +719,7 @@ window.buildCar = function (scene) {
   batGroup.add(new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.18, 0.16), darkMetal));
   engineBay.add(batGroup);
   G.mountedMeshes.battery = batGroup;
-  registerRemovablePart('battery', 'Bateria', [8.8, 0.13, -11.4], engineBay, [-0.46, 0.46, 1.62], [0.24, 0.20, 0.18]);
+  registerRemovablePart('battery', 'Bateria', [8.8, 0.13, -11.4 + dz], engineBay, [-0.46, 0.46, 1.62], [0.24, 0.20, 0.18]);
   addBolt(batGroup, 'battery', 'bat_b1', 0, 0.095, 0, 'Bateria');
   makeDetachHit(batGroup, 'battery', 'Bateria', [0.22, 0.18, 0.16]);
 
@@ -741,7 +744,7 @@ window.buildCar = function (scene) {
 
   engineBay.add(brakeResGroup);
   G.mountedMeshes.brakeReservoir = brakeResGroup;
-  registerRemovablePart('brakeReservoir', 'Reservatório de Freio', [8.2, 0.09, -11.4], engineBay, [0.42, 0.62, 0.90], [0.14, 0.14, 0.16]);
+  registerRemovablePart('brakeReservoir', 'Reservatório de Freio', [8.2, 0.09, -11.4 + dz], engineBay, [0.42, 0.62, 0.90], [0.14, 0.14, 0.16]);
   addBolt(brakeResGroup, 'brakeReservoir', 'brk_b1', 0.045, -0.045, 0, 'Reservatório Freio 1');
   addBolt(brakeResGroup, 'brakeReservoir', 'brk_b2', -0.045, -0.045, 0, 'Reservatório Freio 2');
 
@@ -802,7 +805,7 @@ window.buildCar = function (scene) {
     registerRemovablePart(
       partId,
       isLeft ? 'Porta Esquerda' : 'Porta Direita',
-      [isLeft ? 1.5 : 2.5, 0.07, -11.4],
+      [isLeft ? 1.5 : 2.5, 0.07, -11.4 + dz],
       hingePivot,
       [0, 0.14, -0.44],
       [0.14, 0.72, 0.86]
@@ -847,7 +850,7 @@ window.buildCar = function (scene) {
 
   G.parts.hood.pivot = hoodPivot;
   G.mountedMeshes.hood = hoodPanelGroup;
-  registerRemovablePart('hood', 'Capô', [3.7, 0.07, -11.4], hoodPivot, [0, 0.02, 0.62], [1.28, 0.10, 1.22]);
+  registerRemovablePart('hood', 'Capô', [3.7, 0.07, -11.4 + dz], hoodPivot, [0, 0.02, 0.62], [1.28, 0.10, 1.22]);
 
   const trunkPivot = new THREE.Group();
   trunkPivot.position.set(0, 0.75, -1.02);
@@ -883,14 +886,14 @@ window.buildCar = function (scene) {
 
   G.parts.trunk.pivot = trunkPivot;
   G.mountedMeshes.trunk = trunkPanelGroup;
-  registerRemovablePart('trunk', 'Tampa do Porta-Malas', [7.2, 0.07, -11.4], trunkPivot, [0, 0.02, -0.45], [1.28, 0.10, 0.88]);
+  registerRemovablePart('trunk', 'Tampa do Porta-Malas', [7.2, 0.07, -11.4 + dz], trunkPivot, [0, 0.02, -0.45], [1.28, 0.10, 0.88]);
 
   const wheels = [];
   const wheelDefs = [
-    { id: 'wheelFL', corner: 'FL', slotName: 'Cubo Diant. Esq.', x:  0.76, y: 0.27, z:  1.36, isFront: true,  lx: 1.4, lz: -10.2 },
-    { id: 'wheelFR', corner: 'FR', slotName: 'Cubo Diant. Dir.', x: -0.76, y: 0.27, z:  1.36, isFront: true,  lx: 1.4, lz: -11.1 },
-    { id: 'wheelRL', corner: 'RL', slotName: 'Cubo Tras. Esq.',  x:  0.76, y: 0.27, z: -1.36, isFront: false, lx: 1.4, lz: -12.0 },
-    { id: 'wheelRR', corner: 'RR', slotName: 'Cubo Tras. Dir.',  x: -0.76, y: 0.27, z: -1.36, isFront: false, lx: 2.3, lz: -10.2 }
+    { id: 'wheelFL', corner: 'FL', slotName: 'Cubo Diant. Esq.', x:  0.76, y: 0.27, z:  1.36, isFront: true,  lx: 1.4, lz: -10.2 + dz },
+    { id: 'wheelFR', corner: 'FR', slotName: 'Cubo Diant. Dir.', x: -0.76, y: 0.27, z:  1.36, isFront: true,  lx: 1.4, lz: -11.1 + dz },
+    { id: 'wheelRL', corner: 'RL', slotName: 'Cubo Tras. Esq.',  x:  0.76, y: 0.27, z: -1.36, isFront: false, lx: 1.4, lz: -12.0 + dz },
+    { id: 'wheelRR', corner: 'RR', slotName: 'Cubo Tras. Dir.',  x: -0.76, y: 0.27, z: -1.36, isFront: false, lx: 2.3, lz: -10.2 + dz }
   ];
 
   wheelDefs.forEach(({ id, corner, slotName, x: wx, y: wy, z: wz, isFront, lx, lz }) => {
@@ -935,7 +938,7 @@ window.buildCar = function (scene) {
   // 5. MACACO JACARÉ, MALETA COM CATRACA E RECIPIENTES DETALHADOS
   // ==========================================
   const jackMesh = new THREE.Group();
-  jackMesh.position.set(3.2, 0.04, -10.8);
+  jackMesh.position.set(3.2, 0.04, -10.8 + dz);
   const jackRed = new THREE.MeshLambertMaterial({ color: 0xdc2626 });
 
   [-0.08, 0.08].forEach((jx) => {
@@ -1199,7 +1202,7 @@ window.buildCar = function (scene) {
     G.fluidMeshes[id] = grp;
   }
 
-  createFluidBottle('jerrycan', 'Galão de Combustível (20L)', [0.4, 0.21, -11.4]);
+  createFluidBottle('jerrycan', 'Galão de Combustível (20L)', [0.4, 0.21, -11.4 + dz]);
   createFluidBottle('coolantBottle', 'Galão de Água / Aditivo Radiador', [12.3, benchTopY + 0.11, benchZ]);
   createFluidBottle('oilBottle', 'Frasco de Óleo de Motor', [12.7, benchTopY + 0.085, benchZ]);
   createFluidBottle('brakeBottle', 'Fluido de Freio DOT 4', [13.1, benchTopY + 0.072, benchZ]);
