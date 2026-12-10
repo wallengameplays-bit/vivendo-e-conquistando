@@ -4,18 +4,19 @@ window.buildWorld = function (scene) {
   G.fuelPumps = [];
   G.interactables = G.interactables || [];
 
+  // Recuo da fazenda e garagem para abrir espaço de terreiro na frente e afastar da rodovia (Z de -7.2 a +7.2)
   const shedX = 7.2;
-  const shedZ = -7.2;
+  const shedZ = -13.5;
   const shedW = 14.8;
   const shedD = 8.4;
   const hFront = 3.7; // Frente aberta (+Z)
   const hBack = 5.2;  // Fundo elevado (-Z)
 
   const benchX = 11.4;
-  const benchZ = -10.58; // Rente à parede do fundo do galpão
+  const benchZ = shedZ - shedD / 2 + 0.62; // Rente à parede do fundo do galpão
   const benchW = 4.8;
   const benchD = 1.05;
-  const benchTopY = 0.96; // 0.90 + 0.12/2
+  const benchTopY = 0.96;
 
   function addBox(w, h, d, color, x, y, z, rx, ry, rz, cast, receive, collider) {
     const geo = new THREE.BoxGeometry(w, h, d);
@@ -39,20 +40,22 @@ window.buildWorld = function (scene) {
     return mesh;
   }
 
-  // ==================== CURVA DE ALTURA CONTÍNUA E SUAVE DA ESTRADA ====================
+  // ==================== CURVA DE ALTURA CONTÍNUA COM SUBIDAS MAIORES E DESCIDAS LONGAS ====================
   G.getTerrainHeight = function (x, z) {
     if (x >= -120) return 0;
-    if (x <= -4250) return 42.0;
+    if (x <= -4250) return 48.0;
 
     const span = -4250 - (-120);
     const t = Math.max(0, Math.min(1, (x - (-120)) / span));
-    const baseClimb = 42.0 * (t * t * (3 - 2 * t));
+    const baseClimb = 48.0 * (t * t * (3 - 2 * t));
     const waveEnv = Math.sin(t * Math.PI);
-    const hills =
-      Math.sin(t * Math.PI * 10) * 3.8 * waveEnv +
-      Math.sin(t * Math.PI * 22) * 1.4 * waveEnv;
 
-    return baseClimb + hills;
+    // Ondas mais amplas e longas para subidas mais altas e descidas mais marcantes
+    const mainSerra = Math.sin(t * Math.PI * 5.5) * 11.5 * waveEnv;
+    const longSlope = Math.cos(t * Math.PI * 2.5 - 0.5) * 6.5 * waveEnv;
+    const secondaryRoll = Math.sin(t * Math.PI * 13) * 2.2 * waveEnv;
+
+    return baseClimb + mainSerra + longSlope + secondaryRoll;
   };
 
   // Altura exata da superfície de apoio para objetos soltos, rodas e macaco
@@ -60,7 +63,6 @@ window.buildWorld = function (scene) {
     const terrainY = G.getTerrainHeight ? G.getTerrainHeight(x, z) : 0;
     let bestY = terrainY;
 
-    // Tampo da bancada se o objeto estiver sobre ela e não estiver bem acima
     const onBenchX = Math.abs(x - benchX) <= benchW / 2 - 0.05;
     const onBenchZ = Math.abs(z - benchZ) <= benchD / 2 - 0.05;
     if (onBenchX && onBenchZ) {
@@ -69,11 +71,10 @@ window.buildWorld = function (scene) {
       }
     }
 
-    // Laje de concreto do galpão / pátio interno (para em Z = -2.2, fora da rodovia)
     const shedMinX = shedX - shedW / 2;
     const shedMaxX = shedX + shedW / 2;
     const shedMinZ = shedZ - shedD / 2;
-    const shedMaxZ = -2.2;
+    const shedMaxZ = shedZ + shedD / 2 + 1.2;
     if (x >= shedMinX && x <= shedMaxX && z >= shedMinZ && z <= shedMaxZ) {
       bestY = Math.max(bestY, 0.02);
     }
@@ -82,7 +83,7 @@ window.buildWorld = function (scene) {
   };
 
   // ==================== TERRENO E RODOVIA ONDULADA ====================
-  const roadStartX = 40;
+  const roadStartX = 45;
   const roadEndX = -4650;
   const stepX = 6;
   const numSteps = Math.floor((roadStartX - roadEndX) / stepX);
@@ -131,23 +132,39 @@ window.buildWorld = function (scene) {
     return mesh;
   }
 
-  // Gramado acompanhando a pista
   buildRibbon(-360, -7.2, -0.04, 0x4ade80, false);
   buildRibbon(7.2, 360, -0.04, 0x4ade80, false);
 
-  // Acostamento + Asfalto + Faixas contínuas
   buildRibbon(-7.2, 7.2, 0.00, 0x475569, false);
   buildRibbon(-5.2, 5.2, 0.015, 0x334155, true);
   buildRibbon(-5.05, -4.85, 0.025, 0xf8fafc, false);
   buildRibbon(4.85, 5.05, 0.025, 0xf8fafc, false);
   buildRibbon(-0.14, 0.14, 0.025, 0xfacc15, false);
 
-  // ==================== ÁRVORES NA RODOVIA E NA FRENTE DA CASA ====================
+  // ==================== PROTEÇÃO CONTRA ÁRVORES DENTRO DE CONSTRUÇÕES / TERREIRO ====================
+  function isBlockedForTree(x, z) {
+    // Rodovia e acostamento
+    if (z > -8.6 && z < 8.6) return true;
+    // Área da garagem e pátio imediato
+    if (x >= shedX - shedW / 2 - 1.2 && x <= shedX + shedW / 2 + 1.2 && z >= shedZ - shedD / 2 - 1.2 && z <= shedZ + shedD / 2 + 1.5) {
+      return true;
+    }
+    // Área da casa da fazenda
+    if (x >= -15.5 && x <= -1.5 && z >= -20.5 && z <= -11.5) return true;
+    // Terreiro de terra na frente da casa e garagem
+    if (x >= -16 && x <= 16 && z >= -13.5 && z <= -7.2) return true;
+    return false;
+  }
+
+  // ==================== ÁRVORES (PINHEIROS E ARREDONDADAS) + MONTANHAS ====================
   const trunkMat = new THREE.MeshLambertMaterial({ color: 0x6b3e26 });
   const foliageDarkMat = new THREE.MeshLambertMaterial({ color: 0x15803d });
   const foliageBrightMat = new THREE.MeshLambertMaterial({ color: 0x22c55e });
+  const roundLeafA = new THREE.MeshLambertMaterial({ color: 0x16a34a });
+  const roundLeafB = new THREE.MeshLambertMaterial({ color: 0x22c55e });
 
-  function addTree(x, z, scale = 1, withCollider = true) {
+  function addPineTree(x, z, scale = 1, withCollider = true) {
+    if (isBlockedForTree(x, z)) return;
     const baseY = G.getTerrainHeight(x, z);
     const tree = new THREE.Group();
     tree.position.set(x, baseY, z);
@@ -169,7 +186,6 @@ window.buildWorld = function (scene) {
     tree.add(crown2);
 
     scene.add(tree);
-
     if (withCollider) {
       G.colliders.push({
         minX: x - 0.35 * scale,
@@ -180,27 +196,89 @@ window.buildWorld = function (scene) {
     }
   }
 
-  // Árvores à frente da casa / galpão (entre a área da casa e o acostamento Z = -7.2)
-  addTree(-14.5, -2.5, 1.05, true);
-  addTree(-9.0, -2.2, 1.15, true);
-  addTree(-3.2, -2.4, 0.95, true);
-  addTree(16.8, -2.3, 1.1, true);
-  addTree(23.5, -2.6, 1.0, true);
+  function addRoundTree(x, z, scale = 1, withCollider = false) {
+    if (isBlockedForTree(x, z)) return;
+    const baseY = G.getTerrainHeight(x, z);
+    const tree = new THREE.Group();
+    tree.position.set(x, baseY, z);
+    tree.scale.setScalar(scale);
 
-  // Árvores ao longo da rodovia (lado norte e lado sul, fora da pista)
-  for (let tx = 28; tx >= -240; tx -= 22) {
-    addTree(tx, -10.5, 1.0 + ((Math.abs(tx) % 3) * 0.12), false);
-    addTree(tx, 10.5, 0.95 + ((Math.abs(tx) % 4) * 0.1), false);
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.24, 1.9, 8), trunkMat);
+    trunk.position.y = 0.95;
+    trunk.castShadow = true;
+    tree.add(trunk);
+
+    const mainCrown = new THREE.Mesh(new THREE.DodecahedronGeometry(1.45, 1), roundLeafA);
+    mainCrown.position.set(0, 2.55, 0);
+    mainCrown.scale.set(1.1, 0.92, 1.05);
+    mainCrown.castShadow = true;
+    tree.add(mainCrown);
+
+    const sideCrown = new THREE.Mesh(new THREE.DodecahedronGeometry(1.05, 1), roundLeafB);
+    sideCrown.position.set(0.55, 2.25, 0.35);
+    sideCrown.scale.set(0.95, 0.85, 0.95);
+    sideCrown.castShadow = true;
+    tree.add(sideCrown);
+
+    scene.add(tree);
+    if (withCollider) {
+      G.colliders.push({
+        minX: x - 0.35 * scale,
+        maxX: x + 0.35 * scale,
+        minZ: z - 0.35 * scale,
+        maxZ: z + 0.35 * scale
+      });
+    }
   }
 
-  // ==================== FAZENDA DO BARÃO 76 (RECUADA PARA NÃO INVADIR A RODOVIA) ====================
-  // Rodovia ocupa Z de -7.2 a +7.2; pátio vai de Z = -18.5 até Z = -2.2 (largura 16.3m, centro Z = -10.35)
-  addBox(44, 0.04, 16.3, 0xfef3c7, 5, 0.005, -10.35, 0, 0, 0, false, true, false);
+  // Árvores nas laterais da fazenda e ao longo de toda a rodovia até perto da cidade
+  addRoundTree(-18.5, -15.5, 1.15, true);
+  addRoundTree(19.5, -16.0, 1.2, true);
+  addPineTree(25.0, -14.5, 1.05, true);
 
-  // Casa da Fazenda ao lado esquerdo do galpão
-  addBox(10, 4.2, 8.5, 0xd9f99d, -8, 2.1, -9, 0, 0, 0, true, true, true);
-  addBox(11.2, 0.35, 9.5, 0x78350f, -8, 4.35, -9, 0, 0, 0, true, true, false);
-  addBox(10.8, 0.35, 9.2, 0xe2e8f0, -8, 0.18, -9, 0, 0, 0, false, true, false);
+  for (let tx = 26; tx >= -4220; tx -= 26) {
+    const idx = Math.abs(Math.round(tx / 26));
+    const zNorth = -11.5 - (idx % 3) * 3.5;
+    const zSouth = 11.5 + ((idx + 1) % 3) * 3.5;
+    const scN = 0.95 + (idx % 4) * 0.14;
+    const scS = 0.95 + ((idx + 2) % 4) * 0.14;
+
+    if (idx % 2 === 0) {
+      addRoundTree(tx, zNorth, scN, false);
+      addPineTree(tx - 10, zSouth, scS, false);
+    } else {
+      addPineTree(tx, zNorth, scN, false);
+      addRoundTree(tx - 10, zSouth, scS, false);
+    }
+  }
+
+  // Montanhas ao longo do trajeto da rodovia e no horizonte da serra
+  const mtnDarkMat = new THREE.MeshLambertMaterial({ color: 0x2f6f4e });
+  const mtnMidMat = new THREE.MeshLambertMaterial({ color: 0x3b8262 });
+  const mtnRidgeMat = new THREE.MeshLambertMaterial({ color: 0x4d7c6f });
+
+  function addMountain(x, z, radius, height, mat) {
+    const baseY = G.getTerrainHeight(x, z);
+    const mtn = new THREE.Mesh(new THREE.ConeGeometry(radius, height, 7), mat);
+    mtn.position.set(x, baseY + height * 0.36, z);
+    mtn.rotation.y = (Math.abs(x) * 0.17) % (Math.PI * 2);
+    scene.add(mtn);
+  }
+
+  for (let mx = -140; mx >= -4350; mx -= 190) {
+    const mIdx = Math.abs(Math.round(mx / 190));
+    addMountain(mx, -68 - (mIdx % 3) * 28, 52 + (mIdx % 3) * 14, 34 + (mIdx % 4) * 10, mIdx % 2 === 0 ? mtnDarkMat : mtnMidMat);
+    addMountain(mx - 65, 72 + ((mIdx + 1) % 3) * 28, 56 + ((mIdx + 1) % 3) * 14, 36 + ((mIdx + 2) % 4) * 10, mIdx % 2 === 0 ? mtnMidMat : mtnRidgeMat);
+  }
+
+  // ==================== FAZENDA DO BARÃO 76 (RECUADA COM TERREIRO NA FRENTE) ====================
+  // Terreiro amplo de terra na frente da casa e da garagem (entre Z = -18.5 e Z = -7.2)
+  addBox(48, 0.04, 11.4, 0xd6a86c, 4, 0.005, -12.9, 0, 0, 0, false, true, false);
+
+  // Casa da Fazenda recuada ao lado esquerdo do galpão
+  addBox(10, 4.2, 8.5, 0xd9f99d, -8.5, 2.1, -15.2, 0, 0, 0, true, true, true);
+  addBox(11.2, 0.35, 9.5, 0x78350f, -8.5, 4.35, -15.2, 0, 0, 0, true, true, false);
+  addBox(10.8, 0.35, 9.2, 0xe2e8f0, -8.5, 0.18, -15.2, 0, 0, 0, false, true, false);
 
   // ==================== GALPÃO / GARAGEM COM TELHADO INCLINADO (UMA ÁGUA) ====================
   const wallColor = 0x4ade80;
@@ -208,21 +286,16 @@ window.buildWorld = function (scene) {
   const tileRed = 0xb91c1c;
   const tileHighlight = 0xdc2626;
 
-  // Piso de concreto da oficina (topo rente ao solo para rodas e macaco não afundarem)
   addBox(shedW, 0.04, shedD, 0xe2e8f0, shedX, 0.02, shedZ, 0, 0, 0, false, true, false);
-
-  // Parede do fundo elevada até hBack = 5.2m
   addBox(shedW, hBack, 0.28, wallColor, shedX, hBack / 2, shedZ - shedD / 2 + 0.14, 0, 0, 0, true, true, true);
 
-  // Paredes laterais trapezoidais alinhadas com a queda do telhado (alto em -Z, baixo em +Z)
-  // Com rotation.y = Math.PI / 2, local +X aponta para -Z (fundo) e local -X aponta para +Z (frente)
   function buildSlopedSideWall(posX) {
     const shape = new THREE.Shape();
     const halfD = shedD / 2;
-    shape.moveTo(-halfD, 0);      // Frente (+Z), base
-    shape.lineTo(halfD, 0);       // Fundo (-Z), base
-    shape.lineTo(halfD, hBack);   // Fundo (-Z), topo alto
-    shape.lineTo(-halfD, hFront); // Frente (+Z), topo baixo
+    shape.moveTo(-halfD, 0);
+    shape.lineTo(halfD, 0);
+    shape.lineTo(halfD, hBack);
+    shape.lineTo(-halfD, hFront);
     shape.closePath();
 
     const extrude = new THREE.ExtrudeGeometry(shape, { depth: 0.28, bevelEnabled: false });
@@ -243,13 +316,11 @@ window.buildWorld = function (scene) {
   buildSlopedSideWall(shedX - shedW / 2 + 0.14);
   buildSlopedSideWall(shedX + shedW / 2 - 0.14);
 
-  // Pilares frontais de madeira
   const pillarXs = [shedX - 7.1, shedX - 2.3, shedX + 2.4, shedX + 7.1];
   for (let i = 0; i < pillarXs.length; i++) {
     addBox(0.32, hFront, 0.32, woodColor, pillarXs[i], hFront / 2, shedZ + shedD / 2 - 0.22, 0, 0, 0, true, true, true);
   }
 
-  // Telhado inclinado de uma água (alto atrás em -Z, caindo para frente em +Z)
   const roofGroup = new THREE.Group();
   const rise = hBack - hFront;
   const roofSlopeAngle = Math.atan2(rise, shedD);
@@ -304,8 +375,108 @@ window.buildWorld = function (scene) {
   addBox(0.16, 0.88, 0.16, 0x7c2d12, benchX + 2.2, 0.44, benchZ + 0.4, 0, 0, 0, true, true, false);
   addBox(4.5, 0.08, 0.85, 0x9a3412, benchX, 0.32, benchZ, 0, 0, 0, false, true, false);
 
-  // ==================== PORTAL E CIDADE HAPPY CITY (42m DE ALTITUDE) ====================
-  const cityY = 42.0;
+  // ==================== MOTO RESERVA TITAN 99 (AZUL-ARROXEADA, JÁ MONTADA NA GARAGEM) ====================
+  const motoGroup = new THREE.Group();
+  const motoX = shedX + 4.8;
+  const motoZ = shedZ + 1.4;
+  motoGroup.position.set(motoX, 0.02, motoZ);
+  motoGroup.rotation.y = -0.35;
+
+  const titanBluePurple = new THREE.MeshLambertMaterial({ color: 0x3b28cc });
+  const motoBlack = new THREE.MeshLambertMaterial({ color: 0x111827 });
+  const motoChrome = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
+  const motoSeatMat = new THREE.MeshLambertMaterial({ color: 0x1e1b4b });
+  const motoHeadlampMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+
+  // Rodas finas aro 18 com pneus pretos e cubos/aros cromados
+  [-0.66, 0.66].forEach((wz) => {
+    const wPivot = new THREE.Group();
+    wPivot.position.set(0, 0.31, wz);
+    const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.09, 18), motoBlack);
+    tire.rotation.z = Math.PI / 2;
+    wPivot.add(tire);
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.095, 16), motoChrome);
+    rim.rotation.z = Math.PI / 2;
+    wPivot.add(rim);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.11, 12), motoBlack);
+    hub.rotation.z = Math.PI / 2;
+    wPivot.add(hub);
+    motoGroup.add(wPivot);
+  });
+
+  // Quadro, motor monocilíndrico e escapamento lateral cromado
+  const frameBar = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.24, 0.85), motoBlack);
+  frameBar.position.set(0, 0.56, 0.02);
+  frameBar.rotation.x = 0.25;
+  motoGroup.add(frameBar);
+
+  const engineCase = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, 0.26), new THREE.MeshLambertMaterial({ color: 0x64748b }));
+  engineCase.position.set(0, 0.42, 0.10);
+  motoGroup.add(engineCase);
+
+  const exhaustPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.032, 0.92, 10), motoChrome);
+  exhaustPipe.rotation.x = Math.PI / 2 - 0.08;
+  exhaustPipe.position.set(-0.13, 0.36, -0.22);
+  motoGroup.add(exhaustPipe);
+
+  // Tanque quadradão clássico da Titan 99 em azul puxado para o roxo
+  const tank = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.18, 0.46), titanBluePurple);
+  tank.position.set(0, 0.76, 0.18);
+  motoGroup.add(tank);
+
+  const tankCap = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.02, 12), motoChrome);
+  tankCap.position.set(0, 0.86, 0.22);
+  motoGroup.add(tankCap);
+
+  // Banco reto e rabeta quadrada azul-arroxeada + lanterna traseira
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.10, 0.52), motoSeatMat);
+  seat.position.set(0, 0.72, -0.28);
+  motoGroup.add(seat);
+
+  const rearTail = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.12, 0.26), titanBluePurple);
+  rearTail.position.set(0, 0.73, -0.60);
+  motoGroup.add(rearTail);
+
+  const tailLamp = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 0.04), new THREE.MeshBasicMaterial({ color: 0xdc2626 }));
+  tailLamp.position.set(0, 0.74, -0.74);
+  motoGroup.add(tailLamp);
+
+  // Carenagem/farol quadrado frontal e guidão cromado
+  const frontMask = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.14), titanBluePurple);
+  frontMask.position.set(0, 0.88, 0.52);
+  frontMask.rotation.x = -0.25;
+  motoGroup.add(frontMask);
+
+  const headlight = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.11, 0.05), motoHeadlampMat);
+  headlight.position.set(0, 0.89, 0.59);
+  headlight.rotation.x = -0.25;
+  motoGroup.add(headlight);
+
+  const handlebar = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.024, 0.024), motoChrome);
+  handlebar.position.set(0, 0.96, 0.42);
+  motoGroup.add(handlebar);
+
+  // Hitbox para pilotar ou abastecer a Titan 99
+  const motoHit = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.05, 1.55), new THREE.MeshBasicMaterial({ visible: false }));
+  motoHit.position.set(0, 0.55, 0);
+  motoHit.userData = {
+    action: 'titanMoto',
+    label: 'Titan 99 (Pilotar / Abastecer)'
+  };
+  motoGroup.add(motoHit);
+  G.interactables.push(motoHit);
+
+  scene.add(motoGroup);
+  G.motoGroup = motoGroup;
+  G.colliders.push({
+    minX: motoX - 0.45,
+    maxX: motoX + 0.45,
+    minZ: motoZ - 0.85,
+    maxZ: motoZ + 0.85
+  });
+
+  // ==================== PORTAL E CIDADE HAPPY CITY (48m DE ALTITUDE) ====================
+  const cityY = 48.0;
 
   addBox(360, 0.12, 360, 0x4ade80, -4450, cityY - 0.04, 0, 0, 0, 0, false, true, false);
   addBox(340, 0.05, 16, 0x334155, -4450, cityY + 0.015, 0, 0, 0, 0, false, true, false);
@@ -333,7 +504,7 @@ window.buildWorld = function (scene) {
   signPlane.rotation.y = Math.PI / 2;
   scene.add(signPlane);
 
-  // ==================== POSTO HAPPY CITY ====================
+  // ==================== POSTO HAPPY CITY + BOMBAS DETALHADAS ====================
   const stX = -4340;
   const stZ = -18;
 
@@ -354,19 +525,48 @@ window.buildWorld = function (scene) {
     pg.litersDispensed = 0;
     pg.totalCost = 0;
 
-    const island = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.16, 1.4), new THREE.MeshLambertMaterial({ color: 0x94a3b8 }));
+    const metalTrim = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
+    const darkFrame = new THREE.MeshLambertMaterial({ color: 0x0f172a });
+    const accentMat = new THREE.MeshLambertMaterial({ color: accentColor });
+
+    // Ilha de proteção com faixa lateral
+    const island = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.16, 1.5), new THREE.MeshLambertMaterial({ color: 0x94a3b8 }));
     island.position.y = 0.08;
     pg.add(island);
 
-    const lowerBody = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.15, 0.68), new THREE.MeshLambertMaterial({ color: accentColor }));
+    const islandStripe = new THREE.Mesh(new THREE.BoxGeometry(2.54, 0.05, 1.54), accentMat);
+    islandStripe.position.y = 0.14;
+    pg.add(islandStripe);
+
+    // Base inferior, faixa decorativa e coluna lateral de suporte do bico
+    const lowerBody = new THREE.Mesh(new THREE.BoxGeometry(0.92, 1.12, 0.64), accentMat);
     lowerBody.position.y = 0.72;
     pg.add(lowerBody);
 
-    const upperBody = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.85, 0.72), new THREE.MeshLambertMaterial({ color: 0x1e293b }));
-    upperBody.position.y = 1.72;
+    const midBand = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.10, 0.68), metalTrim);
+    midBand.position.y = 1.24;
+    pg.add(midBand);
+
+    const sideHolsterColumn = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.25, 0.34), darkFrame);
+    sideHolsterColumn.position.set(0.54, 1.15, 0);
+    pg.add(sideHolsterColumn);
+
+    const holsterBracket = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.14, 0.18), accentMat);
+    holsterBracket.position.set(0.62, 1.25, 0);
+    pg.add(holsterBracket);
+
+    // Corpo superior do computador de abastecimento + moldura e botões físicos
+    const upperBody = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.84, 0.68), new THREE.MeshLambertMaterial({ color: 0x1e293b }));
+    upperBody.position.y = 1.74;
     pg.add(upperBody);
 
-    const capTop = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.32, 0.78), new THREE.MeshLambertMaterial({ color: 0xeab308 }));
+    [-0.22, 0, 0.22].forEach((bx) => {
+      const btn = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.05, 0.04), accentMat);
+      btn.position.set(bx, 1.38, 0.35);
+      pg.add(btn);
+    });
+
+    const capTop = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.28, 0.76), new THREE.MeshLambertMaterial({ color: 0xeab308 }));
     capTop.position.y = 2.30;
     pg.add(capTop);
 
@@ -378,50 +578,54 @@ window.buildWorld = function (scene) {
     const scrMat = new THREE.MeshBasicMaterial({ map: scrTex });
 
     pg.updatePumpScreen = function (liters, cost, active) {
-      scrCtx.fillStyle = '#0f172a';
+      scrCtx.fillStyle = '#071324';
       scrCtx.fillRect(0, 0, 256, 256);
-      scrCtx.strokeStyle = active ? '#4ade80' : '#475569';
+      scrCtx.strokeStyle = active ? '#4ade80' : '#38bdf8';
       scrCtx.lineWidth = 8;
       scrCtx.strokeRect(4, 4, 248, 248);
 
-      scrCtx.fillStyle = '#4ade80';
+      scrCtx.fillStyle = '#facc15';
       scrCtx.font = 'bold 26px sans-serif';
       scrCtx.textAlign = 'center';
-      scrCtx.fillText(label, 128, 44);
+      scrCtx.fillText(label, 128, 42);
 
       scrCtx.fillStyle = '#ffffff';
-      scrCtx.font = 'bold 42px monospace';
-      scrCtx.fillText(`R$ ${cost.toFixed(2)}`, 128, 108);
+      scrCtx.font = 'bold 40px monospace';
+      scrCtx.fillText(`R$ ${cost.toFixed(2)}`, 128, 106);
 
-      scrCtx.fillStyle = '#38bdf8';
+      scrCtx.fillStyle = '#4ade80';
       scrCtx.font = 'bold 34px monospace';
-      scrCtx.fillText(`${liters.toFixed(2)} L`, 128, 162);
+      scrCtx.fillText(`${liters.toFixed(2)} L`, 128, 160);
 
       scrCtx.fillStyle = '#cbd5e1';
       scrCtx.font = '22px sans-serif';
-      scrCtx.fillText(`R$ ${pricePerLiter.toFixed(2)} / L`, 128, 215);
+      scrCtx.fillText(`R$ ${pricePerLiter.toFixed(2)} / L`, 128, 214);
       scrTex.needsUpdate = true;
     };
     pg.updatePumpScreen(0, 0, false);
 
-    const scrFront = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 0.68), scrMat);
-    scrFront.position.set(0, 1.72, 0.37);
+    const scrFront = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 0.66), scrMat);
+    scrFront.position.set(0, 1.76, 0.35);
     pg.add(scrFront);
 
-    const scrBack = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 0.68), scrMat);
-    scrBack.position.set(0, 1.72, -0.37);
+    const scrBack = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 0.66), scrMat);
+    scrBack.position.set(0, 1.76, -0.35);
     scrBack.rotation.y = Math.PI;
     pg.add(scrBack);
 
+    // Bico de abastecimento detalhado com gatilho e proteção
     const nozzleGroup = new THREE.Group();
-    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.24, 0.14), new THREE.MeshLambertMaterial({ color: accentColor }));
+    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.24, 0.14), accentMat);
     nozzleGroup.add(handle);
-    const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.24, 10), new THREE.MeshLambertMaterial({ color: 0x94a3b8 }));
-    spout.position.set(0, 0.14, 0.12);
-    spout.rotation.x = 0.85;
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.12, 0.04), darkFrame);
+    guard.position.set(0, 0.04, 0.08);
+    nozzleGroup.add(guard);
+    const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.022, 0.26, 10), new THREE.MeshLambertMaterial({ color: 0xcbd5e1 }));
+    spout.position.set(0, 0.14, 0.14);
+    spout.rotation.x = 0.88;
     nozzleGroup.add(spout);
 
-    pg.restPos = new THREE.Vector3(px + 0.56, cityY + 1.25, pz);
+    pg.restPos = new THREE.Vector3(px + 0.64, cityY + 1.25, pz);
     nozzleGroup.position.copy(pg.restPos);
     scene.add(nozzleGroup);
     pg.nozzleGroup = nozzleGroup;
@@ -434,7 +638,7 @@ window.buildWorld = function (scene) {
     pg.hoseMesh = hoseMesh;
 
     pg.syncHose = function () {
-      const anchor = new THREE.Vector3(px + 0.52, cityY + 0.65, pz);
+      const anchor = new THREE.Vector3(px + 0.56, cityY + 0.62, pz);
       const tip = nozzleGroup.position.clone();
       const mid = anchor.clone().add(tip).multiplyScalar(0.5);
       hoseMesh.position.copy(mid);
