@@ -37,35 +37,8 @@ jobs:
           sed -i 's/android:name=".MainActivity"/android:name=".MainActivity" android:screenOrientation="landscape"/g' android/app/src/main/AndroidManifest.xml
           sed -i 's/<\/style>/<item name="android:windowFullscreen">true<\/item><item name="android:windowLayoutInDisplayCutoutMode">shortEdges<\/item><\/style>/g' android/app/src/main/res/values/styles.xml
           MAIN_JAVA=$(find android/app/src/main/java -name "MainActivity.java" | head -n 1)
-          if [ -n "$MAIN_JAVA" ]; then
-            cat << 'EOF' > /tmp/patch_main.py
-import sys
-p = sys.argv[1]
-with open(p, "r", encoding="utf-8") as f:
-    s = f.read()
-if "AndroidApp" not in s:
-    hook = """
-  @Override
-  public void onCreate(android.os.Bundle savedInstanceState) {
-    super.onCreate(savedInstanceState);
-    if (this.bridge != null && this.bridge.getWebView() != null) {
-      this.bridge.getWebView().addJavascriptInterface(new Object() {
-        @android.webkit.JavascriptInterface
-        public void exitApp() {
-          runOnUiThread(() -> {
-            finishAndRemoveTask();
-            System.exit(0);
-          });
-        }
-      }, "AndroidApp");
-    }
-  }
-"""
-    s = s.replace("public class MainActivity extends BridgeActivity {", "public class MainActivity extends BridgeActivity {" + hook, 1)
-    with open(p, "w", encoding="utf-8") as f:
-        f.write(s)
-EOF
-            python3 /tmp/patch_main.py "$MAIN_JAVA"
+          if [ -n "$MAIN_JAVA" ] && ! grep -q "AndroidApp" "$MAIN_JAVA"; then
+            python3 -c 'import sys; p=sys.argv[1]; d=open(p).read(); h="\n  @Override\n  public void onCreate(android.os.Bundle s) {\n    super.onCreate(s);\n    if (this.bridge != null && this.bridge.getWebView() != null) {\n      this.bridge.getWebView().addJavascriptInterface(new Object() {\n        @android.webkit.JavascriptInterface\n        public void exitApp() { runOnUiThread(() -> { finishAndRemoveTask(); System.exit(0); }); }\n      }, \"AndroidApp\");\n    }\n  }\n"; open(p,"w").write(d.replace("public class MainActivity extends BridgeActivity {", "public class MainActivity extends BridgeActivity {"+h, 1))' "$MAIN_JAVA"
           fi
 
       - name: 6. Guardar chave de assinatura fixa no cache do GitHub
@@ -84,26 +57,7 @@ EOF
           cp ~/.android/vivendo_fixed.keystore android/app/fixed.keystore
           sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/g" android/app/build.gradle
           sed -i 's/versionName "1.0"/versionName "1.0.${{ github.run_number }}"/g' android/app/build.gradle
-          cat << 'EOF' >> android/app/build.gradle
-          android {
-              signingConfigs {
-                  fixedSign {
-                      storeFile file("fixed.keystore")
-                      storePassword "vivendo123456"
-                      keyAlias "vivendokey"
-                      keyPassword "vivendo123456"
-                  }
-              }
-              buildTypes {
-                  debug {
-                      signingConfig signingConfigs.fixedSign
-                  }
-                  release {
-                      signingConfig signingConfigs.fixedSign
-                  }
-              }
-          }
-          EOF
+          printf '\nandroid {\n    signingConfigs {\n        fixedSign {\n            storeFile file("fixed.keystore")\n            storePassword "vivendo123456"\n            keyAlias "vivendokey"\n            keyPassword "vivendo123456"\n        }\n    }\n    buildTypes {\n        debug {\n            signingConfig signingConfigs.fixedSign\n        }\n        release {\n            signingConfig signingConfigs.fixedSign\n        }\n    }\n}\n' >> android/app/build.gradle
 
       - name: 8. Compilar APK de Teste
         run: |
