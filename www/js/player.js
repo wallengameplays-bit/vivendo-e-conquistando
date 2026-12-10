@@ -43,7 +43,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
   }
 
   function hitsWorldCollider(px, pz, rad) {
-    for (let i = 0; i < G.colliders.length; i++) {
+    for (let i = 0; i < (G.colliders || []).length; i++) {
       const b = G.colliders[i];
       if (px + rad > b.minX && px - rad < b.maxX && pz + rad > b.minZ && pz - rad < b.maxZ) {
         return b;
@@ -52,7 +52,6 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     return null;
   }
 
-  // Helper de interpolação suave (pegar, carregar e soltar em superfícies)
   function smoothMoveObject(mesh, targetX, targetY, targetZ, targetRotY, speed) {
     if (!mesh) return;
     const factor = 1 - Math.exp(-speed * dt);
@@ -136,7 +135,6 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       }
     }
 
-    // Maleta: desliza suave ao pegar/carregar e desce suave ao soltar na superfície
     if (G.toolboxMesh) {
       if (G.holdingItem === 'toolbox') {
         smoothMoveObject(G.toolboxMesh, frontX, G.player.y - 0.52, frontZ, G.player.yaw, 14);
@@ -148,7 +146,6 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       }
     }
 
-    // Macaco jacaré: apoia na superfície real (nunca afunda) e desliza suave
     if (G.jackMesh) {
       if (G.holdingItem === 'jack') {
         const surfY = G.getSurfaceY
@@ -175,7 +172,6 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       }
     }
 
-    // Galão e garrafas de fluidos: movimento suave ao pegar e descida suave ao soltar
     const bottleHalfHeights = {
       jerrycan: 0.17,
       coolantBottle: 0.11,
@@ -198,7 +194,6 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       });
     }
 
-    // Peças soltas: descem suavemente até a superfície abaixo
     if (G.looseMeshes) {
       Object.keys(G.looseMeshes).forEach((pid) => {
         const lm = G.looseMeshes[pid];
@@ -408,10 +403,11 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     }
   }
 
-  // ==================== A PÉ: RAYCAST DE PERTO (< 2.6m) ====================
+  // ==================== A PÉ: RAYCAST DE PERTO (< 2.8m) ====================
   let found = null;
   for (let i = 0; i < allHits.length; i++) {
-    if (allHits[i].distance > 2.6) break;
+    const maxDist = (allHits[i].object.userData && allHits[i].object.userData.action === 'toggleHouseOpenable') ? 2.85 : 2.6;
+    if (allHits[i].distance > maxDist) continue;
     const obj = allHits[i].object;
     if (obj.userData && obj.userData.devLabel) continue;
     let visibleChain = true;
@@ -428,6 +424,13 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
   if (found) {
     const u = found.userData;
     G.currentTarget = u;
+
+    if (u.action === 'toggleHouseOpenable' && u.openable) {
+      const stateTxt = u.openable.open ? 'Fechar' : 'Abrir';
+      hintEl.textContent = `🏠 Toque: ${stateTxt} (${u.label.replace(/^Abrir\/Fechar\s*/i, '')})`;
+      hintEl.classList.remove('hidden');
+      return;
+    }
 
     if (u.action === 'refuelCar') {
       if (!G.parts.fuelDoor.open) {
