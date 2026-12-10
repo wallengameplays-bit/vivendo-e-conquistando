@@ -338,7 +338,7 @@ window.buildWorld = function (scene) {
     addBox(1.15, 0.04, 0.85, 0xcbd5e1, houseX, 0.02, houseZ + totalD / 2 + 1.0 + p * 1.25, 0, 0, 0, false, true, false);
   }
 
-  // Pilares de madeira da varanda acompanhando a inclinação maior do telhado
+  // Pilares de madeira da varanda acompanhando a inclinação do telhado
   const postXs = [
     houseX - totalW / 2 + 0.2,
     houseX - 3.6,
@@ -352,31 +352,36 @@ window.buildWorld = function (scene) {
     houseZ + totalD / 2 - 0.2
   ];
 
-  const postH = 2.62;
+  const postH = 2.48;
   postXs.forEach((px) => {
     postZs.forEach((pz) => {
       addBox(0.22, postH, 0.22, woodDark, px, floorY + postH / 2, pz, 0, 0, 0, true, true, false);
     });
   });
 
-  // [AJUSTE 1] Travessão / apoio superior nos pilares da entrada deixando vão livre na largura da escada (~3.4m)
+  // Travessão / apoio superior nos pilares da entrada deixando vão livre na largura da escada (~3.4m)
   const frontPostZ = houseZ + totalD / 2 - 0.2;
-  const beamY = floorY + 2.38;
-  // Travessão esquerdo (entre pilar externo esquerdo e pilar interno esquerdo)
+  const beamY = floorY + 2.28;
   addBox(3.85, 0.14, 0.16, woodMid, houseX - 5.525, beamY, frontPostZ, 0, 0, 0, true, true, false);
-  // Travessão direito (entre pilar interno direito e pilar externo direito)
   addBox(3.85, 0.14, 0.16, woodMid, houseX + 5.525, beamY, frontPostZ, 0, 0, 0, true, true, false);
-  // Pequenos apoios laterais no vão central sem bloquear a largura da escada (vão livre central ~3.4m)
   addBox(0.95, 0.12, 0.14, woodMid, houseX - 2.95, beamY, frontPostZ, 0, 0, 0, true, true, false);
   addBox(0.95, 0.12, 0.14, woodMid, houseX + 2.95, beamY, frontPostZ, 0, 0, 0, true, true, false);
 
-  // Guarda-corpo perimetral (deixando vão livre na entrada frontal e lateral)
+  // Guarda-corpo perimetral + travessão horizontal perto da entrada/escada
   const railY = floorY + 0.48;
-  addBox(3.3, 0.07, 0.10, woodMid, houseX - 5.65, railY + 0.42, houseZ + totalD / 2 - 0.2, 0, 0, 0, true, false);
-  addBox(3.3, 0.07, 0.10, woodMid, houseX + 5.65, railY + 0.42, houseZ + totalD / 2 - 0.2, 0, 0, 0, true, false);
-  addBox(15.2, 0.07, 0.10, woodMid, houseX, railY + 0.42, houseZ - totalD / 2 + 0.2, 0, 0, 0, true, false);
-  addBox(0.10, 0.07, 19.6, woodMid, houseX - totalW / 2 + 0.2, railY + 0.42, houseZ, 0, 0, 0, true, false);
-  addBox(0.10, 0.07, 19.6, woodMid, houseX + totalW / 2 - 0.2, railY + 0.42, houseZ, 0, 0, 0, true, false);
+  const railTopY = railY + 0.42;
+  addBox(3.3, 0.07, 0.10, woodMid, houseX - 5.65, railTopY, houseZ + totalD / 2 - 0.2, 0, 0, 0, true, false);
+  addBox(3.3, 0.07, 0.10, woodMid, houseX + 5.65, railTopY, houseZ + totalD / 2 - 0.2, 0, 0, 0, true, false);
+
+  // Travessão ligando os dois moirões da frente da varanda perto da escada
+  const entryBeamX = houseX + 1.575;
+  addBox(1.15, 0.08, 0.10, woodMid, entryBeamX, railTopY, houseZ + totalD / 2 - 0.2, 0, 0, 0, true, false);
+  addBox(0.09, 0.86, 0.09, woodDark, houseX + 1.05, floorY + 0.43, houseZ + totalD / 2 - 0.2, 0, 0, 0, true, false);
+  addBox(0.09, 0.86, 0.09, woodDark, houseX + 2.10, floorY + 0.43, houseZ + totalD / 2 - 0.2, 0, 0, 0, true, false);
+
+  addBox(15.2, 0.07, 0.10, woodMid, houseX, railTopY, houseZ - totalD / 2 + 0.2, 0, 0, 0, true, false);
+  addBox(0.10, 0.07, 19.6, woodMid, houseX - totalW / 2 + 0.2, railTopY, houseZ, 0, 0, 0, true, false);
+  addBox(0.10, 0.07, 19.6, woodMid, houseX + totalW / 2 - 0.2, railTopY, houseZ, 0, 0, 0, true, false);
 
   for (let b = -6; b <= 6; b++) {
     if (Math.abs(b) <= 1) continue;
@@ -614,7 +619,7 @@ window.buildWorld = function (scene) {
   addBox(0.65, 0.82, 0.45, ceramicWhite, xL + 1.6, floorY + 0.41, zB + 0.5, 0, 0, 0, false, false, false);
   addBox(0.45, 0.45, 0.62, ceramicWhite, xR - 0.5, floorY + 0.225, zF - 0.6, 0, 0, 0, false, false, false);
 
-  // ==================== TELHADO DA CASA (DUAS ÁGUAS SUPERIOR + TELHADO PERIMETRAL DA VARANDA INCLINADO) ====================
+  // ==================== TELHADO DA CASA (DUAS ÁGUAS SUPERIOR + TELHADO PERIMETRAL DA VARANDA BEM INCLINADO) ====================
   const ridgeY = floorY + wallH + 1.85;
   const slopeLen = Math.hypot(houseW / 2 + 0.5, 1.85);
   const slopeAng = Math.atan2(1.85, houseW / 2 + 0.5);
@@ -635,16 +640,22 @@ window.buildWorld = function (scene) {
     scene.add(gableMesh);
   });
 
-  // [AJUSTE 2] Maior altura na junção do telhado da varanda e queda mais acentuada para não parecer laje
-  const vRoofY = floorY + 3.05;
-  const vDrop = 0.85;
-  const vSlopeLen = Math.hypot(verandaW + 0.55, vDrop);
-  const vAng = Math.atan2(vDrop, verandaW + 0.55);
+  // Queda acentuada na aba da varanda para formar telhado bem inclinado do alto até a beirada externa
+  const vTopY = floorY + 3.12;
+  const vDrop = 1.15;
+  const vRun = verandaW + 0.55;
+  const vSlopeLen = Math.hypot(vRun, vDrop);
+  const vAng = Math.atan2(vDrop, vRun);
+  const vMidY = vTopY - vDrop / 2;
+  const vDistFromCenter = houseD / 2 + vRun / 2 - 0.15;
+  const vDistFromCenterX = houseW / 2 + vRun / 2 - 0.15;
 
-  addBox(totalW + 0.8, 0.12, vSlopeLen, roofTerracotta, houseX, vRoofY, houseZ + houseD / 2 + verandaW / 2 + 0.1, -vAng, 0, 0, true, true, false);
-  addBox(totalW + 0.8, 0.12, vSlopeLen, roofTerracotta, houseX, vRoofY, houseZ - houseD / 2 - verandaW / 2 - 0.1, vAng, 0, 0, true, true, false);
-  addBox(vSlopeLen, 0.12, totalD + 0.8, roofTerracotta, houseX - houseW / 2 - verandaW / 2 - 0.1, vRoofY, houseZ, 0, 0, -vAng, true, true, false);
-  addBox(vSlopeLen, 0.12, totalD + 0.8, roofTerracotta, houseX + houseW / 2 + verandaW / 2 + 0.1, vRoofY, houseZ, 0, 0, vAng, true, true, false);
+  // Frente (+Z) e fundo (-Z)
+  addBox(totalW + 0.8, 0.12, vSlopeLen, roofTerracotta, houseX, vMidY, houseZ + vDistFromCenter, -vAng, 0, 0, true, true, false);
+  addBox(totalW + 0.8, 0.12, vSlopeLen, roofTerracotta, houseX, vMidY, houseZ - vDistFromCenter, vAng, 0, 0, true, true, false);
+  // Esquerda (-X) e direita (+X)
+  addBox(vSlopeLen, 0.12, totalD + 0.8, roofTerracotta, houseX - vDistFromCenterX, vMidY, houseZ, 0, 0, -vAng, true, true, false);
+  addBox(vSlopeLen, 0.12, totalD + 0.8, roofTerracotta, houseX + vDistFromCenterX, vMidY, houseZ, 0, 0, vAng, true, true, false);
 
   // ==================== GALPÃO / GARAGEM COM TELHADO INCLINADO (UMA ÁGUA) ====================
   const wallColor = 0x4ade80;
