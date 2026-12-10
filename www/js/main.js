@@ -61,7 +61,6 @@
       if (hShifterEl) hShifterEl.classList.add('hidden');
       const speedKmh = Math.abs(G.motoSpeed || 0) * 3.6;
       const wheelieVal = G.motoWheelie || 0;
-      // Mostra o botão GRAU apenas em baixa velocidade (ou enquanto finaliza o pouso do grau)
       if (btnGrau) {
         if (speedKmh <= 34 || wheelieVal > 0.04) {
           btnGrau.classList.remove('hidden');
@@ -144,9 +143,15 @@
       G.motoGroup.rotation.x = 0;
       const sideX = Math.cos(G.motoGroup.rotation.y) * 1.15;
       const sideZ = -Math.sin(G.motoGroup.rotation.y) * 1.15;
-      G.player.pos.x = G.motoGroup.position.x + sideX;
-      G.player.pos.z = G.motoGroup.position.z + sideZ;
-      G.player.pos.y = G.getSurfaceY ? G.getSurfaceY(G.player.pos.x, G.player.pos.z) : 0;
+      const px = G.motoGroup.position.x + sideX;
+      const pz = G.motoGroup.position.z + sideZ;
+      const py = G.getSurfaceY ? G.getSurfaceY(px, pz) : 0;
+      if (G.player.pos) {
+        G.player.pos.set(px, py, pz);
+      }
+      G.player.x = px;
+      G.player.y = py;
+      G.player.z = pz;
     }
 
     document.getElementById('walk-controls')?.classList.remove('hidden');
@@ -179,6 +184,7 @@
   G.activeNozzlePump = null;
 
   function findNearbyTankTarget(pos) {
+    if (!pos) return null;
     if (G.carGroup) {
       const capWorld = new THREE.Vector3(-0.92, 0.72, -1.35);
       G.carGroup.localToWorld(capWorld);
@@ -199,18 +205,19 @@
   function updateRefueling(dt) {
     if (!G.activeNozzlePump || !G.player) return;
     const pump = G.activeNozzlePump;
+    const pPos = G.player.pos || new THREE.Vector3(G.player.x || 0, G.player.y || 0, G.player.z || 0);
 
     const handOffset = new THREE.Vector3(0.32, 1.15, -0.45);
-    handOffset.applyAxisAngle(new THREE.Vector3(0, 1, 0), G.player.yaw);
+    handOffset.applyAxisAngle(new THREE.Vector3(0, 1, 0), G.player.yaw || 0);
     pump.nozzleGroup.position.set(
-      G.player.pos.x + handOffset.x,
-      G.player.pos.y + handOffset.y,
-      G.player.pos.z + handOffset.z
+      pPos.x + handOffset.x,
+      pPos.y + handOffset.y,
+      pPos.z + handOffset.z
     );
-    pump.nozzleGroup.rotation.y = G.player.yaw;
+    pump.nozzleGroup.rotation.y = G.player.yaw || 0;
     pump.syncHose();
 
-    const target = findNearbyTankTarget(G.player.pos);
+    const target = findNearbyTankTarget(pPos);
     if (!target) return;
 
     const flowRate = 2.8;
@@ -247,7 +254,7 @@
   raycaster.far = 3.6;
 
   function triggerInteraction() {
-    if (G.mode === 'drive' || G.mode === 'moto') return;
+    if (!G.started || G.mode === 'drive' || G.mode === 'moto') return;
 
     raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
     const hits = raycaster.intersectObjects(G.interactables || [], false);
@@ -341,7 +348,7 @@
     }
   });
 
-  // ==================== FÍSICA DA MOTOCA 99 (COM GRAU EM BAIXA VELOCIDADE E RODAS GIRANDO) ====================
+  // ==================== FÍSICA DA MOTOCA 99 ====================
   function updateMoto(dt) {
     if (!G.motoGroup) return;
 
@@ -349,14 +356,12 @@
     const speedKmh = Math.abs(G.motoSpeed || 0) * 3.6;
     const isWheelieBtn = !!G.input.wheelie;
 
-    // Atualiza visibilidade do botão GRAU conforme a velocidade
     if (G.mode === 'moto') {
       updateDrivingControlsUI();
     }
 
     if (G.mode === 'moto') {
       const hasFuel = G.motoFuel > 0.05;
-      // Segurar GRAU também acelera para levantar a frente com força
       const wantsThrottle = hasFuel && (G.input.gas || (isWheelieBtn && speedKmh <= 32));
       const accel = wantsThrottle ? (isWheelieBtn ? 18.5 : 15.5) : 0;
       const brake = G.input.brake ? 22.0 : 0;
@@ -390,7 +395,6 @@
       m.position.x += forwardX * G.motoSpeed * dt;
       m.position.z += forwardZ * G.motoSpeed * dt;
 
-      // Controle de empinar (GRAU) em baixa velocidade (até ~32 km/h)
       const canWheelie = hasFuel && !G.input.brake && isWheelieBtn && speedKmh <= 32 && G.motoSpeed >= -0.2;
       const targetWheelie = canWheelie ? 0.52 : 0;
       const wheelieSpeed = canWheelie ? 4.8 : 6.2;
@@ -403,20 +407,17 @@
         : groundY;
       const slopePitch = Math.atan2(aheadY - groundY, 0.85);
 
-      // Levanta ligeiramente o centro de massa ao empinar para o pneu traseiro continuar no chão sem afundar
       const wheelieLiftY = Math.sin(G.motoWheelie) * 0.44;
       m.position.y = groundY + 0.002 + wheelieLiftY;
       m.rotation.x = -slopePitch - G.motoWheelie;
       m.rotation.z = -G.motoSteer * 0.16 * Math.min(1, Math.abs(G.motoSpeed) / 10);
 
-      // Rotação das rodas de liga leve dianteira e traseira
       const wheelRadius = 0.33;
       const wheelSpin = (G.motoSpeed * dt) / wheelRadius;
       const wFront = m.getObjectByName('motoca_wheel_front');
       const wRear = m.getObjectByName('motoca_wheel_rear');
       if (wRear) wRear.rotation.x += wheelSpin;
       if (wFront) {
-        // Quando está no grau, a roda dianteira desacelera no ar
         wFront.rotation.x += G.motoWheelie > 0.15 ? wheelSpin * 0.15 : wheelSpin;
       }
 
@@ -484,7 +485,6 @@
   bindHoldButton('btn-brake', 'brake');
   bindHoldButton('btn-grau', 'wheelie');
 
-  // ==================== BOTÃO CÂMERA (1ª / 3ª PESSOA NA MOTO E INTERNA / EXTERNA NO CARRO) ====================
   const btnCam = document.getElementById('btn-cam');
   if (btnCam) {
     btnCam.addEventListener('click', (e) => {
@@ -496,7 +496,6 @@
     }, true);
   }
 
-  // ==================== BOTÃO SAIR DA MOTOCA 99 ====================
   const btnLights = document.getElementById('btn-lights');
   if (btnLights) {
     btnLights.addEventListener('click', (e) => {
@@ -505,6 +504,160 @@
         G.exitMoto();
       }
     }, true);
+  }
+
+  // ==================== TELA INICIAL E INTEGRAÇÃO COM GameSave ====================
+  function syncPlayerPosVectors() {
+    if (!G.player) return;
+    if (G.player.pos && typeof G.player.pos.set === 'function') {
+      G.player.pos.set(G.player.x || 0, G.player.y || 0, G.player.z || 0);
+    }
+  }
+
+  function enterGameSession() {
+    G.started = true;
+    document.getElementById('start-screen')?.classList.add('hidden');
+    document.getElementById('hud')?.classList.remove('hidden');
+
+    if (window.GameAudio && typeof window.GameAudio.init === 'function') {
+      window.GameAudio.init();
+    }
+    if (window.GameSave && typeof window.GameSave.initAutoSave === 'function') {
+      window.GameSave.initAutoSave();
+    }
+
+    if (G.mode === 'drive' && typeof window.enterCar === 'function') {
+      window.enterCar();
+    } else {
+      G.mode = 'walk';
+      document.getElementById('walk-controls')?.classList.remove('hidden');
+      document.getElementById('drive-controls')?.classList.add('hidden');
+      document.getElementById('car-telemetry')?.classList.add('hidden');
+    }
+  }
+
+  function applyChosenCarColor(hexColor) {
+    G.carColor = hexColor;
+    if (typeof G.setCarColor === 'function') {
+      G.setCarColor(hexColor);
+    } else if (G.carBodyMeshes) {
+      G.carBodyMeshes.forEach((m) => {
+        if (m && m.material && m.material.color) m.material.color.setHex(hexColor);
+      });
+    }
+  }
+
+  function initStartScreen() {
+    let selectedColor = 0x22c55e;
+    const swatches = document.querySelectorAll('#color-swatches .swatch');
+    swatches.forEach((sw) => {
+      sw.addEventListener('click', () => {
+        swatches.forEach((s) => s.classList.remove('active'));
+        sw.classList.add('active');
+        const col = Number(sw.dataset.color);
+        if (!Number.isNaN(col)) {
+          selectedColor = col;
+          applyChosenCarColor(selectedColor);
+        }
+      });
+    });
+
+    const btnContinue = document.getElementById('btn-continue');
+    if (btnContinue) {
+      if (window.GameSave && typeof window.GameSave.hasSave === 'function' && window.GameSave.hasSave()) {
+        btnContinue.classList.remove('hidden');
+      }
+      btnContinue.addEventListener('click', () => {
+        if (window.GameSave && typeof window.GameSave.load === 'function') {
+          window.GameSave.load();
+          applyChosenCarColor(G.carColor || selectedColor);
+          syncPlayerPosVectors();
+        }
+        enterGameSession();
+      });
+    }
+
+    const btnNewGame = document.getElementById('btn-new-game');
+    if (btnNewGame) {
+      btnNewGame.addEventListener('click', () => {
+        if (window.GameSave && typeof window.GameSave.clearSave === 'function') {
+          window.GameSave.clearSave();
+        }
+        applyChosenCarColor(selectedColor);
+        if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+        syncPlayerPosVectors();
+        enterGameSession();
+        if (window.GameSave && typeof window.GameSave.save === 'function') {
+          window.GameSave.save();
+        }
+      });
+    }
+
+    const btnQuickStart = document.getElementById('btn-quick-start');
+    if (btnQuickStart) {
+      btnQuickStart.addEventListener('click', () => {
+        if (window.GameSave && typeof window.GameSave.clearSave === 'function') {
+          window.GameSave.clearSave();
+        }
+        applyChosenCarColor(selectedColor);
+        if (G.assembly) {
+          Object.keys(G.assembly).forEach((k) => { G.assembly[k] = true; });
+        }
+        if (G.bolts) {
+          G.bolts.forEach((b) => { b.tightness = 1; });
+        }
+        if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+        G.fuel = G.maxFuel || 45;
+        G.coolant = 1;
+        G.engineOil = 1;
+        G.brakeFluid = 1;
+        G.mode = 'drive';
+        enterGameSession();
+        if (window.GameSave && typeof window.GameSave.save === 'function') {
+          window.GameSave.save();
+        }
+      });
+    }
+
+    const btnExitApp = document.getElementById('btn-exit-app');
+    if (btnExitApp) {
+      btnExitApp.addEventListener('click', () => {
+        if (window.GameSave && typeof window.GameSave.save === 'function') {
+          window.GameSave.save();
+        }
+        if (navigator.app && typeof navigator.app.exitApp === 'function') {
+          navigator.app.exitApp();
+        } else {
+          window.close();
+        }
+      });
+    }
+
+    const btnMenu = document.getElementById('btn-menu');
+    if (btnMenu) {
+      btnMenu.addEventListener('click', () => {
+        if (window.GameSave && typeof window.GameSave.save === 'function') {
+          window.GameSave.save();
+        }
+        if (G.mode === 'moto') G.exitMoto();
+        G.started = false;
+        document.getElementById('hud')?.classList.add('hidden');
+        document.getElementById('start-screen')?.classList.remove('hidden');
+        if (btnContinue && window.GameSave && window.GameSave.hasSave()) {
+          btnContinue.classList.remove('hidden');
+        }
+      });
+    }
+
+    const btnSound = document.getElementById('btn-sound');
+    if (btnSound) {
+      btnSound.addEventListener('click', () => {
+        if (window.GameAudio && typeof window.GameAudio.toggle === 'function') {
+          const on = window.GameAudio.toggle();
+          btnSound.textContent = on ? '🔊' : '🔇';
+        }
+      });
+    }
   }
 
   // ==================== GPS E MIRA DE MAPEAMENTO ====================
@@ -516,8 +669,11 @@
   const hudTitleEl = document.getElementById('hud-title');
 
   function updateDevGpsAndAim() {
-    let refPos = G.player ? G.player.pos : null;
-    let refYaw = G.player ? G.player.yaw : 0;
+    const pVec = G.player
+      ? (G.player.pos || new THREE.Vector3(G.player.x || 0, G.player.y || 0, G.player.z || 0))
+      : null;
+    let refPos = pVec;
+    let refYaw = G.player ? (G.player.yaw || 0) : 0;
 
     if (G.mode === 'drive' && G.carGroup) {
       refPos = G.carGroup.position;
@@ -589,7 +745,9 @@
       updateDevGpsAndAim();
 
       if (window.GameAudio && typeof window.GameAudio.updateAmbient === 'function' && G.player) {
-        window.GameAudio.updateAmbient(G.player.pos.x, G.player.pos.z, G.mode === 'drive');
+        const px = G.player.pos ? G.player.pos.x : (G.player.x || 0);
+        const pz = G.player.pos ? G.player.pos.z : (G.player.z || 0);
+        window.GameAudio.updateAmbient(px, pz, G.mode === 'drive');
       }
     }
 
@@ -602,6 +760,6 @@
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
 
-  if (typeof window.initUI === 'function') window.initUI();
+  initStartScreen();
   requestAnimationFrame(animate);
 })();
