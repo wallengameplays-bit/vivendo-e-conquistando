@@ -3,21 +3,32 @@ window.buildWorld = function (scene) {
   G.colliders = [];
   G.fuelPumps = [];
   G.interactables = G.interactables || [];
+  G.houseOpenables = G.houseOpenables || [];
 
-  // Casa e garagem movidas para o fundo (-28m no eixo Z), mantendo terreiro amplo na frente
+  // Casa e garagem ao fundo (Z ≈ -41.5), mantendo terreiro amplo na frente
   const dz = -28;
-  const shedX = 7.2;
+  const shedX = 9.5;
   const shedZ = -13.5 + dz; // -41.5
-  const shedW = 14.8;
-  const shedD = 8.4;
-  const hFront = 3.7;
-  const hBack = 5.2;
+  const shedW = 13.6;
+  const shedD = 7.6;
+  const hFront = 3.6;
+  const hBack = 5.0;
 
-  const benchX = 11.4;
+  const benchX = 13.2;
   const benchZ = shedZ - shedD / 2 + 0.62;
-  const benchW = 4.8;
+  const benchW = 4.6;
   const benchD = 1.05;
   const benchTopY = 0.96;
+
+  // Casa com varanda ao redor: área interna 9.5m (X) x 14.0m (Z)
+  const houseX = -9.5;
+  const houseZ = -41.0;
+  const houseW = 9.5;
+  const houseD = 14.0;
+  const verandaW = 3.2;
+  const wallH = 3.1;
+  const wallT = 0.24;
+  const floorY = 0.26;
 
   function addBox(w, h, d, color, x, y, z, rx, ry, rz, cast, receive, collider) {
     const geo = new THREE.BoxGeometry(w, h, d);
@@ -41,6 +52,25 @@ window.buildWorld = function (scene) {
     return mesh;
   }
 
+  function registerOpenable(pivot, hitMesh, openRotY, openRotX, label) {
+    const entry = {
+      pivot,
+      open: false,
+      anim: 0,
+      openRotY: openRotY || 0,
+      openRotX: openRotX || 0,
+      label
+    };
+    hitMesh.userData = {
+      action: 'toggleHouseOpenable',
+      openable: entry,
+      label
+    };
+    G.interactables.push(hitMesh);
+    G.houseOpenables.push(entry);
+    return entry;
+  }
+
   // ==================== CURVA DE ALTURA CONTÍNUA COM SUBIDAS MAIORES E DESCIDAS LONGAS ====================
   G.getTerrainHeight = function (x, z) {
     if (x >= -120) return 0;
@@ -58,7 +88,6 @@ window.buildWorld = function (scene) {
     return baseClimb + mainSerra + longSlope + secondaryRoll;
   };
 
-  // Altura exata da superfície de apoio para objetos soltos, rodas e macaco
   G.getSurfaceY = function (x, z, currentY) {
     const terrainY = G.getTerrainHeight ? G.getTerrainHeight(x, z) : 0;
     let bestY = terrainY;
@@ -77,6 +106,15 @@ window.buildWorld = function (scene) {
     const shedMaxZ = shedZ + shedD / 2 + 1.2;
     if (x >= shedMinX && x <= shedMaxX && z >= shedMinZ && z <= shedMaxZ) {
       bestY = Math.max(bestY, 0.02);
+    }
+
+    // Piso da varanda e área interna da casa
+    const hMinX = houseX - houseW / 2 - verandaW;
+    const hMaxX = houseX + houseW / 2 + verandaW;
+    const hMinZ = houseZ - houseD / 2 - verandaW;
+    const hMaxZ = houseZ + houseD / 2 + verandaW;
+    if (x >= hMinX && x <= hMaxX && z >= hMinZ && z <= hMaxZ) {
+      bestY = Math.max(bestY, floorY);
     }
 
     return bestY;
@@ -144,22 +182,29 @@ window.buildWorld = function (scene) {
   // ==================== PROTEÇÃO CONTRA ÁRVORES DENTRO DE CONSTRUÇÕES / TERREIRO ====================
   function isBlockedForTree(x, z) {
     if (z > -8.6 && z < 8.6) return true;
-    if (x >= shedX - shedW / 2 - 1.5 && x <= shedX + shedW / 2 + 1.5 && z >= shedZ - shedD / 2 - 1.5 && z <= -7.2) {
+    if (x >= shedX - shedW / 2 - 2.0 && x <= shedX + shedW / 2 + 2.0 && z >= shedZ - shedD / 2 - 2.0 && z <= -7.2) {
       return true;
     }
-    if (x >= -15.5 && x <= -1.5 && z >= -20.5 + dz && z <= -11.5 + dz) return true;
-    if (x >= -24 && x <= 28 && z >= -48 && z <= -7.2) return true;
+    if (
+      x >= houseX - houseW / 2 - verandaW - 2.0 &&
+      x <= houseX + houseW / 2 + verandaW + 2.0 &&
+      z >= houseZ - houseD / 2 - verandaW - 2.0 &&
+      z <= -7.2
+    ) {
+      return true;
+    }
+    if (x >= -26 && x <= 28 && z >= -52 && z <= -7.2) return true;
     return false;
   }
 
-  // ==================== ÁRVORES (PINHEIROS E ARREDONDADAS) + MONTANHAS ====================
+  // ==================== ÁRVORES + MONTANHAS ====================
   const trunkMat = new THREE.MeshLambertMaterial({ color: 0x6b3e26 });
   const foliageDarkMat = new THREE.MeshLambertMaterial({ color: 0x15803d });
   const foliageBrightMat = new THREE.MeshLambertMaterial({ color: 0x22c55e });
   const roundLeafA = new THREE.MeshLambertMaterial({ color: 0x16a34a });
   const roundLeafB = new THREE.MeshLambertMaterial({ color: 0x22c55e });
 
-  function addPineTree(x, z, scale = 1, withCollider = true) {
+  function addPineTree(x, z, scale = 1, withCollider = false) {
     if (isBlockedForTree(x, z)) return;
     const baseY = G.getTerrainHeight(x, z);
     const tree = new THREE.Group();
@@ -227,9 +272,9 @@ window.buildWorld = function (scene) {
     }
   }
 
-  addRoundTree(-26.5, -43.5, 1.15, true);
-  addRoundTree(26.5, -44.0, 1.2, true);
-  addPineTree(30.0, -42.5, 1.05, true);
+  addRoundTree(-24.5, -45.5, 1.15, false);
+  addRoundTree(25.5, -45.5, 1.2, false);
+  addPineTree(28.5, -43.5, 1.05, false);
 
   for (let tx = 26; tx >= -4220; tx -= 26) {
     const idx = Math.abs(Math.round(tx / 26));
@@ -265,12 +310,300 @@ window.buildWorld = function (scene) {
     addMountain(mx - 65, 72 + ((mIdx + 1) % 3) * 28, 56 + ((mIdx + 1) % 3) * 14, 36 + ((mIdx + 2) % 4) * 10, mIdx % 2 === 0 ? mtnMidMat : mtnRidgeMat);
   }
 
-  // ==================== TERREIRO AMPLIADO E CASA DO BARÃO 76 AO FUNDO ====================
-  // Terreiro maior da borda da rodovia até atrás da casa/garagem
-  addBox(52, 0.04, 38.0, 0xd6a86c, 4, 0.005, -26.8, 0, 0, 0, false, true, false);
-  addBox(10, 4.2, 8.5, 0xd9f99d, -8.5, 2.1, -15.2 + dz, 0, 0, 0, true, true, true);
-  addBox(11.2, 0.35, 9.5, 0x78350f, -8.5, 4.35, -15.2 + dz, 0, 0, 0, true, true, false);
-  addBox(10.8, 0.35, 9.2, 0xe2e8f0, -8.5, 0.18, -15.2 + dz, 0, 0, 0, false, true, false);
+  // ==================== TERREIRO AMPLIADO ====================
+  addBox(56, 0.04, 42.0, 0xd6a86c, 2, 0.005, -28.5, 0, 0, 0, false, true, false);
+
+  // ==================== CASA PRINCIPAL DETALHADA (9.5m x 14m + VARANDA + MÓVEIS + ABERTURAS) ====================
+  const creamWall = 0xe8dec8;
+  const woodDark = 0x6b3e26;
+  const woodMid = 0x8b5a2b;
+  const roofTerracotta = 0xc2593f;
+  const roofCap = 0x9a3412;
+  const glassColor = 0x93c5fd;
+
+  const totalW = houseW + verandaW * 2; // 15.9m
+  const totalD = houseD + verandaW * 2; // 20.4m
+
+  // Base/laje de piso da varanda e interior
+  addBox(totalW, floorY, totalD, 0xd6b892, houseX, floorY / 2, houseZ, 0, 0, 0, true, true, false);
+  addBox(houseW, 0.04, houseD, 0xf3ead8, houseX, floorY + 0.02, houseZ, 0, 0, 0, false, true, false);
+
+  // Degraus frontais e pisadas de pedra no gramado
+  addBox(3.4, 0.13, 0.45, 0xcbd5e1, houseX, 0.065, houseZ + totalD / 2 + 0.22, 0, 0, 0, true, true, false);
+  addBox(3.8, 0.13, 0.45, 0xe2e8f0, houseX, 0.195, houseZ + totalD / 2 + 0.08, 0, 0, 0, true, true, false);
+  for (let p = 0; p < 4; p++) {
+    addBox(1.15, 0.04, 0.85, 0xcbd5e1, houseX, 0.02, houseZ + totalD / 2 + 1.0 + p * 1.25, 0, 0, 0, false, true, false);
+  }
+
+  // Pilares de madeira da varanda e guarda-corpo com aberturas de acesso
+  const postXs = [
+    houseX - totalW / 2 + 0.2,
+    houseX - 3.6,
+    houseX + 3.6,
+    houseX + totalW / 2 - 0.2
+  ];
+  const postZs = [
+    houseZ - totalD / 2 + 0.2,
+    houseZ - 3.5,
+    houseZ + 3.5,
+    houseZ + totalD / 2 - 0.2
+  ];
+
+  postXs.forEach((px) => {
+    postZs.forEach((pz) => {
+      addBox(0.22, 2.55, 0.22, woodDark, px, floorY + 1.275, pz, 0, 0, 0, true, true, false);
+    });
+  });
+
+  // Guarda-corpo perimetral (deixando vão livre na entrada frontal e lateral)
+  const railY = floorY + 0.48;
+  // Frente (duas abas laterais, centro livre para degraus)
+  addBox(3.3, 0.07, 0.10, woodMid, houseX - 5.65, railY + 0.42, houseZ + totalD / 2 - 0.2, 0, 0, 0, true, false);
+  addBox(3.3, 0.07, 0.10, woodMid, houseX + 5.65, railY + 0.42, houseZ + totalD / 2 - 0.2, 0, 0, 0, true, false);
+  // Fundo
+  addBox(15.2, 0.07, 0.10, woodMid, houseX, railY + 0.42, houseZ - totalD / 2 + 0.2, 0, 0, 0, true, false);
+  // Laterais
+  addBox(0.10, 0.07, 19.6, woodMid, houseX - totalW / 2 + 0.2, railY + 0.42, houseZ, 0, 0, 0, true, false);
+  addBox(0.10, 0.07, 19.6, woodMid, houseX + totalW / 2 - 0.2, railY + 0.42, houseZ, 0, 0, 0, true, false);
+
+  for (let b = -6; b <= 6; b++) {
+    if (Math.abs(b) <= 1) continue;
+    addBox(0.05, 0.82, 0.05, woodMid, houseX + b * 1.05, railY, houseZ + totalD / 2 - 0.2, 0, 0, 0, false, false);
+    addBox(0.05, 0.82, 0.05, woodMid, houseX + b * 1.05, railY, houseZ - totalD / 2 + 0.2, 0, 0, 0, false, false);
+  }
+  for (let s = -8; s <= 8; s++) {
+    addBox(0.05, 0.82, 0.05, woodMid, houseX - totalW / 2 + 0.2, railY, houseZ + s * 1.05, 0, 0, 0, false, false);
+    addBox(0.05, 0.82, 0.05, woodMid, houseX + totalW / 2 - 0.2, railY, houseZ + s * 1.05, 0, 0, 0, false, false);
+  }
+
+  // Rede na varanda dos fundos
+  addBox(0.12, 0.08, 1.9, 0xfef3c7, houseX + 4.8, floorY + 1.15, houseZ - totalD / 2 + 1.8, 0, 0.25, 0, true, false);
+
+  // ==================== PAREDES EXTERNAS COM VÃOS PARA PORTAS E JANELAS ====================
+  const xL = houseX - houseW / 2; // -14.25
+  const xR = houseX + houseW / 2; // -4.75
+  const zF = houseZ + houseD / 2; // -34.0
+  const zB = houseZ - houseD / 2; // -48.0
+  const wyMid = floorY + wallH / 2;
+
+  // Parede FRONTAL (z = zF): janela esquerda, porta pivotante central, janela direita
+  addBox(2.2, wallH, wallT, creamWall, xL + 1.1, wyMid, zF, 0, 0, 0, true, true, false);
+  addBox(1.2, 0.95, wallT, creamWall, xL + 2.8, floorY + 0.475, zF, 0, 0, 0, true, true, false);
+  addBox(1.2, 0.85, wallT, creamWall, xL + 2.8, floorY + wallH - 0.425, zF, 0, 0, 0, true, true, false);
+  addBox(0.95, wallH, wallT, creamWall, xL + 4.125, wyMid, zF, 0, 0, 0, true, true, false);
+  addBox(1.1, 0.90, wallT, creamWall, xL + 5.15, floorY + wallH - 0.45, zF, 0, 0, 0, true, true, false);
+  addBox(1.2, wallH, wallT, creamWall, xL + 6.3, wyMid, zF, 0, 0, 0, true, true, false);
+  addBox(1.2, 0.95, wallT, creamWall, xL + 7.5, floorY + 0.475, zF, 0, 0, 0, true, true, false);
+  addBox(1.2, 0.85, wallT, creamWall, xL + 7.5, floorY + wallH - 0.425, zF, 0, 0, 0, true, true, false);
+  addBox(1.4, wallH, wallT, creamWall, xR - 0.7, wyMid, zF, 0, 0, 0, true, true, false);
+
+  // Parede TRASEIRA (z = zB): janela banheiro/cozinha, porta cozinha, parede direita
+  addBox(2.2, wallH, wallT, creamWall, xL + 1.1, wyMid, zB, 0, 0, 0, true, true, false);
+  addBox(1.2, 0.95, wallT, creamWall, xL + 2.8, floorY + 0.475, zB, 0, 0, 0, true, true, false);
+  addBox(1.2, 0.85, wallT, creamWall, xL + 2.8, floorY + wallH - 0.425, zB, 0, 0, 0, true, true, false);
+  addBox(1.1, wallH, wallT, creamWall, xL + 3.95, wyMid, zB, 0, 0, 0, true, true, false);
+  addBox(1.0, 0.90, wallT, creamWall, xL + 5.0, floorY + wallH - 0.45, zB, 0, 0, 0, true, true, false);
+  addBox(4.0, wallH, wallT, creamWall, xR - 2.0, wyMid, zB, 0, 0, 0, true, true, false);
+
+  // Parede ESQUERDA (x = xL): janela sala de jantar, janela banheiro social
+  addBox(wallT, wallH, 4.2, creamWall, xL, wyMid, zF - 2.1, 0, 0, 0, true, true, false);
+  addBox(wallT, 0.95, 1.8, creamWall, xL, floorY + 0.475, zF - 5.1, 0, 0, 0, true, true, false);
+  addBox(wallT, 0.85, 1.8, creamWall, xL, floorY + wallH - 0.425, zF - 5.1, 0, 0, 0, true, true, false);
+  addBox(wallT, wallH, 4.2, creamWall, xL, wyMid, zF - 8.1, 0, 0, 0, true, true, false);
+  addBox(wallT, 0.95, 1.2, creamWall, xL, floorY + 0.475, zF - 10.8, 0, 0, 0, true, true, false);
+  addBox(wallT, 0.85, 1.2, creamWall, xL, floorY + wallH - 0.425, zF - 10.8, 0, 0, 0, true, true, false);
+  addBox(wallT, wallH, 2.6, creamWall, xL, wyMid, zB + 1.3, 0, 0, 0, true, true, false);
+
+  // Parede DIREITA (x = xR): janelas suíte, quarto de visitas e cozinha
+  addBox(wallT, wallH, 2.8, creamWall, xR, wyMid, zF - 1.4, 0, 0, 0, true, true, false);
+  addBox(wallT, 0.95, 1.2, creamWall, xR, floorY + 0.475, zF - 3.4, 0, 0, 0, true, true, false);
+  addBox(wallT, 0.85, 1.2, creamWall, xR, floorY + wallH - 0.425, zF - 3.4, 0, 0, 0, true, true, false);
+  addBox(wallT, wallH, 3.2, creamWall, xR, wyMid, zF - 5.6, 0, 0, 0, true, true, false);
+  addBox(wallT, 0.95, 1.2, creamWall, xR, floorY + 0.475, zF - 7.8, 0, 0, 0, true, true, false);
+  addBox(wallT, 0.85, 1.2, creamWall, xR, floorY + wallH - 0.425, zF - 7.8, 0, 0, 0, true, true, false);
+  addBox(wallT, wallH, 2.2, creamWall, xR, wyMid, zF - 9.5, 0, 0, 0, true, true, false);
+  addBox(wallT, 0.95, 1.2, creamWall, xR, floorY + 0.475, zF - 11.2, 0, 0, 0, true, true, false);
+  addBox(wallT, 0.85, 1.2, creamWall, xR, floorY + wallH - 0.425, zF - 11.2, 0, 0, 0, true, true, false);
+  addBox(wallT, wallH, 2.2, creamWall, xR, wyMid, zB + 1.1, 0, 0, 0, true, true, false);
+
+  // ==================== DIVISÓRIAS INTERNAS (SALA/JANTAR AMPLAS, QUARTOS, BANHEIROS E COZINHA) ====================
+  const partMat = 0xf1ead8;
+  // Parede separando sala/jantar da cozinha e quartos (com abertura ampla para circulação)
+  addBox(4.8, wallH, 0.16, partMat, xL + 2.4, wyMid, zF - 7.4, 0, 0, 0, true, false, false);
+  addBox(2.3, wallH, 0.16, partMat, xR - 1.15, wyMid, zF - 7.4, 0, 0, 0, true, false, false);
+
+  // Banheiro social no canto esquerdo traseiro
+  addBox(0.16, wallH, 3.2, partMat, xL + 3.4, wyMid, zB + 1.6, 0, 0, 0, true, false, false);
+  addBox(3.4, wallH, 0.16, partMat, xL + 1.7, wyMid, zB + 3.2, 0, 0, 0, true, false, false);
+
+  // Parede entre cozinha e quarto de visitas
+  addBox(0.16, wallH, 6.2, partMat, xL + 4.8, wyMid, zB + 3.1, 0, 0, 0, true, false, false);
+
+  // Parede entre quarto de visitas e suíte + banheiro da suíte
+  addBox(4.7, wallH, 0.16, partMat, xR - 2.35, wyMid, zF - 4.4, 0, 0, 0, true, false, false);
+  addBox(0.16, wallH, 3.6, partMat, xR - 2.6, wyMid, zF - 2.6, 0, 0, 0, true, false, false);
+  addBox(2.6, wallH, 0.16, partMat, xR - 1.3, wyMid, zF - 1.8, 0, 0, 0, true, false, false);
+
+  // ==================== PORTAS E JANELAS QUE ABREM E FECHAM ====================
+  function makeSwingDoor(x, y, z, w, h, rotYBase, openDeltaY, label) {
+    const piv = new THREE.Group();
+    piv.position.set(x, y, z);
+    piv.rotation.y = rotYBase;
+    scene.add(piv);
+
+    const leaf = new THREE.Mesh(
+      new THREE.BoxGeometry(w, h, 0.06),
+      new THREE.MeshLambertMaterial({ color: woodDark })
+    );
+    leaf.position.set(w / 2, h / 2, 0);
+    leaf.castShadow = true;
+    piv.add(leaf);
+
+    const handle = new THREE.Mesh(
+      new THREE.BoxGeometry(0.03, 0.14, 0.09),
+      new THREE.MeshLambertMaterial({ color: 0xe2e8f0 })
+    );
+    handle.position.set(w - 0.10, h * 0.45, 0.04);
+    piv.add(handle);
+
+    const hit = new THREE.Mesh(
+      new THREE.BoxGeometry(w + 0.15, h + 0.1, 0.24),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    hit.position.set(w / 2, h / 2, 0);
+    piv.add(hit);
+
+    registerOpenable(piv, hit, openDeltaY, 0, label);
+  }
+
+  function makeWindowSash(x, y, z, w, h, rotYBase, label) {
+    const piv = new THREE.Group();
+    piv.position.set(x, y, z);
+    piv.rotation.y = rotYBase;
+    scene.add(piv);
+
+    const frame = new THREE.Mesh(
+      new THREE.BoxGeometry(w, h, 0.05),
+      new THREE.MeshLambertMaterial({ color: woodMid })
+    );
+    frame.position.set(w / 2, h / 2, 0);
+    piv.add(frame);
+
+    const glass = new THREE.Mesh(
+      new THREE.BoxGeometry(w - 0.12, h - 0.12, 0.02),
+      new THREE.MeshLambertMaterial({ color: glassColor, transparent: true, opacity: 0.45 })
+    );
+    glass.position.set(w / 2, h / 2, 0.01);
+    piv.add(glass);
+
+    const hit = new THREE.Mesh(
+      new THREE.BoxGeometry(w + 0.12, h + 0.12, 0.22),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    hit.position.set(w / 2, h / 2, 0);
+    piv.add(hit);
+
+    registerOpenable(piv, hit, 1.15, 0, label);
+  }
+
+  // Porta pivotante frontal, porta cozinha e portas internas
+  makeSwingDoor(xL + 4.6, floorY, zF, 1.05, 2.25, 0, -1.35, 'Abrir/Fechar Porta Frontal');
+  makeSwingDoor(xL + 4.5, floorY, zB, 0.85, 2.10, 0, 1.35, 'Abrir/Fechar Porta da Cozinha');
+  makeSwingDoor(xL + 3.4, floorY, zB + 2.5, 0.80, 2.10, Math.PI / 2, -1.3, 'Abrir/Fechar Porta Banheiro Social');
+  makeSwingDoor(xL + 4.8, floorY, zB + 4.2, 0.80, 2.10, Math.PI / 2, 1.3, 'Abrir/Fechar Porta Quarto Visitas');
+  makeSwingDoor(xR - 2.4, floorY, zF - 4.4, 0.80, 2.10, 0, -1.3, 'Abrir/Fechar Porta da Suíte');
+
+  // Janelas externas
+  makeWindowSash(xL + 2.2, floorY + 0.95, zF, 1.2, 1.2, 0, 'Abrir/Fechar Janela Sala');
+  makeWindowSash(xL + 6.9, floorY + 0.95, zF, 1.2, 1.2, 0, 'Abrir/Fechar Janela Suíte (Frente)');
+  makeWindowSash(xL + 2.2, floorY + 0.95, zB, 1.2, 1.2, 0, 'Abrir/Fechar Janela Fundos');
+  makeWindowSash(xL, floorY + 0.95, zF - 4.2, 1.8, 1.2, Math.PI / 2, 'Abrir/Fechar Janela Sala de Jantar');
+  makeWindowSash(xL, floorY + 0.95, zF - 10.2, 1.2, 1.2, Math.PI / 2, 'Abrir/Fechar Janela Banheiro');
+  makeWindowSash(xR, floorY + 0.95, zF - 2.8, 1.2, 1.2, Math.PI / 2, 'Abrir/Fechar Janela Suíte');
+  makeWindowSash(xR, floorY + 0.95, zF - 7.2, 1.2, 1.2, Math.PI / 2, 'Abrir/Fechar Janela Quarto Visitas');
+  makeWindowSash(xR, floorY + 0.95, zF - 10.6, 1.2, 1.2, Math.PI / 2, 'Abrir/Fechar Janela Cozinha');
+
+  // ==================== MÓVEIS COMPLETOS (SALA, JANTAR, COZINHA + FOGÃO, QUARTOS E BANHEIROS) ====================
+  const sofaMat = 0x57534e;
+  const tableWood = 0x7c2d12;
+  const applianceWhite = 0xf8fafc;
+  const stoveDark = 0x1e293b;
+  const bedSheet = 0xe2e8f0;
+  const ceramicWhite = 0xf1f5f9;
+
+  // Sala de estar (frente esquerda)
+  addBox(2.2, 0.45, 0.85, sofaMat, xL + 1.6, floorY + 0.225, zF - 1.5, 0, 0, 0, true, false, false);
+  addBox(2.2, 0.45, 0.22, sofaMat, xL + 1.6, floorY + 0.65, zF - 1.82, 0, 0, 0, true, false, false);
+  addBox(1.1, 0.35, 0.65, tableWood, xL + 1.6, floorY + 0.175, zF - 2.55, 0, 0, 0, true, false, false);
+  addBox(1.6, 0.45, 0.45, woodDark, xL + 1.6, floorY + 0.225, zF - 3.6, 0, 0, 0, true, false, false);
+  addBox(1.3, 0.72, 0.06, stoveDark, xL + 1.6, floorY + 0.95, zF - 3.65, 0, 0, 0, false, false, false);
+
+  // Sala de jantar integrada (meio esquerdo, com espaço amplo)
+  addBox(2.1, 0.76, 1.05, tableWood, xL + 1.9, floorY + 0.38, zF - 5.4, 0, 0, 0, true, false, false);
+  [-0.65, 0, 0.65].forEach((ox) => {
+    addBox(0.42, 0.46, 0.42, woodMid, xL + 1.9 + ox, floorY + 0.23, zF - 4.65, 0, 0, 0, false, false, false);
+    addBox(0.42, 0.46, 0.42, woodMid, xL + 1.9 + ox, floorY + 0.23, zF - 6.15, 0, 0, 0, false, false, false);
+  });
+
+  // Cozinha + fogão + geladeira + bancada (fundo)
+  addBox(2.5, 0.88, 0.65, woodMid, xL + 1.4, floorY + 0.44, zB + 3.85, 0, 0, 0, true, false, false);
+  // Fogão com 4 bocas e forno
+  addBox(0.62, 0.88, 0.62, stoveDark, xL + 3.1, floorY + 0.44, zB + 3.85, 0, 0, 0, true, false, false);
+  addBox(0.56, 0.04, 0.56, applianceWhite, xL + 3.1, floorY + 0.89, zB + 3.85, 0, 0, 0, false, false, false);
+  [[-0.14, -0.14], [0.14, -0.14], [-0.14, 0.14], [0.14, 0.14]].forEach(([bx, bz]) => {
+    addBox(0.11, 0.03, 0.11, 0x0f172a, xL + 3.1 + bx, floorY + 0.92, zB + 3.85 + bz, 0, 0, 0, false, false, false);
+  });
+  // Geladeira
+  addBox(0.76, 1.72, 0.72, applianceWhite, xL + 4.1, floorY + 0.86, zB + 3.85, 0, 0, 0, true, false, false);
+
+  // Suíte (frente direita)
+  addBox(1.6, 0.42, 2.0, bedSheet, xR - 1.1, floorY + 0.21, zF - 3.1, 0, 0, 0, true, false, false);
+  addBox(1.65, 0.75, 0.12, woodDark, xR - 1.1, floorY + 0.45, zF - 2.05, 0, 0, 0, true, false, false);
+  addBox(1.8, 1.95, 0.55, woodMid, xR - 1.1, floorY + 0.975, zF - 4.15, 0, 0, 0, true, false, false);
+
+  // Quarto de visitas (meio direito)
+  addBox(1.4, 0.40, 1.9, bedSheet, xR - 1.1, floorY + 0.20, zF - 5.8, 0, 0, 0, true, false, false);
+  addBox(1.45, 0.70, 0.12, woodDark, xR - 1.1, floorY + 0.42, zF - 4.8, 0, 0, 0, true, false, false);
+
+  // Banheiros (vaso sanitário e pia)
+  addBox(0.45, 0.45, 0.62, ceramicWhite, xL + 0.5, floorY + 0.225, zB + 0.6, 0, 0, 0, false, false, false);
+  addBox(0.65, 0.82, 0.45, ceramicWhite, xL + 1.6, floorY + 0.41, zB + 0.5, 0, 0, 0, false, false, false);
+  addBox(0.45, 0.45, 0.62, ceramicWhite, xR - 0.5, floorY + 0.225, zF - 0.6, 0, 0, 0, false, false, false);
+
+  // ==================== TELHADO DA CASA (DUAS ÁGUAS SUPERIOR + TELHADO PERIMETRAL DA VARANDA) ====================
+  const ridgeY = floorY + wallH + 1.85;
+  const slopeLen = Math.hypot(houseW / 2 + 0.5, 1.85);
+  const slopeAng = Math.atan2(1.85, houseW / 2 + 0.5);
+
+  addBox(slopeLen, 0.14, houseD + 0.8, roofTerracotta, houseX - (houseW / 4 + 0.2), ridgeY - 0.85, houseZ, 0, 0, slopeAng, true, true, false);
+  addBox(slopeLen, 0.14, houseD + 0.8, roofTerracotta, houseX + (houseW / 4 + 0.2), ridgeY - 0.85, houseZ, 0, 0, -slopeAng, true, true, false);
+  addBox(0.22, 0.16, houseD + 0.85, roofCap, houseX, ridgeY + 0.04, houseZ, 0, 0, 0, true, true, false);
+
+  // Oitões triangulares (frontal e traseiro) fechando o sótão
+  [-houseD / 2, houseD / 2].forEach((gz) => {
+    const gableShape = new THREE.Shape();
+    gableShape.moveTo(-houseW / 2, 0);
+    gableShape.lineTo(houseW / 2, 0);
+    gableShape.lineTo(0, 1.85);
+    gableShape.closePath();
+    const gableGeo = new THREE.ExtrudeGeometry(gableShape, { depth: 0.22, bevelEnabled: false });
+    const gableMesh = new THREE.Mesh(gableGeo, new THREE.MeshLambertMaterial({ color: creamWall }));
+    gableMesh.position.set(houseX, floorY + wallH, houseZ + gz - 0.11);
+    scene.add(gableMesh);
+  });
+
+  // Abas inclinadas do telhado sobre a varanda dos 4 lados
+  const vRoofY = floorY + 2.68;
+  const vDrop = 0.45;
+  const vSlopeLen = Math.hypot(verandaW + 0.55, vDrop);
+  const vAng = Math.atan2(vDrop, verandaW + 0.55);
+
+  // Frente e fundo da varanda
+  addBox(totalW + 0.8, 0.12, vSlopeLen, roofTerracotta, houseX, vRoofY, houseZ + houseD / 2 + verandaW / 2 + 0.1, -vAng, 0, 0, true, true, false);
+  addBox(totalW + 0.8, 0.12, vSlopeLen, roofTerracotta, houseX, vRoofY, houseZ - houseD / 2 - verandaW / 2 - 0.1, vAng, 0, 0, true, true, false);
+  // Esquerda e direita da varanda
+  addBox(vSlopeLen, 0.12, totalD + 0.8, roofTerracotta, houseX - houseW / 2 - verandaW / 2 - 0.1, vRoofY, houseZ, 0, 0, -vAng, true, true, false);
+  addBox(vSlopeLen, 0.12, totalD + 0.8, roofTerracotta, houseX + houseW / 2 + verandaW / 2 + 0.1, vRoofY, houseZ, 0, 0, vAng, true, true, false);
 
   // ==================== GALPÃO / GARAGEM COM TELHADO INCLINADO (UMA ÁGUA) ====================
   const wallColor = 0x4ade80;
@@ -279,7 +612,7 @@ window.buildWorld = function (scene) {
   const tileHighlight = 0xdc2626;
 
   addBox(shedW, 0.04, shedD, 0xe2e8f0, shedX, 0.02, shedZ, 0, 0, 0, false, true, false);
-  addBox(shedW, hBack, 0.28, wallColor, shedX, hBack / 2, shedZ - shedD / 2 + 0.14, 0, 0, 0, true, true, true);
+  addBox(shedW, hBack, 0.28, wallColor, shedX, hBack / 2, shedZ - shedD / 2 + 0.14, 0, 0, 0, true, true, false);
 
   function buildSlopedSideWall(posX) {
     const shape = new THREE.Shape();
@@ -297,20 +630,13 @@ window.buildWorld = function (scene) {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     scene.add(mesh);
-
-    G.colliders.push({
-      minX: posX - 0.22,
-      maxX: posX + 0.22,
-      minZ: shedZ - halfD,
-      maxZ: shedZ + halfD
-    });
   }
   buildSlopedSideWall(shedX - shedW / 2 + 0.14);
   buildSlopedSideWall(shedX + shedW / 2 - 0.14);
 
-  const pillarXs = [shedX - 7.1, shedX - 2.3, shedX + 2.4, shedX + 7.1];
+  const pillarXs = [shedX - 6.5, shedX - 2.1, shedX + 2.2, shedX + 6.5];
   for (let i = 0; i < pillarXs.length; i++) {
-    addBox(0.32, hFront, 0.32, woodColor, pillarXs[i], hFront / 2, shedZ + shedD / 2 - 0.22, 0, 0, 0, true, true, true);
+    addBox(0.32, hFront, 0.32, woodColor, pillarXs[i], hFront / 2, shedZ + shedD / 2 - 0.22, 0, 0, 0, true, true, false);
   }
 
   const roofGroup = new THREE.Group();
@@ -333,7 +659,7 @@ window.buildWorld = function (scene) {
       new THREE.BoxGeometry(0.14, 0.16, roofLength - 0.1),
       new THREE.MeshLambertMaterial({ color: 0x5c2809 })
     );
-    rafter.position.set(r * 1.18, -0.10, 0);
+    rafter.position.set(r * 1.08, -0.10, 0);
     roofGroup.add(rafter);
   }
 
@@ -360,17 +686,17 @@ window.buildWorld = function (scene) {
   scene.add(roofGroup);
 
   // Bancada de madeira encostada na parede do fundo do galpão
-  addBox(benchW, 0.12, benchD, 0xc2410c, benchX, 0.90, benchZ, 0, 0, 0, true, true, true);
-  addBox(0.16, 0.88, 0.16, 0x7c2d12, benchX - 2.2, 0.44, benchZ - 0.4, 0, 0, 0, true, true, false);
-  addBox(0.16, 0.88, 0.16, 0x7c2d12, benchX + 2.2, 0.44, benchZ - 0.4, 0, 0, 0, true, true, false);
-  addBox(0.16, 0.88, 0.16, 0x7c2d12, benchX - 2.2, 0.44, benchZ + 0.4, 0, 0, 0, true, true, false);
-  addBox(0.16, 0.88, 0.16, 0x7c2d12, benchX + 2.2, 0.44, benchZ + 0.4, 0, 0, 0, true, true, false);
-  addBox(4.5, 0.08, 0.85, 0x9a3412, benchX, 0.32, benchZ, 0, 0, 0, false, true, false);
+  addBox(benchW, 0.12, benchD, 0xc2410c, benchX, 0.90, benchZ, 0, 0, 0, true, true, false);
+  addBox(0.16, 0.88, 0.16, 0x7c2d12, benchX - 2.1, 0.44, benchZ - 0.4, 0, 0, 0, true, true, false);
+  addBox(0.16, 0.88, 0.16, 0x7c2d12, benchX + 2.1, 0.44, benchZ - 0.4, 0, 0, 0, true, true, false);
+  addBox(0.16, 0.88, 0.16, 0x7c2d12, benchX - 2.1, 0.44, benchZ + 0.4, 0, 0, 0, true, true, false);
+  addBox(0.16, 0.88, 0.16, 0x7c2d12, benchX + 2.1, 0.44, benchZ + 0.4, 0, 0, 0, true, true, false);
+  addBox(4.3, 0.08, 0.85, 0x9a3412, benchX, 0.32, benchZ, 0, 0, 0, false, true, false);
 
   // ==================== MOTO RESERVA TITAN 99 (AZUL-ARROXEADA, JÁ MONTADA NA GARAGEM) ====================
   const motoGroup = new THREE.Group();
-  const motoX = shedX + 4.8;
-  const motoZ = shedZ + 1.4;
+  const motoX = shedX + 4.4;
+  const motoZ = shedZ + 1.3;
   motoGroup.position.set(motoX, 0.02, motoZ);
   motoGroup.rotation.y = -0.35;
 
@@ -454,12 +780,6 @@ window.buildWorld = function (scene) {
 
   scene.add(motoGroup);
   G.motoGroup = motoGroup;
-  G.colliders.push({
-    minX: motoX - 0.45,
-    maxX: motoX + 0.45,
-    minZ: motoZ - 0.85,
-    maxZ: motoZ + 0.85
-  });
 
   // ==================== PORTAL E CIDADE HAPPY CITY (48m DE ALTITUDE) ====================
   const cityY = 48.0;
