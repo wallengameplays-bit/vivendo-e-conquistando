@@ -97,7 +97,6 @@ window.GameAudio = (function () {
     if (!c) return;
     const now = c.currentTime;
 
-    // Estalo da maçaneta/trinco
     const latchOsc = c.createOscillator();
     const latchGain = c.createGain();
     latchOsc.type = 'square';
@@ -110,7 +109,6 @@ window.GameAudio = (function () {
     latchOsc.start(now);
     latchOsc.stop(now + 0.055);
 
-    // Corpo grave/batente de madeira da porta
     const bodyOsc = c.createOscillator();
     const bodyFilter = c.createBiquadFilter();
     const bodyGain = c.createGain();
@@ -139,7 +137,6 @@ window.GameAudio = (function () {
     if (!c) return;
     const now = c.currentTime;
 
-    // Deslize / dobradiça da janela
     const slideOsc = c.createOscillator();
     const slideGain = c.createGain();
     slideOsc.type = 'sine';
@@ -157,7 +154,6 @@ window.GameAudio = (function () {
     slideOsc.start(now);
     slideOsc.stop(now + 0.15);
 
-    // Pequeno clique da trava
     const catchOsc = c.createOscillator();
     const catchGain = c.createGain();
     catchOsc.type = 'triangle';
@@ -169,6 +165,24 @@ window.GameAudio = (function () {
     catchGain.connect(c.destination);
     catchOsc.start(now + 0.07);
     catchOsc.stop(now + 0.14);
+  }
+
+  function playMotoMount() {
+    if (!enabled) return;
+    const c = ensureContext();
+    if (!c) return;
+    const now = c.currentTime;
+    const osc = c.createOscillator();
+    const g = c.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(95, now);
+    osc.frequency.exponentialRampToValueAtTime(165, now + 0.12);
+    g.gain.setValueAtTime(0.11, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+    osc.connect(g);
+    g.connect(c.destination);
+    osc.start(now);
+    osc.stop(now + 0.15);
   }
 
   function playStarter() {
@@ -212,9 +226,34 @@ window.GameAudio = (function () {
     engineGain.gain.setTargetAtTime(vol, now, 0.06);
   }
 
+  function updateMotoSound(active, speedAbs, throttle, wheelieAngle) {
+    if (!enabled || !ctx || !engineGain || !engineOsc || !engineSubOsc || !engineFilter) return;
+    const now = ctx.currentTime;
+    if (!active) return;
+
+    const normSpeed = Math.max(0, Math.min(1, (speedAbs || 0) / 30));
+    const wheelieBoost = Math.min(0.25, (wheelieAngle || 0) * 0.45);
+    const baseFreq = 48 + normSpeed * 135 + (throttle ? 34 : 0) + wheelieBoost * 65;
+
+    engineOsc.type = 'sawtooth';
+    engineSubOsc.type = 'square';
+    engineOsc.frequency.setTargetAtTime(baseFreq, now, 0.04);
+    engineSubOsc.frequency.setTargetAtTime(baseFreq * 0.5, now, 0.04);
+
+    const cutoff = 180 + normSpeed * 680 + (throttle ? 240 : 0);
+    engineFilter.frequency.setTargetAtTime(cutoff, now, 0.05);
+
+    const vol = 0.09 + normSpeed * 0.09 + (throttle ? 0.05 : 0);
+    engineGain.gain.setTargetAtTime(vol, now, 0.06);
+  }
+
   function updateAmbient(posX, posZ, inCar) {
     const G = window.Game;
     if (!G) return;
+    if (G.mode === 'moto' && (G.motoFuel || 0) > 0.2) {
+      updateMotoSound(true, Math.abs(G.motoSpeed || 0), !!G.input.gas, G.motoWheelie || 0);
+      return;
+    }
     const running = (G.ignition >= 2 && (G.rpm || 0) > 250);
     const throttle = (G.mode === 'drive' && !!G.input.gas);
     updateEngine(running, G.rpm || 0, throttle, inCar);
@@ -227,8 +266,10 @@ window.GameAudio = (function () {
     playClick,
     playDoorSound,
     playWindowSound,
+    playMotoMount,
     playStarter,
     updateEngine,
+    updateMotoSound,
     updateAmbient
   };
 })();
