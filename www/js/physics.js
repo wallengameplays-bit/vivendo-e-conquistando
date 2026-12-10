@@ -148,11 +148,10 @@ window.updateCarPhysics = function (dt) {
     G.odometer += Math.hypot(moveX, moveZ) / 1000;
   }
 
-  // Calcula os pontos extremos da carroceria (frente, traseira e laterais com margem de segurança)
   const cosY = Math.abs(Math.cos(car.rotation.y));
   const sinY = Math.abs(Math.sin(car.rotation.y));
-  const halfLen = 2.26;   // cobre para-choque dianteiro (+2.13) e traseiro (-2.04)
-  const halfWidth = 1.02;  // cobre laterais e para-choques largos (1.78 / 2 + folga)
+  const halfLen = 2.26;
+  const halfWidth = 1.02;
   const extX = halfWidth * cosY + halfLen * sinY;
   const extZ = halfLen * cosY + halfWidth * sinY;
 
