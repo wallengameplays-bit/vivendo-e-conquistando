@@ -131,7 +131,7 @@ window.updateCarPhysics = function (dt) {
     G.speed = 0;
   }
 
-  // ==================== MOVIMENTO E COLISÃO ====================
+  // ==================== MOVIMENTO E COLISÃO COM DIMENSÃO REAL DO CARRO ====================
   const prevX = car.position.x;
   const prevZ = car.position.z;
 
@@ -148,13 +148,21 @@ window.updateCarPhysics = function (dt) {
     G.odometer += Math.hypot(moveX, moveZ) / 1000;
   }
 
-  for (let i = 0; i < G.colliders.length; i++) {
+  // Calcula os pontos extremos da carroceria (frente, traseira e laterais com margem de segurança)
+  const cosY = Math.abs(Math.cos(car.rotation.y));
+  const sinY = Math.abs(Math.sin(car.rotation.y));
+  const halfLen = 2.26;   // cobre para-choque dianteiro (+2.13) e traseiro (-2.04)
+  const halfWidth = 1.02;  // cobre laterais e para-choques largos (1.78 / 2 + folga)
+  const extX = halfWidth * cosY + halfLen * sinY;
+  const extZ = halfLen * cosY + halfWidth * sinY;
+
+  for (let i = 0; i < (G.colliders || []).length; i++) {
     const b = G.colliders[i];
     if (
-      car.position.x + 1.05 > b.minX &&
-      car.position.x - 1.05 < b.maxX &&
-      car.position.z + 1.05 > b.minZ &&
-      car.position.z - 1.05 < b.maxZ
+      car.position.x + extX > b.minX &&
+      car.position.x - extX < b.maxX &&
+      car.position.z + extZ > b.minZ &&
+      car.position.z - extZ < b.maxZ
     ) {
       car.position.x = prevX;
       car.position.z = prevZ;
