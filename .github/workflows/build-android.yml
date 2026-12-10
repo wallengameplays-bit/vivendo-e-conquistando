@@ -24,19 +24,73 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: 4. Instalar Capacitor e criar projeto Android
+      - name: 4. Instalar Capacitor e sincronizar projeto Android
         run: |
           npm install
-          npx cap add android
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
           npx cap sync android
 
       - name: 5. Travar tela em Paisagem (16:9), Tela Cheia e Encerramento
         run: |
           sed -i 's/android:name=".MainActivity"/android:name=".MainActivity" android:screenOrientation="landscape"/g' android/app/src/main/AndroidManifest.xml
           sed -i 's/<\/style>/<item name="android:windowFullscreen">true<\/item><item name="android:windowLayoutInDisplayCutoutMode">shortEdges<\/item><\/style>/g' android/app/src/main/res/values/styles.xml
-          MAIN_ACT=$(find android/app/src/main/java -name "MainActivity.java" | head -n 1)
-          if [ -n "$MAIN_ACT" ]; then
-            sed -i 's/public class MainActivity extends BridgeActivity {/public class MainActivity extends BridgeActivity { @Override public void onCreate(android.os.Bundle savedInstanceState) { super.onCreate(savedInstanceState); this.bridge.getWebView().addJavascriptInterface(new Object() { @android.webkit.JavascriptInterface public void exitApp() { runOnUiThread(() -> { finishAndRemoveTask(); System.exit(0); }); } }, "AndroidApp"); }/g' "$MAIN_ACT"
+
+          MAIN_JAVA=$(find android/app/src/main/java -name "MainActivity.java" | head -n 1)
+          MAIN_KT=$(find android/app/src/main/java -name "MainActivity.kt" | head -n 1)
+
+          if [ -n "$MAIN_JAVA" ]; then
+            node -e '
+              const fs = require("fs");
+              const p = process.argv[1];
+              let src = fs.readFileSync(p, "utf8");
+              if (!src.includes("AndroidApp")) {
+                const iface = `
+  @Override
+  public void onCreate(android.os.Bundle savedInstanceState) {
+    super.onCreate(savedInstanceState);
+    if (this.bridge != null && this.bridge.getWebView() != null) {
+      this.bridge.getWebView().addJavascriptInterface(new Object() {
+        @android.webkit.JavascriptInterface
+        public void exitApp() {
+          runOnUiThread(() -> {
+            finishAndRemoveTask();
+            System.exit(0);
+          });
+        }
+      }, "AndroidApp");
+    }
+  }
+`;
+                src = src.replace(/public class MainActivity extends BridgeActivity\s*\{/, (m) => m + iface);
+                fs.writeFileSync(p, src, "utf8");
+              }
+            ' "$MAIN_JAVA"
+          elif [ -n "$MAIN_KT" ]; then
+            node -e '
+              const fs = require("fs");
+              const p = process.argv[1];
+              let src = fs.readFileSync(p, "utf8");
+              if (!src.includes("AndroidApp")) {
+                const iface = `
+  override fun onCreate(savedInstanceState: android.os.Bundle?) {
+    super.onCreate(savedInstanceState)
+    bridge?.webView?.addJavascriptInterface(object {
+      @android.webkit.JavascriptInterface
+      fun exitApp() {
+        runOnUiThread {
+          finishAndRemoveTask()
+          System.exit(0)
+        }
+      }
+    }, "AndroidApp")
+  }
+`;
+                src = src.replace(/class MainActivity\s*:\s*BridgeActivity\(\)\s*\{/, (m) => m + iface);
+                fs.writeFileSync(p, src, "utf8");
+              }
+            ' "$MAIN_KT"
           fi
 
       - name: 6. Guardar chave de assinatura fixa no cache do GitHub
@@ -98,4 +152,3 @@ jobs:
         with:
           name: Vivendo-e-Conquistando-AAB
           path: android/app/build/outputs/bundle/release/*.aab
-          
