@@ -566,6 +566,15 @@
     </div>
   </div>
 
+  <script>
+    // Captura qualquer erro no celular e mostra na tela
+    window.onerror = function (msg, url, line) {
+      const box = document.createElement('div');
+      box.style.cssText = 'position:fixed;bottom:8px;left:8px;right:8px;z-index:9999;background:#7f1d1d;color:#fef2f2;padding:8px 12px;border-radius:8px;font-size:11px;font-family:monospace;';
+      box.textContent = 'Erro: ' + msg + ' (' + (url ? url.split('/').pop() : '') + ':' + line + ')';
+      document.body.appendChild(box);
+    };
+  </script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="js/state.js"></script>
   <script src="js/audio.js"></script>
@@ -574,6 +583,14 @@
   <script src="js/physics.js"></script>
   <script src="js/player.js"></script>
   <script src="js/save.js"></script>
+  <script>
+    // Garante compatibilidade mesmo com W maiúsculo (Window.GameSave / Window.GameAudio)
+    window.GameSave = window.GameSave || window.Window?.GameSave;
+    window.GameAudio = window.GameAudio || window.Window?.GameAudio;
+  </script>
   <script src="js/main.js"></script>
+</body>
+</html>
+
 </body>
 </html>
