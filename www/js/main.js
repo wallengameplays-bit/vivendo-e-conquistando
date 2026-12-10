@@ -954,6 +954,7 @@ window.addEventListener('DOMContentLoaded', () => {
         op.anim += (target - op.anim) * Math.min(1, dt * 8);
         op.pivot.rotation.y = op.openRotY * op.anim;
         op.pivot.rotation.x = op.openRotX * op.anim;
+        if (typeof op.extraUpdater === 'function') op.extraUpdater(op.anim);
       });
     }
 
