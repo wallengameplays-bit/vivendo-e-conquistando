@@ -19,7 +19,7 @@ window.addEventListener('DOMContentLoaded', () => {
   G.mode = 'walk';
   G.camMode = 4;
   G.motoCamMode = 0; // 0 = estilo GTA, 1 = primeira pessoa (tanque + guidão)
-  G.motoWheelie = 0; // 0 = no chão, até ~0.52 rad empinando
+  G.motoWheelie = 0;
   G.money = 500;
   G.fuel = 100;
   G.motoFuel = 100;
@@ -341,7 +341,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
   function clearInteractionPrompt() {
     G.currentTarget = null;
-    const ids = ['interact-prompt', 'prompt-box', 'target-prompt', 'action-prompt', 'hud-prompt'];
+    const ids = ['interact-prompt', 'prompt-box', 'target-prompt', 'action-prompt', 'hud-prompt', 'world-prompt', 'tap-prompt'];
     ids.forEach((id) => {
       const el = document.getElementById(id);
       if (el) {
@@ -350,7 +350,7 @@ window.addEventListener('DOMContentLoaded', () => {
         el.style.display = 'none';
       }
     });
-    document.querySelectorAll('[data-interaction-prompt], .interaction-prompt').forEach((el) => {
+    document.querySelectorAll('[data-interaction-prompt], .interaction-prompt, .world-prompt, .tap-prompt').forEach((el) => {
       el.textContent = '';
       el.classList.add('hidden');
       el.style.display = 'none';
@@ -378,6 +378,7 @@ window.addEventListener('DOMContentLoaded', () => {
     btnLights.classList.toggle('hidden', !isCarDrive);
 
     if (isVehicleControl) {
+      clearInteractionPrompt();
       if (isCarDrive) {
         btnCam.textContent = camNames[G.camMode] || '📷 Câmera';
         btnIgn.textContent = G.ignition >= 2 ? '🔑 ON' : '🔑 OFF';
@@ -650,6 +651,24 @@ window.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  function refuelMotoStep(amountPercent, pricePerLiter) {
+    const missing = Math.max(0, 100 - (G.motoFuel || 0));
+    if (missing <= 0.05) return false;
+    const litersToAdd = Math.min(amountPercent * 0.12, missing * 0.12);
+    const rate = pricePerLiter || 6.45;
+    const cost = litersToAdd * rate;
+    if ((G.money || 0) < cost) return false;
+    G.money = Math.max(0, (G.money || 0) - cost);
+    const addedPct = (litersToAdd / 0.12);
+    G.motoFuel = Math.min(100, (G.motoFuel || 0) + addedPct);
+    if (G.heldPump) {
+      G.heldPump.litersDispensed = (G.heldPump.litersDispensed || 0) + litersToAdd;
+      G.heldPump.totalCost = (G.heldPump.totalCost || 0) + cost;
+      G.heldPump.updatePumpScreen(G.heldPump.litersDispensed, G.heldPump.totalCost, true);
+    }
+    return true;
+  }
+
   function handleTapInteraction() {
     if (G.mode === 'moto' && Math.abs(G.motoSpeed || 0) < 0.8 && G.motoGroup) {
       G.mode = 'walk';
@@ -690,6 +709,14 @@ window.addEventListener('DOMContentLoaded', () => {
         G.motoFuel = Math.min(100, (G.motoFuel || 0) + add);
         G.jerrycanFuel -= add;
         if (window.GameAudio) window.GameAudio.playClick(540, 0.07);
+        return;
+      }
+
+      if (G.heldPump) {
+        const price = G.heldPump.pricePerLiter || 6.45;
+        if (refuelMotoStep(35, price)) {
+          if (window.GameAudio) window.GameAudio.playClick(560, 0.07);
+        }
         return;
       }
 
@@ -931,9 +958,33 @@ window.addEventListener('DOMContentLoaded', () => {
     syncModeUI();
   };
 
-  // ==================== FÍSICA E CÂMERAS DA TITAN 99 ====================
+  // ==================== FÍSICA, ABASTECIMENTO E CÂMERAS DA TITAN 99 ====================
+  let lastCarFuelForEconomy = null;
+
+  function updateMotoRefuelByPump(dt) {
+    if (!G.motoGroup || !G.heldPump) return;
+    const dist = Math.hypot(
+      G.motoGroup.position.x - G.heldPump.nozzleGroup.position.x,
+      G.motoGroup.position.z - G.heldPump.nozzleGroup.position.z
+    );
+    if (dist < 2.6 && (G.motoFuel || 0) < 99.9 && (G.money || 0) > 0.1) {
+      const liters = 0.35 * dt;
+      const rate = G.heldPump.pricePerLiter || 6.45;
+      const cost = liters * rate;
+      if (G.money >= cost) {
+        G.money -= cost;
+        G.motoFuel = Math.min(100, (G.motoFuel || 0) + liters * 8.5);
+        G.heldPump.litersDispensed = (G.heldPump.litersDispensed || 0) + liters;
+        G.heldPump.totalCost = (G.heldPump.totalCost || 0) + cost;
+        G.heldPump.updatePumpScreen(G.heldPump.litersDispensed, G.heldPump.totalCost, true);
+      }
+    }
+  }
+
   function updateTitanMoto(dt) {
     if (!G.motoGroup) return;
+    updateMotoRefuelByPump(dt);
+
     const mx = G.motoGroup.position.x;
     const mz = G.motoGroup.position.z;
     const groundY = G.getSurfaceY
@@ -944,7 +995,6 @@ window.addEventListener('DOMContentLoaded', () => {
       clearInteractionPrompt();
       const hasFuel = (G.motoFuel || 0) > 0.2;
 
-      // Direção pelo analógico esquerdo (joyX), com fallback para teclas/setas se usadas
       const joyXVal = G.input.joyX || 0;
       const steerInput = Math.abs(joyXVal) > 0.05
         ? -joyXVal
@@ -962,8 +1012,6 @@ window.addEventListener('DOMContentLoaded', () => {
       }
       G.motoSpeed = Math.max(-6, Math.min(32, G.motoSpeed));
 
-      // Grau: puxar analógico para baixo (joyY > 0.25) levanta a frente da moto;
-      // em alta velocidade (acima de ~16 m/s) fica mais difícil subir e o ponto de equilíbrio fica mais instável
       const speedAbs = Math.abs(G.motoSpeed || 0);
       const speedFactor = Math.max(0, Math.min(1, speedAbs / 6.5));
       const highSpeedPenalty = Math.max(0, Math.min(0.82, (speedAbs - 15) / 15));
@@ -973,7 +1021,6 @@ window.addEventListener('DOMContentLoaded', () => {
       if (pullingDown && hasFuel && speedAbs > 1.2) {
         const liftPower = (1.65 * (1 - highSpeedPenalty)) * pullAmount * speedFactor;
         G.motoWheelie = (G.motoWheelie || 0) + liftPower * dt;
-        // Em alta velocidade, a moto tende a cair/escorregar da frente com mais facilidade
         if (highSpeedPenalty > 0.2) {
           G.motoWheelie -= highSpeedPenalty * 1.35 * dt;
         }
@@ -985,75 +1032,74 @@ window.addEventListener('DOMContentLoaded', () => {
       const maxWheelieAngle = Math.max(0.18, 0.54 * (1 - highSpeedPenalty * 0.55));
       G.motoWheelie = Math.max(0, Math.min(maxWheelieAngle, G.motoWheelie || 0));
 
-      // Leve balanço lateral quando empinando em alta velocidade
       const wheelieWobble = G.motoWheelie > 0.12
         ? Math.sin(performance.now() * 0.016) * G.motoWheelie * (0.04 + highSpeedPenalty * 0.14)
         : 0;
 
-      // Elevação do eixo dianteiro ao empinar (pivô próximo da roda traseira, z = -0.66)
       const wheelieLiftY = Math.sin(G.motoWheelie) * 0.58;
-      G.motoGroup.position.y += ((groundY + wheelieLiftY) - G.motoGroup.position.y) * Math.min(1, dt * 14);
+      G.motoGroup.position.y = groundY + wheelieLiftY;
 
       if (Math.abs(G.motoSpeed) > 0.05) {
         const turnFactor = Math.sign(G.motoSpeed) * Math.min(1, Math.abs(G.motoSpeed) / 3.2);
-        // Com a roda da frente no ar (grau), esterçar perde um pouco de precisão
         const wheelieSteerScale = Math.max(0.35, 1 - (G.motoWheelie / 0.54) * 0.55);
         G.motoGroup.rotation.y += G.motoSteer * 2.45 * turnFactor * wheelieSteerScale * dt;
-        G.motoGroup.position.x += Math.sin(G.motoGroup.rotation.y) * G.motoSpeed * dt;
-        G.motoGroup.position.z += Math.cos(G.motoGroup.rotation.y) * G.motoSpeed * dt;
+        const stepDist = G.motoSpeed * dt;
+        G.motoGroup.position.x += Math.sin(G.motoGroup.rotation.y) * stepDist;
+        G.motoGroup.position.z += Math.cos(G.motoGroup.rotation.y) * stepDist;
 
-        if (hasFuel && G.input.gas) {
-          G.motoFuel = Math.max(0, (G.motoFuel || 100) - Math.abs(G.motoSpeed) * 0.015 * dt);
+        // Consumo econômico: ~4.25 km até a cidade consome cerca de ~12-16% do tanque
+        if (hasFuel) {
+          const fuelRatePerMeter = G.input.gas ? 0.0032 : 0.0008;
+          G.motoFuel = Math.max(0, (G.motoFuel || 100) - Math.abs(stepDist) * fuelRatePerMeter);
         }
       }
 
-      // Inclinação lateral mais marcante na curva + grau no eixo X
       const leanAngle = -G.motoSteer * 0.44 + wheelieWobble;
-      G.motoGroup.rotation.z += (leanAngle - G.motoGroup.rotation.z) * Math.min(1, dt * 12);
+      G.motoGroup.rotation.z += (leanAngle - G.motoGroup.rotation.z) * Math.min(1, dt * 14);
       G.motoGroup.rotation.x = -G.motoWheelie;
 
       G.player.x = G.motoGroup.position.x;
       G.player.z = G.motoGroup.position.z;
 
+      G.motoGroup.updateMatrixWorld(true);
       const sinY = Math.sin(G.motoGroup.rotation.y);
       const cosY = Math.cos(G.motoGroup.rotation.y);
 
       if ((G.motoCamMode || 0) === 1) {
-        // Câmera em primeira pessoa mostrando um pouco do tanque e do guidão
-        const riderWorld = new THREE.Vector3(0, 1.08, -0.02);
-        G.motoGroup.updateMatrixWorld(true);
-        riderWorld.applyMatrix4(G.motoGroup.matrixWorld);
+        // Primeira pessoa estável sobre o banco, mostrando tanque e guidão sem afastar ou trepidar
+        const riderWorld = new THREE.Vector3(0, 1.06, -0.04).applyMatrix4(G.motoGroup.matrixWorld);
+        camera.position.copy(riderWorld);
 
-        const yawCam = G.motoGroup.rotation.y + (G.player.yaw || 0) * 0.65;
-        const pitchCam = (G.player.pitch || 0) * 0.55 - G.motoWheelie * 0.45;
-        camera.position.lerp(riderWorld, Math.min(1, dt * 18));
-
-        const lookDist = 6.0;
-        const lookX = camera.position.x + Math.sin(yawCam) * Math.cos(pitchCam) * lookDist;
-        const lookY = camera.position.y + Math.sin(pitchCam) * lookDist - 0.22;
-        const lookZ = camera.position.z + Math.cos(yawCam) * Math.cos(pitchCam) * lookDist;
-        camera.lookAt(lookX, lookY, lookZ);
+        const yawCam = G.motoGroup.rotation.y + (G.player.yaw || 0) * 0.55;
+        const pitchCam = (G.player.pitch || 0) * 0.45 - G.motoWheelie * 0.35;
+        const lookDist = 6.5;
+        camera.lookAt(
+          camera.position.x + Math.sin(yawCam) * Math.cos(pitchCam) * lookDist,
+          camera.position.y + Math.sin(pitchCam) * lookDist - 0.18,
+          camera.position.z + Math.cos(yawCam) * Math.cos(pitchCam) * lookDist
+        );
       } else {
-        // Câmera estilo GTA (terceira pessoa atrás da moto)
+        // Câmera GTA estável acompanhando a moto sem trepidação
         const dist = 4.2;
         const height = 1.95;
         const yawCam = G.motoGroup.rotation.y + (G.player.yaw || 0);
         const camX = G.motoGroup.position.x - Math.sin(yawCam) * dist;
         const camZ = G.motoGroup.position.z - Math.cos(yawCam) * dist;
-        const camY = G.getSurfaceY
-          ? G.getSurfaceY(camX, camZ, G.motoGroup.position.y + height) + height
-          : G.motoGroup.position.y + height;
+        const camTerrainY = G.getSurfaceY
+          ? G.getSurfaceY(camX, camZ, G.motoGroup.position.y + height)
+          : groundY;
+        const camY = Math.max(groundY + height, camTerrainY + height);
 
-        camera.position.lerp(new THREE.Vector3(camX, camY, camZ), Math.min(1, dt * 10));
+        camera.position.set(camX, camY, camZ);
         camera.lookAt(
           G.motoGroup.position.x + sinY * 2.2,
-          G.motoGroup.position.y + 1.05 + G.motoWheelie * 0.6,
+          groundY + 1.05 + G.motoWheelie * 0.55,
           G.motoGroup.position.z + cosY * 2.2
         );
       }
     } else {
       G.motoWheelie = Math.max(0, (G.motoWheelie || 0) - 2.5 * dt);
-      G.motoGroup.position.y += (groundY - G.motoGroup.position.y) * Math.min(1, dt * 12);
+      G.motoGroup.position.y = groundY;
       G.motoGroup.rotation.x = -G.motoWheelie;
       G.motoGroup.rotation.z *= Math.pow(0.05, dt);
     }
@@ -1068,6 +1114,17 @@ window.addEventListener('DOMContentLoaded', () => {
     lastTime = now;
 
     if (typeof window.updateCarPhysics === 'function') window.updateCarPhysics(dt);
+
+    // Suaviza o consumo excessivo do carro em trajetos curtos (~4 km)
+    if (typeof G.fuel === 'number') {
+      if (lastCarFuelForEconomy === null) lastCarFuelForEconomy = G.fuel;
+      if (G.fuel < lastCarFuelForEconomy) {
+        const dropped = lastCarFuelForEconomy - G.fuel;
+        G.fuel = Math.max(0, lastCarFuelForEconomy - dropped * 0.25);
+      }
+      lastCarFuelForEconomy = G.fuel;
+    }
+
     if (typeof G.updateCarVisuals === 'function') G.updateCarVisuals(dt);
 
     // Animação suave de portas e janelas da casa
@@ -1084,8 +1141,10 @@ window.addEventListener('DOMContentLoaded', () => {
     if (G.mode === 'moto') {
       updateTitanMoto(dt);
       clearInteractionPrompt();
-    } else if (typeof window.updatePlayerAndCamera === 'function') {
-      window.updatePlayerAndCamera(dt, raycaster);
+    } else {
+      if (typeof window.updatePlayerAndCamera === 'function') {
+        window.updatePlayerAndCamera(dt, raycaster);
+      }
       updateTitanMoto(dt);
     }
 
