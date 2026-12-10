@@ -42,6 +42,7 @@ window.addEventListener('DOMContentLoaded', () => {
   G.ratchetTighten = true;
   G.toolboxOpen = false;
   G.isRefueling = false;
+  G.isMotoRefueling = false;
   G.player = { ...startPlayerPos };
   G.input = { joyX: 0, joyY: 0, left: false, right: false, gas: false, brake: false };
   G.assembly = {};
@@ -90,6 +91,86 @@ window.addEventListener('DOMContentLoaded', () => {
     G.carGroup.position.set(startCarX, 0, startCarZ);
     G.carGroup.rotation.set(0, 0, 0);
   }
+
+  // ==================== AJUSTE DO TELHADO (4 RETÂNGULOS INCLINADOS) E VARANDA ====================
+  function buildOrFixHouseRoofAndVeranda() {
+    if (!scene) return;
+    const oldFix = scene.getObjectByName('wallen_roof_veranda_fix');
+    if (oldFix) scene.remove(oldFix);
+
+    const fixGroup = new THREE.Group();
+    fixGroup.name = 'wallen_roof_veranda_fix';
+
+    // Esconde telhados antigos sobrepostos da casa (próximos à área da fazenda)
+    scene.traverse((obj) => {
+      if (!obj.isMesh || obj === fixGroup) return;
+      const n = (obj.name || '').toLowerCase();
+      const pos = new THREE.Vector3();
+      obj.getWorldPosition(pos);
+      const nearHouse = Math.abs(pos.x) < 35 && pos.z < 10 && pos.z > -75;
+      if (nearHouse && pos.y > 2.7 && (n.includes('roof') || n.includes('telhado') || obj.geometry?.type === 'ConeGeometry')) {
+        obj.visible = false;
+      }
+    });
+
+    const roofMat = new THREE.MeshStandardMaterial({
+      color: 0x4a2518,
+      roughness: 0.75,
+      metalness: 0.08,
+      side: THREE.DoubleSide
+    });
+    const beamMat = new THREE.MeshStandardMaterial({
+      color: 0x6b3e26,
+      roughness: 0.8,
+      metalness: 0.05
+    });
+
+    // Base da casa + varanda em torno de x: [-12, 12], z: [-48, -28]
+    const centerX = 0;
+    const centerZ = -38;
+    const ridgeY = 4.65;
+    const eaveY = 3.05;
+    const slopeLen = 10.6;
+    const slopeAngle = Math.atan2(ridgeY - eaveY, slopeLen * 0.86);
+
+    // 4 retângulos inclinados (Norte, Sul, Leste, Oeste) encaixando nos cantos
+    const panelSpecs = [
+      { pos: [centerX, 3.85, centerZ - 5.1], rot: [slopeAngle, 0, 0], size: [22.4, 0.16, slopeLen] },
+      { pos: [centerX, 3.85, centerZ + 5.1], rot: [-slopeAngle, 0, 0], size: [22.4, 0.16, slopeLen] },
+      { pos: [centerX - 5.4, 3.85, centerZ], rot: [0, 0, -slopeAngle], size: [slopeLen, 0.16, 18.2] },
+      { pos: [centerX + 5.4, 3.85, centerZ], rot: [0, 0, slopeAngle], size: [slopeLen, 0.16, 18.2] }
+    ];
+
+    panelSpecs.forEach((spec, idx) => {
+      const geo = new THREE.BoxGeometry(spec.size[0], spec.size[1], spec.size[2]);
+      const mesh = new THREE.Mesh(geo, roofMat);
+      mesh.name = `roof_panel_${idx}`;
+      mesh.position.set(spec.pos[0], spec.pos[1], spec.pos[2]);
+      mesh.rotation.set(spec.rot[0], spec.rot[1], spec.rot[2]);
+      fixGroup.add(mesh);
+    });
+
+    // Travessões superiores da varanda ligando os pilares em ambos os lados
+    const leftBeam = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 17.8), beamMat);
+    leftBeam.position.set(-10.6, 2.96, centerZ);
+    fixGroup.add(leftBeam);
+
+    const rightBeam = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 17.8), beamMat);
+    rightBeam.position.set(10.6, 2.96, centerZ);
+    fixGroup.add(rightBeam);
+
+    const frontBeam = new THREE.Mesh(new THREE.BoxGeometry(21.4, 0.18, 0.18), beamMat);
+    frontBeam.position.set(centerX, 2.96, centerZ + 8.9);
+    fixGroup.add(frontBeam);
+
+    const backBeam = new THREE.Mesh(new THREE.BoxGeometry(21.4, 0.18, 0.18), beamMat);
+    backBeam.position.set(centerX, 2.96, centerZ - 8.9);
+    fixGroup.add(backBeam);
+
+    scene.add(fixGroup);
+  }
+
+  buildOrFixHouseRoofAndVeranda();
 
   window.setCarColor = function (hexColor) {
     G.carColor = hexColor;
@@ -200,6 +281,7 @@ window.addEventListener('DOMContentLoaded', () => {
         G.player.z = data.playerPos.z;
         G.player.yaw = data.playerPos.yaw || 0;
       }
+      buildOrFixHouseRoofAndVeranda();
       return true;
     } catch (e) {
       return false;
@@ -259,6 +341,7 @@ window.addEventListener('DOMContentLoaded', () => {
       G.lastCamTouchTime = performance.now();
       if (window.GameAudio) window.GameAudio.playStarter();
       if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+      buildOrFixHouseRoofAndVeranda();
       saveGame();
     } else {
       window.setCarColor(selectedColor);
@@ -283,6 +366,7 @@ window.addEventListener('DOMContentLoaded', () => {
       G.mode = 'walk';
       G.player = { ...startPlayerPos };
       if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+      buildOrFixHouseRoofAndVeranda();
       saveGame();
     }
     syncModeUI();
@@ -316,6 +400,7 @@ window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-menu')?.addEventListener('click', () => {
     saveGame();
     G.isRefueling = false;
+    G.isMotoRefueling = false;
     G.ignition = 0;
     G.motoSpeed = 0;
     G.motoWheelie = 0;
@@ -355,6 +440,14 @@ window.addEventListener('DOMContentLoaded', () => {
       el.classList.add('hidden');
       el.style.display = 'none';
     });
+    // Oculta balões flutuantes com texto "Toque:" quando estiver em modo moto
+    if (G.mode === 'moto') {
+      document.querySelectorAll('div, span, p, button, label').forEach((el) => {
+        if (el.children.length === 0 && el.textContent && el.textContent.includes('Toque:')) {
+          el.style.display = 'none';
+        }
+      });
+    }
   }
 
   function syncModeUI() {
@@ -442,6 +535,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('btn-drop')?.addEventListener('click', () => {
     G.isRefueling = false;
+    G.isMotoRefueling = false;
     if (G.heldPump) {
       G.heldPump.nozzleGroup.position.copy(G.heldPump.restPos);
       G.heldPump.nozzleGroup.rotation.set(0, 0, 0);
@@ -635,6 +729,21 @@ window.addEventListener('DOMContentLoaded', () => {
     if (!('ontouchstart' in window)) handleTapInteraction();
   });
 
+  function isPointingNearMotoTankCap() {
+    if (!G.motoGroup) return false;
+    G.motoGroup.updateMatrixWorld(true);
+    // Posição da tampa do tanque na parte superior/frontal do tanque da Titan 99
+    const tankCapWorld = new THREE.Vector3(0, 0.92, 0.24).applyMatrix4(G.motoGroup.matrixWorld);
+    const camDir = new THREE.Vector3();
+    camera.getWorldDirection(camDir);
+    const toCap = tankCapWorld.clone().sub(camera.position);
+    const dist = toCap.length();
+    if (dist > 3.6) return false;
+    toCap.normalize();
+    const angle = camDir.angleTo(toCap);
+    return angle < 0.34;
+  }
+
   function handleLongPressInteraction() {
     const u = G.currentTarget;
     if (!u || G.mode !== 'walk') return;
@@ -651,29 +760,12 @@ window.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  function refuelMotoStep(amountPercent, pricePerLiter) {
-    const missing = Math.max(0, 100 - (G.motoFuel || 0));
-    if (missing <= 0.05) return false;
-    const litersToAdd = Math.min(amountPercent * 0.12, missing * 0.12);
-    const rate = pricePerLiter || 6.45;
-    const cost = litersToAdd * rate;
-    if ((G.money || 0) < cost) return false;
-    G.money = Math.max(0, (G.money || 0) - cost);
-    const addedPct = (litersToAdd / 0.12);
-    G.motoFuel = Math.min(100, (G.motoFuel || 0) + addedPct);
-    if (G.heldPump) {
-      G.heldPump.litersDispensed = (G.heldPump.litersDispensed || 0) + litersToAdd;
-      G.heldPump.totalCost = (G.heldPump.totalCost || 0) + cost;
-      G.heldPump.updatePumpScreen(G.heldPump.litersDispensed, G.heldPump.totalCost, true);
-    }
-    return true;
-  }
-
   function handleTapInteraction() {
     if (G.mode === 'moto' && Math.abs(G.motoSpeed || 0) < 0.8 && G.motoGroup) {
       G.mode = 'walk';
       G.motoSpeed = 0;
       G.motoWheelie = 0;
+      G.isMotoRefueling = false;
       G.motoGroup.rotation.x = 0;
       G.player.x = G.motoGroup.position.x + Math.cos(G.motoGroup.rotation.y) * 0.9;
       G.player.z = G.motoGroup.position.z - Math.sin(G.motoGroup.rotation.y) * 0.9;
@@ -684,6 +776,24 @@ window.addEventListener('DOMContentLoaded', () => {
     }
 
     const u = G.currentTarget;
+    const aimingTankCap = isPointingNearMotoTankCap();
+
+    // Abastecer a moto APENAS ao apontar para a tampa do tanque com o bico da bomba ou galão
+    if ((G.heldPump || G.holdingItem === 'jerrycan') && (aimingTankCap || (u && (u.action === 'refuelMoto' || u.action === 'motoTankCap' || /tanque|abastecer/i.test(u.label || ''))))) {
+      if (G.holdingItem === 'jerrycan' && G.jerrycanFuel > 0.1) {
+        const add = Math.min(20, G.jerrycanFuel, 100 - (G.motoFuel || 0));
+        G.motoFuel = Math.min(100, (G.motoFuel || 0) + add);
+        G.jerrycanFuel -= add;
+        if (window.GameAudio) window.GameAudio.playClick(540, 0.07);
+        return;
+      }
+      if (G.heldPump) {
+        G.isMotoRefueling = !G.isMotoRefueling;
+        if (window.GameAudio) window.GameAudio.playClick(G.isMotoRefueling ? 560 : 340, 0.07);
+        return;
+      }
+    }
+
     if (!u) return;
 
     // Portas e janelas interativas da casa com efeito sonoro dedicado
@@ -704,23 +814,8 @@ window.addEventListener('DOMContentLoaded', () => {
     }
 
     if (u.action === 'titanMoto') {
-      if (G.holdingItem === 'jerrycan' && G.jerrycanFuel > 0.1) {
-        const add = Math.min(25, G.jerrycanFuel, 100 - (G.motoFuel || 0));
-        G.motoFuel = Math.min(100, (G.motoFuel || 0) + add);
-        G.jerrycanFuel -= add;
-        if (window.GameAudio) window.GameAudio.playClick(540, 0.07);
-        return;
-      }
-
-      if (G.heldPump) {
-        const price = G.heldPump.pricePerLiter || 6.45;
-        if (refuelMotoStep(35, price)) {
-          if (window.GameAudio) window.GameAudio.playClick(560, 0.07);
-        }
-        return;
-      }
-
       G.isRefueling = false;
+      G.isMotoRefueling = false;
       G.mode = 'moto';
       G.motoCamMode = 0;
       G.motoSpeed = 0;
@@ -755,6 +850,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
     if (u.action === 'pumpNozzle' && u.pump) {
       G.isRefueling = false;
+      G.isMotoRefueling = false;
       if (G.heldPump && G.heldPump.id === u.pump.id) {
         u.pump.nozzleGroup.position.copy(u.pump.restPos);
         u.pump.nozzleGroup.rotation.set(0, 0, 0);
@@ -770,7 +866,7 @@ window.addEventListener('DOMContentLoaded', () => {
         G.heldPump = u.pump;
         u.pump.litersDispensed = 0;
         u.pump.totalCost = 0;
-        u.pump.updatePumpScreen(0, 0, true);
+        u.pump.updatePumpScreen(0, 0, false);
       }
       if (window.GameAudio) window.GameAudio.playClick(500, 0.06);
       syncModeUI();
@@ -781,6 +877,7 @@ window.addEventListener('DOMContentLoaded', () => {
       const doorOk = !G.assembly.doorL || G.parts.doorL.open;
       if (doorOk) {
         G.isRefueling = false;
+        G.isMotoRefueling = false;
         G.mode = 'drive';
         G.camMode = 4;
         G.player.yaw = 0;
@@ -958,26 +1055,66 @@ window.addEventListener('DOMContentLoaded', () => {
     syncModeUI();
   };
 
-  // ==================== FÍSICA, ABASTECIMENTO E CÂMERAS DA TITAN 99 ====================
+  // ==================== FÍSICA, ABASTECIMENTO, RODAS E CÂMERAS DA TITAN 99 ====================
   let lastCarFuelForEconomy = null;
+  let cachedMotoWheels = null;
+
+  function findMotoWheels() {
+    if (cachedMotoWheels) return cachedMotoWheels;
+    if (!G.motoGroup) return [];
+    const wheels = [];
+    G.motoGroup.traverse((obj) => {
+      const n = (obj.name || '').toLowerCase();
+      if (n.includes('wheel') || n.includes('roda') || n.includes('tire') || n.includes('pneu')) {
+        wheels.push(obj);
+      }
+    });
+    if (wheels.length === 0) {
+      G.motoGroup.children.forEach((ch) => {
+        if (ch.isGroup || ch.isMesh) {
+          const p = ch.position;
+          if (Math.abs(p.z) > 0.35 && p.y < 0.65) wheels.push(ch);
+        }
+      });
+    }
+    cachedMotoWheels = wheels;
+    return wheels;
+  }
+
+  function spinMotoWheels(stepDist) {
+    if (!stepDist) return;
+    const wheels = findMotoWheels();
+    const wheelRadius = 0.32;
+    const rotDelta = stepDist / wheelRadius;
+    wheels.forEach((w) => {
+      w.rotation.x += rotDelta;
+    });
+  }
 
   function updateMotoRefuelByPump(dt) {
-    if (!G.motoGroup || !G.heldPump) return;
-    const dist = Math.hypot(
-      G.motoGroup.position.x - G.heldPump.nozzleGroup.position.x,
-      G.motoGroup.position.z - G.heldPump.nozzleGroup.position.z
+    if (!G.motoGroup || !G.heldPump || !G.isMotoRefueling) return;
+    const aimingTankCap = isPointingNearMotoTankCap();
+    const distToMoto = Math.hypot(
+      G.motoGroup.position.x - camera.position.x,
+      G.motoGroup.position.z - camera.position.z
     );
-    if (dist < 2.6 && (G.motoFuel || 0) < 99.9 && (G.money || 0) > 0.1) {
-      const liters = 0.35 * dt;
-      const rate = G.heldPump.pricePerLiter || 6.45;
-      const cost = liters * rate;
-      if (G.money >= cost) {
-        G.money -= cost;
-        G.motoFuel = Math.min(100, (G.motoFuel || 0) + liters * 8.5);
-        G.heldPump.litersDispensed = (G.heldPump.litersDispensed || 0) + liters;
-        G.heldPump.totalCost = (G.heldPump.totalCost || 0) + cost;
-        G.heldPump.updatePumpScreen(G.heldPump.litersDispensed, G.heldPump.totalCost, true);
-      }
+    if (!aimingTankCap || distToMoto > 3.8 || (G.motoFuel || 0) >= 99.9 || (G.money || 0) <= 0.1) {
+      G.isMotoRefueling = false;
+      G.heldPump.updatePumpScreen(G.heldPump.litersDispensed || 0, G.heldPump.totalCost || 0, false);
+      return;
+    }
+
+    const liters = 0.35 * dt;
+    const rate = G.heldPump.pricePerLiter || 6.45;
+    const cost = liters * rate;
+    if (G.money >= cost) {
+      G.money -= cost;
+      G.motoFuel = Math.min(100, (G.motoFuel || 0) + liters * 8.5);
+      G.heldPump.litersDispensed = (G.heldPump.litersDispensed || 0) + liters;
+      G.heldPump.totalCost = (G.heldPump.totalCost || 0) + cost;
+      G.heldPump.updatePumpScreen(G.heldPump.litersDispensed, G.heldPump.totalCost, true);
+    } else {
+      G.isMotoRefueling = false;
     }
   }
 
@@ -1007,10 +1144,11 @@ window.addEventListener('DOMContentLoaded', () => {
       if (G.input.brake) accel -= 19.5;
 
       G.motoSpeed = (G.motoSpeed || 0) + accel * dt;
+      // Desaceleração suave ao soltar o acelerador (mantém embalo por mais tempo)
       if (!G.input.gas && !G.input.brake) {
-        G.motoSpeed *= Math.pow(0.25, dt);
+        G.motoSpeed *= Math.pow(0.72, dt);
       }
-      G.motoSpeed = Math.max(-6, Math.min(32, G.motoSpeed));
+      G.motoSpeed = Math.max(-6, Math.min(34, G.motoSpeed));
 
       const speedAbs = Math.abs(G.motoSpeed || 0);
       const speedFactor = Math.max(0, Math.min(1, speedAbs / 6.5));
@@ -1039,15 +1177,17 @@ window.addEventListener('DOMContentLoaded', () => {
       const wheelieLiftY = Math.sin(G.motoWheelie) * 0.58;
       G.motoGroup.position.y = groundY + wheelieLiftY;
 
-      if (Math.abs(G.motoSpeed) > 0.05) {
+      let stepDist = 0;
+      if (Math.abs(G.motoSpeed) > 0.04) {
         const turnFactor = Math.sign(G.motoSpeed) * Math.min(1, Math.abs(G.motoSpeed) / 3.2);
         const wheelieSteerScale = Math.max(0.35, 1 - (G.motoWheelie / 0.54) * 0.55);
         G.motoGroup.rotation.y += G.motoSteer * 2.45 * turnFactor * wheelieSteerScale * dt;
-        const stepDist = G.motoSpeed * dt;
+        stepDist = G.motoSpeed * dt;
         G.motoGroup.position.x += Math.sin(G.motoGroup.rotation.y) * stepDist;
         G.motoGroup.position.z += Math.cos(G.motoGroup.rotation.y) * stepDist;
+        spinMotoWheels(stepDist);
 
-        // Consumo econômico: ~4.25 km até a cidade consome cerca de ~12-16% do tanque
+        // Consumo econômico para trajeto de ~4 km até a cidade
         if (hasFuel) {
           const fuelRatePerMeter = G.input.gas ? 0.0032 : 0.0008;
           G.motoFuel = Math.max(0, (G.motoFuel || 100) - Math.abs(stepDist) * fuelRatePerMeter);
@@ -1066,7 +1206,6 @@ window.addEventListener('DOMContentLoaded', () => {
       const cosY = Math.cos(G.motoGroup.rotation.y);
 
       if ((G.motoCamMode || 0) === 1) {
-        // Primeira pessoa estável sobre o banco, mostrando tanque e guidão sem afastar ou trepidar
         const riderWorld = new THREE.Vector3(0, 1.06, -0.04).applyMatrix4(G.motoGroup.matrixWorld);
         camera.position.copy(riderWorld);
 
@@ -1079,9 +1218,9 @@ window.addEventListener('DOMContentLoaded', () => {
           camera.position.z + Math.cos(yawCam) * Math.cos(pitchCam) * lookDist
         );
       } else {
-        // Câmera GTA estável acompanhando a moto sem trepidação
-        const dist = 4.2;
-        const height = 1.95;
+        // Câmera estilo GTA um pouco mais próxima da moto, estável e sem trepidação
+        const dist = 2.95;
+        const height = 1.55;
         const yawCam = G.motoGroup.rotation.y + (G.player.yaw || 0);
         const camX = G.motoGroup.position.x - Math.sin(yawCam) * dist;
         const camZ = G.motoGroup.position.z - Math.cos(yawCam) * dist;
@@ -1092,9 +1231,9 @@ window.addEventListener('DOMContentLoaded', () => {
 
         camera.position.set(camX, camY, camZ);
         camera.lookAt(
-          G.motoGroup.position.x + sinY * 2.2,
-          groundY + 1.05 + G.motoWheelie * 0.55,
-          G.motoGroup.position.z + cosY * 2.2
+          G.motoGroup.position.x + sinY * 1.8,
+          groundY + 0.92 + G.motoWheelie * 0.5,
+          G.motoGroup.position.z + cosY * 1.8
         );
       }
     } else {
