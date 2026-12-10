@@ -52,7 +52,8 @@ window.buildWorld = function (scene) {
     return mesh;
   }
 
-  function registerOpenable(pivot, hitMesh, openRotY, openRotX, label, extraUpdater) {
+  function registerOpenable(pivot, hitMesh, openRotY, openRotX, label, extraUpdater, kind) {
+    const resolvedKind = kind || (/janela/i.test(label || '') ? 'window' : 'door');
     const entry = {
       pivot,
       open: false,
@@ -60,6 +61,7 @@ window.buildWorld = function (scene) {
       openRotY: openRotY || 0,
       openRotX: openRotX || 0,
       label,
+      kind: resolvedKind,
       extraUpdater: extraUpdater || null
     };
     hitMesh.userData = {
@@ -336,7 +338,7 @@ window.buildWorld = function (scene) {
     addBox(1.15, 0.04, 0.85, 0xcbd5e1, houseX, 0.02, houseZ + totalD / 2 + 1.0 + p * 1.25, 0, 0, 0, false, true, false);
   }
 
-  // Pilares de madeira da varanda e guarda-corpo com aberturas de acesso
+  // Pilares de madeira da varanda acompanhando a inclinação maior do telhado
   const postXs = [
     houseX - totalW / 2 + 0.2,
     houseX - 3.6,
@@ -350,20 +352,21 @@ window.buildWorld = function (scene) {
     houseZ + totalD / 2 - 0.2
   ];
 
+  const postH = 2.62;
   postXs.forEach((px) => {
     postZs.forEach((pz) => {
-      addBox(0.22, 2.55, 0.22, woodDark, px, floorY + 1.275, pz, 0, 0, 0, true, true, false);
+      addBox(0.22, postH, 0.22, woodDark, px, floorY + postH / 2, pz, 0, 0, 0, true, true, false);
     });
   });
 
-  // [AJUSTE 1] Travessão / apoio superior nos pilares da entrada deixando vão livre na largura da escada
+  // [AJUSTE 1] Travessão / apoio superior nos pilares da entrada deixando vão livre na largura da escada (~3.4m)
   const frontPostZ = houseZ + totalD / 2 - 0.2;
-  const beamY = floorY + 2.32;
+  const beamY = floorY + 2.38;
   // Travessão esquerdo (entre pilar externo esquerdo e pilar interno esquerdo)
   addBox(3.85, 0.14, 0.16, woodMid, houseX - 5.525, beamY, frontPostZ, 0, 0, 0, true, true, false);
   // Travessão direito (entre pilar interno direito e pilar externo direito)
   addBox(3.85, 0.14, 0.16, woodMid, houseX + 5.525, beamY, frontPostZ, 0, 0, 0, true, true, false);
-  // Pequenos apoios laterais no vão central sem bloquear a largura da escada (vão central livre de ~3.4m)
+  // Pequenos apoios laterais no vão central sem bloquear a largura da escada (vão livre central ~3.4m)
   addBox(0.95, 0.12, 0.14, woodMid, houseX - 2.95, beamY, frontPostZ, 0, 0, 0, true, true, false);
   addBox(0.95, 0.12, 0.14, woodMid, houseX + 2.95, beamY, frontPostZ, 0, 0, 0, true, true, false);
 
@@ -395,7 +398,7 @@ window.buildWorld = function (scene) {
   const zB = houseZ - houseD / 2; // -48.0
   const wyMid = floorY + wallH / 2;
 
-  // [AJUSTE 2] Parede FRONTAL (z = zF): segmentos contínuos sem deixar fresta ao lado da porta
+  // Parede FRONTAL (z = zF): segmentos contínuos sem deixar fresta ao lado da porta
   const doorStart = xL + 4.6;
   const doorWidth = 1.05;
   const doorEnd = doorStart + doorWidth; // xL + 5.65
@@ -495,10 +498,10 @@ window.buildWorld = function (scene) {
     hit.position.set(w / 2, h / 2, 0);
     piv.add(hit);
 
-    registerOpenable(piv, hit, openDeltaY, 0, label);
+    registerOpenable(piv, hit, openDeltaY, 0, label, null, 'door');
   }
 
-  // [AJUSTE 3] Janela de duas bandas (esquerda + direita) abrindo para fora (+Z local após rotYBase)
+  // Janela de duas bandas (esquerda + direita) abrindo para fora (+Z local após rotYBase)
   function makeDoubleCasementWindow(x, y, z, w, h, rotYBase, label) {
     const winRoot = new THREE.Group();
     winRoot.position.set(x, y, z);
@@ -546,7 +549,7 @@ window.buildWorld = function (scene) {
 
     registerOpenable(leftPiv, hit, -1.10, 0, label, (animVal) => {
       rightPiv.rotation.y = 1.10 * animVal;
-    });
+    }, 'window');
   }
 
   // Porta pivotante frontal, porta cozinha e portas internas
@@ -611,7 +614,7 @@ window.buildWorld = function (scene) {
   addBox(0.65, 0.82, 0.45, ceramicWhite, xL + 1.6, floorY + 0.41, zB + 0.5, 0, 0, 0, false, false, false);
   addBox(0.45, 0.45, 0.62, ceramicWhite, xR - 0.5, floorY + 0.225, zF - 0.6, 0, 0, 0, false, false, false);
 
-  // ==================== TELHADO DA CASA (DUAS ÁGUAS SUPERIOR + TELHADO PERIMETRAL DA VARANDA) ====================
+  // ==================== TELHADO DA CASA (DUAS ÁGUAS SUPERIOR + TELHADO PERIMETRAL DA VARANDA INCLINADO) ====================
   const ridgeY = floorY + wallH + 1.85;
   const slopeLen = Math.hypot(houseW / 2 + 0.5, 1.85);
   const slopeAng = Math.atan2(1.85, houseW / 2 + 0.5);
@@ -632,8 +635,9 @@ window.buildWorld = function (scene) {
     scene.add(gableMesh);
   });
 
-  const vRoofY = floorY + 2.68;
-  const vDrop = 0.45;
+  // [AJUSTE 2] Maior altura na junção do telhado da varanda e queda mais acentuada para não parecer laje
+  const vRoofY = floorY + 3.05;
+  const vDrop = 0.85;
   const vSlopeLen = Math.hypot(verandaW + 0.55, vDrop);
   const vAng = Math.atan2(vDrop, verandaW + 0.55);
 
