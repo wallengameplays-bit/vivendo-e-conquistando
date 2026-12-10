@@ -77,6 +77,7 @@ window.addEventListener('DOMContentLoaded', () => {
   G.scene = scene;
   G.camera = camera;
   G.interactables = [];
+  G.houseOpenables = [];
   G.lastCamTouchTime = performance.now();
 
   if (typeof window.buildWorld === 'function') window.buildWorld(scene);
@@ -289,7 +290,6 @@ window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-new-game')?.addEventListener('click', () => enterGame('new'));
   document.getElementById('btn-quick-start')?.addEventListener('click', () => enterGame('quick'));
 
-  // Botão Sair do menu inicial (#btn-exit-app): salva e encerra o aplicativo Capacitor / ponte nativa
   document.getElementById('btn-exit-app')?.addEventListener('click', (e) => {
     e.preventDefault();
     saveGame();
@@ -311,7 +311,6 @@ window.addEventListener('DOMContentLoaded', () => {
     } catch (err) {}
   });
 
-  // Botão dentro do jogo para voltar ao menu inicial
   document.getElementById('btn-menu')?.addEventListener('click', () => {
     saveGame();
     G.isRefueling = false;
@@ -629,6 +628,13 @@ window.addEventListener('DOMContentLoaded', () => {
     const u = G.currentTarget;
     if (!u) return;
 
+    // Portas e janelas interativas da casa
+    if (u.action === 'toggleHouseOpenable' && u.openable) {
+      u.openable.open = !u.openable.open;
+      if (window.GameAudio) window.GameAudio.playClick(u.openable.open ? 520 : 380, 0.05);
+      return;
+    }
+
     if (u.action === 'titanMoto') {
       if (G.holdingItem === 'jerrycan' && G.jerrycanFuel > 0.1) {
         const add = Math.min(25, G.jerrycanFuel, 100 - (G.motoFuel || 0));
@@ -940,6 +946,17 @@ window.addEventListener('DOMContentLoaded', () => {
 
     if (typeof window.updateCarPhysics === 'function') window.updateCarPhysics(dt);
     if (typeof G.updateCarVisuals === 'function') G.updateCarVisuals(dt);
+
+    // Animação suave de portas e janelas da casa
+    if (Array.isArray(G.houseOpenables)) {
+      G.houseOpenables.forEach((op) => {
+        const target = op.open ? 1 : 0;
+        op.anim += (target - op.anim) * Math.min(1, dt * 8);
+        op.pivot.rotation.y = op.openRotY * op.anim;
+        op.pivot.rotation.x = op.openRotX * op.anim;
+      });
+    }
+
     if (G.mode === 'moto') {
       updateTitanMoto(dt);
     } else if (typeof window.updatePlayerAndCamera === 'function') {
