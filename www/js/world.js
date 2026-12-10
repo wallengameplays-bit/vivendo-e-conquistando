@@ -52,14 +52,15 @@ window.buildWorld = function (scene) {
     return mesh;
   }
 
-  function registerOpenable(pivot, hitMesh, openRotY, openRotX, label) {
+  function registerOpenable(pivot, hitMesh, openRotY, openRotX, label, extraUpdater) {
     const entry = {
       pivot,
       open: false,
       anim: 0,
       openRotY: openRotY || 0,
       openRotX: openRotX || 0,
-      label
+      label,
+      extraUpdater: extraUpdater || null
     };
     hitMesh.userData = {
       action: 'toggleHouseOpenable',
@@ -355,14 +356,22 @@ window.buildWorld = function (scene) {
     });
   });
 
+  // [AJUSTE 1] Travessão / apoio superior nos pilares da entrada deixando vão livre na largura da escada
+  const frontPostZ = houseZ + totalD / 2 - 0.2;
+  const beamY = floorY + 2.32;
+  // Travessão esquerdo (entre pilar externo esquerdo e pilar interno esquerdo)
+  addBox(3.85, 0.14, 0.16, woodMid, houseX - 5.525, beamY, frontPostZ, 0, 0, 0, true, true, false);
+  // Travessão direito (entre pilar interno direito e pilar externo direito)
+  addBox(3.85, 0.14, 0.16, woodMid, houseX + 5.525, beamY, frontPostZ, 0, 0, 0, true, true, false);
+  // Pequenos apoios laterais no vão central sem bloquear a largura da escada (vão central livre de ~3.4m)
+  addBox(0.95, 0.12, 0.14, woodMid, houseX - 2.95, beamY, frontPostZ, 0, 0, 0, true, true, false);
+  addBox(0.95, 0.12, 0.14, woodMid, houseX + 2.95, beamY, frontPostZ, 0, 0, 0, true, true, false);
+
   // Guarda-corpo perimetral (deixando vão livre na entrada frontal e lateral)
   const railY = floorY + 0.48;
-  // Frente (duas abas laterais, centro livre para degraus)
   addBox(3.3, 0.07, 0.10, woodMid, houseX - 5.65, railY + 0.42, houseZ + totalD / 2 - 0.2, 0, 0, 0, true, false);
   addBox(3.3, 0.07, 0.10, woodMid, houseX + 5.65, railY + 0.42, houseZ + totalD / 2 - 0.2, 0, 0, 0, true, false);
-  // Fundo
   addBox(15.2, 0.07, 0.10, woodMid, houseX, railY + 0.42, houseZ - totalD / 2 + 0.2, 0, 0, 0, true, false);
-  // Laterais
   addBox(0.10, 0.07, 19.6, woodMid, houseX - totalW / 2 + 0.2, railY + 0.42, houseZ, 0, 0, 0, true, false);
   addBox(0.10, 0.07, 19.6, woodMid, houseX + totalW / 2 - 0.2, railY + 0.42, houseZ, 0, 0, 0, true, false);
 
@@ -386,16 +395,33 @@ window.buildWorld = function (scene) {
   const zB = houseZ - houseD / 2; // -48.0
   const wyMid = floorY + wallH / 2;
 
-  // Parede FRONTAL (z = zF): janela esquerda, porta pivotante central, janela direita
+  // [AJUSTE 2] Parede FRONTAL (z = zF): segmentos contínuos sem deixar fresta ao lado da porta
+  const doorStart = xL + 4.6;
+  const doorWidth = 1.05;
+  const doorEnd = doorStart + doorWidth; // xL + 5.65
+
   addBox(2.2, wallH, wallT, creamWall, xL + 1.1, wyMid, zF, 0, 0, 0, true, true, false);
   addBox(1.2, 0.95, wallT, creamWall, xL + 2.8, floorY + 0.475, zF, 0, 0, 0, true, true, false);
   addBox(1.2, 0.85, wallT, creamWall, xL + 2.8, floorY + wallH - 0.425, zF, 0, 0, 0, true, true, false);
-  addBox(0.95, wallH, wallT, creamWall, xL + 4.125, wyMid, zF, 0, 0, 0, true, true, false);
-  addBox(1.1, 0.90, wallT, creamWall, xL + 5.15, floorY + wallH - 0.45, zF, 0, 0, 0, true, true, false);
-  addBox(1.2, wallH, wallT, creamWall, xL + 6.3, wyMid, zF, 0, 0, 0, true, true, false);
+
+  // Trecho sólido entre janela esquerda (xL+3.4) e início da porta (doorStart)
+  const midWallW = doorStart - (xL + 3.4);
+  addBox(midWallW, wallH, wallT, creamWall, (xL + 3.4) + midWallW / 2, wyMid, zF, 0, 0, 0, true, true, false);
+
+  // Verga acima da porta fechando até o topo da parede sem fresta
+  addBox(doorWidth + 0.08, wallH - 2.25, wallT, creamWall, doorStart + doorWidth / 2, floorY + 2.25 + (wallH - 2.25) / 2, zF, 0, 0, 0, true, true, false);
+
+  // Trecho sólido entre fim da porta (doorEnd) e janela direita (xL+6.9)
+  const rightGapW = (xL + 6.9) - doorEnd;
+  addBox(rightGapW, wallH, wallT, creamWall, doorEnd + rightGapW / 2, wyMid, zF, 0, 0, 0, true, true, false);
+
+  // Peitoril e verga da janela frontal direita
   addBox(1.2, 0.95, wallT, creamWall, xL + 7.5, floorY + 0.475, zF, 0, 0, 0, true, true, false);
   addBox(1.2, 0.85, wallT, creamWall, xL + 7.5, floorY + wallH - 0.425, zF, 0, 0, 0, true, true, false);
-  addBox(1.4, wallH, wallT, creamWall, xR - 0.7, wyMid, zF, 0, 0, 0, true, true, false);
+
+  // Parede extrema direita da frente (xL+8.1 até xR)
+  const farRightW = xR - (xL + 8.1);
+  addBox(farRightW, wallH, wallT, creamWall, (xL + 8.1) + farRightW / 2, wyMid, zF, 0, 0, 0, true, true, false);
 
   // Parede TRASEIRA (z = zB): janela banheiro/cozinha, porta cozinha, parede direita
   addBox(2.2, wallH, wallT, creamWall, xL + 1.1, wyMid, zB, 0, 0, 0, true, true, false);
@@ -428,23 +454,19 @@ window.buildWorld = function (scene) {
 
   // ==================== DIVISÓRIAS INTERNAS (SALA/JANTAR AMPLAS, QUARTOS, BANHEIROS E COZINHA) ====================
   const partMat = 0xf1ead8;
-  // Parede separando sala/jantar da cozinha e quartos (com abertura ampla para circulação)
   addBox(4.8, wallH, 0.16, partMat, xL + 2.4, wyMid, zF - 7.4, 0, 0, 0, true, false, false);
   addBox(2.3, wallH, 0.16, partMat, xR - 1.15, wyMid, zF - 7.4, 0, 0, 0, true, false, false);
 
-  // Banheiro social no canto esquerdo traseiro
   addBox(0.16, wallH, 3.2, partMat, xL + 3.4, wyMid, zB + 1.6, 0, 0, 0, true, false, false);
   addBox(3.4, wallH, 0.16, partMat, xL + 1.7, wyMid, zB + 3.2, 0, 0, 0, true, false, false);
 
-  // Parede entre cozinha e quarto de visitas
   addBox(0.16, wallH, 6.2, partMat, xL + 4.8, wyMid, zB + 3.1, 0, 0, 0, true, false, false);
 
-  // Parede entre quarto de visitas e suíte + banheiro da suíte
   addBox(4.7, wallH, 0.16, partMat, xR - 2.35, wyMid, zF - 4.4, 0, 0, 0, true, false, false);
   addBox(0.16, wallH, 3.6, partMat, xR - 2.6, wyMid, zF - 2.6, 0, 0, 0, true, false, false);
   addBox(2.6, wallH, 0.16, partMat, xR - 1.3, wyMid, zF - 1.8, 0, 0, 0, true, false, false);
 
-  // ==================== PORTAS E JANELAS QUE ABREM E FECHAM ====================
+  // ==================== PORTAS E JANELAS DE DUAS BANDAS ABRINDO PARA FORA ====================
   function makeSwingDoor(x, y, z, w, h, rotYBase, openDeltaY, label) {
     const piv = new THREE.Group();
     piv.position.set(x, y, z);
@@ -476,52 +498,73 @@ window.buildWorld = function (scene) {
     registerOpenable(piv, hit, openDeltaY, 0, label);
   }
 
-  function makeWindowSash(x, y, z, w, h, rotYBase, label) {
-    const piv = new THREE.Group();
-    piv.position.set(x, y, z);
-    piv.rotation.y = rotYBase;
-    scene.add(piv);
+  // [AJUSTE 3] Janela de duas bandas (esquerda + direita) abrindo para fora (+Z local após rotYBase)
+  function makeDoubleCasementWindow(x, y, z, w, h, rotYBase, label) {
+    const winRoot = new THREE.Group();
+    winRoot.position.set(x, y, z);
+    winRoot.rotation.y = rotYBase;
+    scene.add(winRoot);
 
-    const frame = new THREE.Mesh(
-      new THREE.BoxGeometry(w, h, 0.05),
-      new THREE.MeshLambertMaterial({ color: woodMid })
-    );
-    frame.position.set(w / 2, h / 2, 0);
-    piv.add(frame);
+    const halfW = w / 2;
+    const sashMat = new THREE.MeshLambertMaterial({ color: woodMid });
+    const glassMat = new THREE.MeshLambertMaterial({ color: glassColor, transparent: true, opacity: 0.45 });
 
-    const glass = new THREE.Mesh(
-      new THREE.BoxGeometry(w - 0.12, h - 0.12, 0.02),
-      new THREE.MeshLambertMaterial({ color: glassColor, transparent: true, opacity: 0.45 })
-    );
-    glass.position.set(w / 2, h / 2, 0.01);
-    piv.add(glass);
+    // Banda esquerda (pivô na borda esquerda, abre para fora: -1.10 rad)
+    const leftPiv = new THREE.Group();
+    leftPiv.position.set(0, 0, 0);
+    winRoot.add(leftPiv);
+
+    const leftFrame = new THREE.Mesh(new THREE.BoxGeometry(halfW - 0.02, h, 0.045), sashMat);
+    leftFrame.position.set((halfW - 0.02) / 2, h / 2, 0.025);
+    leftFrame.castShadow = true;
+    leftPiv.add(leftFrame);
+
+    const leftGlass = new THREE.Mesh(new THREE.BoxGeometry(halfW - 0.11, h - 0.10, 0.018), glassMat);
+    leftGlass.position.set((halfW - 0.02) / 2, h / 2, 0.038);
+    leftPiv.add(leftGlass);
+
+    // Banda direita (pivô na borda direita, abre para fora: +1.10 rad)
+    const rightPiv = new THREE.Group();
+    rightPiv.position.set(w, 0, 0);
+    winRoot.add(rightPiv);
+
+    const rightFrame = new THREE.Mesh(new THREE.BoxGeometry(halfW - 0.02, h, 0.045), sashMat);
+    rightFrame.position.set(-(halfW - 0.02) / 2, h / 2, 0.025);
+    rightFrame.castShadow = true;
+    rightPiv.add(rightFrame);
+
+    const rightGlass = new THREE.Mesh(new THREE.BoxGeometry(halfW - 0.11, h - 0.10, 0.018), glassMat);
+    rightGlass.position.set(-(halfW - 0.02) / 2, h / 2, 0.038);
+    rightPiv.add(rightGlass);
 
     const hit = new THREE.Mesh(
-      new THREE.BoxGeometry(w + 0.12, h + 0.12, 0.22),
+      new THREE.BoxGeometry(w + 0.14, h + 0.12, 0.24),
       new THREE.MeshBasicMaterial({ visible: false })
     );
-    hit.position.set(w / 2, h / 2, 0);
-    piv.add(hit);
+    hit.position.set(w / 2, h / 2, 0.02);
+    winRoot.add(hit);
 
-    registerOpenable(piv, hit, 1.15, 0, label);
+    registerOpenable(leftPiv, hit, -1.10, 0, label, (animVal) => {
+      rightPiv.rotation.y = 1.10 * animVal;
+    });
   }
 
   // Porta pivotante frontal, porta cozinha e portas internas
-  makeSwingDoor(xL + 4.6, floorY, zF, 1.05, 2.25, 0, -1.35, 'Abrir/Fechar Porta Frontal');
+  makeSwingDoor(doorStart, floorY, zF, doorWidth, 2.25, 0, -1.35, 'Abrir/Fechar Porta Frontal');
   makeSwingDoor(xL + 4.5, floorY, zB, 0.85, 2.10, 0, 1.35, 'Abrir/Fechar Porta da Cozinha');
   makeSwingDoor(xL + 3.4, floorY, zB + 2.5, 0.80, 2.10, Math.PI / 2, -1.3, 'Abrir/Fechar Porta Banheiro Social');
   makeSwingDoor(xL + 4.8, floorY, zB + 4.2, 0.80, 2.10, Math.PI / 2, 1.3, 'Abrir/Fechar Porta Quarto Visitas');
   makeSwingDoor(xR - 2.4, floorY, zF - 4.4, 0.80, 2.10, 0, -1.3, 'Abrir/Fechar Porta da Suíte');
 
-  // Janelas externas
-  makeWindowSash(xL + 2.2, floorY + 0.95, zF, 1.2, 1.2, 0, 'Abrir/Fechar Janela Sala');
-  makeWindowSash(xL + 6.9, floorY + 0.95, zF, 1.2, 1.2, 0, 'Abrir/Fechar Janela Suíte (Frente)');
-  makeWindowSash(xL + 2.2, floorY + 0.95, zB, 1.2, 1.2, 0, 'Abrir/Fechar Janela Fundos');
-  makeWindowSash(xL, floorY + 0.95, zF - 4.2, 1.8, 1.2, Math.PI / 2, 'Abrir/Fechar Janela Sala de Jantar');
-  makeWindowSash(xL, floorY + 0.95, zF - 10.2, 1.2, 1.2, Math.PI / 2, 'Abrir/Fechar Janela Banheiro');
-  makeWindowSash(xR, floorY + 0.95, zF - 2.8, 1.2, 1.2, Math.PI / 2, 'Abrir/Fechar Janela Suíte');
-  makeWindowSash(xR, floorY + 0.95, zF - 7.2, 1.2, 1.2, Math.PI / 2, 'Abrir/Fechar Janela Quarto Visitas');
-  makeWindowSash(xR, floorY + 0.95, zF - 10.6, 1.2, 1.2, Math.PI / 2, 'Abrir/Fechar Janela Cozinha');
+  // Janelas de duas bandas abrindo para fora
+  makeDoubleCasementWindow(xL + 2.2, floorY + 0.95, zF, 1.2, 1.2, 0, 'Abrir/Fechar Janela Sala');
+  makeDoubleCasementWindow(xL + 6.9, floorY + 0.95, zF, 1.2, 1.2, 0, 'Abrir/Fechar Janela Suíte (Frente)');
+  makeDoubleCasementWindow(xL + 2.2, floorY + 0.95, zB, 1.2, 1.2, 0, 'Abrir/Fechar Janela Fundos');
+  makeDoubleCasementWindow(xL, floorY + 0.95, zF - 4.2, 1.8, 1.2, Math.PI / 2, 'Abrir/Fechar Janela Sala de Jantar');
+  makeDoubleCasementWindow(xL, floorY + 0.95, zF - 10.2, 1.2, 1.2, Math.PI / 2, 'Abrir/Fechar Janela Banheiro');
+  makeDoubleCasementWindow(xR, floorY + 0.95, zF - 2.8, 1.2, 1.2, Math.PI / 2, 'Abrir/Fechar Janela Suíte');
+  makeDoubleCasementWindow(xR, floorY + 0.95, zF - 7.2, 1.2, 1.2, Math.PI / 2, 'Abrir/Fechar Janela Quarto Visitas');
+  makeDoubleCasementWindow(xR, floorY + 0.95, zF - 10.6, 1.2, 1.2, Math.PI / 2, 'Abrir/Fechar Janela Cozinha');
 
   // ==================== MÓVEIS COMPLETOS (SALA, JANTAR, COZINHA + FOGÃO, QUARTOS E BANHEIROS) ====================
   const sofaMat = 0x57534e;
@@ -547,13 +590,11 @@ window.buildWorld = function (scene) {
 
   // Cozinha + fogão + geladeira + bancada (fundo)
   addBox(2.5, 0.88, 0.65, woodMid, xL + 1.4, floorY + 0.44, zB + 3.85, 0, 0, 0, true, false, false);
-  // Fogão com 4 bocas e forno
   addBox(0.62, 0.88, 0.62, stoveDark, xL + 3.1, floorY + 0.44, zB + 3.85, 0, 0, 0, true, false, false);
   addBox(0.56, 0.04, 0.56, applianceWhite, xL + 3.1, floorY + 0.89, zB + 3.85, 0, 0, 0, false, false, false);
   [[-0.14, -0.14], [0.14, -0.14], [-0.14, 0.14], [0.14, 0.14]].forEach(([bx, bz]) => {
     addBox(0.11, 0.03, 0.11, 0x0f172a, xL + 3.1 + bx, floorY + 0.92, zB + 3.85 + bz, 0, 0, 0, false, false, false);
   });
-  // Geladeira
   addBox(0.76, 1.72, 0.72, applianceWhite, xL + 4.1, floorY + 0.86, zB + 3.85, 0, 0, 0, true, false, false);
 
   // Suíte (frente direita)
@@ -579,7 +620,6 @@ window.buildWorld = function (scene) {
   addBox(slopeLen, 0.14, houseD + 0.8, roofTerracotta, houseX + (houseW / 4 + 0.2), ridgeY - 0.85, houseZ, 0, 0, -slopeAng, true, true, false);
   addBox(0.22, 0.16, houseD + 0.85, roofCap, houseX, ridgeY + 0.04, houseZ, 0, 0, 0, true, true, false);
 
-  // Oitões triangulares (frontal e traseiro) fechando o sótão
   [-houseD / 2, houseD / 2].forEach((gz) => {
     const gableShape = new THREE.Shape();
     gableShape.moveTo(-houseW / 2, 0);
@@ -592,16 +632,13 @@ window.buildWorld = function (scene) {
     scene.add(gableMesh);
   });
 
-  // Abas inclinadas do telhado sobre a varanda dos 4 lados
   const vRoofY = floorY + 2.68;
   const vDrop = 0.45;
   const vSlopeLen = Math.hypot(verandaW + 0.55, vDrop);
   const vAng = Math.atan2(vDrop, verandaW + 0.55);
 
-  // Frente e fundo da varanda
   addBox(totalW + 0.8, 0.12, vSlopeLen, roofTerracotta, houseX, vRoofY, houseZ + houseD / 2 + verandaW / 2 + 0.1, -vAng, 0, 0, true, true, false);
   addBox(totalW + 0.8, 0.12, vSlopeLen, roofTerracotta, houseX, vRoofY, houseZ - houseD / 2 - verandaW / 2 - 0.1, vAng, 0, 0, true, true, false);
-  // Esquerda e direita da varanda
   addBox(vSlopeLen, 0.12, totalD + 0.8, roofTerracotta, houseX - houseW / 2 - verandaW / 2 - 0.1, vRoofY, houseZ, 0, 0, -vAng, true, true, false);
   addBox(vSlopeLen, 0.12, totalD + 0.8, roofTerracotta, houseX + houseW / 2 + verandaW / 2 + 0.1, vRoofY, houseZ, 0, 0, vAng, true, true, false);
 
