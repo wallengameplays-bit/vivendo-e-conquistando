@@ -91,6 +91,86 @@ window.GameAudio = (function () {
     osc.stop(now + duration + 0.01);
   }
 
+  function playDoorSound(isOpen) {
+    if (!enabled) return;
+    const c = ensureContext();
+    if (!c) return;
+    const now = c.currentTime;
+
+    // Estalo da maçaneta/trinco
+    const latchOsc = c.createOscillator();
+    const latchGain = c.createGain();
+    latchOsc.type = 'square';
+    latchOsc.frequency.setValueAtTime(isOpen ? 310 : 230, now);
+    latchOsc.frequency.exponentialRampToValueAtTime(110, now + 0.045);
+    latchGain.gain.setValueAtTime(0.07, now);
+    latchGain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+    latchOsc.connect(latchGain);
+    latchGain.connect(c.destination);
+    latchOsc.start(now);
+    latchOsc.stop(now + 0.055);
+
+    // Corpo grave/batente de madeira da porta
+    const bodyOsc = c.createOscillator();
+    const bodyFilter = c.createBiquadFilter();
+    const bodyGain = c.createGain();
+    bodyOsc.type = 'triangle';
+    if (isOpen) {
+      bodyOsc.frequency.setValueAtTime(125, now + 0.02);
+      bodyOsc.frequency.exponentialRampToValueAtTime(185, now + 0.16);
+    } else {
+      bodyOsc.frequency.setValueAtTime(170, now + 0.02);
+      bodyOsc.frequency.exponentialRampToValueAtTime(82, now + 0.15);
+    }
+    bodyFilter.type = 'lowpass';
+    bodyFilter.frequency.setValueAtTime(420, now);
+    bodyGain.gain.setValueAtTime(0.16, now + 0.02);
+    bodyGain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    bodyOsc.connect(bodyFilter);
+    bodyFilter.connect(bodyGain);
+    bodyGain.connect(c.destination);
+    bodyOsc.start(now + 0.02);
+    bodyOsc.stop(now + 0.19);
+  }
+
+  function playWindowSound(isOpen) {
+    if (!enabled) return;
+    const c = ensureContext();
+    if (!c) return;
+    const now = c.currentTime;
+
+    // Deslize / dobradiça da janela
+    const slideOsc = c.createOscillator();
+    const slideGain = c.createGain();
+    slideOsc.type = 'sine';
+    if (isOpen) {
+      slideOsc.frequency.setValueAtTime(340, now);
+      slideOsc.frequency.exponentialRampToValueAtTime(590, now + 0.13);
+    } else {
+      slideOsc.frequency.setValueAtTime(540, now);
+      slideOsc.frequency.exponentialRampToValueAtTime(290, now + 0.12);
+    }
+    slideGain.gain.setValueAtTime(0.09, now);
+    slideGain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+    slideOsc.connect(slideGain);
+    slideGain.connect(c.destination);
+    slideOsc.start(now);
+    slideOsc.stop(now + 0.15);
+
+    // Pequeno clique da trava
+    const catchOsc = c.createOscillator();
+    const catchGain = c.createGain();
+    catchOsc.type = 'triangle';
+    catchOsc.frequency.setValueAtTime(isOpen ? 780 : 620, now + 0.07);
+    catchOsc.frequency.exponentialRampToValueAtTime(320, now + 0.12);
+    catchGain.gain.setValueAtTime(0.08, now + 0.07);
+    catchGain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+    catchOsc.connect(catchGain);
+    catchGain.connect(c.destination);
+    catchOsc.start(now + 0.07);
+    catchOsc.stop(now + 0.14);
+  }
+
   function playStarter() {
     if (!enabled) init();
     const c = ensureContext();
@@ -145,6 +225,8 @@ window.GameAudio = (function () {
     toggle,
     isEnabled,
     playClick,
+    playDoorSound,
+    playWindowSound,
     playStarter,
     updateEngine,
     updateAmbient
