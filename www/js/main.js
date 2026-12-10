@@ -628,10 +628,20 @@ window.addEventListener('DOMContentLoaded', () => {
     const u = G.currentTarget;
     if (!u) return;
 
-    // Portas e janelas interativas da casa
+    // Portas e janelas interativas da casa com efeito sonoro dedicado
     if (u.action === 'toggleHouseOpenable' && u.openable) {
       u.openable.open = !u.openable.open;
-      if (window.GameAudio) window.GameAudio.playClick(u.openable.open ? 520 : 380, 0.05);
+      const isOpen = u.openable.open;
+      const isWindow = u.openable.kind === 'window' || /janela/i.test(u.openable.label || '');
+      if (window.GameAudio) {
+        if (isWindow && typeof window.GameAudio.playWindowSound === 'function') {
+          window.GameAudio.playWindowSound(isOpen);
+        } else if (typeof window.GameAudio.playDoorSound === 'function') {
+          window.GameAudio.playDoorSound(isOpen);
+        } else {
+          window.GameAudio.playClick(isOpen ? 520 : 380, 0.05);
+        }
+      }
       return;
     }
 
