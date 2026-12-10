@@ -1,578 +1,1139 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Vivendo e Conquistando — v0.4.2 Alpha</title>
-  <style>
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      user-select: none;
-      -webkit-user-select: none;
-      -webkit-touch-callout: none;
-      touch-action: manipulation;
+window.buildWorld = function (scene) {
+  const G = window.Game;
+  G.colliders = [];
+  G.fuelPumps = [];
+  G.interactables = G.interactables || [];
+  G.houseOpenables = G.houseOpenables || [];
+
+  // Casa e garagem ao fundo (Z ≈ -41.5), mantendo terreiro amplo na frente
+  const dz = -28;
+  const shedX = 9.5;
+  const shedZ = -13.5 + dz; // -41.5
+  const shedW = 13.6;
+  const shedD = 7.6;
+  const hFront = 3.6;
+  const hBack = 5.0;
+
+  const benchX = 13.2;
+  const benchZ = shedZ - shedD / 2 + 0.62;
+  const benchW = 4.6;
+  const benchD = 1.05;
+  const benchTopY = 0.96;
+
+  // Casa com varanda ao redor: área interna 9.5m (X) x 14.0m (Z)
+  const houseX = -9.5;
+  const houseZ = -41.0;
+  const houseW = 9.5;
+  const houseD = 14.0;
+  const verandaW = 3.2;
+  const wallH = 3.1;
+  const wallT = 0.24;
+  const floorY = 0.26;
+
+  // Coordenadas do Posto Happy City (usadas também na detecção de piso)
+  const cityY = 48.0;
+  const stX = -4340;
+  const stZ = -18;
+
+  function addBox(w, h, d, color, x, y, z, rx, ry, rz, cast, receive, collider) {
+    const geo = new THREE.BoxGeometry(w, h, d);
+    const mat = new THREE.MeshLambertMaterial({ color });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(x, y, z);
+    if (rx) mesh.rotation.x = rx;
+    if (ry) mesh.rotation.y = ry;
+    if (rz) mesh.rotation.z = rz;
+    mesh.castShadow = !!cast;
+    mesh.receiveShadow = receive !== false;
+    scene.add(mesh);
+    if (collider) {
+      G.colliders.push({
+        minX: x - w / 2,
+        maxX: x + w / 2,
+        minZ: z - d / 2,
+        maxZ: z + d / 2
+      });
     }
-    html, body {
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: #0f172a;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      color: #f8fafc;
-    }
-    #game-canvas {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      display: block;
-      z-index: 1;
-      touch-action: none;
-    }
-    .hidden {
-      display: none !important;
+    return mesh;
+  }
+
+  function registerOpenable(pivot, hitMesh, openRotY, openRotX, label, extraUpdater, kind) {
+    const resolvedKind = kind || (/janela/i.test(label || '') ? 'window' : 'door');
+    const entry = {
+      pivot,
+      open: false,
+      anim: 0,
+      openRotY: openRotY || 0,
+      openRotX: openRotX || 0,
+      label,
+      kind: resolvedKind,
+      extraUpdater: extraUpdater || null
+    };
+    hitMesh.userData = {
+      action: 'toggleHouseOpenable',
+      openable: entry,
+      label
+    };
+    G.interactables.push(hitMesh);
+    G.houseOpenables.push(entry);
+    return entry;
+  }
+
+  // ==================== CURVA DE ALTURA CONTÍNUA COM SUBIDAS MAIORES E DESCIDAS LONGAS ====================
+  G.getTerrainHeight = function (x, z) {
+    if (x >= -120) return 0;
+    if (x <= -4250) return 48.0;
+
+    const span = -4250 - (-120);
+    const t = Math.max(0, Math.min(1, (x - (-120)) / span));
+    const baseClimb = 48.0 * (t * t * (3 - 2 * t));
+    const waveEnv = Math.sin(t * Math.PI);
+
+    const mainSerra = Math.sin(t * Math.PI * 5.5) * 11.5 * waveEnv;
+    const longSlope = Math.cos(t * Math.PI * 2.5 - 0.5) * 6.5 * waveEnv;
+    const secondaryRoll = Math.sin(t * Math.PI * 13) * 2.2 * waveEnv;
+
+    return baseClimb + mainSerra + longSlope + secondaryRoll;
+  };
+
+  G.getSurfaceY = function (x, z, currentY) {
+    const terrainY = G.getTerrainHeight ? G.getTerrainHeight(x, z) : 0;
+    let bestY = terrainY;
+
+    const onBenchX = Math.abs(x - benchX) <= benchW / 2 - 0.05;
+    const onBenchZ = Math.abs(z - benchZ) <= benchD / 2 - 0.05;
+    if (onBenchX && onBenchZ) {
+      if (typeof currentY !== 'number' || currentY >= benchTopY - 0.25) {
+        bestY = Math.max(bestY, benchTopY);
+      }
     }
 
-    /* TELA INICIAL */
-    .overlay {
-      position: fixed;
-      inset: 0;
-      z-index: 50;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: space-between;
-      padding: 20px 16px 26px;
-      background: radial-gradient(circle at center, rgba(15, 23, 42, 0.25) 0%, rgba(15, 23, 42, 0.72) 100%);
-      pointer-events: auto;
-    }
-    .title-wrap {
-      text-align: center;
-      margin-top: 6px;
-    }
-    .title-wrap h1 {
-      font-size: clamp(24px, 4.8vw, 42px);
-      font-weight: 900;
-      letter-spacing: 2px;
-      background: linear-gradient(90deg, #4ade80 0%, #facc15 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.85));
-    }
-    .subtitle {
-      display: inline-block;
-      margin-top: 6px;
-      padding: 5px 16px;
-      border-radius: 999px;
-      background: rgba(15, 23, 42, 0.82);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 1.2px;
-      color: #e2e8f0;
-    }
-    .color-panel {
-      background: rgba(15, 23, 42, 0.86);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      border-radius: 18px;
-      padding: 14px 20px;
-      text-align: center;
-      backdrop-filter: blur(8px);
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
-      max-width: 94vw;
-    }
-    .panel-label {
-      display: block;
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 1px;
-      color: #cbd5e1;
-      margin-bottom: 10px;
-    }
-    .swatches {
-      display: flex;
-      justify-content: center;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-bottom: 14px;
-    }
-    .swatch {
-      width: 32px;
-      height: 32px;
-      border-radius: 50%;
-      border: 2px solid rgba(255, 255, 255, 0.35);
-      cursor: pointer;
-      transition: transform 0.15s, box-shadow 0.15s;
-    }
-    .swatch.active {
-      transform: scale(1.16);
-      border: 3px solid #ffffff;
-      box-shadow: 0 0 12px rgba(74, 222, 128, 0.9);
-    }
-    .start-buttons {
-      display: flex;
-      justify-content: center;
-      flex-wrap: wrap;
-      gap: 10px;
-    }
-    .btn {
-      border: none;
-      border-radius: 12px;
-      padding: 10px 18px;
-      font-size: 14px;
-      font-weight: 800;
-      color: #ffffff;
-      cursor: pointer;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
-    }
-    .btn:active { transform: scale(0.96); }
-    .btn-green { background: #16a34a; }
-    .btn-blue { background: #0284c7; }
-    .btn-orange { background: #d97706; }
-    .btn-red { background: #dc2626; }
-
-    /* HUD PRINCIPAL */
-    #hud {
-      position: fixed;
-      inset: 0;
-      z-index: 20;
-      pointer-events: none;
-    }
-    .hud-top-left {
-      position: fixed;
-      top: 12px;
-      left: 12px;
-      pointer-events: none;
-    }
-    .status-pill {
-      background: rgba(15, 23, 42, 0.80);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      border-radius: 14px;
-      padding: 7px 14px;
-      backdrop-filter: blur(6px);
-    }
-    .status-pill strong {
-      display: block;
-      font-size: 13px;
-      color: #4ade80;
-      letter-spacing: 0.5px;
-    }
-    .status-pill span {
-      font-size: 12px;
-      color: #e2e8f0;
+    const shedMinX = shedX - shedW / 2;
+    const shedMaxX = shedX + shedW / 2;
+    const shedMinZ = shedZ - shedD / 2;
+    const shedMaxZ = shedZ + shedD / 2 + 1.2;
+    if (x >= shedMinX && x <= shedMaxX && z >= shedMinZ && z <= shedMaxZ) {
+      bestY = Math.max(bestY, 0.04);
     }
 
-    /* GPS DE MAPEAMENTO (DEV MODE) */
-    #dev-gps-hud {
-      position: fixed;
-      top: 62px;
-      left: 12px;
-      z-index: 40;
-      background: rgba(15, 23, 42, 0.82);
-      border: 1px solid rgba(74, 222, 128, 0.55);
-      color: #e2e8f0;
-      font-family: monospace;
-      font-size: 11px;
-      line-height: 1.35;
-      padding: 6px 10px;
-      border-radius: 8px;
-      pointer-events: none;
-      backdrop-filter: blur(4px);
-    }
-    #dev-gps-hud b { color: #4ade80; }
-    #dev-gps-hud .target-line { color: #facc15; margin-top: 2px; }
-
-    /* BARRA DE TELEMETRIA */
-    .telemetry-bar {
-      position: fixed;
-      top: 12px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: rgba(15, 23, 42, 0.82);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      border-radius: 14px;
-      padding: 6px 14px;
-      text-align: center;
-      backdrop-filter: blur(6px);
-      pointer-events: none;
-    }
-    .telem-main {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      font-size: 13px;
-      font-weight: 800;
-    }
-    .gear-badge {
-      background: #eab308;
-      color: #0f172a;
-      padding: 1px 8px;
-      border-radius: 6px;
-      font-weight: 900;
-    }
-    #telem-rpm {
-      color: #94a3b8;
-      font-weight: 600;
-      font-size: 12px;
-    }
-    .telem-sub {
-      display: flex;
-      gap: 10px;
-      margin-top: 4px;
-      font-size: 11px;
-      color: #cbd5e1;
-    }
-    .telem-sub b { color: #f8fafc; }
-
-    /* BOTÕES TOPO DIREITO */
-    .hud-top-right {
-      position: fixed;
-      top: 12px;
-      right: 12px;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: flex-end;
-      gap: 6px;
-      max-width: 44vw;
-      pointer-events: auto;
-    }
-    .hud-btn {
-      background: rgba(30, 41, 59, 0.85);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      color: #f8fafc;
-      border-radius: 11px;
-      padding: 8px 12px;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-      backdrop-filter: blur(6px);
-    }
-    .hud-btn:active { transform: scale(0.95); }
-    .hud-btn.btn-danger {
-      background: rgba(220, 38, 38, 0.9);
-      border-color: rgba(248, 113, 113, 0.45);
+    // Piso da varanda e área interna da casa
+    const hMinX = houseX - houseW / 2 - verandaW;
+    const hMaxX = houseX + houseW / 2 + verandaW;
+    const hMinZ = houseZ - houseD / 2 - verandaW;
+    const hMaxZ = houseZ + houseD / 2 + verandaW;
+    if (x >= hMinX && x <= hMaxX && z >= hMinZ && z <= hMaxZ) {
+      bestY = Math.max(bestY, floorY);
     }
 
-    /* MIRA CENTRAL E BALÃO DE DICA */
-    #crosshair {
-      position: fixed;
-      top: 50%;
-      left: 50%;
-      width: 8px;
-      height: 8px;
-      transform: translate(-50%, -50%);
-      border-radius: 50%;
-      background: #ffffff;
-      border: 2px solid #0f172a;
-      pointer-events: none;
-    }
-    .aim-hint {
-      position: fixed;
-      top: 56%;
-      left: 50%;
-      transform: translateX(-50%);
-      background: rgba(15, 23, 42, 0.88);
-      border: 1px solid #facc15;
-      color: #fef08a;
-      padding: 6px 14px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 700;
-      white-space: nowrap;
-      pointer-events: none;
+    // Piso elevado de concreto do Posto Happy City (evita afundar pneus)
+    if (x >= stX - 17.2 && x <= stX + 17.2 && z >= stZ - 11.2 && z <= stZ + 11.2) {
+      bestY = Math.max(bestY, cityY + 0.075);
+    } else if (x <= -4270 && x >= -4630 && z >= -180 && z <= 180) {
+      // Asfalto e calçamento de Happy City
+      bestY = Math.max(bestY, cityY + 0.04);
     }
 
-    /* JOYSTICK A PÉ */
-    .joy-zone {
-      position: fixed;
-      bottom: 24px;
-      left: 24px;
-      width: 116px;
-      height: 116px;
-      border-radius: 50%;
-      background: rgba(148, 163, 184, 0.28);
-      border: 2px solid rgba(255, 255, 255, 0.32);
-      pointer-events: auto;
-      touch-action: none;
-    }
-    .joy-stick {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      width: 46px;
-      height: 46px;
-      margin: -23px 0 0 -23px;
-      border-radius: 50%;
-      background: #22c55e;
-      border: 3px solid #ffffff;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
-    }
+    return bestY;
+  };
 
-    /* CONTROLES DE DIREÇÃO (VOLANTE, CÂMBIO E PEDAIS) */
-    .steer-group {
-      position: fixed;
-      bottom: 18px;
-      left: 18px;
-      display: flex;
-      gap: 10px;
-      pointer-events: auto;
-    }
-    .pedal-group {
-      position: fixed;
-      bottom: 18px;
-      right: 18px;
-      display: flex;
-      gap: 10px;
-      pointer-events: auto;
-    }
-    .ctrl-btn {
-      width: 68px;
-      height: 76px;
-      border-radius: 16px;
-      background: rgba(15, 23, 42, 0.62);
-      border: 1.5px solid rgba(255, 255, 255, 0.25);
-      color: #ffffff;
-      font-size: 16px;
-      font-weight: 800;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 4px;
-      touch-action: none;
-    }
-    .ctrl-btn span { font-size: 11px; letter-spacing: 0.6px; }
-    .ctrl-btn.pressed, .ctrl-btn:active {
-      background: rgba(34, 197, 94, 0.78);
-      border-color: #ffffff;
+  // ==================== TERRENO E RODOVIA ONDULADA ====================
+  const roadStartX = 45;
+  const roadEndX = -4650;
+  const stepX = 6;
+  const numSteps = Math.floor((roadStartX - roadEndX) / stepX);
+
+  function buildRibbon(zLeft, zRight, yOffset, color, isRoadSurface) {
+    const positions = [];
+    const normals = [];
+    const indices = [];
+
+    for (let i = 0; i <= numSteps; i++) {
+      const x = roadStartX - i * stepX;
+      const y = G.getTerrainHeight(x, 0) + yOffset;
+      const yNext = G.getTerrainHeight(x - stepX, 0) + yOffset;
+      const slope = (yNext - y) / (-stepX);
+      const len = Math.hypot(slope, 1);
+      const nx = -slope / len;
+      const ny = 1 / len;
+
+      positions.push(x, y, zLeft);
+      positions.push(x, y, zRight);
+      normals.push(nx, ny, 0, nx, ny, 0);
+
+      if (i < numSteps) {
+        const a = i * 2;
+        const b = a + 1;
+        const c = a + 2;
+        const d = a + 3;
+        indices.push(a, c, b);
+        indices.push(b, c, d);
+      }
     }
 
-    /* BOTÃO DE GRAU DA MOTOCA 99 */
-    .grau-btn {
-      position: fixed;
-      bottom: 106px;
-      right: 18px;
-      width: 146px;
-      height: 54px;
-      border-radius: 16px;
-      background: rgba(234, 88, 12, 0.86);
-      border: 1.5px solid rgba(254, 215, 170, 0.75);
-      color: #ffffff;
-      font-size: 15px;
-      font-weight: 900;
-      letter-spacing: 1px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
-      pointer-events: auto;
-      touch-action: none;
-      transition: transform 0.1s, background 0.1s;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    geo.setIndex(indices);
+
+    const mat = new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.receiveShadow = true;
+    if (isRoadSurface) {
+      mesh.userData = { devLabel: 'Rodovia Happy City' };
+      G.interactables.push(mesh);
     }
-    .grau-btn.pressed, .grau-btn:active {
-      background: rgba(34, 197, 94, 0.92);
-      border-color: #ffffff;
-      transform: scale(0.96);
+    scene.add(mesh);
+    return mesh;
+  }
+
+  buildRibbon(-360, -7.2, -0.04, 0x4ade80, false);
+  buildRibbon(7.2, 360, -0.04, 0x4ade80, false);
+
+  buildRibbon(-7.2, 7.2, 0.00, 0x475569, false);
+  buildRibbon(-5.2, 5.2, 0.015, 0x334155, true);
+  buildRibbon(-5.05, -4.85, 0.025, 0xf8fafc, false);
+  buildRibbon(4.85, 5.05, 0.025, 0xf8fafc, false);
+  buildRibbon(-0.14, 0.14, 0.025, 0xfacc15, false);
+
+  // ==================== PROTEÇÃO CONTRA ÁRVORES DENTRO DE CONSTRUÇÕES / TERREIRO ====================
+  function isBlockedForTree(x, z) {
+    if (z > -8.6 && z < 8.6) return true;
+    if (x >= shedX - shedW / 2 - 2.0 && x <= shedX + shedW / 2 + 2.0 && z >= shedZ - shedD / 2 - 2.0 && z <= -7.2) {
+      return true;
+    }
+    if (
+      x >= houseX - houseW / 2 - verandaW - 2.0 &&
+      x <= houseX + houseW / 2 + verandaW + 2.0 &&
+      z >= houseZ - houseD / 2 - verandaW - 2.0 &&
+      z <= -7.2
+    ) {
+      return true;
+    }
+    if (x >= -26 && x <= 28 && z >= -52 && z <= -7.2) return true;
+    return false;
+  }
+
+  // ==================== ÁRVORES + MONTANHAS ====================
+  const trunkMat = new THREE.MeshLambertMaterial({ color: 0x6b3e26 });
+  const foliageDarkMat = new THREE.MeshLambertMaterial({ color: 0x15803d });
+  const foliageBrightMat = new THREE.MeshLambertMaterial({ color: 0x22c55e });
+  const roundLeafA = new THREE.MeshLambertMaterial({ color: 0x16a34a });
+  const roundLeafB = new THREE.MeshLambertMaterial({ color: 0x22c55e });
+
+  function addPineTree(x, z, scale = 1, withCollider = false) {
+    if (isBlockedForTree(x, z)) return;
+    const baseY = G.getTerrainHeight(x, z);
+    const tree = new THREE.Group();
+    tree.position.set(x, baseY, z);
+    tree.scale.setScalar(scale);
+
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 1.8, 8), trunkMat);
+    trunk.position.y = 0.9;
+    trunk.castShadow = true;
+    tree.add(trunk);
+
+    const crown1 = new THREE.Mesh(new THREE.ConeGeometry(1.45, 2.2, 8), foliageDarkMat);
+    crown1.position.y = 2.5;
+    crown1.castShadow = true;
+    tree.add(crown1);
+
+    const crown2 = new THREE.Mesh(new THREE.ConeGeometry(1.1, 1.9, 8), foliageBrightMat);
+    crown2.position.y = 3.7;
+    crown2.castShadow = true;
+    tree.add(crown2);
+
+    scene.add(tree);
+    if (withCollider) {
+      G.colliders.push({
+        minX: x - 0.35 * scale,
+        maxX: x + 0.35 * scale,
+        minZ: z - 0.35 * scale,
+        maxZ: z + 0.35 * scale
+      });
+    }
+  }
+
+  function addRoundTree(x, z, scale = 1, withCollider = false) {
+    if (isBlockedForTree(x, z)) return;
+    const baseY = G.getTerrainHeight(x, z);
+    const tree = new THREE.Group();
+    tree.position.set(x, baseY, z);
+    tree.scale.setScalar(scale);
+
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.24, 1.9, 8), trunkMat);
+    trunk.position.y = 0.95;
+    trunk.castShadow = true;
+    tree.add(trunk);
+
+    const mainCrown = new THREE.Mesh(new THREE.DodecahedronGeometry(1.45, 1), roundLeafA);
+    mainCrown.position.set(0, 2.55, 0);
+    mainCrown.scale.set(1.1, 0.92, 1.05);
+    mainCrown.castShadow = true;
+    tree.add(mainCrown);
+
+    const sideCrown = new THREE.Mesh(new THREE.DodecahedronGeometry(1.05, 1), roundLeafB);
+    sideCrown.position.set(0.55, 2.25, 0.35);
+    sideCrown.scale.set(0.95, 0.85, 0.95);
+    sideCrown.castShadow = true;
+    tree.add(sideCrown);
+
+    scene.add(tree);
+    if (withCollider) {
+      G.colliders.push({
+        minX: x - 0.35 * scale,
+        maxX: x + 0.35 * scale,
+        minZ: z - 0.35 * scale,
+        maxZ: z + 0.35 * scale
+      });
+    }
+  }
+
+  addRoundTree(-24.5, -45.5, 1.15, false);
+  addRoundTree(25.5, -45.5, 1.2, false);
+  addPineTree(28.5, -43.5, 1.05, false);
+
+  for (let tx = 26; tx >= -4220; tx -= 26) {
+    const idx = Math.abs(Math.round(tx / 26));
+    const zNorth = -11.5 - (idx % 3) * 3.5;
+    const zSouth = 11.5 + ((idx + 1) % 3) * 3.5;
+    const scN = 0.95 + (idx % 4) * 0.14;
+    const scS = 0.95 + ((idx + 2) % 4) * 0.14;
+
+    if (idx % 2 === 0) {
+      addRoundTree(tx, zNorth, scN, false);
+      addPineTree(tx - 10, zSouth, scS, false);
+    } else {
+      addPineTree(tx, zNorth, scN, false);
+      addRoundTree(tx - 10, zSouth, scS, false);
+    }
+  }
+
+  const mtnDarkMat = new THREE.MeshLambertMaterial({ color: 0x2f6f4e });
+  const mtnMidMat = new THREE.MeshLambertMaterial({ color: 0x3b8262 });
+  const mtnRidgeMat = new THREE.MeshLambertMaterial({ color: 0x4d7c6f });
+
+  function addMountain(x, z, radius, height, mat) {
+    const baseY = G.getTerrainHeight(x, z);
+    const mtn = new THREE.Mesh(new THREE.ConeGeometry(radius, height, 7), mat);
+    mtn.position.set(x, baseY + height * 0.36, z);
+    mtn.rotation.y = (Math.abs(x) * 0.17) % (Math.PI * 2);
+    scene.add(mtn);
+  }
+
+  for (let mx = -140; mx >= -4350; mx -= 190) {
+    const mIdx = Math.abs(Math.round(mx / 190));
+    addMountain(mx, -78 - (mIdx % 3) * 28, 52 + (mIdx % 3) * 14, 34 + (mIdx % 4) * 10, mIdx % 2 === 0 ? mtnDarkMat : mtnMidMat);
+    addMountain(mx - 65, 72 + ((mIdx + 1) % 3) * 28, 56 + ((mIdx + 1) % 3) * 14, 36 + ((mIdx + 2) % 4) * 10, mIdx % 2 === 0 ? mtnMidMat : mtnRidgeMat);
+  }
+
+  // ==================== TERREIRO AMPLIADO ====================
+  addBox(56, 0.04, 42.0, 0xd6a86c, 2, 0.005, -28.5, 0, 0, 0, false, true, false);
+
+  // ==================== CASA PRINCIPAL DETALHADA (9.5m x 14m + VARANDA + MÓVEIS + ABERTURAS) ====================
+  const creamWall = 0xe8dec8;
+  const woodDark = 0x6b3e26;
+  const woodMid = 0x8b5a2b;
+  const roofTerracotta = 0xc2593f;
+  const roofCap = 0x9a3412;
+  const glassColor = 0x93c5fd;
+
+  const totalW = houseW + verandaW * 2; // 15.9m
+  const totalD = houseD + verandaW * 2; // 20.4m
+
+  // Base/laje de piso da varanda e interior
+  addBox(totalW, floorY, totalD, 0xd6b892, houseX, floorY / 2, houseZ, 0, 0, 0, true, true, false);
+  addBox(houseW, 0.04, houseD, 0xf3ead8, houseX, floorY + 0.02, houseZ, 0, 0, 0, false, true, false);
+
+  // Degraus frontais e pisadas de pedra no gramado
+  addBox(3.4, 0.13, 0.45, 0xcbd5e1, houseX, 0.065, houseZ + totalD / 2 + 0.22, 0, 0, 0, true, true, false);
+  addBox(3.8, 0.13, 0.45, 0xe2e8f0, houseX, 0.195, houseZ + totalD / 2 + 0.08, 0, 0, 0, true, true, false);
+  for (let p = 0; p < 4; p++) {
+    addBox(1.15, 0.04, 0.85, 0xcbd5e1, houseX, 0.02, houseZ + totalD / 2 + 1.0 + p * 1.25, 0, 0, 0, false, true, false);
+  }
+
+  // Pilares de madeira da varanda acompanhando a inclinação do telhado
+  const postXs = [
+    houseX - totalW / 2 + 0.2,
+    houseX - 3.6,
+    houseX + 3.6,
+    houseX + totalW / 2 - 0.2
+  ];
+  const postZs = [
+    houseZ - totalD / 2 + 0.2,
+    houseZ - 3.5,
+    houseZ + 3.5,
+    houseZ + totalD / 2 - 0.2
+  ];
+
+  const postH = 2.48;
+  postXs.forEach((px) => {
+    postZs.forEach((pz) => {
+      addBox(0.22, postH, 0.22, woodDark, px, floorY + postH / 2, pz, 0, 0, 0, true, true, false);
+    });
+  });
+
+  // Travessão / apoio superior nos pilares da entrada deixando vão livre na largura da escada (~3.4m)
+  const frontPostZ = houseZ + totalD / 2 - 0.2;
+  const beamY = floorY + 2.28;
+  addBox(3.85, 0.14, 0.16, woodMid, houseX - 5.525, beamY, frontPostZ, 0, 0, 0, true, true, false);
+  addBox(3.85, 0.14, 0.16, woodMid, houseX + 5.525, beamY, frontPostZ, 0, 0, 0, true, true, false);
+  addBox(0.95, 0.12, 0.14, woodMid, houseX - 2.95, beamY, frontPostZ, 0, 0, 0, true, true, false);
+  addBox(0.95, 0.12, 0.14, woodMid, houseX + 2.95, beamY, frontPostZ, 0, 0, 0, true, true, false);
+
+  // Guarda-corpo perimetral + travessão horizontal perto da entrada/escada
+  const railY = floorY + 0.48;
+  const railTopY = railY + 0.42;
+  addBox(3.3, 0.07, 0.10, woodMid, houseX - 5.65, railTopY, houseZ + totalD / 2 - 0.2, 0, 0, 0, true, false);
+  addBox(3.3, 0.07, 0.10, woodMid, houseX + 5.65, railTopY, houseZ + totalD / 2 - 0.2, 0, 0, 0, true, false);
+
+  // Travessão ligando os dois moirões da frente da varanda perto da escada
+  const entryBeamX = houseX + 1.575;
+  addBox(1.15, 0.08, 0.10, woodMid, entryBeamX, railTopY, houseZ + totalD / 2 - 0.2, 0, 0, 0, true, false);
+  addBox(0.09, 0.86, 0.09, woodDark, houseX + 1.05, floorY + 0.43, houseZ + totalD / 2 - 0.2, 0, 0, 0, true, false);
+  addBox(0.09, 0.86, 0.09, woodDark, houseX + 2.10, floorY + 0.43, houseZ + totalD / 2 - 0.2, 0, 0, 0, true, false);
+
+  addBox(15.2, 0.07, 0.10, woodMid, houseX, railTopY, houseZ - totalD / 2 + 0.2, 0, 0, 0, true, false);
+  addBox(0.10, 0.07, 19.6, woodMid, houseX - totalW / 2 + 0.2, railTopY, houseZ, 0, 0, 0, true, false);
+  addBox(0.10, 0.07, 19.6, woodMid, houseX + totalW / 2 - 0.2, railTopY, houseZ, 0, 0, 0, true, false);
+
+  for (let b = -6; b <= 6; b++) {
+    if (Math.abs(b) <= 1) continue;
+    addBox(0.05, 0.82, 0.05, woodMid, houseX + b * 1.05, railY, houseZ + totalD / 2 - 0.2, 0, 0, 0, false, false);
+    addBox(0.05, 0.82, 0.05, woodMid, houseX + b * 1.05, railY, houseZ - totalD / 2 + 0.2, 0, 0, 0, false, false);
+  }
+  for (let s = -8; s <= 8; s++) {
+    addBox(0.05, 0.82, 0.05, woodMid, houseX - totalW / 2 + 0.2, railY, houseZ + s * 1.05, 0, 0, 0, false, false);
+    addBox(0.05, 0.82, 0.05, woodMid, houseX + totalW / 2 - 0.2, railY, houseZ + s * 1.05, 0, 0, 0, false, false);
+  }
+
+  // Rede na varanda dos fundos
+  addBox(0.12, 0.08, 1.9, 0xfef3c7, houseX + 4.8, floorY + 1.15, houseZ - totalD / 2 + 1.8, 0, 0.25, 0, true, false);
+
+  // ==================== PAREDES EXTERNAS COM VÃOS PARA PORTAS E JANELAS ====================
+  const xL = houseX - houseW / 2; // -14.25
+  const xR = houseX + houseW / 2; // -4.75
+  const zF = houseZ + houseD / 2; // -34.0
+  const zB = houseZ - houseD / 2; // -48.0
+  const wyMid = floorY + wallH / 2;
+
+  // Parede FRONTAL (z = zF): segmentos contínuos sem deixar fresta ao lado da porta
+  const doorStart = xL + 4.6;
+  const doorWidth = 1.05;
+  const doorEnd = doorStart + doorWidth; // xL + 5.65
+
+  addBox(2.2, wallH, wallT, creamWall, xL + 1.1, wyMid, zF, 0, 0, 0, true, true, false);
+  addBox(1.2, 0.95, wallT, creamWall, xL + 2.8, floorY + 0.475, zF, 0, 0, 0, true, true, false);
+  addBox(1.2, 0.85, wallT, creamWall, xL + 2.8, floorY + wallH - 0.425, zF, 0, 0, 0, true, true, false);
+
+  const midWallW = doorStart - (xL + 3.4);
+  addBox(midWallW, wallH, wallT, creamWall, (xL + 3.4) + midWallW / 2, wyMid, zF, 0, 0, 0, true, true, false);
+
+  addBox(doorWidth + 0.08, wallH - 2.25, wallT, creamWall, doorStart + doorWidth / 2, floorY + 2.25 + (wallH - 2.25) / 2, zF, 0, 0, 0, true, true, false);
+
+  const rightGapW = (xL + 6.9) - doorEnd;
+  addBox(rightGapW, wallH, wallT, creamWall, doorEnd + rightGapW / 2, wyMid, zF, 0, 0, 0, true, true, false);
+
+  addBox(1.2, 0.95, wallT, creamWall, xL + 7.5, floorY + 0.475, zF, 0, 0, 0, true, true, false);
+  addBox(1.2, 0.85, wallT, creamWall, xL + 7.5, floorY + wallH - 0.425, zF, 0, 0, 0, true, true, false);
+
+  const farRightW = xR - (xL + 8.1);
+  addBox(farRightW, wallH, wallT, creamWall, (xL + 8.1) + farRightW / 2, wyMid, zF, 0, 0, 0, true, true, false);
+
+  // Parede TRASEIRA (z = zB)
+  addBox(2.2, wallH, wallT, creamWall, xL + 1.1, wyMid, zB, 0, 0, 0, true, true, false);
+  addBox(1.2, 0.95, wallT, creamWall, xL + 2.8, floorY + 0.475, zB, 0, 0, 0, true, true, false);
+  addBox(1.2, 0.85, wallT, creamWall, xL + 2.8, floorY + wallH - 0.425, zB, 0, 0, 0, true, true, false);
+  addBox(1.1, wallH, wallT, creamWall, xL + 3.95, wyMid, zB, 0, 0, 0, true, true, false);
+  addBox(1.0, 0.90, wallT, creamWall, xL + 5.0, floorY + wallH - 0.45, zB, 0, 0, 0, true, true, false);
+  addBox(4.0, wallH, wallT, creamWall, xR - 2.0, wyMid, zB, 0, 0, 0, true, true, false);
+
+  // Parede ESQUERDA (x = xL)
+  addBox(wallT, wallH, 4.2, creamWall, xL, wyMid, zF - 2.1, 0, 0, 0, true, true, false);
+  addBox(wallT, 0.95, 1.8, creamWall, xL, floorY + 0.475, zF - 5.1, 0, 0, 0, true, true, false);
+  addBox(wallT, 0.85, 1.8, creamWall, xL, floorY + wallH - 0.425, zF - 5.1, 0, 0, 0, true, true, false);
+  addBox(wallT, wallH, 4.2, creamWall, xL, wyMid, zF - 8.1, 0, 0, 0, true, true, false);
+  addBox(wallT, 0.95, 1.2, creamWall, xL, floorY + 0.475, zF - 10.8, 0, 0, 0, true, true, false);
+  addBox(wallT, 0.85, 1.2, creamWall, xL, floorY + wallH - 0.425, zF - 10.8, 0, 0, 0, true, true, false);
+  addBox(wallT, wallH, 2.6, creamWall, xL, wyMid, zB + 1.3, 0, 0, 0, true, true, false);
+
+  // Parede DIREITA (x = xR)
+  addBox(wallT, wallH, 2.8, creamWall, xR, wyMid, zF - 1.4, 0, 0, 0, true, true, false);
+  addBox(wallT, 0.95, 1.2, creamWall, xR, floorY + 0.475, zF - 3.4, 0, 0, 0, true, true, false);
+  addBox(wallT, 0.85, 1.2, creamWall, xR, floorY + wallH - 0.425, zF - 3.4, 0, 0, 0, true, true, false);
+  addBox(wallT, wallH, 3.2, creamWall, xR, wyMid, zF - 5.6, 0, 0, 0, true, true, false);
+  addBox(wallT, 0.95, 1.2, creamWall, xR, floorY + 0.475, zF - 7.8, 0, 0, 0, true, true, false);
+  addBox(wallT, 0.85, 1.2, creamWall, xR, floorY + wallH - 0.425, zF - 7.8, 0, 0, 0, true, true, false);
+  addBox(wallT, wallH, 2.2, creamWall, xR, wyMid, zF - 9.5, 0, 0, 0, true, true, false);
+  addBox(wallT, 0.95, 1.2, creamWall, xR, floorY + 0.475, zF - 11.2, 0, 0, 0, true, true, false);
+  addBox(wallT, 0.85, 1.2, creamWall, xR, floorY + wallH - 0.425, zF - 11.2, 0, 0, 0, true, true, false);
+  addBox(wallT, wallH, 2.2, creamWall, xR, wyMid, zB + 1.1, 0, 0, 0, true, true, false);
+
+  // ==================== DIVISÓRIAS INTERNAS ====================
+  const partMat = 0xf1ead8;
+  addBox(4.8, wallH, 0.16, partMat, xL + 2.4, wyMid, zF - 7.4, 0, 0, 0, true, false, false);
+  addBox(2.3, wallH, 0.16, partMat, xR - 1.15, wyMid, zF - 7.4, 0, 0, 0, true, false, false);
+
+  addBox(0.16, wallH, 3.2, partMat, xL + 3.4, wyMid, zB + 1.6, 0, 0, 0, true, false, false);
+  addBox(3.4, wallH, 0.16, partMat, xL + 1.7, wyMid, zB + 3.2, 0, 0, 0, true, false, false);
+
+  addBox(0.16, wallH, 6.2, partMat, xL + 4.8, wyMid, zB + 3.1, 0, 0, 0, true, false, false);
+
+  addBox(4.7, wallH, 0.16, partMat, xR - 2.35, wyMid, zF - 4.4, 0, 0, 0, true, false, false);
+  addBox(0.16, wallH, 3.6, partMat, xR - 2.6, wyMid, zF - 2.6, 0, 0, 0, true, false, false);
+  addBox(2.6, wallH, 0.16, partMat, xR - 1.3, wyMid, zF - 1.8, 0, 0, 0, true, false, false);
+
+  // ==================== PORTAS E JANELAS ====================
+  function makeSwingDoor(x, y, z, w, h, rotYBase, openDeltaY, label) {
+    const piv = new THREE.Group();
+    piv.position.set(x, y, z);
+    piv.rotation.y = rotYBase;
+    scene.add(piv);
+
+    const leaf = new THREE.Mesh(
+      new THREE.BoxGeometry(w, h, 0.06),
+      new THREE.MeshLambertMaterial({ color: woodDark })
+    );
+    leaf.position.set(w / 2, h / 2, 0);
+    leaf.castShadow = true;
+    piv.add(leaf);
+
+    const handle = new THREE.Mesh(
+      new THREE.BoxGeometry(0.03, 0.14, 0.09),
+      new THREE.MeshLambertMaterial({ color: 0xe2e8f0 })
+    );
+    handle.position.set(w - 0.10, h * 0.45, 0.04);
+    piv.add(handle);
+
+    const hit = new THREE.Mesh(
+      new THREE.BoxGeometry(w + 0.15, h + 0.1, 0.24),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    hit.position.set(w / 2, h / 2, 0);
+    piv.add(hit);
+
+    registerOpenable(piv, hit, openDeltaY, 0, label, null, 'door');
+  }
+
+  function makeDoubleCasementWindow(x, y, z, w, h, rotYBase, label) {
+    const winRoot = new THREE.Group();
+    winRoot.position.set(x, y, z);
+    winRoot.rotation.y = rotYBase;
+    scene.add(winRoot);
+
+    const halfW = w / 2;
+    const sashMat = new THREE.MeshLambertMaterial({ color: woodMid });
+    const glassMat = new THREE.MeshLambertMaterial({ color: glassColor, transparent: true, opacity: 0.45 });
+
+    const leftPiv = new THREE.Group();
+    leftPiv.position.set(0, 0, 0);
+    winRoot.add(leftPiv);
+
+    const leftFrame = new THREE.Mesh(new THREE.BoxGeometry(halfW - 0.02, h, 0.045), sashMat);
+    leftFrame.position.set((halfW - 0.02) / 2, h / 2, 0.025);
+    leftFrame.castShadow = true;
+    leftPiv.add(leftFrame);
+
+    const leftGlass = new THREE.Mesh(new THREE.BoxGeometry(halfW - 0.11, h - 0.10, 0.018), glassMat);
+    leftGlass.position.set((halfW - 0.02) / 2, h / 2, 0.038);
+    leftPiv.add(leftGlass);
+
+    const rightPiv = new THREE.Group();
+    rightPiv.position.set(w, 0, 0);
+    winRoot.add(rightPiv);
+
+    const rightFrame = new THREE.Mesh(new THREE.BoxGeometry(halfW - 0.02, h, 0.045), sashMat);
+    rightFrame.position.set(-(halfW - 0.02) / 2, h / 2, 0.025);
+    rightFrame.castShadow = true;
+    rightPiv.add(rightFrame);
+
+    const rightGlass = new THREE.Mesh(new THREE.BoxGeometry(halfW - 0.11, h - 0.10, 0.018), glassMat);
+    rightGlass.position.set(-(halfW - 0.02) / 2, h / 2, 0.038);
+    rightPiv.add(rightGlass);
+
+    const hit = new THREE.Mesh(
+      new THREE.BoxGeometry(w + 0.14, h + 0.12, 0.24),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    hit.position.set(w / 2, h / 2, 0.02);
+    winRoot.add(hit);
+
+    registerOpenable(leftPiv, hit, -1.10, 0, label, (animVal) => {
+      rightPiv.rotation.y = 1.10 * animVal;
+    }, 'window');
+  }
+
+  makeSwingDoor(doorStart, floorY, zF, doorWidth, 2.25, 0, -1.35, 'Abrir/Fechar Porta Frontal');
+  makeSwingDoor(xL + 4.5, floorY, zB, 0.85, 2.10, 0, 1.35, 'Abrir/Fechar Porta da Cozinha');
+  makeSwingDoor(xL + 3.4, floorY, zB + 2.5, 0.80, 2.10, Math.PI / 2, -1.3, 'Abrir/Fechar Porta Banheiro Social');
+  makeSwingDoor(xL + 4.8, floorY, zB + 4.2, 0.80, 2.10, Math.PI / 2, 1.3, 'Abrir/Fechar Porta Quarto Visitas');
+  makeSwingDoor(xR - 2.4, floorY, zF - 4.4, 0.80, 2.10, 0, -1.3, 'Abrir/Fechar Porta da Suíte');
+
+  makeDoubleCasementWindow(xL + 2.2, floorY + 0.95, zF, 1.2, 1.2, 0, 'Abrir/Fechar Janela Sala');
+  makeDoubleCasementWindow(xL + 6.9, floorY + 0.95, zF, 1.2, 1.2, 0, 'Abrir/Fechar Janela Suíte (Frente)');
+  makeDoubleCasementWindow(xL + 2.2, floorY + 0.95, zB, 1.2, 1.2, 0, 'Abrir/Fechar Janela Fundos');
+  makeDoubleCasementWindow(xL, floorY + 0.95, zF - 4.2, 1.8, 1.2, Math.PI / 2, 'Abrir/Fechar Janela Sala de Jantar');
+  makeDoubleCasementWindow(xL, floorY + 0.95, zF - 10.2, 1.2, 1.2, Math.PI / 2, 'Abrir/Fechar Janela Banheiro');
+  makeDoubleCasementWindow(xR, floorY + 0.95, zF - 2.8, 1.2, 1.2, Math.PI / 2, 'Abrir/Fechar Janela Suíte');
+  makeDoubleCasementWindow(xR, floorY + 0.95, zF - 7.2, 1.2, 1.2, Math.PI / 2, 'Abrir/Fechar Janela Quarto Visitas');
+  makeDoubleCasementWindow(xR, floorY + 0.95, zF - 10.6, 1.2, 1.2, Math.PI / 2, 'Abrir/Fechar Janela Cozinha');
+
+  // ==================== MÓVEIS COMPLETOS ====================
+  const sofaMat = 0x57534e;
+  const tableWood = 0x7c2d12;
+  const applianceWhite = 0xf8fafc;
+  const stoveDark = 0x1e293b;
+  const bedSheet = 0xe2e8f0;
+  const ceramicWhite = 0xf1f5f9;
+
+  addBox(2.2, 0.45, 0.85, sofaMat, xL + 1.6, floorY + 0.225, zF - 1.5, 0, 0, 0, true, false, false);
+  addBox(2.2, 0.45, 0.22, sofaMat, xL + 1.6, floorY + 0.65, zF - 1.82, 0, 0, 0, true, false, false);
+  addBox(1.1, 0.35, 0.65, tableWood, xL + 1.6, floorY + 0.175, zF - 2.55, 0, 0, 0, true, false, false);
+  addBox(1.6, 0.45, 0.45, woodDark, xL + 1.6, floorY + 0.225, zF - 3.6, 0, 0, 0, true, false, false);
+  addBox(1.3, 0.72, 0.06, stoveDark, xL + 1.6, floorY + 0.95, zF - 3.65, 0, 0, 0, false, false, false);
+
+  addBox(2.1, 0.76, 1.05, tableWood, xL + 1.9, floorY + 0.38, zF - 5.4, 0, 0, 0, true, false, false);
+  [-0.65, 0, 0.65].forEach((ox) => {
+    addBox(0.42, 0.46, 0.42, woodMid, xL + 1.9 + ox, floorY + 0.23, zF - 4.65, 0, 0, 0, false, false, false);
+    addBox(0.42, 0.46, 0.42, woodMid, xL + 1.9 + ox, floorY + 0.23, zF - 6.15, 0, 0, 0, false, false, false);
+  });
+
+  addBox(2.5, 0.88, 0.65, woodMid, xL + 1.4, floorY + 0.44, zB + 3.85, 0, 0, 0, true, false, false);
+  addBox(0.62, 0.88, 0.62, stoveDark, xL + 3.1, floorY + 0.44, zB + 3.85, 0, 0, 0, true, false, false);
+  addBox(0.56, 0.04, 0.56, applianceWhite, xL + 3.1, floorY + 0.89, zB + 3.85, 0, 0, 0, false, false, false);
+  [[-0.14, -0.14], [0.14, -0.14], [-0.14, 0.14], [0.14, 0.14]].forEach(([bx, bz]) => {
+    addBox(0.11, 0.03, 0.11, 0x0f172a, xL + 3.1 + bx, floorY + 0.92, zB + 3.85 + bz, 0, 0, 0, false, false, false);
+  });
+  addBox(0.76, 1.72, 0.72, applianceWhite, xL + 4.1, floorY + 0.86, zB + 3.85, 0, 0, 0, true, false, false);
+
+  addBox(1.6, 0.42, 2.0, bedSheet, xR - 1.1, floorY + 0.21, zF - 3.1, 0, 0, 0, true, false, false);
+  addBox(1.65, 0.75, 0.12, woodDark, xR - 1.1, floorY + 0.45, zF - 2.05, 0, 0, 0, true, false, false);
+  addBox(1.8, 1.95, 0.55, woodMid, xR - 1.1, floorY + 0.975, zF - 4.15, 0, 0, 0, true, false, false);
+
+  addBox(1.4, 0.40, 1.9, bedSheet, xR - 1.1, floorY + 0.20, zF - 5.8, 0, 0, 0, true, false, false);
+  addBox(1.45, 0.70, 0.12, woodDark, xR - 1.1, floorY + 0.42, zF - 4.8, 0, 0, 0, true, false, false);
+
+  addBox(0.45, 0.45, 0.62, ceramicWhite, xL + 0.5, floorY + 0.225, zB + 0.6, 0, 0, 0, false, false, false);
+  addBox(0.65, 0.82, 0.45, ceramicWhite, xL + 1.6, floorY + 0.41, zB + 0.5, 0, 0, 0, false, false, false);
+  addBox(0.45, 0.45, 0.62, ceramicWhite, xR - 0.5, floorY + 0.225, zF - 0.6, 0, 0, 0, false, false, false);
+
+  // ==================== TELHADO DA CASA ====================
+  const ridgeY = floorY + wallH + 1.85;
+  const slopeLen = Math.hypot(houseW / 2 + 0.5, 1.85);
+  const slopeAng = Math.atan2(1.85, houseW / 2 + 0.5);
+
+  addBox(slopeLen, 0.14, houseD + 0.8, roofTerracotta, houseX - (houseW / 4 + 0.2), ridgeY - 0.85, houseZ, 0, 0, slopeAng, true, true, false);
+  addBox(slopeLen, 0.14, houseD + 0.8, roofTerracotta, houseX + (houseW / 4 + 0.2), ridgeY - 0.85, houseZ, 0, 0, -slopeAng, true, true, false);
+  addBox(0.22, 0.16, houseD + 0.85, roofCap, houseX, ridgeY + 0.04, houseZ, 0, 0, 0, true, true, false);
+
+  [-houseD / 2, houseD / 2].forEach((gz) => {
+    const gableShape = new THREE.Shape();
+    gableShape.moveTo(-houseW / 2, 0);
+    gableShape.lineTo(houseW / 2, 0);
+    gableShape.lineTo(0, 1.85);
+    gableShape.closePath();
+    const gableGeo = new THREE.ExtrudeGeometry(gableShape, { depth: 0.22, bevelEnabled: false });
+    const gableMesh = new THREE.Mesh(gableGeo, new THREE.MeshLambertMaterial({ color: creamWall }));
+    gableMesh.position.set(houseX, floorY + wallH, houseZ + gz - 0.11);
+    scene.add(gableMesh);
+  });
+
+  const vTopY = floorY + 3.12;
+  const vDrop = 1.15;
+  const vRun = verandaW + 0.55;
+  const vSlopeLen = Math.hypot(vRun, vDrop);
+  const vAng = Math.atan2(vDrop, vRun);
+  const vMidY = vTopY - vDrop / 2;
+  const vDistFromCenter = houseD / 2 + vRun / 2 - 0.15;
+  const vDistFromCenterX = houseW / 2 + vRun / 2 - 0.15;
+
+  addBox(totalW + 0.8, 0.12, vSlopeLen, roofTerracotta, houseX, vMidY, houseZ + vDistFromCenter, -vAng, 0, 0, true, true, false);
+  addBox(totalW + 0.8, 0.12, vSlopeLen, roofTerracotta, houseX, vMidY, houseZ - vDistFromCenter, vAng, 0, 0, true, true, false);
+  addBox(vSlopeLen, 0.12, totalD + 0.8, roofTerracotta, houseX - vDistFromCenterX, vMidY, houseZ, 0, 0, -vAng, true, true, false);
+  addBox(vSlopeLen, 0.12, totalD + 0.8, roofTerracotta, houseX + vDistFromCenterX, vMidY, houseZ, 0, 0, vAng, true, true, false);
+
+  // ==================== GALPÃO / GARAGEM ====================
+  const wallColor = 0x4ade80;
+  const woodColor = 0x78350f;
+  const tileRed = 0xb91c1c;
+  const tileHighlight = 0xdc2626;
+
+  addBox(shedW, 0.04, shedD, 0xe2e8f0, shedX, 0.02, shedZ, 0, 0, 0, false, true, false);
+  addBox(shedW, hBack, 0.28, wallColor, shedX, hBack / 2, shedZ - shedD / 2 + 0.14, 0, 0, 0, true, true, false);
+
+  function buildSlopedSideWall(posX) {
+    const shape = new THREE.Shape();
+    const halfD = shedD / 2;
+    shape.moveTo(-halfD, 0);
+    shape.lineTo(halfD, 0);
+    shape.lineTo(halfD, hBack);
+    shape.lineTo(-halfD, hFront);
+    shape.closePath();
+
+    const extrude = new THREE.ExtrudeGeometry(shape, { depth: 0.28, bevelEnabled: false });
+    const mesh = new THREE.Mesh(extrude, new THREE.MeshLambertMaterial({ color: wallColor }));
+    mesh.rotation.y = Math.PI / 2;
+    mesh.position.set(posX - 0.14, 0, shedZ);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+  }
+  buildSlopedSideWall(shedX - shedW / 2 + 0.14);
+  buildSlopedSideWall(shedX + shedW / 2 - 0.14);
+
+  const pillarXs = [shedX - 6.5, shedX - 2.1, shedX + 2.2, shedX + 6.5];
+  for (let i = 0; i < pillarXs.length; i++) {
+    addBox(0.32, hFront, 0.32, woodColor, pillarXs[i], hFront / 2, shedZ + shedD / 2 - 0.22, 0, 0, 0, true, true, false);
+  }
+
+  const roofGroup = new THREE.Group();
+  const rise = hBack - hFront;
+  const roofSlopeAngle = Math.atan2(rise, shedD);
+  const roofLength = Math.hypot(shedD + 1.1, rise);
+  const roofWidth = shedW + 1.0;
+
+  roofGroup.position.set(shedX, (hFront + hBack) / 2 + 0.08, shedZ);
+  roofGroup.rotation.x = roofSlopeAngle;
+
+  const deckMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(roofWidth, 0.14, roofLength),
+    new THREE.MeshLambertMaterial({ color: woodColor })
+  );
+  roofGroup.add(deckMesh);
+
+  for (let r = -6; r <= 6; r++) {
+    const rafter = new THREE.Mesh(
+      new THREE.BoxGeometry(0.14, 0.16, roofLength - 0.1),
+      new THREE.MeshLambertMaterial({ color: 0x5c2809 })
+    );
+    rafter.position.set(r * 1.08, -0.10, 0);
+    roofGroup.add(rafter);
+  }
+
+  const tileGeo = new THREE.CylinderGeometry(0.16, 0.19, roofLength, 8, 1, false, 0, Math.PI);
+  tileGeo.rotateX(Math.PI / 2);
+  const tileMatA = new THREE.MeshLambertMaterial({ color: tileRed });
+  const tileMatB = new THREE.MeshLambertMaterial({ color: tileHighlight });
+
+  const cols = Math.floor(roofWidth / 0.32);
+  for (let c = 0; c < cols; c++) {
+    const tx = -roofWidth / 2 + 0.16 + c * 0.32;
+    const tile = new THREE.Mesh(tileGeo, c % 2 === 0 ? tileMatA : tileMatB);
+    tile.position.set(tx, 0.07, 0);
+    roofGroup.add(tile);
+  }
+
+  const ridgeCap = new THREE.Mesh(
+    new THREE.BoxGeometry(roofWidth + 0.08, 0.22, 0.32),
+    new THREE.MeshLambertMaterial({ color: 0x991b1b })
+  );
+  ridgeCap.position.set(0, 0.16, -roofLength / 2 + 0.12);
+  roofGroup.add(ridgeCap);
+
+  scene.add(roofGroup);
+
+  // Bancada de madeira
+  addBox(benchW, 0.12, benchD, 0xc2410c, benchX, 0.90, benchZ, 0, 0, 0, true, true, false);
+  addBox(0.16, 0.88, 0.16, 0x7c2d12, benchX - 2.1, 0.44, benchZ - 0.4, 0, 0, 0, true, true, false);
+  addBox(0.16, 0.88, 0.16, 0x7c2d12, benchX + 2.1, 0.44, benchZ - 0.4, 0, 0, 0, true, true, false);
+  addBox(0.16, 0.88, 0.16, 0x7c2d12, benchX - 2.1, 0.44, benchZ + 0.4, 0, 0, 0, true, true, false);
+  addBox(0.16, 0.88, 0.16, 0x7c2d12, benchX + 2.1, 0.44, benchZ + 0.4, 0, 0, 0, true, true, false);
+  addBox(4.3, 0.08, 0.85, 0x9a3412, benchX, 0.32, benchZ, 0, 0, 0, false, true, false);
+
+  // ==================== MOTOCA 99 (AZUL-ARROXEADA COM RODÃO DE LIGA LEVE) ====================
+  const motoGroup = new THREE.Group();
+  const motoX = shedX + 4.4;
+  const motoZ = shedZ + 1.3;
+  motoGroup.position.set(motoX, 0.04, motoZ);
+  motoGroup.rotation.y = -0.35;
+
+  const motocaBluePurple = new THREE.MeshLambertMaterial({ color: 0x3b28cc });
+  const motoBlack = new THREE.MeshLambertMaterial({ color: 0x111827 });
+  const motoAlloyMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
+  const motoAlloyDark = new THREE.MeshLambertMaterial({ color: 0x334155 });
+  const motoChrome = new THREE.MeshLambertMaterial({ color: 0xf8fafc });
+  const motoSeatMat = new THREE.MeshLambertMaterial({ color: 0x1e1b4b });
+  const motoHeadlampMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+
+  // Função para montar o rodão de liga leve esportivo (6 raios + aro externo + cubo + disco de freio)
+  function buildAlloyMotoWheel(isFront) {
+    const wPivot = new THREE.Group();
+    wPivot.name = isFront ? 'motoca_wheel_front' : 'motoca_wheel_rear';
+
+    // Pneu externo esportivo (raio 0.33m - centro a Y=0.33 apoia rente ao solo)
+    const tire = new THREE.Mesh(
+      new THREE.TorusGeometry(0.275, 0.055, 14, 28),
+      motoBlack
+    );
+    tire.rotation.y = Math.PI / 2;
+    wPivot.add(tire);
+
+    // Banda de rodagem interna para não deixar fresta
+    const tireCore = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.27, 0.27, 0.095, 24),
+      motoBlack
+    );
+    tireCore.rotation.z = Math.PI / 2;
+    wPivot.add(tireCore);
+
+    // Aro externo de liga leve (borda do rodão)
+    const outerRim = new THREE.Mesh(
+      new THREE.TorusGeometry(0.222, 0.016, 10, 28),
+      motoAlloyMat
+    );
+    outerRim.rotation.y = Math.PI / 2;
+    wPivot.add(outerRim);
+
+    // Anel interno escuro para dar profundidade de rodão
+    const innerLip = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.215, 0.215, 0.072, 24, 1, true),
+      motoAlloyDark
+    );
+    innerLip.rotation.z = Math.PI / 2;
+    wPivot.add(innerLip);
+
+    // 6 raios esportivos inclinados em estrela (liga leve)
+    const spokeCount = 6;
+    for (let s = 0; s < spokeCount; s++) {
+      const ang = (s / spokeCount) * Math.PI * 2;
+      const spokeHolder = new THREE.Group();
+      spokeHolder.rotation.x = ang;
+
+      const spoke = new THREE.Mesh(
+        new THREE.BoxGeometry(0.036, 0.165, 0.022),
+        motoAlloyMat
+      );
+      spoke.position.set(0, 0.125, 0.008);
+      spoke.rotation.x = 0.16;
+      spokeHolder.add(spoke);
+
+      wPivot.add(spokeHolder);
     }
 
-    /* CÂMBIO H-SHIFTER */
-    .h-shifter {
-      position: fixed;
-      bottom: 104px;
-      right: 18px;
-      width: 146px;
-      height: 112px;
-      background: rgba(15, 23, 42, 0.66);
-      border: 1.5px solid rgba(255, 255, 255, 0.22);
-      border-radius: 16px;
-      pointer-events: auto;
-      touch-action: none;
+    // Cubo central + eixo cromado
+    const hub = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.056, 0.056, 0.105, 16),
+      motoAlloyDark
+    );
+    hub.rotation.z = Math.PI / 2;
+    wPivot.add(hub);
+
+    const axle = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.018, 0.018, 0.135, 12),
+      motoChrome
+    );
+    axle.rotation.z = Math.PI / 2;
+    wPivot.add(axle);
+
+    // Disco de freio perfurado na roda dianteira / coroa na traseira
+    if (isFront) {
+      const brakeDisc = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.125, 0.125, 0.008, 22),
+        motoChrome
+      );
+      brakeDisc.rotation.z = Math.PI / 2;
+      brakeDisc.position.x = 0.056;
+      wPivot.add(brakeDisc);
+    } else {
+      const sprocket = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.105, 0.105, 0.01, 20),
+        motoAlloyMat
+      );
+      sprocket.rotation.z = Math.PI / 2;
+      sprocket.position.x = -0.056;
+      wPivot.add(sprocket);
     }
-    .gear-slot {
-      position: absolute;
-      width: 30px;
-      height: 30px;
-      transform: translate(-50%, -50%);
-      border-radius: 50%;
-      border: 1.5px solid rgba(255, 255, 255, 0.28);
-      background: rgba(30, 41, 59, 0.85);
-      color: #e2e8f0;
-      font-size: 12px;
-      font-weight: 800;
-      cursor: pointer;
-    }
-    .gear-slot.active {
-      background: #16a34a;
-      border-color: #ffffff;
-      color: #ffffff;
-      box-shadow: 0 0 10px rgba(74, 222, 128, 0.8);
-    }
 
-    /* MODAL MALETA */
-    .modal {
-      position: fixed;
-      inset: 0;
-      z-index: 60;
-      background: rgba(15, 23, 42, 0.75);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      pointer-events: auto;
-    }
-    .modal-card {
-      background: #1e293b;
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      border-radius: 18px;
-      padding: 20px;
-      width: 290px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      text-align: center;
-    }
-    .modal-card h3 {
-      font-size: 16px;
-      margin-bottom: 4px;
-    }
-  </style>
-</head>
-<body>
-  <canvas id="game-canvas"></canvas>
+    return wPivot;
+  }
 
-  <!-- TELA INICIAL -->
-  <div id="start-screen" class="overlay">
-    <div id="version-badge" style="position:fixed;top:14px;right:16px;background:rgba(15,23,42,0.82);border:1px solid rgba(74,222,128,0.45);color:#4ade80;font-weight:700;font-size:12px;padding:5px 12px;border-radius:999px;">v0.4.2 Alpha</div>
+  const rearWheel = buildAlloyMotoWheel(false);
+  rearWheel.position.set(0, 0.33, -0.66);
+  motoGroup.add(rearWheel);
 
-    <div class="title-wrap">
-      <h1>VIVENDO E CONQUISTANDO</h1>
-      <p class="subtitle">BARÃO 76 • ESCOLHA A COR E INICIE</p>
-    </div>
+  const frontWheel = buildAlloyMotoWheel(true);
+  frontWheel.position.set(0, 0.33, 0.66);
+  motoGroup.add(frontWheel);
 
-    <div class="color-panel">
-      <span class="panel-label">COR DO BARÃO 76 (NOVO JOGO)</span>
-      <div id="color-swatches" class="swatches">
-        <button class="swatch active" data-color="0x22c55e" style="background:#22c55e" title="Verde Clássico"></button>
-        <button class="swatch" data-color="0x15803d" style="background:#15803d" title="Verde Musgo"></button>
-        <button class="swatch" data-color="0x1e293b" style="background:#1e293b" title="Preto Fosco"></button>
-        <button class="swatch" data-color="0xf8fafc" style="background:#f8fafc" title="Branco Pérola"></button>
-        <button class="swatch" data-color="0xdc2626" style="background:#dc2626" title="Vermelho Esportivo"></button>
-        <button class="swatch" data-color="0x0284c7" style="background:#0284c7" title="Azul Pacífico"></button>
-        <button class="swatch" data-color="0xeab308" style="background:#eab308" title="Amarelo Ouro"></button>
-        <button class="swatch" data-color="0x94a3b8" style="background:#94a3b8" title="Prata Metálico"></button>
-        <button class="swatch" data-color="0xd6c7b2" style="background:#d6c7b2" title="Bege Antigo"></button>
-      </div>
+  // Bengala dianteira (garfo) conectando o guidão ao eixo da roda dianteira
+  [-0.075, 0.075].forEach((fx) => {
+    const forkTube = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.016, 0.018, 0.68, 10),
+      motoChrome
+    );
+    forkTube.position.set(fx, 0.64, 0.56);
+    forkTube.rotation.x = -0.32;
+    motoGroup.add(forkTube);
+  });
 
-      <div class="start-buttons">
-        <button id="btn-continue" class="btn btn-green hidden">▶ Continuar</button>
-        <button id="btn-new-game" class="btn btn-blue">✨ Novo Jogo</button>
-        <button id="btn-quick-start" class="btn btn-orange">🚗 Iniciar Montado</button>
-        <button id="btn-exit-app" class="btn btn-red">Sair</button>
-      </div>
-    </div>
-  </div>
+  // Balança traseira conectando o quadro ao eixo traseiro
+  [-0.075, 0.075].forEach((sx) => {
+    const swingArm = new THREE.Mesh(
+      new THREE.BoxGeometry(0.022, 0.036, 0.66),
+      motoAlloyDark
+    );
+    swingArm.position.set(sx, 0.36, -0.34);
+    swingArm.rotation.x = 0.08;
+    motoGroup.add(swingArm);
+  });
 
-  <!-- HUD PRINCIPAL -->
-  <div id="hud" class="hidden">
-    <div class="hud-top-left">
-      <div class="status-pill">
-        <strong id="hud-title">BARÃO 76</strong>
-        <span id="hud-location">Fazenda • R$ 500,00</span>
-      </div>
-    </div>
+  const frameBar = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.24, 0.85), motoBlack);
+  frameBar.position.set(0, 0.58, 0.02);
+  frameBar.rotation.x = 0.25;
+  motoGroup.add(frameBar);
 
-    <!-- GPS DE MAPEAMENTO (DEV MODE) -->
-    <div id="dev-gps-hud">
-      <div><b>GPS:</b> <span id="dev-coords">X: 0.0 | Y: 0.0 | Z: 0.0</span> • <span id="dev-yaw">0°</span></div>
-      <div class="target-line" id="dev-target">Mira: Nenhum objeto</div>
-    </div>
+  const engineCase = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, 0.26), new THREE.MeshLambertMaterial({ color: 0x64748b }));
+  engineCase.position.set(0, 0.44, 0.10);
+  motoGroup.add(engineCase);
 
-    <!-- PAINEL TELEMETRIA CARRO -->
-    <div id="car-telemetry" class="telemetry-bar hidden">
-      <div class="telem-main">
-        <span id="telem-speed">0 km/h</span>
-        <span id="telem-gear" class="gear-badge">N</span>
-        <span id="telem-rpm">900 RPM</span>
-      </div>
-      <div class="telem-sub">
-        <span>⛽ <b id="telem-fuel">100%</b></span>
-        <span>🌡️ <b id="telem-temp">90°C</b></span>
-        <span>🛢️ <b id="telem-oil">2.0b</b></span>
-        <span>🔋 <b id="telem-batt">14.1V</b></span>
-        <span>🛣️ <b id="telem-odo">0.0 km</b></span>
-      </div>
-    </div>
+  const exhaustPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.032, 0.92, 10), motoChrome);
+  exhaustPipe.rotation.x = Math.PI / 2 - 0.08;
+  exhaustPipe.position.set(-0.13, 0.38, -0.22);
+  motoGroup.add(exhaustPipe);
 
-    <div class="hud-top-right">
-      <button id="btn-cam" class="hud-btn hidden">📷 Interna</button>
-      <button id="btn-ignition" class="hud-btn hidden">🔑 OFF</button>
-      <button id="btn-lights" class="hud-btn hidden">💡 OFF</button>
-      <button id="btn-zoom" class="hud-btn">🔍 Zoom</button>
-      <button id="btn-drop" class="hud-btn hidden">✋ Soltar</button>
-      <button id="btn-ratchet-dir" class="hud-btn hidden">🔧 Apertar</button>
-      <button id="btn-sound" class="hud-btn">🔊</button>
-      <button id="btn-menu" class="hud-btn btn-danger">Sair</button>
-    </div>
+  const tank = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.18, 0.46), motocaBluePurple);
+  tank.position.set(0, 0.78, 0.18);
+  motoGroup.add(tank);
 
-    <!-- MIRA CENTRAL -->
-    <div id="crosshair"></div>
-    <div id="aim-hint" class="aim-hint hidden"></div>
+  const tankCap = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.02, 12), motoChrome);
+  tankCap.position.set(0, 0.88, 0.22);
+  motoGroup.add(tankCap);
 
-    <!-- CONTROLES A PÉ -->
-    <div id="walk-controls">
-      <div id="joy-zone" class="joy-zone">
-        <div id="joy-stick" class="joy-stick"></div>
-      </div>
-    </div>
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.10, 0.52), motoSeatMat);
+  seat.position.set(0, 0.74, -0.28);
+  motoGroup.add(seat);
 
-    <!-- CONTROLES DIRIGINDO -->
-    <div id="drive-controls" class="hidden">
-      <div class="steer-group">
-        <button id="btn-left" class="ctrl-btn">◀<br><span>ESQ</span></button>
-        <button id="btn-right" class="ctrl-btn">▶<br><span>DIR</span></button>
-      </div>
+  const rearTail = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.12, 0.26), motocaBluePurple);
+  rearTail.position.set(0, 0.75, -0.60);
+  motoGroup.add(rearTail);
 
-      <!-- CÂMBIO H-SHIFTER 5 MARCHAS + RÉ (APENAS CARRO) -->
-      <div id="h-shifter" class="h-shifter">
-        <button class="gear-slot" data-gear="1" style="left:18%;top:22%">1</button>
-        <button class="gear-slot" data-gear="3" style="left:50%;top:22%">3</button>
-        <button class="gear-slot" data-gear="5" style="left:82%;top:22%">5</button>
-        <button class="gear-slot active" data-gear="N" style="left:50%;top:50%">N</button>
-        <button class="gear-slot" data-gear="2" style="left:18%;top:78%">2</button>
-        <button class="gear-slot" data-gear="4" style="left:50%;top:78%">4</button>
-        <button class="gear-slot" data-gear="R" style="left:82%;top:78%;color:#f87171">R</button>
-      </div>
+  const tailLamp = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 0.04), new THREE.MeshBasicMaterial({ color: 0xdc2626 }));
+  tailLamp.position.set(0, 0.76, -0.74);
+  motoGroup.add(tailLamp);
 
-      <!-- BOTÃO GRAU (APENAS MOTOCA 99 EM BAIXA VELOCIDADE) -->
-      <button id="btn-grau" class="grau-btn hidden">🏍️ GRAU</button>
+  const frontMask = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.14), motocaBluePurple);
+  frontMask.position.set(0, 0.90, 0.52);
+  frontMask.rotation.x = -0.25;
+  motoGroup.add(frontMask);
 
-      <div class="pedal-group">
-        <button id="btn-brake" class="ctrl-btn">■<br><span>FREIO</span></button>
-        <button id="btn-gas" class="ctrl-btn">▲<br><span>GÁS</span></button>
-      </div>
-    </div>
+  const headlight = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.11, 0.05), motoHeadlampMat);
+  headlight.position.set(0, 0.91, 0.59);
+  headlight.rotation.x = -0.25;
+  motoGroup.add(headlight);
 
-    <!-- MODAL MALETA DE FERRAMENTAS -->
-    <div id="toolbox-modal" class="modal hidden">
-      <div class="modal-card">
-        <h3>🧰 Maleta de Ferramentas</h3>
-        <button id="pick-wrench" class="btn btn-green">🔧 Chave Catraca (Parafusos)</button>
-        <button id="pick-toolbox-carry" class="btn btn-blue">📦 Carregar Maleta</button>
-        <button id="close-toolbox" class="btn btn-red">Fechar</button>
-      </div>
-    </div>
-  </div>
+  const handlebar = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.024, 0.024), motoChrome);
+  handlebar.position.set(0, 0.98, 0.42);
+  motoGroup.add(handlebar);
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="js/state.js"></script>
-  <script src="js/audio.js"></script>
-  <script src="js/world.js"></script>
-  <script src="js/car.js"></script>
-  <script src="js/physics.js"></script>
-  <script src="js/player.js"></script>
-  <script src="js/main.js"></script>
-</body>
-</html>
+  const motoHit = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.15, 1.65), new THREE.MeshBasicMaterial({ visible: false }));
+  motoHit.position.set(0, 0.60, 0);
+  motoHit.userData = {
+    action: 'titanMoto',
+    label: 'Motoca 99 (Pilotar / Abastecer)'
+  };
+  motoGroup.add(motoHit);
+  G.interactables.push(motoHit);
+
+  scene.add(motoGroup);
+  G.motoGroup = motoGroup;
+
+  // ==================== PORTAL E CIDADE HAPPY CITY (48m DE ALTITUDE) ====================
+  addBox(360, 0.12, 360, 0x4ade80, -4450, cityY - 0.04, 0, 0, 0, 0, false, true, false);
+  addBox(340, 0.05, 16, 0x334155, -4450, cityY + 0.015, 0, 0, 0, 0, false, true, false);
+
+  addBox(1.4, 7.2, 1.4, 0x9a3412, -4270, cityY + 3.6, -8.5, 0, 0, 0, true, true, true);
+  addBox(1.4, 7.2, 1.4, 0x9a3412, -4270, cityY + 3.6, 8.5, 0, 0, 0, true, true, true);
+  addBox(2.2, 2.2, 19.5, 0x15803d, -4270, cityY + 7.4, 0, 0, 0, 0, true, true, false);
+
+  const signCv = document.createElement('canvas');
+  signCv.width = 512;
+  signCv.height = 128;
+  const sCtx = signCv.getContext('2d');
+  sCtx.fillStyle = '#14532d';
+  sCtx.fillRect(0, 0, 512, 128);
+  sCtx.strokeStyle = '#facc15';
+  sCtx.lineWidth = 8;
+  sCtx.strokeRect(6, 6, 500, 116);
+  sCtx.fillStyle = '#facc15';
+  sCtx.font = 'bold 54px sans-serif';
+  sCtx.textAlign = 'center';
+  sCtx.fillText('HAPPY CITY', 256, 82);
+  const signMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(signCv) });
+  const signPlane = new THREE.Mesh(new THREE.PlaneGeometry(14, 1.8), signMat);
+  signPlane.position.set(-4268.8, cityY + 7.4, 0);
+  signPlane.rotation.y = Math.PI / 2;
+  scene.add(signPlane);
+
+  // ==================== POSTO HAPPY CITY + BOMBAS DETALHADAS ====================
+  addBox(34, 0.08, 22, 0xcbd5e1, stX, cityY + 0.03, stZ, 0, 0, 0, false, true, false);
+  addBox(12, 4.6, 8, 0xa3a368, stX - 7, cityY + 2.3, stZ - 6, 0, 0, 0, true, true, true);
+  addBox(13, 0.5, 9, 0x15803d, stX - 7, cityY + 4.85, stZ - 6, 0, 0, 0, true, true, false);
+  addBox(16, 0.9, 10, 0x14532d, stX + 4, cityY + 5.6, stZ + 2, 0, 0, 0, true, true, false);
+  addBox(16.4, 0.8, 10.4, 0xeab308, stX + 4, cityY + 6.45, stZ + 2, 0, 0, 0, true, true, false);
+  addBox(0.7, 5.6, 0.7, 0x475569, stX - 2, cityY + 2.8, stZ + 2, 0, 0, 0, true, true, true);
+  addBox(0.7, 5.6, 0.7, 0x475569, stX + 10, cityY + 2.8, stZ + 2, 0, 0, 0, true, true, true);
+
+  function createFuelPump(id, label, pricePerLiter, accentColor, px, pz) {
+    const pg = new THREE.Group();
+    pg.position.set(px, cityY + 0.075, pz);
+    pg.id = id;
+    pg.label = label;
+    pg.pricePerLiter = pricePerLiter;
+    pg.litersDispensed = 0;
+    pg.totalCost = 0;
+
+    const metalTrim = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
+    const darkFrame = new THREE.MeshLambertMaterial({ color: 0x0f172a });
+    const accentMat = new THREE.MeshLambertMaterial({ color: accentColor });
+
+    const island = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.16, 1.5), new THREE.MeshLambertMaterial({ color: 0x94a3b8 }));
+    island.position.y = 0.08;
+    pg.add(island);
+
+    const islandStripe = new THREE.Mesh(new THREE.BoxGeometry(2.54, 0.05, 1.54), accentMat);
+    islandStripe.position.y = 0.14;
+    pg.add(islandStripe);
+
+    const lowerBody = new THREE.Mesh(new THREE.BoxGeometry(0.92, 1.12, 0.64), accentMat);
+    lowerBody.position.y = 0.72;
+    pg.add(lowerBody);
+
+    const midBand = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.10, 0.68), metalTrim);
+    midBand.position.y = 1.24;
+    pg.add(midBand);
+
+    const sideHolsterColumn = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.25, 0.34), darkFrame);
+    sideHolsterColumn.position.set(0.54, 1.15, 0);
+    pg.add(sideHolsterColumn);
+
+    const holsterBracket = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.14, 0.18), accentMat);
+    holsterBracket.position.set(0.62, 1.25, 0);
+    pg.add(holsterBracket);
+
+    const upperBody = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.84, 0.68), new THREE.MeshLambertMaterial({ color: 0x1e293b }));
+    upperBody.position.y = 1.74;
+    pg.add(upperBody);
+
+    [-0.22, 0, 0.22].forEach((bx) => {
+      const btn = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.05, 0.04), accentMat);
+      btn.position.set(bx, 1.38, 0.35);
+      pg.add(btn);
+    });
+
+    const capTop = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.28, 0.76), new THREE.MeshLambertMaterial({ color: 0xeab308 }));
+    capTop.position.y = 2.30;
+    pg.add(capTop);
+
+    const scrCv = document.createElement('canvas');
+    scrCv.width = 256;
+    scrCv.height = 256;
+    const scrCtx = scrCv.getContext('2d');
+    const scrTex = new THREE.CanvasTexture(scrCv);
+    const scrMat = new THREE.MeshBasicMaterial({ map: scrTex });
+
+    pg.updatePumpScreen = function (liters, cost, active) {
+      scrCtx.fillStyle = '#071324';
+      scrCtx.fillRect(0, 0, 256, 256);
+      scrCtx.strokeStyle = active ? '#4ade80' : '#38bdf8';
+      scrCtx.lineWidth = 8;
+      scrCtx.strokeRect(4, 4, 248, 248);
+
+      scrCtx.fillStyle = '#facc15';
+      scrCtx.font = 'bold 26px sans-serif';
+      scrCtx.textAlign = 'center';
+      scrCtx.fillText(label, 128, 42);
+
+      scrCtx.fillStyle = '#ffffff';
+      scrCtx.font = 'bold 40px monospace';
+      scrCtx.fillText(`R$ ${cost.toFixed(2)}`, 128, 106);
+
+      scrCtx.fillStyle = '#4ade80';
+      scrCtx.font = 'bold 34px monospace';
+      scrCtx.fillText(`${liters.toFixed(2)} L`, 128, 160);
+
+      scrCtx.fillStyle = '#cbd5e1';
+      scrCtx.font = '22px sans-serif';
+      scrCtx.fillText(`R$ ${pricePerLiter.toFixed(2)} / L`, 128, 214);
+      scrTex.needsUpdate = true;
+    };
+    pg.updatePumpScreen(0, 0, false);
+
+    const scrFront = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 0.66), scrMat);
+    scrFront.position.set(0, 1.76, 0.35);
+    pg.add(scrFront);
+
+    const scrBack = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 0.66), scrMat);
+    scrBack.position.set(0, 1.76, -0.35);
+    scrBack.rotation.y = Math.PI;
+    pg.add(scrBack);
+
+    const nozzleGroup = new THREE.Group();
+    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.24, 0.14), accentMat);
+    nozzleGroup.add(handle);
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.12, 0.04), darkFrame);
+    guard.position.set(0, 0.04, 0.08);
+    nozzleGroup.add(guard);
+    const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.022, 0.26, 10), new THREE.MeshLambertMaterial({ color: 0xcbd5e1 }));
+    spout.position.set(0, 0.14, 0.14);
+    spout.rotation.x = 0.88;
+    nozzleGroup.add(spout);
+
+    pg.restPos = new THREE.Vector3(px + 0.64, cityY + 1.25, pz);
+    nozzleGroup.position.copy(pg.restPos);
+    scene.add(nozzleGroup);
+    pg.nozzleGroup = nozzleGroup;
+
+    const hoseMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.022, 0.022, 1, 8),
+      new THREE.MeshLambertMaterial({ color: 0x0f172a })
+    );
+    scene.add(hoseMesh);
+    pg.hoseMesh = hoseMesh;
+
+    pg.syncHose = function () {
+      const anchor = new THREE.Vector3(px + 0.56, cityY + 0.62, pz);
+      const tip = nozzleGroup.position.clone();
+      const mid = anchor.clone().add(tip).multiplyScalar(0.5);
+      hoseMesh.position.copy(mid);
+      hoseMesh.scale.set(1, Math.max(0.1, anchor.distanceTo(tip)), 1);
+      hoseMesh.lookAt(tip);
+      hoseMesh.rotateX(Math.PI / 2);
+    };
+    pg.syncHose();
+
+    pg.traverse((ch) => {
+      if (ch.isMesh) {
+        ch.userData = { action: 'pumpNozzle', pump: pg, label: `Pegar bico: ${label}` };
+        G.interactables.push(ch);
+      }
+    });
+
+    scene.add(pg);
+    G.fuelPumps.push(pg);
+    G.colliders.push({ minX: px - 1.25, maxX: px + 1.25, minZ: pz - 0.75, maxZ: pz + 0.75 });
+  }
+
+  createFuelPump('gasoline', 'GASOLINA', 6.45, 0x16a34a, stX + 2.5, stZ + 2);
+  createFuelPump('diesel', 'DIESEL S10', 6.15, 0xdc2626, stX + 6.5, stZ + 2);
+
+  // ==================== QUARTEIRÕES DE HAPPY CITY ====================
+  const cityBuildings = [
+    { name: 'Prédio Lote 01 (Norte)', x: -4390, z: -22, w: 14, h: 9, d: 12, color: 0x94a3b8 },
+    { name: 'Prédio Lote 02 (Norte)', x: -4418, z: -22, w: 16, h: 12, d: 12, color: 0xcbd5e1 },
+    { name: 'Prédio Lote 03 (Norte)', x: -4448, z: -22, w: 18, h: 8, d: 12, color: 0xfde047 },
+    { name: 'Prédio Lote 04 (Norte)', x: -4480, z: -22, w: 15, h: 14, d: 12, color: 0x60a5fa },
+    { name: 'Prédio Lote 05 (Sul)',   x: -4350, z: 22,  w: 16, h: 10, d: 12, color: 0xf87171 },
+    { name: 'Prédio Lote 06 (Sul)',   x: -4382, z: 22,  w: 18, h: 8,  d: 12, color: 0x4ade80 },
+    { name: 'Prédio Lote 07 (Sul)',   x: -4416, z: 22,  w: 15, h: 13, d: 12, color: 0xe2e8f0 },
+    { name: 'Prédio Lote 08 (Sul)',   x: -4450, z: 22,  w: 20, h: 9,  d: 12, color: 0xfb923c },
+    { name: 'Prédio Lote 09 (Sul)',   x: -4485, z: 22,  w: 16, h: 11, d: 12, color: 0xa78bfa }
+  ];
+
+  for (let b = 0; b < cityBuildings.length; b++) {
+    const cb = cityBuildings[b];
+    const bMesh = addBox(cb.w, cb.h, cb.d, cb.color, cb.x, cityY + cb.h / 2, cb.z, 0, 0, 0, true, true, true);
+    bMesh.userData = {
+      devLabel: `${cb.name} [X:${cb.x}, Z:${cb.z}, L:${cb.w}m]`
+    };
+    G.interactables.push(bMesh);
+  }
+};
