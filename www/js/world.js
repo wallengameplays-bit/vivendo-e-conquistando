@@ -9,11 +9,11 @@ window.buildWorld = function (scene) {
   const shedZ = -13.5;
   const shedW = 14.8;
   const shedD = 8.4;
-  const hFront = 3.7; // Frente aberta (+Z)
-  const hBack = 5.2;  // Fundo elevado (-Z)
+  const hFront = 3.7;
+  const hBack = 5.2;
 
   const benchX = 11.4;
-  const benchZ = shedZ - shedD / 2 + 0.62; // Rente à parede do fundo do galpão
+  const benchZ = shedZ - shedD / 2 + 0.62;
   const benchW = 4.8;
   const benchD = 1.05;
   const benchTopY = 0.96;
@@ -50,7 +50,6 @@ window.buildWorld = function (scene) {
     const baseClimb = 48.0 * (t * t * (3 - 2 * t));
     const waveEnv = Math.sin(t * Math.PI);
 
-    // Ondas mais amplas e longas para subidas mais altas e descidas mais marcantes
     const mainSerra = Math.sin(t * Math.PI * 5.5) * 11.5 * waveEnv;
     const longSlope = Math.cos(t * Math.PI * 2.5 - 0.5) * 6.5 * waveEnv;
     const secondaryRoll = Math.sin(t * Math.PI * 13) * 2.2 * waveEnv;
@@ -143,15 +142,11 @@ window.buildWorld = function (scene) {
 
   // ==================== PROTEÇÃO CONTRA ÁRVORES DENTRO DE CONSTRUÇÕES / TERREIRO ====================
   function isBlockedForTree(x, z) {
-    // Rodovia e acostamento
     if (z > -8.6 && z < 8.6) return true;
-    // Área da garagem e pátio imediato
     if (x >= shedX - shedW / 2 - 1.2 && x <= shedX + shedW / 2 + 1.2 && z >= shedZ - shedD / 2 - 1.2 && z <= shedZ + shedD / 2 + 1.5) {
       return true;
     }
-    // Área da casa da fazenda
     if (x >= -15.5 && x <= -1.5 && z >= -20.5 && z <= -11.5) return true;
-    // Terreiro de terra na frente da casa e garagem
     if (x >= -16 && x <= 16 && z >= -13.5 && z <= -7.2) return true;
     return false;
   }
@@ -231,7 +226,6 @@ window.buildWorld = function (scene) {
     }
   }
 
-  // Árvores nas laterais da fazenda e ao longo de toda a rodovia até perto da cidade
   addRoundTree(-18.5, -15.5, 1.15, true);
   addRoundTree(19.5, -16.0, 1.2, true);
   addPineTree(25.0, -14.5, 1.05, true);
@@ -252,7 +246,6 @@ window.buildWorld = function (scene) {
     }
   }
 
-  // Montanhas ao longo do trajeto da rodovia e no horizonte da serra
   const mtnDarkMat = new THREE.MeshLambertMaterial({ color: 0x2f6f4e });
   const mtnMidMat = new THREE.MeshLambertMaterial({ color: 0x3b8262 });
   const mtnRidgeMat = new THREE.MeshLambertMaterial({ color: 0x4d7c6f });
@@ -272,10 +265,7 @@ window.buildWorld = function (scene) {
   }
 
   // ==================== FAZENDA DO BARÃO 76 (RECUADA COM TERREIRO NA FRENTE) ====================
-  // Terreiro amplo de terra na frente da casa e da garagem (entre Z = -18.5 e Z = -7.2)
   addBox(48, 0.04, 11.4, 0xd6a86c, 4, 0.005, -12.9, 0, 0, 0, false, true, false);
-
-  // Casa da Fazenda recuada ao lado esquerdo do galpão
   addBox(10, 4.2, 8.5, 0xd9f99d, -8.5, 2.1, -15.2, 0, 0, 0, true, true, true);
   addBox(11.2, 0.35, 9.5, 0x78350f, -8.5, 4.35, -15.2, 0, 0, 0, true, true, false);
   addBox(10.8, 0.35, 9.2, 0xe2e8f0, -8.5, 0.18, -15.2, 0, 0, 0, false, true, false);
@@ -388,7 +378,6 @@ window.buildWorld = function (scene) {
   const motoSeatMat = new THREE.MeshLambertMaterial({ color: 0x1e1b4b });
   const motoHeadlampMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
 
-  // Rodas finas aro 18 com pneus pretos e cubos/aros cromados
   [-0.66, 0.66].forEach((wz) => {
     const wPivot = new THREE.Group();
     wPivot.position.set(0, 0.31, wz);
@@ -404,7 +393,6 @@ window.buildWorld = function (scene) {
     motoGroup.add(wPivot);
   });
 
-  // Quadro, motor monocilíndrico e escapamento lateral cromado
   const frameBar = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.24, 0.85), motoBlack);
   frameBar.position.set(0, 0.56, 0.02);
   frameBar.rotation.x = 0.25;
@@ -419,7 +407,6 @@ window.buildWorld = function (scene) {
   exhaustPipe.position.set(-0.13, 0.36, -0.22);
   motoGroup.add(exhaustPipe);
 
-  // Tanque quadradão clássico da Titan 99 em azul puxado para o roxo
   const tank = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.18, 0.46), titanBluePurple);
   tank.position.set(0, 0.76, 0.18);
   motoGroup.add(tank);
@@ -428,7 +415,6 @@ window.buildWorld = function (scene) {
   tankCap.position.set(0, 0.86, 0.22);
   motoGroup.add(tankCap);
 
-  // Banco reto e rabeta quadrada azul-arroxeada + lanterna traseira
   const seat = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.10, 0.52), motoSeatMat);
   seat.position.set(0, 0.72, -0.28);
   motoGroup.add(seat);
@@ -441,7 +427,6 @@ window.buildWorld = function (scene) {
   tailLamp.position.set(0, 0.74, -0.74);
   motoGroup.add(tailLamp);
 
-  // Carenagem/farol quadrado frontal e guidão cromado
   const frontMask = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.14), titanBluePurple);
   frontMask.position.set(0, 0.88, 0.52);
   frontMask.rotation.x = -0.25;
@@ -456,9 +441,8 @@ window.buildWorld = function (scene) {
   handlebar.position.set(0, 0.96, 0.42);
   motoGroup.add(handlebar);
 
-  // Hitbox para pilotar ou abastecer a Titan 99
-  const motoHit = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.05, 1.55), new THREE.MeshBasicMaterial({ visible: false }));
-  motoHit.position.set(0, 0.55, 0);
+  const motoHit = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.15, 1.65), new THREE.MeshBasicMaterial({ visible: false }));
+  motoHit.position.set(0, 0.58, 0);
   motoHit.userData = {
     action: 'titanMoto',
     label: 'Titan 99 (Pilotar / Abastecer)'
@@ -529,7 +513,6 @@ window.buildWorld = function (scene) {
     const darkFrame = new THREE.MeshLambertMaterial({ color: 0x0f172a });
     const accentMat = new THREE.MeshLambertMaterial({ color: accentColor });
 
-    // Ilha de proteção com faixa lateral
     const island = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.16, 1.5), new THREE.MeshLambertMaterial({ color: 0x94a3b8 }));
     island.position.y = 0.08;
     pg.add(island);
@@ -538,7 +521,6 @@ window.buildWorld = function (scene) {
     islandStripe.position.y = 0.14;
     pg.add(islandStripe);
 
-    // Base inferior, faixa decorativa e coluna lateral de suporte do bico
     const lowerBody = new THREE.Mesh(new THREE.BoxGeometry(0.92, 1.12, 0.64), accentMat);
     lowerBody.position.y = 0.72;
     pg.add(lowerBody);
@@ -555,7 +537,6 @@ window.buildWorld = function (scene) {
     holsterBracket.position.set(0.62, 1.25, 0);
     pg.add(holsterBracket);
 
-    // Corpo superior do computador de abastecimento + moldura e botões físicos
     const upperBody = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.84, 0.68), new THREE.MeshLambertMaterial({ color: 0x1e293b }));
     upperBody.position.y = 1.74;
     pg.add(upperBody);
@@ -613,7 +594,6 @@ window.buildWorld = function (scene) {
     scrBack.rotation.y = Math.PI;
     pg.add(scrBack);
 
-    // Bico de abastecimento detalhado com gatilho e proteção
     const nozzleGroup = new THREE.Group();
     const handle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.24, 0.14), accentMat);
     nozzleGroup.add(handle);
