@@ -36,17 +36,15 @@ jobs:
         run: |
           sed -i 's/android:name=".MainActivity"/android:name=".MainActivity" android:screenOrientation="landscape"/g' android/app/src/main/AndroidManifest.xml
           sed -i 's/<\/style>/<item name="android:windowFullscreen">true<\/item><item name="android:windowLayoutInDisplayCutoutMode">shortEdges<\/item><\/style>/g' android/app/src/main/res/values/styles.xml
-
           MAIN_JAVA=$(find android/app/src/main/java -name "MainActivity.java" | head -n 1)
-          MAIN_KT=$(find android/app/src/main/java -name "MainActivity.kt" | head -n 1)
-
           if [ -n "$MAIN_JAVA" ]; then
-            node -e '
-              const fs = require("fs");
-              const p = process.argv[1];
-              let src = fs.readFileSync(p, "utf8");
-              if (!src.includes("AndroidApp")) {
-                const iface = `
+            python3 -c '
+import sys
+p = sys.argv[1]
+with open(p, "r", encoding="utf-8") as f:
+    s = f.read()
+if "AndroidApp" not in s:
+    hook = """
   @Override
   public void onCreate(android.os.Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
@@ -62,35 +60,11 @@ jobs:
       }, "AndroidApp");
     }
   }
-`;
-                src = src.replace(/public class MainActivity extends BridgeActivity\s*\{/, (m) => m + iface);
-                fs.writeFileSync(p, src, "utf8");
-              }
-            ' "$MAIN_JAVA"
-          elif [ -n "$MAIN_KT" ]; then
-            node -e '
-              const fs = require("fs");
-              const p = process.argv[1];
-              let src = fs.readFileSync(p, "utf8");
-              if (!src.includes("AndroidApp")) {
-                const iface = `
-  override fun onCreate(savedInstanceState: android.os.Bundle?) {
-    super.onCreate(savedInstanceState)
-    bridge?.webView?.addJavascriptInterface(object {
-      @android.webkit.JavascriptInterface
-      fun exitApp() {
-        runOnUiThread {
-          finishAndRemoveTask()
-          System.exit(0)
-        }
-      }
-    }, "AndroidApp")
-  }
-`;
-                src = src.replace(/class MainActivity\s*:\s*BridgeActivity\(\)\s*\{/, (m) => m + iface);
-                fs.writeFileSync(p, src, "utf8");
-              }
-            ' "$MAIN_KT"
+"""
+    s = s.replace("public class MainActivity extends BridgeActivity {", "public class MainActivity extends BridgeActivity {" + hook, 1)
+    with open(p, "w", encoding="utf-8") as f:
+        f.write(s)
+' "$MAIN_JAVA"
           fi
 
       - name: 6. Guardar chave de assinatura fixa no cache do GitHub
