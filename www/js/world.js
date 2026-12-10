@@ -4,9 +4,10 @@ window.buildWorld = function (scene) {
   G.fuelPumps = [];
   G.interactables = G.interactables || [];
 
-  // Recuo da fazenda e garagem para abrir espaço de terreiro na frente e afastar da rodovia (Z de -7.2 a +7.2)
+  // Casa e garagem movidas para o fundo (-28m no eixo Z), mantendo terreiro amplo na frente
+  const dz = -28;
   const shedX = 7.2;
-  const shedZ = -13.5;
+  const shedZ = -13.5 + dz; // -41.5
   const shedW = 14.8;
   const shedD = 8.4;
   const hFront = 3.7;
@@ -143,11 +144,11 @@ window.buildWorld = function (scene) {
   // ==================== PROTEÇÃO CONTRA ÁRVORES DENTRO DE CONSTRUÇÕES / TERREIRO ====================
   function isBlockedForTree(x, z) {
     if (z > -8.6 && z < 8.6) return true;
-    if (x >= shedX - shedW / 2 - 1.2 && x <= shedX + shedW / 2 + 1.2 && z >= shedZ - shedD / 2 - 1.2 && z <= shedZ + shedD / 2 + 1.5) {
+    if (x >= shedX - shedW / 2 - 1.5 && x <= shedX + shedW / 2 + 1.5 && z >= shedZ - shedD / 2 - 1.5 && z <= -7.2) {
       return true;
     }
-    if (x >= -15.5 && x <= -1.5 && z >= -20.5 && z <= -11.5) return true;
-    if (x >= -16 && x <= 16 && z >= -13.5 && z <= -7.2) return true;
+    if (x >= -15.5 && x <= -1.5 && z >= -20.5 + dz && z <= -11.5 + dz) return true;
+    if (x >= -24 && x <= 28 && z >= -48 && z <= -7.2) return true;
     return false;
   }
 
@@ -226,9 +227,9 @@ window.buildWorld = function (scene) {
     }
   }
 
-  addRoundTree(-18.5, -15.5, 1.15, true);
-  addRoundTree(19.5, -16.0, 1.2, true);
-  addPineTree(25.0, -14.5, 1.05, true);
+  addRoundTree(-26.5, -43.5, 1.15, true);
+  addRoundTree(26.5, -44.0, 1.2, true);
+  addPineTree(30.0, -42.5, 1.05, true);
 
   for (let tx = 26; tx >= -4220; tx -= 26) {
     const idx = Math.abs(Math.round(tx / 26));
@@ -260,15 +261,16 @@ window.buildWorld = function (scene) {
 
   for (let mx = -140; mx >= -4350; mx -= 190) {
     const mIdx = Math.abs(Math.round(mx / 190));
-    addMountain(mx, -68 - (mIdx % 3) * 28, 52 + (mIdx % 3) * 14, 34 + (mIdx % 4) * 10, mIdx % 2 === 0 ? mtnDarkMat : mtnMidMat);
+    addMountain(mx, -78 - (mIdx % 3) * 28, 52 + (mIdx % 3) * 14, 34 + (mIdx % 4) * 10, mIdx % 2 === 0 ? mtnDarkMat : mtnMidMat);
     addMountain(mx - 65, 72 + ((mIdx + 1) % 3) * 28, 56 + ((mIdx + 1) % 3) * 14, 36 + ((mIdx + 2) % 4) * 10, mIdx % 2 === 0 ? mtnMidMat : mtnRidgeMat);
   }
 
-  // ==================== FAZENDA DO BARÃO 76 (RECUADA COM TERREIRO NA FRENTE) ====================
-  addBox(48, 0.04, 11.4, 0xd6a86c, 4, 0.005, -12.9, 0, 0, 0, false, true, false);
-  addBox(10, 4.2, 8.5, 0xd9f99d, -8.5, 2.1, -15.2, 0, 0, 0, true, true, true);
-  addBox(11.2, 0.35, 9.5, 0x78350f, -8.5, 4.35, -15.2, 0, 0, 0, true, true, false);
-  addBox(10.8, 0.35, 9.2, 0xe2e8f0, -8.5, 0.18, -15.2, 0, 0, 0, false, true, false);
+  // ==================== TERREIRO AMPLIADO E CASA DO BARÃO 76 AO FUNDO ====================
+  // Terreiro maior da borda da rodovia até atrás da casa/garagem
+  addBox(52, 0.04, 38.0, 0xd6a86c, 4, 0.005, -26.8, 0, 0, 0, false, true, false);
+  addBox(10, 4.2, 8.5, 0xd9f99d, -8.5, 2.1, -15.2 + dz, 0, 0, 0, true, true, true);
+  addBox(11.2, 0.35, 9.5, 0x78350f, -8.5, 4.35, -15.2 + dz, 0, 0, 0, true, true, false);
+  addBox(10.8, 0.35, 9.2, 0xe2e8f0, -8.5, 0.18, -15.2 + dz, 0, 0, 0, false, true, false);
 
   // ==================== GALPÃO / GARAGEM COM TELHADO INCLINADO (UMA ÁGUA) ====================
   const wallColor = 0x4ade80;
