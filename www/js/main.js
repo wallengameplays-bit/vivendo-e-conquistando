@@ -2,6 +2,11 @@ window.addEventListener('DOMContentLoaded', () => {
   window.Game = window.Game || {};
   const G = window.Game;
 
+  const dz = -28;
+  const startCarX = 5;
+  const startCarZ = -12.2 + dz; // -40.2
+  const startPlayerPos = { x: 2.2, y: 1.62, z: -10.5 + dz, yaw: -0.6, pitch: 0 };
+
   const ALL_PART_IDS = [
     'doorL', 'doorR', 'hood', 'trunk',
     'wheelFL', 'wheelFR', 'wheelRL', 'wheelRR',
@@ -35,7 +40,7 @@ window.addEventListener('DOMContentLoaded', () => {
   G.ratchetTighten = true;
   G.toolboxOpen = false;
   G.isRefueling = false;
-  G.player = { x: 2.2, y: 1.62, z: -10.5, yaw: -0.6, pitch: 0 };
+  G.player = { ...startPlayerPos };
   G.input = { joyX: 0, joyY: 0, left: false, right: false, gas: false, brake: false };
   G.assembly = {};
   G.parts = {
@@ -77,9 +82,9 @@ window.addEventListener('DOMContentLoaded', () => {
   if (typeof window.buildWorld === 'function') window.buildWorld(scene);
   if (typeof window.buildCar === 'function') window.buildCar(scene);
 
-  // Posiciona o Barão 76 na garagem recuada
+  // Posiciona o Barão 76 na garagem ao fundo
   if (G.carGroup) {
-    G.carGroup.position.set(5, 0, -12.2);
+    G.carGroup.position.set(startCarX, 0, startCarZ);
     G.carGroup.rotation.set(0, 0, 0);
   }
 
@@ -230,7 +235,7 @@ window.addEventListener('DOMContentLoaded', () => {
       ALL_PART_IDS.forEach((id) => { G.assembly[id] = true; });
       if (G.bolts) G.bolts.forEach((b) => { b.tightness = 3; });
       if (G.carGroup) {
-        G.carGroup.position.set(5, 0, -12.2);
+        G.carGroup.position.set(startCarX, 0, startCarZ);
         G.carGroup.rotation.set(0, 0, 0);
       }
       G.money = 500;
@@ -257,7 +262,7 @@ window.addEventListener('DOMContentLoaded', () => {
       ALL_PART_IDS.forEach((id) => { G.assembly[id] = false; });
       if (G.bolts) G.bolts.forEach((b) => { b.tightness = 0; });
       if (G.carGroup) {
-        G.carGroup.position.set(5, 0, -12.2);
+        G.carGroup.position.set(startCarX, 0, startCarZ);
         G.carGroup.rotation.set(0, 0, 0);
       }
       G.money = 500;
@@ -273,7 +278,7 @@ window.addEventListener('DOMContentLoaded', () => {
       G.speed = 0;
       G.rpm = 0;
       G.mode = 'walk';
-      G.player = { x: 2.2, y: 1.62, z: -10.5, yaw: -0.6, pitch: 0 };
+      G.player = { ...startPlayerPos };
       if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
       saveGame();
     }
@@ -284,11 +289,15 @@ window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-new-game')?.addEventListener('click', () => enterGame('new'));
   document.getElementById('btn-quick-start')?.addEventListener('click', () => enterGame('quick'));
 
-  // Botão Sair do menu inicial (#btn-exit-app): salva e encerra o aplicativo Capacitor
+  // Botão Sair do menu inicial (#btn-exit-app): salva e encerra o aplicativo Capacitor / ponte nativa
   document.getElementById('btn-exit-app')?.addEventListener('click', (e) => {
     e.preventDefault();
     saveGame();
     try {
+      if (window.AndroidApp && typeof window.AndroidApp.exitApp === 'function') {
+        window.AndroidApp.exitApp();
+        return;
+      }
       if (window.Capacitor?.Plugins?.App?.exitApp) {
         window.Capacitor.Plugins.App.exitApp();
         return;
@@ -606,7 +615,6 @@ window.addEventListener('DOMContentLoaded', () => {
   }
 
   function handleTapInteraction() {
-    // Se já estiver montado na Titan 99 e tocar nela parado, desce da moto
     if (G.mode === 'moto' && Math.abs(G.motoSpeed || 0) < 0.8 && G.motoGroup) {
       G.mode = 'walk';
       G.motoSpeed = 0;
@@ -630,7 +638,6 @@ window.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
-      // Monta na Titan 99 para pilotar
       G.isRefueling = false;
       G.mode = 'moto';
       G.motoSpeed = 0;
