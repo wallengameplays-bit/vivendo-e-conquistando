@@ -284,43 +284,22 @@ window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-new-game')?.addEventListener('click', () => enterGame('new'));
   document.getElementById('btn-quick-start')?.addEventListener('click', () => enterGame('quick'));
 
-  // Botão Sair dentro da tela inicial (#start-screen) para encerrar o jogo
-  const exitMenuBtn =
-    document.getElementById('btn-exit-app') ||
-    document.getElementById('btn-exit') ||
-    document.getElementById('btn-quit') ||
-    Array.from(document.querySelectorAll('#start-screen button')).find((b) =>
-      /sair/i.test(b.textContent || '')
-    );
-
-  exitMenuBtn?.addEventListener('click', (e) => {
+  // Botão Sair do menu inicial (#btn-exit-app): salva e encerra o aplicativo Capacitor
+  document.getElementById('btn-exit-app')?.addEventListener('click', (e) => {
     e.preventDefault();
     saveGame();
     try {
-      if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App && typeof window.Capacitor.Plugins.App.exitApp === 'function') {
+      if (window.Capacitor?.Plugins?.App?.exitApp) {
         window.Capacitor.Plugins.App.exitApp();
         return;
       }
-      if (navigator.app && typeof navigator.app.exitApp === 'function') {
+      if (navigator.app?.exitApp) {
         navigator.app.exitApp();
         return;
       }
       window.open('', '_self');
       window.close();
     } catch (err) {}
-
-    const startScreen = document.getElementById('start-screen');
-    if (startScreen) {
-      startScreen.innerHTML = `
-        <div class="color-panel" style="margin:auto;max-width:340px;text-align:center;">
-          <h3 style="margin-bottom:8px;color:#4ade80;">Jogo Salvo e Encerrado</h3>
-          <p style="font-size:13px;color:#e2e8f0;line-height:1.45;">
-            Seu progresso foi salvo.<br/>
-            Você já pode fechar esta aba ou o aplicativo.
-          </p>
-        </div>
-      `;
-    }
   });
 
   // Botão dentro do jogo para voltar ao menu inicial
@@ -1016,96 +995,3 @@ window.addEventListener('DOMContentLoaded', () => {
 
   requestAnimationFrame(animate);
 });
-(function () {
-  function saveBeforeExit() {
-    try {
-      const G = window.Game;
-      if (!G) return;
-
-      let saveKey = 'vivendo_e_conquistando_save_v1';
-      for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i);
-        const v = localStorage.getItem(k);
-        if (v && v.startsWith('{') && (v.includes('assembly') || v.includes('money') || v.includes('carPos') || v.includes('bolts'))) {
-          saveKey = k;
-          break;
-        }
-      }
-
-      const data = {
-        money: G.money,
-        fuel: G.fuel,
-        motoFuel: G.motoFuel,
-        jerrycanFuel: G.jerrycanFuel,
-        coolant: G.coolant,
-        engineOil: G.engineOil,
-        brakeFluid: G.brakeFluid,
-        battery: G.battery,
-        odometer: G.odometer,
-        carColor: G.carColor,
-        assembly: G.assembly,
-        bolts: G.bolts ? G.bolts.map((b) => ({ boltKey: b.boltKey, tightness: b.tightness })) : [],
-        carPos: G.carGroup ? { x: G.carGroup.position.x, y: G.carGroup.position.y, z: G.carGroup.position.z, ry: G.carGroup.rotation.y } : null,
-        motoPos: G.motoGroup ? { x: G.motoGroup.position.x, y: G.motoGroup.position.y, z: G.motoGroup.position.z, ry: G.motoGroup.rotation.y } : null,
-        playerPos: G.player ? { x: G.player.x, y: G.player.y, z: G.player.z, yaw: G.player.yaw } : null
-      };
-
-      localStorage.setItem(saveKey, JSON.stringify(data));
-    } catch (e) {}
-  }
-
-  function showClosedScreen() {
-    const startScreen = document.getElementById('start-screen') || document.body;
-    startScreen.classList.remove('hidden');
-    startScreen.innerHTML = `
-      <div style="margin:auto;max-width:340px;padding:20px;border-radius:12px;background:#0f172a;border:2px solid #22c55e;color:#f8fafc;text-align:center;font-family:sans-serif;">
-        <h3 style="margin:0 0 8px 0;color:#4ade80;">Jogo Salvo e Encerrado</h3>
-        <p style="margin:0;font-size:13px;color:#e2e8f0;line-height:1.45;">
-          Seu progresso foi salvo com sucesso.<br/>
-          Se a janela ou o app não fechar sozinho, você já pode fechar manualmente.
-        </p>
-      </div>
-    `;
-  }
-
-  function handleExitMenuClick(e) {
-    const target = e.target.closest(
-      '#start-screen #btn-exit-app, #start-screen #btn-exit, #start-screen #btn-quit, #start-screen button, #start-screen a'
-    );
-    if (!target) return;
-
-    const text = (target.textContent || '').trim();
-    const id = (target.id || '').toLowerCase();
-    const isExitControl =
-      id.includes('exit') ||
-      id.includes('quit') ||
-      id.includes('sair') ||
-      /\bsair\b/i.test(text);
-
-    if (!isExitControl) return;
-
-    e.preventDefault();
-    e.stopImmediatePropagation();
-
-    saveBeforeExit();
-
-    try {
-      if (window.Capacitor?.Plugins?.App?.exitApp) {
-        window.Capacitor.Plugins.App.exitApp();
-        setTimeout(showClosedScreen, 250);
-        return;
-      }
-      if (navigator.app?.exitApp) {
-        navigator.app.exitApp();
-        setTimeout(showClosedScreen, 250);
-        return;
-      }
-      window.open('', '_self');
-      window.close();
-    } catch (err) {}
-
-    showClosedScreen();
-  }
-
-  document.addEventListener('click', handleExitMenuClick, true);
-})();
