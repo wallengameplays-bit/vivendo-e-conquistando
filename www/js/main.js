@@ -15,7 +15,9 @@ window.addEventListener('DOMContentLoaded', () => {
   G.camMode = 4;
   G.money = 500;
   G.fuel = 100;
-  G.motoFuel = 100; // Moto Titan 99 inicia montada e com combustível
+  G.motoFuel = 100;
+  G.motoSpeed = 0;
+  G.motoSteer = 0;
   G.jerrycanFuel = 100;
   G.coolant = 100;
   G.engineOil = 100;
@@ -107,7 +109,7 @@ window.addEventListener('DOMContentLoaded', () => {
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
 
-  // ==================== SAVE / LOAD (PRESERVA SEU SAVE ANTIGO) ====================
+  // ==================== SAVE / LOAD ====================
   function findExistingSaveEntry() {
     try {
       for (let i = 0; i < localStorage.length; i++) {
@@ -141,6 +143,7 @@ window.addEventListener('DOMContentLoaded', () => {
         assembly: G.assembly,
         bolts: G.bolts ? G.bolts.map((b) => ({ boltKey: b.boltKey, tightness: b.tightness })) : [],
         carPos: G.carGroup ? { x: G.carGroup.position.x, y: G.carGroup.position.y, z: G.carGroup.position.z, ry: G.carGroup.rotation.y } : null,
+        motoPos: G.motoGroup ? { x: G.motoGroup.position.x, y: G.motoGroup.position.y, z: G.motoGroup.position.z, ry: G.motoGroup.rotation.y } : null,
         playerPos: { x: G.player.x, y: G.player.y, z: G.player.z, yaw: G.player.yaw }
       };
       localStorage.setItem(activeSaveKey, JSON.stringify(data));
@@ -179,6 +182,10 @@ window.addEventListener('DOMContentLoaded', () => {
         G.carGroup.position.set(data.carPos.x, data.carPos.y, data.carPos.z);
         G.carGroup.rotation.y = data.carPos.ry || 0;
       }
+      if (data.motoPos && G.motoGroup) {
+        G.motoGroup.position.set(data.motoPos.x, data.motoPos.y, data.motoPos.z);
+        G.motoGroup.rotation.y = data.motoPos.ry || 0;
+      }
       if (data.playerPos) {
         G.player.x = data.playerPos.x;
         G.player.y = data.playerPos.y;
@@ -196,7 +203,7 @@ window.addEventListener('DOMContentLoaded', () => {
     if (hudEl && !hudEl.classList.contains('hidden')) saveGame();
   }, 6000);
 
-  // ==================== TELA INICIAL E CORES ====================
+  // ==================== TELA INICIAL, CORES E SAÍDA ====================
   const btnContinue = document.getElementById('btn-continue');
   if (existingSave && btnContinue) btnContinue.classList.remove('hidden');
 
@@ -277,8 +284,17 @@ window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-new-game')?.addEventListener('click', () => enterGame('new'));
   document.getElementById('btn-quick-start')?.addEventListener('click', () => enterGame('quick'));
 
-  // Botão "Sair" definitivo no menu inicial com fallbacks para app/WebView/navegador
-  document.getElementById('btn-exit-app')?.addEventListener('click', () => {
+  // Botão Sair dentro da tela inicial (#start-screen) para encerrar o jogo
+  const exitMenuBtn =
+    document.getElementById('btn-exit-app') ||
+    document.getElementById('btn-exit') ||
+    document.getElementById('btn-quit') ||
+    Array.from(document.querySelectorAll('#start-screen button')).find((b) =>
+      /sair/i.test(b.textContent || '')
+    );
+
+  exitMenuBtn?.addEventListener('click', (e) => {
+    e.preventDefault();
     saveGame();
     try {
       if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App && typeof window.Capacitor.Plugins.App.exitApp === 'function') {
@@ -291,16 +307,15 @@ window.addEventListener('DOMContentLoaded', () => {
       }
       window.open('', '_self');
       window.close();
-    } catch (e) {}
+    } catch (err) {}
 
-    // Fallback visual quando o navegador bloqueia window.close()
     const startScreen = document.getElementById('start-screen');
     if (startScreen) {
       startScreen.innerHTML = `
-        <div class="color-panel" style="margin:auto;">
-          <h3 style="margin-bottom:8px;color:#4ade80;">Progresso Salvo</h3>
+        <div class="color-panel" style="margin:auto;max-width:340px;text-align:center;">
+          <h3 style="margin-bottom:8px;color:#4ade80;">Jogo Salvo e Encerrado</h3>
           <p style="font-size:13px;color:#e2e8f0;line-height:1.45;">
-            O navegador bloqueou o fechamento automático da janela.<br/>
+            Seu progresso foi salvo.<br/>
             Você já pode fechar esta aba ou o aplicativo.
           </p>
         </div>
@@ -308,10 +323,13 @@ window.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  // Botão dentro do jogo para voltar ao menu inicial
   document.getElementById('btn-menu')?.addEventListener('click', () => {
     saveGame();
     G.isRefueling = false;
     G.ignition = 0;
+    G.motoSpeed = 0;
+    if (G.mode === 'moto') G.mode = 'walk';
     document.getElementById('hud').classList.add('hidden');
     document.getElementById('start-screen').classList.remove('hidden');
     if (findExistingSaveEntry() && btnContinue) btnContinue.classList.remove('hidden');
@@ -328,10 +346,12 @@ window.addEventListener('DOMContentLoaded', () => {
   const camOrder = [0, 4, 1, 2, 3];
 
   function syncModeUI() {
-    const isDrive = G.mode === 'drive';
-    document.getElementById('walk-controls').classList.toggle('hidden', isDrive);
-    document.getElementById('drive-controls').classList.toggle('hidden', !isDrive);
-    document.getElementById('car-telemetry').classList.toggle('hidden', !isDrive);
+    const isCarDrive = G.mode === 'drive';
+    const isVehicleControl = G.mode === 'drive' || G.mode === 'moto';
+
+    document.getElementById('walk-controls').classList.toggle('hidden', isVehicleControl);
+    document.getElementById('drive-controls').classList.toggle('hidden', !isVehicleControl);
+    document.getElementById('car-telemetry').classList.toggle('hidden', !isCarDrive);
 
     const btnCam = document.getElementById('btn-cam');
     const btnIgn = document.getElementById('btn-ignition');
@@ -340,17 +360,19 @@ window.addEventListener('DOMContentLoaded', () => {
     const btnRatchet = document.getElementById('btn-ratchet-dir');
     const crosshair = document.getElementById('crosshair');
 
-    btnCam.classList.toggle('hidden', !isDrive);
-    btnIgn.classList.toggle('hidden', !isDrive);
-    btnLights.classList.toggle('hidden', !isDrive);
+    btnCam.classList.toggle('hidden', !isCarDrive);
+    btnIgn.classList.toggle('hidden', !isCarDrive);
+    btnLights.classList.toggle('hidden', !isCarDrive);
 
-    if (isDrive) {
-      btnCam.textContent = camNames[G.camMode] || '📷 Câmera';
-      btnIgn.textContent = G.ignition >= 2 ? '🔑 ON' : '🔑 OFF';
-      btnLights.textContent = G.headlights ? '💡 ON' : '💡 OFF';
+    if (isVehicleControl) {
+      if (isCarDrive) {
+        btnCam.textContent = camNames[G.camMode] || '📷 Câmera';
+        btnIgn.textContent = G.ignition >= 2 ? '🔑 ON' : '🔑 OFF';
+        btnLights.textContent = G.headlights ? '💡 ON' : '💡 OFF';
+      }
       btnDrop.classList.add('hidden');
       btnRatchet.classList.add('hidden');
-      crosshair.classList.toggle('hidden', G.camMode !== 0);
+      crosshair.classList.toggle('hidden', !isCarDrive || G.camMode !== 0);
     } else {
       crosshair.classList.remove('hidden');
       const hasItem = !!G.holdingItem || !!G.heldPump;
@@ -605,10 +627,21 @@ window.addEventListener('DOMContentLoaded', () => {
   }
 
   function handleTapInteraction() {
+    // Se já estiver montado na Titan 99 e tocar nela parado, desce da moto
+    if (G.mode === 'moto' && Math.abs(G.motoSpeed || 0) < 0.8 && G.motoGroup) {
+      G.mode = 'walk';
+      G.motoSpeed = 0;
+      G.player.x = G.motoGroup.position.x + Math.cos(G.motoGroup.rotation.y) * 0.9;
+      G.player.z = G.motoGroup.position.z - Math.sin(G.motoGroup.rotation.y) * 0.9;
+      G.player.pitch = 0;
+      if (window.GameAudio) window.GameAudio.playClick(380, 0.06);
+      syncModeUI();
+      return;
+    }
+
     const u = G.currentTarget;
     if (!u) return;
 
-    // Titan 99 reserva: se estiver com galão, abastece; senão, gira partida/roda na moto
     if (u.action === 'titanMoto') {
       if (G.holdingItem === 'jerrycan' && G.jerrycanFuel > 0.1) {
         const add = Math.min(25, G.jerrycanFuel, 100 - (G.motoFuel || 0));
@@ -617,12 +650,17 @@ window.addEventListener('DOMContentLoaded', () => {
         if (window.GameAudio) window.GameAudio.playClick(540, 0.07);
         return;
       }
-      if ((G.motoFuel || 0) > 0.5 && G.motoGroup) {
-        G.motoFuel = Math.max(0, (G.motoFuel || 100) - 1.5);
-        G.motoGroup.position.x += Math.sin(G.motoGroup.rotation.y) * 0.45;
-        G.motoGroup.position.z += Math.cos(G.motoGroup.rotation.y) * 0.45;
-        if (window.GameAudio) window.GameAudio.playStarter();
-      }
+
+      // Monta na Titan 99 para pilotar
+      G.isRefueling = false;
+      G.mode = 'moto';
+      G.motoSpeed = 0;
+      G.motoSteer = 0;
+      G.player.yaw = 0;
+      G.player.pitch = 0;
+      G.lastCamTouchTime = performance.now();
+      if (window.GameAudio) window.GameAudio.playStarter();
+      syncModeUI();
       return;
     }
 
@@ -845,6 +883,67 @@ window.addEventListener('DOMContentLoaded', () => {
     syncModeUI();
   };
 
+  // ==================== FÍSICA DA TITAN 99 ====================
+  function updateTitanMoto(dt) {
+    if (!G.motoGroup) return;
+    const mx = G.motoGroup.position.x;
+    const mz = G.motoGroup.position.z;
+    const groundY = G.getSurfaceY
+      ? G.getSurfaceY(mx, mz, G.motoGroup.position.y)
+      : (G.getTerrainHeight ? G.getTerrainHeight(mx, mz) : 0);
+
+    G.motoGroup.position.y += (groundY - G.motoGroup.position.y) * Math.min(1, dt * 12);
+
+    if (G.mode === 'moto') {
+      const hasFuel = (G.motoFuel || 0) > 0.2;
+      const steerInput = (G.input.left ? 1 : 0) - (G.input.right ? 1 : 0);
+      G.motoSteer += (steerInput * 0.48 - G.motoSteer) * Math.min(1, dt * 9);
+
+      let accel = 0;
+      if (hasFuel && G.input.gas) accel += 15.0;
+      if (G.input.brake) accel -= 19.0;
+
+      G.motoSpeed = (G.motoSpeed || 0) + accel * dt;
+      if (!G.input.gas && !G.input.brake) {
+        G.motoSpeed *= Math.pow(0.25, dt);
+      }
+      G.motoSpeed = Math.max(-6, Math.min(30, G.motoSpeed));
+
+      if (Math.abs(G.motoSpeed) > 0.05) {
+        const turnFactor = Math.sign(G.motoSpeed) * Math.min(1, Math.abs(G.motoSpeed) / 3.5);
+        G.motoGroup.rotation.y += G.motoSteer * 2.3 * turnFactor * dt;
+        G.motoGroup.position.x += Math.sin(G.motoGroup.rotation.y) * G.motoSpeed * dt;
+        G.motoGroup.position.z += Math.cos(G.motoGroup.rotation.y) * G.motoSpeed * dt;
+
+        if (hasFuel && G.input.gas) {
+          G.motoFuel = Math.max(0, (G.motoFuel || 100) - Math.abs(G.motoSpeed) * 0.015 * dt);
+        }
+      }
+
+      G.motoGroup.rotation.z = -G.motoSteer * 0.24;
+      G.player.x = G.motoGroup.position.x;
+      G.player.z = G.motoGroup.position.z;
+
+      const dist = 4.2;
+      const height = 1.95;
+      const yawCam = G.motoGroup.rotation.y + (G.player.yaw || 0);
+      const camX = G.motoGroup.position.x - Math.sin(yawCam) * dist;
+      const camZ = G.motoGroup.position.z - Math.cos(yawCam) * dist;
+      const camY = G.getSurfaceY
+        ? G.getSurfaceY(camX, camZ, G.motoGroup.position.y + height) + height
+        : G.motoGroup.position.y + height;
+
+      camera.position.lerp(new THREE.Vector3(camX, camY, camZ), Math.min(1, dt * 10));
+      camera.lookAt(
+        G.motoGroup.position.x + Math.sin(G.motoGroup.rotation.y) * 2.2,
+        G.motoGroup.position.y + 1.05,
+        G.motoGroup.position.z + Math.cos(G.motoGroup.rotation.y) * 2.2
+      );
+    } else {
+      G.motoGroup.rotation.z *= Math.pow(0.05, dt);
+    }
+  }
+
   // ==================== LOOP PRINCIPAL (60 FPS) ====================
   let lastTime = performance.now();
 
@@ -855,7 +954,13 @@ window.addEventListener('DOMContentLoaded', () => {
 
     if (typeof window.updateCarPhysics === 'function') window.updateCarPhysics(dt);
     if (typeof G.updateCarVisuals === 'function') G.updateCarVisuals(dt);
-    if (typeof window.updatePlayerAndCamera === 'function') window.updatePlayerAndCamera(dt, raycaster);
+    if (G.mode === 'moto') {
+      updateTitanMoto(dt);
+    } else if (typeof window.updatePlayerAndCamera === 'function') {
+      window.updatePlayerAndCamera(dt, raycaster);
+      updateTitanMoto(dt);
+    }
+
     if (window.GameAudio) {
       window.GameAudio.updateAmbient(G.player.x, G.player.z, G.mode === 'drive' && G.camMode === 0);
     }
@@ -902,7 +1007,8 @@ window.addEventListener('DOMContentLoaded', () => {
       } else if (cx < -120) {
         area = 'Serra Happy City';
       }
-      locEl.textContent = `${area} • R$ ${(G.money || 0).toFixed(2).replace('.', ',')}`;
+      const extra = G.mode === 'moto' ? ` • Moto ${Math.round(G.motoFuel || 0)}%` : '';
+      locEl.textContent = `${area} • R$ ${(G.money || 0).toFixed(2).replace('.', ',')}${extra}`;
     }
 
     renderer.render(scene, camera);
