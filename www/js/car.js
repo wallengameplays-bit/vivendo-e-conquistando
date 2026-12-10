@@ -18,7 +18,6 @@ window.buildCar = function (scene) {
     if (typeof G.assembly[id] !== 'boolean') G.assembly[id] = true;
   });
 
-  // Referências da bancada no fundo da garagem recuada (shedZ = -13.5, shedD = 8.4 -> benchZ = -17.08)
   const benchZ = -17.08;
   const benchTopY = 0.96;
 
@@ -1005,7 +1004,6 @@ window.buildCar = function (scene) {
     G.jackSpots[corner] = spot;
   });
 
-  // Maleta no novo Z da bancada no fundo da garagem (-17.08)
   const toolboxMesh = new THREE.Group();
   toolboxMesh.position.set(10.0, benchTopY + 0.07, benchZ);
   const boxRed = new THREE.MeshLambertMaterial({ color: 0xb91c1c });
@@ -1201,7 +1199,6 @@ window.buildCar = function (scene) {
     G.fluidMeshes[id] = grp;
   }
 
-  // Galão no terreiro/garagem e frascos apoiados sobre a bancada no novo Z (-17.08)
   createFluidBottle('jerrycan', 'Galão de Combustível (20L)', [0.4, 0.21, -11.4]);
   createFluidBottle('coolantBottle', 'Galão de Água / Aditivo Radiador', [12.3, benchTopY + 0.11, benchZ]);
   createFluidBottle('oilBottle', 'Frasco de Óleo de Motor', [12.7, benchTopY + 0.085, benchZ]);
