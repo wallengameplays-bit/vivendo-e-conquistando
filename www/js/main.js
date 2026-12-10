@@ -15,6 +15,7 @@ window.addEventListener('DOMContentLoaded', () => {
   G.camMode = 4;
   G.money = 500;
   G.fuel = 100;
+  G.motoFuel = 100; // Moto Titan 99 inicia montada e com combustível
   G.jerrycanFuel = 100;
   G.coolant = 100;
   G.engineOil = 100;
@@ -32,7 +33,7 @@ window.addEventListener('DOMContentLoaded', () => {
   G.ratchetTighten = true;
   G.toolboxOpen = false;
   G.isRefueling = false;
-  G.player = { x: 2.2, y: 1.62, z: -4.5, yaw: -0.6, pitch: 0 };
+  G.player = { x: 2.2, y: 1.62, z: -10.5, yaw: -0.6, pitch: 0 };
   G.input = { joyX: 0, joyY: 0, left: false, right: false, gas: false, brake: false };
   G.assembly = {};
   G.parts = {
@@ -53,9 +54,9 @@ window.addEventListener('DOMContentLoaded', () => {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x7dd3fc);
-  scene.fog = new THREE.Fog(0x7dd3fc, 140, 480);
+  scene.fog = new THREE.Fog(0x7dd3fc, 160, 520);
 
-  const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.12, 550);
+  const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.12, 600);
   const raycaster = new THREE.Raycaster();
 
   const hemiLight = new THREE.HemisphereLight(0xf8fafc, 0x334155, 0.95);
@@ -73,6 +74,12 @@ window.addEventListener('DOMContentLoaded', () => {
 
   if (typeof window.buildWorld === 'function') window.buildWorld(scene);
   if (typeof window.buildCar === 'function') window.buildCar(scene);
+
+  // Posiciona o Barão 76 na garagem recuada
+  if (G.carGroup) {
+    G.carGroup.position.set(5, 0, -12.2);
+    G.carGroup.rotation.set(0, 0, 0);
+  }
 
   window.setCarColor = function (hexColor) {
     G.carColor = hexColor;
@@ -123,6 +130,7 @@ window.addEventListener('DOMContentLoaded', () => {
       const data = {
         money: G.money,
         fuel: G.fuel,
+        motoFuel: G.motoFuel,
         jerrycanFuel: G.jerrycanFuel,
         coolant: G.coolant,
         engineOil: G.engineOil,
@@ -146,6 +154,7 @@ window.addEventListener('DOMContentLoaded', () => {
       const data = JSON.parse(entry.raw);
       if (typeof data.money === 'number') G.money = data.money;
       if (typeof data.fuel === 'number') G.fuel = data.fuel;
+      if (typeof data.motoFuel === 'number') G.motoFuel = data.motoFuel;
       if (typeof data.jerrycanFuel === 'number') G.jerrycanFuel = data.jerrycanFuel;
       if (typeof data.coolant === 'number') G.coolant = data.coolant;
       if (typeof data.engineOil === 'number') G.engineOil = data.engineOil;
@@ -210,16 +219,16 @@ window.addEventListener('DOMContentLoaded', () => {
       loadGame();
       G.mode = 'walk';
     } else if (modeType === 'quick') {
-      // INICIAR MONTADO E PRONTO PARA DIRIGIR
       window.setCarColor(selectedColor);
       ALL_PART_IDS.forEach((id) => { G.assembly[id] = true; });
       if (G.bolts) G.bolts.forEach((b) => { b.tightness = 3; });
       if (G.carGroup) {
-        G.carGroup.position.set(5, 0, -6);
+        G.carGroup.position.set(5, 0, -12.2);
         G.carGroup.rotation.set(0, 0, 0);
       }
       G.money = 500;
       G.fuel = 100;
+      G.motoFuel = 100;
       G.coolant = 100;
       G.engineOil = 100;
       G.brakeFluid = 100;
@@ -237,16 +246,16 @@ window.addEventListener('DOMContentLoaded', () => {
       if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
       saveGame();
     } else {
-      // NOVO JOGO: CARRO DESMONTADO PARA VOCÊ MONTAR DO ZERO!
       window.setCarColor(selectedColor);
       ALL_PART_IDS.forEach((id) => { G.assembly[id] = false; });
       if (G.bolts) G.bolts.forEach((b) => { b.tightness = 0; });
       if (G.carGroup) {
-        G.carGroup.position.set(5, 0, -6);
+        G.carGroup.position.set(5, 0, -12.2);
         G.carGroup.rotation.set(0, 0, 0);
       }
       G.money = 500;
       G.fuel = 25;
+      G.motoFuel = 100;
       G.jerrycanFuel = 100;
       G.coolant = 0;
       G.engineOil = 0;
@@ -257,7 +266,7 @@ window.addEventListener('DOMContentLoaded', () => {
       G.speed = 0;
       G.rpm = 0;
       G.mode = 'walk';
-      G.player = { x: 2.2, y: 1.62, z: -4.5, yaw: -0.6, pitch: 0 };
+      G.player = { x: 2.2, y: 1.62, z: -10.5, yaw: -0.6, pitch: 0 };
       if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
       saveGame();
     }
@@ -268,20 +277,35 @@ window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-new-game')?.addEventListener('click', () => enterGame('new'));
   document.getElementById('btn-quick-start')?.addEventListener('click', () => enterGame('quick'));
 
+  // Botão "Sair" definitivo no menu inicial com fallbacks para app/WebView/navegador
   document.getElementById('btn-exit-app')?.addEventListener('click', () => {
     saveGame();
     try {
-      if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
+      if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App && typeof window.Capacitor.Plugins.App.exitApp === 'function') {
         window.Capacitor.Plugins.App.exitApp();
         return;
       }
-      if (navigator.app && navigator.app.exitApp) {
+      if (navigator.app && typeof navigator.app.exitApp === 'function') {
         navigator.app.exitApp();
         return;
       }
+      window.open('', '_self');
       window.close();
-      window.history.back();
     } catch (e) {}
+
+    // Fallback visual quando o navegador bloqueia window.close()
+    const startScreen = document.getElementById('start-screen');
+    if (startScreen) {
+      startScreen.innerHTML = `
+        <div class="color-panel" style="margin:auto;">
+          <h3 style="margin-bottom:8px;color:#4ade80;">Progresso Salvo</h3>
+          <p style="font-size:13px;color:#e2e8f0;line-height:1.45;">
+            O navegador bloqueou o fechamento automático da janela.<br/>
+            Você já pode fechar esta aba ou o aplicativo.
+          </p>
+        </div>
+      `;
+    }
   });
 
   document.getElementById('btn-menu')?.addEventListener('click', () => {
@@ -584,6 +608,24 @@ window.addEventListener('DOMContentLoaded', () => {
     const u = G.currentTarget;
     if (!u) return;
 
+    // Titan 99 reserva: se estiver com galão, abastece; senão, gira partida/roda na moto
+    if (u.action === 'titanMoto') {
+      if (G.holdingItem === 'jerrycan' && G.jerrycanFuel > 0.1) {
+        const add = Math.min(25, G.jerrycanFuel, 100 - (G.motoFuel || 0));
+        G.motoFuel = Math.min(100, (G.motoFuel || 0) + add);
+        G.jerrycanFuel -= add;
+        if (window.GameAudio) window.GameAudio.playClick(540, 0.07);
+        return;
+      }
+      if ((G.motoFuel || 0) > 0.5 && G.motoGroup) {
+        G.motoFuel = Math.max(0, (G.motoFuel || 100) - 1.5);
+        G.motoGroup.position.x += Math.sin(G.motoGroup.rotation.y) * 0.45;
+        G.motoGroup.position.z += Math.cos(G.motoGroup.rotation.y) * 0.45;
+        if (window.GameAudio) window.GameAudio.playStarter();
+      }
+      return;
+    }
+
     if (u.action === 'refuelCar') {
       if (!G.parts.fuelDoor.open) return;
       if (G.heldPump || G.holdingItem === 'jerrycan') {
@@ -818,7 +860,7 @@ window.addEventListener('DOMContentLoaded', () => {
       window.GameAudio.updateAmbient(G.player.x, G.player.z, G.mode === 'drive' && G.camMode === 0);
     }
 
-    const startHidden = document.getElementById('start-screen').classList.contains('hidden');
+    const startHidden = document.getElementById('start-screen')?.classList.contains('hidden');
     if (!startHidden && G.carGroup) {
       const t = now * 0.00045;
       const cx = G.carGroup.position.x;
