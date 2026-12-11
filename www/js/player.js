@@ -122,7 +122,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       if (distPump > 9.5) {
         G.isRefueling = false;
         G.heldPump.nozzleGroup.position.copy(G.heldPump.restPos);
-        G.heldPump.nozzleGroup.rotation.set(0, 0, 0);
+        G.heldPump.rotation.set(0, 0, 0);
         G.heldPump.syncHose();
         G.heldPump.updatePumpScreen(G.heldPump.litersDispensed, G.heldPump.totalCost, false);
         G.heldPump = null;
@@ -147,7 +147,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       }
     }
 
-    // MACACO JACARÉ: GUIAR NO CHÃO + ÍMÃ MAGNÉTICO NOS 4 CANTOS DO CARRO
+    // MACACO JACARÉ: GUIAR NO CHÃO + ÍMÃ MAGNÉTICO NOS 4 CANTOS DO CARRO (COM COOLDOWN AO DESTRAVAR)
     if (G.jackMesh) {
       if (G.holdingItem === 'jack') {
         const surfY = G.getSurfaceY
@@ -155,12 +155,13 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
           : (G.getTerrainHeight ? G.getTerrainHeight(frontX, frontZ) : 0);
         smoothMoveObject(G.jackMesh, frontX, surfY + 0.04, frontZ, G.player.yaw + Math.PI, 15);
 
-        if (G.cornerDefs && typeof G.onJackSnap === 'function') {
+        const canSnap = !G.jackDetachCooldown || performance.now() > G.jackDetachCooldown;
+        if (canSnap && G.cornerDefs && typeof G.onJackSnap === 'function') {
           car.updateMatrixWorld(true);
           for (let c = 0; c < G.cornerDefs.length; c++) {
             const cd = G.cornerDefs[c];
             const spotWorld = new THREE.Vector3(cd.x, 0.08, cd.z).applyMatrix4(car.matrixWorld);
-            if (Math.hypot(frontX - spotWorld.x, frontZ - spotWorld.z) < 0.72) {
+            if (Math.hypot(frontX - spotWorld.x, frontZ - spotWorld.z) < 0.65) {
               G.onJackSnap(cd);
               break;
             }
@@ -424,7 +425,6 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
   }
 
   // ==================== A PÉ: RAYCAST DE PERTO (< 2.85m) ====================
-  // Prioriza parafusos quando estiver segurando a catraca (para não travar na lataria da porta/capô)
   let found = null;
   let fallbackFound = null;
   for (let i = 0; i < allHits.length; i++) {
