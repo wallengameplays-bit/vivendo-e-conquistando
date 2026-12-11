@@ -312,7 +312,7 @@
 
   // ==================== INTERAÇÃO UNIFICADA (PEÇAS, FERRAMENTAS E VEÍCULOS) ====================
   const raycaster = new THREE.Raycaster();
-  raycaster.far = 3.8;
+  raycaster.far = 4.2;
 
   function triggerInteraction() {
     if (!G.started || G.mode === 'moto') return;
@@ -323,25 +323,31 @@
     }
 
     raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
-    const hits = raycaster.intersectObjects(G.interactables || [], false);
-    let hitData = G.currentTarget || null;
+    const hits = raycaster.intersectObjects(G.interactables || [], true);
+    let hitData = null;
 
-    if (!hitData && hits.length > 0) {
+    if (hits.length > 0) {
       for (let i = 0; i < hits.length; i++) {
-        if (hits[i].distance > 2.9) break;
-        const obj = hits[i].object;
-        if (obj.visible && obj.userData && !obj.userData.devLabel) {
+        if (hits[i].distance > 3.2) break;
+        let obj = hits[i].object;
+        while (obj && (!obj.userData || Object.keys(obj.userData).length === 0)) {
+          obj = obj.parent;
+        }
+        if (obj && obj.visible && obj.userData && !obj.userData.devLabel) {
           hitData = obj.userData;
           break;
         }
       }
     }
 
+    if (!hitData && G.currentTarget) {
+      hitData = G.currentTarget;
+    }
+
     // Solta item segurado quando toca no vazio
     if (!hitData) {
       if (G.holdingItem && G.mode === 'walk') {
-        const dropId = G.holdingItem;
-        if (dropId === 'hood' && G.looseMeshes && G.looseMeshes.hood) {
+        if (G.holdingItem === 'hood' && G.looseMeshes && G.looseMeshes.hood) {
           G.looseMeshes.hood.rotation.set(0, 0, 0);
         }
         G.holdingItem = null;
@@ -399,16 +405,26 @@
       return;
     }
 
-    // Pegar peça solta do chão (Roda, Capô, Motor, Portas, Bancos, etc.)
+    // Pegar ou trocar peça solta do chão (Roda, Capô, Motor, Portas, Bancos, etc.)
     const partId = u.partId || u.id || (u.action === 'pickupPart' ? u.part : null);
     if (partId && G.looseMeshes && G.looseMeshes[partId] && G.mode === 'walk') {
-      const mesh = G.looseMeshes[partId];
-      if (partId === 'hood') {
-        mesh.rotation.set(0, 0, 0);
-      }
-      G.holdingItem = (G.holdingItem === partId) ? null : partId;
-      if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
-        window.GameAudio.playClick(560, 0.07);
+      if (G.holdingItem === partId) {
+        if (partId === 'hood') G.looseMeshes.hood.rotation.set(0, 0, 0);
+        G.holdingItem = null;
+        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+          window.GameAudio.playClick(340, 0.06);
+        }
+      } else {
+        if (G.holdingItem === 'hood' && G.looseMeshes.hood) {
+          G.looseMeshes.hood.rotation.set(0, 0, 0);
+        }
+        if (partId === 'hood') {
+          G.looseMeshes.hood.rotation.set(0, 0, 0);
+        }
+        G.holdingItem = partId;
+        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+          window.GameAudio.playClick(560, 0.07);
+        }
       }
       return;
     }
