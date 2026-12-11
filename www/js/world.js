@@ -351,7 +351,7 @@ window.buildWorld = function (scene) {
     addBox(1.15, 0.04, 0.85, 0xcbd5e1, houseX, 0.02, houseZ + totalD / 2 + 1.0 + p * 1.25, 0, 0, 0, false, true, false);
   }
 
-  // Pilares de madeira da varanda acompanhando a inclinação do telhado
+  // Pilares de madeira da varanda (com colisão)
   const postXs = [
     houseX - totalW / 2 + 0.2,
     houseX - 3.6,
@@ -368,11 +368,11 @@ window.buildWorld = function (scene) {
   const postH = 2.48;
   postXs.forEach((px) => {
     postZs.forEach((pz) => {
-      addBox(0.22, postH, 0.22, woodDark, px, floorY + postH / 2, pz, 0, 0, 0, true, true, false);
+      addBox(0.22, postH, 0.22, woodDark, px, floorY + postH / 2, pz, 0, 0, 0, true, true, true);
     });
   });
 
-  // Travessão / apoio superior nos pilares da entrada deixando vão livre na largura da escada (~3.4m)
+  // Travessão superior nos pilares da entrada
   const frontPostZ = houseZ + totalD / 2 - 0.2;
   const beamY = floorY + 2.28;
   addBox(3.85, 0.14, 0.16, woodMid, houseX - 5.525, beamY, frontPostZ, 0, 0, 0, true, true, false);
@@ -380,107 +380,106 @@ window.buildWorld = function (scene) {
   addBox(0.95, 0.12, 0.14, woodMid, houseX - 2.95, beamY, frontPostZ, 0, 0, 0, true, true, false);
   addBox(0.95, 0.12, 0.14, woodMid, houseX + 2.95, beamY, frontPostZ, 0, 0, 0, true, true, false);
 
-  // Guarda-corpo perimetral + travessão horizontal perto da entrada/escada
+  // Guarda-corpo perimetral (com colisão para não atravessar a grade)
   const railY = floorY + 0.48;
   const railTopY = railY + 0.42;
-  addBox(3.3, 0.07, 0.10, woodMid, houseX - 5.65, railTopY, houseZ + totalD / 2 - 0.2, 0, 0, 0, true, false);
-  addBox(3.3, 0.07, 0.10, woodMid, houseX + 5.65, railTopY, houseZ + totalD / 2 - 0.2, 0, 0, 0, true, false);
+  addBox(3.3, 0.07, 0.10, woodMid, houseX - 5.65, railTopY, houseZ + totalD / 2 - 0.2, 0, 0, 0, true, false, true);
+  addBox(3.3, 0.07, 0.10, woodMid, houseX + 5.65, railTopY, houseZ + totalD / 2 - 0.2, 0, 0, 0, true, false, true);
 
-  // Travessão ligando os dois moirões da frente da varanda perto da escada
   const entryBeamX = houseX + 1.575;
-  addBox(1.15, 0.08, 0.10, woodMid, entryBeamX, railTopY, houseZ + totalD / 2 - 0.2, 0, 0, 0, true, false);
-  addBox(0.09, 0.86, 0.09, woodDark, houseX + 1.05, floorY + 0.43, houseZ + totalD / 2 - 0.2, 0, 0, 0, true, false);
-  addBox(0.09, 0.86, 0.09, woodDark, houseX + 2.10, floorY + 0.43, houseZ + totalD / 2 - 0.2, 0, 0, 0, true, false);
+  addBox(1.15, 0.08, 0.10, woodMid, entryBeamX, railTopY, houseZ + totalD / 2 - 0.2, 0, 0, 0, true, false, true);
+  addBox(0.09, 0.86, 0.09, woodDark, houseX + 1.05, floorY + 0.43, houseZ + totalD / 2 - 0.2, 0, 0, 0, true, false, true);
+  addBox(0.09, 0.86, 0.09, woodDark, houseX + 2.10, floorY + 0.43, houseZ + totalD / 2 - 0.2, 0, 0, 0, true, false, true);
 
-  addBox(15.2, 0.07, 0.10, woodMid, houseX, railTopY, houseZ - totalD / 2 + 0.2, 0, 0, 0, true, false);
-  addBox(0.10, 0.07, 19.6, woodMid, houseX - totalW / 2 + 0.2, railTopY, houseZ, 0, 0, 0, true, false);
-  addBox(0.10, 0.07, 19.6, woodMid, houseX + totalW / 2 - 0.2, railTopY, houseZ, 0, 0, 0, true, false);
+  addBox(15.2, 0.07, 0.10, woodMid, houseX, railTopY, houseZ - totalD / 2 + 0.2, 0, 0, 0, true, false, true);
+  addBox(0.10, 0.07, 19.6, woodMid, houseX - totalW / 2 + 0.2, railTopY, houseZ, 0, 0, 0, true, false, true);
+  addBox(0.10, 0.07, 19.6, woodMid, houseX + totalW / 2 - 0.2, railTopY, houseZ, 0, 0, 0, true, false, true);
 
   for (let b = -6; b <= 6; b++) {
     if (Math.abs(b) <= 1) continue;
-    addBox(0.05, 0.82, 0.05, woodMid, houseX + b * 1.05, railY, houseZ + totalD / 2 - 0.2, 0, 0, 0, false, false);
-    addBox(0.05, 0.82, 0.05, woodMid, houseX + b * 1.05, railY, houseZ - totalD / 2 + 0.2, 0, 0, 0, false, false);
+    addBox(0.05, 0.82, 0.05, woodMid, houseX + b * 1.05, railY, houseZ + totalD / 2 - 0.2, 0, 0, 0, false, false, false);
+    addBox(0.05, 0.82, 0.05, woodMid, houseX + b * 1.05, railY, houseZ - totalD / 2 + 0.2, 0, 0, 0, false, false, false);
   }
   for (let s = -8; s <= 8; s++) {
-    addBox(0.05, 0.82, 0.05, woodMid, houseX - totalW / 2 + 0.2, railY, houseZ + s * 1.05, 0, 0, 0, false, false);
-    addBox(0.05, 0.82, 0.05, woodMid, houseX + totalW / 2 - 0.2, railY, houseZ + s * 1.05, 0, 0, 0, false, false);
+    addBox(0.05, 0.82, 0.05, woodMid, houseX - totalW / 2 + 0.2, railY, houseZ + s * 1.05, 0, 0, 0, false, false, false);
+    addBox(0.05, 0.82, 0.05, woodMid, houseX + totalW / 2 - 0.2, railY, houseZ + s * 1.05, 0, 0, 0, false, false, false);
   }
 
   // Rede na varanda dos fundos
-  addBox(0.12, 0.08, 1.9, 0xfef3c7, houseX + 4.8, floorY + 1.15, houseZ - totalD / 2 + 1.8, 0, 0.25, 0, true, false);
+  addBox(0.12, 0.08, 1.9, 0xfef3c7, houseX + 4.8, floorY + 1.15, houseZ - totalD / 2 + 1.8, 0, 0.25, 0, true, false, false);
 
-  // ==================== PAREDES EXTERNAS COM VÃOS PARA PORTAS E JANELAS ====================
+  // ==================== PAREDES EXTERNAS COM VÃOS PARA PORTAS E JANELAS (COM COLISÃO) ====================
   const xL = houseX - houseW / 2; // -14.25
   const xR = houseX + houseW / 2; // -4.75
   const zF = houseZ + houseD / 2; // -34.0
   const zB = houseZ - houseD / 2; // -48.0
   const wyMid = floorY + wallH / 2;
 
-  // Parede FRONTAL (z = zF): segmentos contínuos sem deixar fresta ao lado da porta
+  // Parede FRONTAL (z = zF)
   const doorStart = xL + 4.6;
   const doorWidth = 1.05;
-  const doorEnd = doorStart + doorWidth; // xL + 5.65
+  const doorEnd = doorStart + doorWidth;
 
-  addBox(2.2, wallH, wallT, creamWall, xL + 1.1, wyMid, zF, 0, 0, 0, true, true, false);
-  addBox(1.2, 0.95, wallT, creamWall, xL + 2.8, floorY + 0.475, zF, 0, 0, 0, true, true, false);
+  addBox(2.2, wallH, wallT, creamWall, xL + 1.1, wyMid, zF, 0, 0, 0, true, true, true);
+  addBox(1.2, 0.95, wallT, creamWall, xL + 2.8, floorY + 0.475, zF, 0, 0, 0, true, true, true);
   addBox(1.2, 0.85, wallT, creamWall, xL + 2.8, floorY + wallH - 0.425, zF, 0, 0, 0, true, true, false);
 
   const midWallW = doorStart - (xL + 3.4);
-  addBox(midWallW, wallH, wallT, creamWall, (xL + 3.4) + midWallW / 2, wyMid, zF, 0, 0, 0, true, true, false);
+  addBox(midWallW, wallH, wallT, creamWall, (xL + 3.4) + midWallW / 2, wyMid, zF, 0, 0, 0, true, true, true);
 
   addBox(doorWidth + 0.08, wallH - 2.25, wallT, creamWall, doorStart + doorWidth / 2, floorY + 2.25 + (wallH - 2.25) / 2, zF, 0, 0, 0, true, true, false);
 
   const rightGapW = (xL + 6.9) - doorEnd;
-  addBox(rightGapW, wallH, wallT, creamWall, doorEnd + rightGapW / 2, wyMid, zF, 0, 0, 0, true, true, false);
+  addBox(rightGapW, wallH, wallT, creamWall, doorEnd + rightGapW / 2, wyMid, zF, 0, 0, 0, true, true, true);
 
-  addBox(1.2, 0.95, wallT, creamWall, xL + 7.5, floorY + 0.475, zF, 0, 0, 0, true, true, false);
+  addBox(1.2, 0.95, wallT, creamWall, xL + 7.5, floorY + 0.475, zF, 0, 0, 0, true, true, true);
   addBox(1.2, 0.85, wallT, creamWall, xL + 7.5, floorY + wallH - 0.425, zF, 0, 0, 0, true, true, false);
 
   const farRightW = xR - (xL + 8.1);
-  addBox(farRightW, wallH, wallT, creamWall, (xL + 8.1) + farRightW / 2, wyMid, zF, 0, 0, 0, true, true, false);
+  addBox(farRightW, wallH, wallT, creamWall, (xL + 8.1) + farRightW / 2, wyMid, zF, 0, 0, 0, true, true, true);
 
   // Parede TRASEIRA (z = zB)
-  addBox(2.2, wallH, wallT, creamWall, xL + 1.1, wyMid, zB, 0, 0, 0, true, true, false);
-  addBox(1.2, 0.95, wallT, creamWall, xL + 2.8, floorY + 0.475, zB, 0, 0, 0, true, true, false);
+  addBox(2.2, wallH, wallT, creamWall, xL + 1.1, wyMid, zB, 0, 0, 0, true, true, true);
+  addBox(1.2, 0.95, wallT, creamWall, xL + 2.8, floorY + 0.475, zB, 0, 0, 0, true, true, true);
   addBox(1.2, 0.85, wallT, creamWall, xL + 2.8, floorY + wallH - 0.425, zB, 0, 0, 0, true, true, false);
-  addBox(1.1, wallH, wallT, creamWall, xL + 3.95, wyMid, zB, 0, 0, 0, true, true, false);
+  addBox(1.1, wallH, wallT, creamWall, xL + 3.95, wyMid, zB, 0, 0, 0, true, true, true);
   addBox(1.0, 0.90, wallT, creamWall, xL + 5.0, floorY + wallH - 0.45, zB, 0, 0, 0, true, true, false);
-  addBox(4.0, wallH, wallT, creamWall, xR - 2.0, wyMid, zB, 0, 0, 0, true, true, false);
+  addBox(4.0, wallH, wallT, creamWall, xR - 2.0, wyMid, zB, 0, 0, 0, true, true, true);
 
   // Parede ESQUERDA (x = xL)
-  addBox(wallT, wallH, 4.2, creamWall, xL, wyMid, zF - 2.1, 0, 0, 0, true, true, false);
-  addBox(wallT, 0.95, 1.8, creamWall, xL, floorY + 0.475, zF - 5.1, 0, 0, 0, true, true, false);
+  addBox(wallT, wallH, 4.2, creamWall, xL, wyMid, zF - 2.1, 0, 0, 0, true, true, true);
+  addBox(wallT, 0.95, 1.8, creamWall, xL, floorY + 0.475, zF - 5.1, 0, 0, 0, true, true, true);
   addBox(wallT, 0.85, 1.8, creamWall, xL, floorY + wallH - 0.425, zF - 5.1, 0, 0, 0, true, true, false);
-  addBox(wallT, wallH, 4.2, creamWall, xL, wyMid, zF - 8.1, 0, 0, 0, true, true, false);
-  addBox(wallT, 0.95, 1.2, creamWall, xL, floorY + 0.475, zF - 10.8, 0, 0, 0, true, true, false);
+  addBox(wallT, wallH, 4.2, creamWall, xL, wyMid, zF - 8.1, 0, 0, 0, true, true, true);
+  addBox(wallT, 0.95, 1.2, creamWall, xL, floorY + 0.475, zF - 10.8, 0, 0, 0, true, true, true);
   addBox(wallT, 0.85, 1.2, creamWall, xL, floorY + wallH - 0.425, zF - 10.8, 0, 0, 0, true, true, false);
-  addBox(wallT, wallH, 2.6, creamWall, xL, wyMid, zB + 1.3, 0, 0, 0, true, true, false);
+  addBox(wallT, wallH, 2.6, creamWall, xL, wyMid, zB + 1.3, 0, 0, 0, true, true, true);
 
   // Parede DIREITA (x = xR)
-  addBox(wallT, wallH, 2.8, creamWall, xR, wyMid, zF - 1.4, 0, 0, 0, true, true, false);
-  addBox(wallT, 0.95, 1.2, creamWall, xR, floorY + 0.475, zF - 3.4, 0, 0, 0, true, true, false);
+  addBox(wallT, wallH, 2.8, creamWall, xR, wyMid, zF - 1.4, 0, 0, 0, true, true, true);
+  addBox(wallT, 0.95, 1.2, creamWall, xR, floorY + 0.475, zF - 3.4, 0, 0, 0, true, true, true);
   addBox(wallT, 0.85, 1.2, creamWall, xR, floorY + wallH - 0.425, zF - 3.4, 0, 0, 0, true, true, false);
-  addBox(wallT, wallH, 3.2, creamWall, xR, wyMid, zF - 5.6, 0, 0, 0, true, true, false);
-  addBox(wallT, 0.95, 1.2, creamWall, xR, floorY + 0.475, zF - 7.8, 0, 0, 0, true, true, false);
+  addBox(wallT, wallH, 3.2, creamWall, xR, wyMid, zF - 5.6, 0, 0, 0, true, true, true);
+  addBox(wallT, 0.95, 1.2, creamWall, xR, floorY + 0.475, zF - 7.8, 0, 0, 0, true, true, true);
   addBox(wallT, 0.85, 1.2, creamWall, xR, floorY + wallH - 0.425, zF - 7.8, 0, 0, 0, true, true, false);
-  addBox(wallT, wallH, 2.2, creamWall, xR, wyMid, zF - 9.5, 0, 0, 0, true, true, false);
-  addBox(wallT, 0.95, 1.2, creamWall, xR, floorY + 0.475, zF - 11.2, 0, 0, 0, true, true, false);
+  addBox(wallT, wallH, 2.2, creamWall, xR, wyMid, zF - 9.5, 0, 0, 0, true, true, true);
+  addBox(wallT, 0.95, 1.2, creamWall, xR, floorY + 0.475, zF - 11.2, 0, 0, 0, true, true, true);
   addBox(wallT, 0.85, 1.2, creamWall, xR, floorY + wallH - 0.425, zF - 11.2, 0, 0, 0, true, true, false);
-  addBox(wallT, wallH, 2.2, creamWall, xR, wyMid, zB + 1.1, 0, 0, 0, true, true, false);
+  addBox(wallT, wallH, 2.2, creamWall, xR, wyMid, zB + 1.1, 0, 0, 0, true, true, true);
 
-  // ==================== DIVISÓRIAS INTERNAS ====================
+  // ==================== DIVISÓRIAS INTERNAS (COM COLISÃO) ====================
   const partMat = 0xf1ead8;
-  addBox(4.8, wallH, 0.16, partMat, xL + 2.4, wyMid, zF - 7.4, 0, 0, 0, true, false, false);
-  addBox(2.3, wallH, 0.16, partMat, xR - 1.15, wyMid, zF - 7.4, 0, 0, 0, true, false, false);
+  addBox(4.8, wallH, 0.16, partMat, xL + 2.4, wyMid, zF - 7.4, 0, 0, 0, true, false, true);
+  addBox(2.3, wallH, 0.16, partMat, xR - 1.15, wyMid, zF - 7.4, 0, 0, 0, true, false, true);
 
-  addBox(0.16, wallH, 3.2, partMat, xL + 3.4, wyMid, zB + 1.6, 0, 0, 0, true, false, false);
-  addBox(3.4, wallH, 0.16, partMat, xL + 1.7, wyMid, zB + 3.2, 0, 0, 0, true, false, false);
+  addBox(0.16, wallH, 3.2, partMat, xL + 3.4, wyMid, zB + 1.6, 0, 0, 0, true, false, true);
+  addBox(3.4, wallH, 0.16, partMat, xL + 1.7, wyMid, zB + 3.2, 0, 0, 0, true, false, true);
 
-  addBox(0.16, wallH, 6.2, partMat, xL + 4.8, wyMid, zB + 3.1, 0, 0, 0, true, false, false);
+  addBox(0.16, wallH, 6.2, partMat, xL + 4.8, wyMid, zB + 3.1, 0, 0, 0, true, false, true);
 
-  addBox(4.7, wallH, 0.16, partMat, xR - 2.35, wyMid, zF - 4.4, 0, 0, 0, true, false, false);
-  addBox(0.16, wallH, 3.6, partMat, xR - 2.6, wyMid, zF - 2.6, 0, 0, 0, true, false, false);
-  addBox(2.6, wallH, 0.16, partMat, xR - 1.3, wyMid, zF - 1.8, 0, 0, 0, true, false, false);
+  addBox(4.7, wallH, 0.16, partMat, xR - 2.35, wyMid, zF - 4.4, 0, 0, 0, true, false, true);
+  addBox(0.16, wallH, 3.6, partMat, xR - 2.6, wyMid, zF - 2.6, 0, 0, 0, true, false, true);
+  addBox(2.6, wallH, 0.16, partMat, xR - 1.3, wyMid, zF - 1.8, 0, 0, 0, true, false, true);
 
   // ==================== PORTAS E JANELAS ====================
   function makeSwingDoor(x, y, z, w, h, rotYBase, openDeltaY, label) {
@@ -577,7 +576,7 @@ window.buildWorld = function (scene) {
   makeDoubleCasementWindow(xR, floorY + 0.95, zF - 7.2, 1.2, 1.2, Math.PI / 2, 'Abrir/Fechar Janela Quarto Visitas');
   makeDoubleCasementWindow(xR, floorY + 0.95, zF - 10.6, 1.2, 1.2, Math.PI / 2, 'Abrir/Fechar Janela Cozinha');
 
-  // ==================== MÓVEIS COMPLETOS ====================
+  // ==================== MÓVEIS COMPLETOS (COM COLISÃO NOS PRINCIPAIS) ====================
   const sofaMat = 0x57534e;
   const tableWood = 0x7c2d12;
   const applianceWhite = 0xf8fafc;
@@ -585,36 +584,36 @@ window.buildWorld = function (scene) {
   const bedSheet = 0xe2e8f0;
   const ceramicWhite = 0xf1f5f9;
 
-  addBox(2.2, 0.45, 0.85, sofaMat, xL + 1.6, floorY + 0.225, zF - 1.5, 0, 0, 0, true, false, false);
+  addBox(2.2, 0.45, 0.85, sofaMat, xL + 1.6, floorY + 0.225, zF - 1.5, 0, 0, 0, true, false, true);
   addBox(2.2, 0.45, 0.22, sofaMat, xL + 1.6, floorY + 0.65, zF - 1.82, 0, 0, 0, true, false, false);
-  addBox(1.1, 0.35, 0.65, tableWood, xL + 1.6, floorY + 0.175, zF - 2.55, 0, 0, 0, true, false, false);
-  addBox(1.6, 0.45, 0.45, woodDark, xL + 1.6, floorY + 0.225, zF - 3.6, 0, 0, 0, true, false, false);
+  addBox(1.1, 0.35, 0.65, tableWood, xL + 1.6, floorY + 0.175, zF - 2.55, 0, 0, 0, true, false, true);
+  addBox(1.6, 0.45, 0.45, woodDark, xL + 1.6, floorY + 0.225, zF - 3.6, 0, 0, 0, true, false, true);
   addBox(1.3, 0.72, 0.06, stoveDark, xL + 1.6, floorY + 0.95, zF - 3.65, 0, 0, 0, false, false, false);
 
-  addBox(2.1, 0.76, 1.05, tableWood, xL + 1.9, floorY + 0.38, zF - 5.4, 0, 0, 0, true, false, false);
+  addBox(2.1, 0.76, 1.05, tableWood, xL + 1.9, floorY + 0.38, zF - 5.4, 0, 0, 0, true, false, true);
   [-0.65, 0, 0.65].forEach((ox) => {
     addBox(0.42, 0.46, 0.42, woodMid, xL + 1.9 + ox, floorY + 0.23, zF - 4.65, 0, 0, 0, false, false, false);
     addBox(0.42, 0.46, 0.42, woodMid, xL + 1.9 + ox, floorY + 0.23, zF - 6.15, 0, 0, 0, false, false, false);
   });
 
-  addBox(2.5, 0.88, 0.65, woodMid, xL + 1.4, floorY + 0.44, zB + 3.85, 0, 0, 0, true, false, false);
-  addBox(0.62, 0.88, 0.62, stoveDark, xL + 3.1, floorY + 0.44, zB + 3.85, 0, 0, 0, true, false, false);
+  addBox(2.5, 0.88, 0.65, woodMid, xL + 1.4, floorY + 0.44, zB + 3.85, 0, 0, 0, true, false, true);
+  addBox(0.62, 0.88, 0.62, stoveDark, xL + 3.1, floorY + 0.44, zB + 3.85, 0, 0, 0, true, false, true);
   addBox(0.56, 0.04, 0.56, applianceWhite, xL + 3.1, floorY + 0.89, zB + 3.85, 0, 0, 0, false, false, false);
   [[-0.14, -0.14], [0.14, -0.14], [-0.14, 0.14], [0.14, 0.14]].forEach(([bx, bz]) => {
     addBox(0.11, 0.03, 0.11, 0x0f172a, xL + 3.1 + bx, floorY + 0.92, zB + 3.85 + bz, 0, 0, 0, false, false, false);
   });
-  addBox(0.76, 1.72, 0.72, applianceWhite, xL + 4.1, floorY + 0.86, zB + 3.85, 0, 0, 0, true, false, false);
+  addBox(0.76, 1.72, 0.72, applianceWhite, xL + 4.1, floorY + 0.86, zB + 3.85, 0, 0, 0, true, false, true);
 
-  addBox(1.6, 0.42, 2.0, bedSheet, xR - 1.1, floorY + 0.21, zF - 3.1, 0, 0, 0, true, false, false);
+  addBox(1.6, 0.42, 2.0, bedSheet, xR - 1.1, floorY + 0.21, zF - 3.1, 0, 0, 0, true, false, true);
   addBox(1.65, 0.75, 0.12, woodDark, xR - 1.1, floorY + 0.45, zF - 2.05, 0, 0, 0, true, false, false);
-  addBox(1.8, 1.95, 0.55, woodMid, xR - 1.1, floorY + 0.975, zF - 4.15, 0, 0, 0, true, false, false);
+  addBox(1.8, 1.95, 0.55, woodMid, xR - 1.1, floorY + 0.975, zF - 4.15, 0, 0, 0, true, false, true);
 
-  addBox(1.4, 0.40, 1.9, bedSheet, xR - 1.1, floorY + 0.20, zF - 5.8, 0, 0, 0, true, false, false);
+  addBox(1.4, 0.40, 1.9, bedSheet, xR - 1.1, floorY + 0.20, zF - 5.8, 0, 0, 0, true, false, true);
   addBox(1.45, 0.70, 0.12, woodDark, xR - 1.1, floorY + 0.42, zF - 4.8, 0, 0, 0, true, false, false);
 
-  addBox(0.45, 0.45, 0.62, ceramicWhite, xL + 0.5, floorY + 0.225, zB + 0.6, 0, 0, 0, false, false, false);
-  addBox(0.65, 0.82, 0.45, ceramicWhite, xL + 1.6, floorY + 0.41, zB + 0.5, 0, 0, 0, false, false, false);
-  addBox(0.45, 0.45, 0.62, ceramicWhite, xR - 0.5, floorY + 0.225, zF - 0.6, 0, 0, 0, false, false, false);
+  addBox(0.45, 0.45, 0.62, ceramicWhite, xL + 0.5, floorY + 0.225, zB + 0.6, 0, 0, 0, false, false, true);
+  addBox(0.65, 0.82, 0.45, ceramicWhite, xL + 1.6, floorY + 0.41, zB + 0.5, 0, 0, 0, false, false, true);
+  addBox(0.45, 0.45, 0.62, ceramicWhite, xR - 0.5, floorY + 0.225, zF - 0.6, 0, 0, 0, false, false, true);
 
   // ==================== TELHADO DA CASA ====================
   const ridgeY = floorY + wallH + 1.85;
@@ -651,14 +650,15 @@ window.buildWorld = function (scene) {
   addBox(vSlopeLen, 0.12, totalD + 0.8, roofTerracotta, houseX - vDistFromCenterX, vMidY, houseZ, 0, 0, -vAng, true, true, false);
   addBox(vSlopeLen, 0.12, totalD + 0.8, roofTerracotta, houseX + vDistFromCenterX, vMidY, houseZ, 0, 0, vAng, true, true, false);
 
-  // ==================== GALPÃO / GARAGEM ====================
+  // ==================== GALPÃO / GARAGEM (COM COLISÃO NAS PAREDES E PILARES!) ====================
   const wallColor = 0x4ade80;
   const woodColor = 0x78350f;
   const tileRed = 0xb91c1c;
   const tileHighlight = 0xdc2626;
 
   addBox(shedW, 0.04, shedD, 0xe2e8f0, shedX, 0.02, shedZ, 0, 0, 0, false, true, false);
-  addBox(shedW, hBack, 0.28, wallColor, shedX, hBack / 2, shedZ - shedD / 2 + 0.14, 0, 0, 0, true, true, false);
+  // Parede do fundo com colisão (collider = true)
+  addBox(shedW, hBack, 0.28, wallColor, shedX, hBack / 2, shedZ - shedD / 2 + 0.14, 0, 0, 0, true, true, true);
 
   function buildSlopedSideWall(posX) {
     const shape = new THREE.Shape();
@@ -676,13 +676,21 @@ window.buildWorld = function (scene) {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     scene.add(mesh);
+
+    // Colisão das paredes laterais esquerda e direita da garagem
+    G.colliders.push({
+      minX: posX - 0.18,
+      maxX: posX + 0.18,
+      minZ: shedZ - shedD / 2,
+      maxZ: shedZ + shedD / 2
+    });
   }
   buildSlopedSideWall(shedX - shedW / 2 + 0.14);
   buildSlopedSideWall(shedX + shedW / 2 - 0.14);
 
   const pillarXs = [shedX - 6.5, shedX - 2.1, shedX + 2.2, shedX + 6.5];
   for (let i = 0; i < pillarXs.length; i++) {
-    addBox(0.32, hFront, 0.32, woodColor, pillarXs[i], hFront / 2, shedZ + shedD / 2 - 0.22, 0, 0, 0, true, true, false);
+    addBox(0.32, hFront, 0.32, woodColor, pillarXs[i], hFront / 2, shedZ + shedD / 2 - 0.22, 0, 0, 0, true, true, true);
   }
 
   const roofGroup = new THREE.Group();
@@ -731,8 +739,8 @@ window.buildWorld = function (scene) {
 
   scene.add(roofGroup);
 
-  // Bancada de madeira
-  addBox(benchW, 0.12, benchD, 0xc2410c, benchX, 0.90, benchZ, 0, 0, 0, true, true, false);
+  // Bancada de madeira (com colisão para não atravessar a bancada)
+  addBox(benchW, 0.12, benchD, 0xc2410c, benchX, 0.90, benchZ, 0, 0, 0, true, true, true);
   addBox(0.16, 0.88, 0.16, 0x7c2d12, benchX - 2.1, 0.44, benchZ - 0.4, 0, 0, 0, true, true, false);
   addBox(0.16, 0.88, 0.16, 0x7c2d12, benchX + 2.1, 0.44, benchZ - 0.4, 0, 0, 0, true, true, false);
   addBox(0.16, 0.88, 0.16, 0x7c2d12, benchX - 2.1, 0.44, benchZ + 0.4, 0, 0, 0, true, true, false);
@@ -754,12 +762,10 @@ window.buildWorld = function (scene) {
   const motoSeatMat = new THREE.MeshLambertMaterial({ color: 0x1e1b4b });
   const motoHeadlampMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
 
-  // Função para montar o rodão de liga leve esportivo (6 raios + aro externo + cubo + disco de freio)
   function buildAlloyMotoWheel(isFront) {
     const wPivot = new THREE.Group();
     wPivot.name = isFront ? 'motoca_wheel_front' : 'motoca_wheel_rear';
 
-    // Pneu externo esportivo (raio 0.33m - centro a Y=0.33 apoia rente ao solo)
     const tire = new THREE.Mesh(
       new THREE.TorusGeometry(0.275, 0.055, 14, 28),
       motoBlack
@@ -767,7 +773,6 @@ window.buildWorld = function (scene) {
     tire.rotation.y = Math.PI / 2;
     wPivot.add(tire);
 
-    // Banda de rodagem interna para não deixar fresta
     const tireCore = new THREE.Mesh(
       new THREE.CylinderGeometry(0.27, 0.27, 0.095, 24),
       motoBlack
@@ -775,7 +780,6 @@ window.buildWorld = function (scene) {
     tireCore.rotation.z = Math.PI / 2;
     wPivot.add(tireCore);
 
-    // Aro externo de liga leve (borda do rodão)
     const outerRim = new THREE.Mesh(
       new THREE.TorusGeometry(0.222, 0.016, 10, 28),
       motoAlloyMat
@@ -783,7 +787,6 @@ window.buildWorld = function (scene) {
     outerRim.rotation.y = Math.PI / 2;
     wPivot.add(outerRim);
 
-    // Anel interno escuro para dar profundidade de rodão
     const innerLip = new THREE.Mesh(
       new THREE.CylinderGeometry(0.215, 0.215, 0.072, 24, 1, true),
       motoAlloyDark
@@ -791,7 +794,6 @@ window.buildWorld = function (scene) {
     innerLip.rotation.z = Math.PI / 2;
     wPivot.add(innerLip);
 
-    // 6 raios esportivos inclinados em estrela (liga leve)
     const spokeCount = 6;
     for (let s = 0; s < spokeCount; s++) {
       const ang = (s / spokeCount) * Math.PI * 2;
@@ -809,7 +811,6 @@ window.buildWorld = function (scene) {
       wPivot.add(spokeHolder);
     }
 
-    // Cubo central + eixo cromado
     const hub = new THREE.Mesh(
       new THREE.CylinderGeometry(0.056, 0.056, 0.105, 16),
       motoAlloyDark
@@ -824,7 +825,6 @@ window.buildWorld = function (scene) {
     axle.rotation.z = Math.PI / 2;
     wPivot.add(axle);
 
-    // Disco de freio perfurado na roda dianteira / coroa na traseira
     if (isFront) {
       const brakeDisc = new THREE.Mesh(
         new THREE.CylinderGeometry(0.125, 0.125, 0.008, 22),
@@ -854,7 +854,6 @@ window.buildWorld = function (scene) {
   frontWheel.position.set(0, 0.33, 0.66);
   motoGroup.add(frontWheel);
 
-  // Bengala dianteira (garfo) conectando o guidão ao eixo da roda dianteira
   [-0.075, 0.075].forEach((fx) => {
     const forkTube = new THREE.Mesh(
       new THREE.CylinderGeometry(0.016, 0.018, 0.68, 10),
@@ -865,7 +864,6 @@ window.buildWorld = function (scene) {
     motoGroup.add(forkTube);
   });
 
-  // Balança traseira conectando o quadro ao eixo traseiro
   [-0.075, 0.075].forEach((sx) => {
     const swingArm = new THREE.Mesh(
       new THREE.BoxGeometry(0.022, 0.036, 0.66),
@@ -935,6 +933,7 @@ window.buildWorld = function (scene) {
 
   scene.add(motoGroup);
   G.motoGroup = motoGroup;
+  G.colliders.push({ minX: motoX - 0.45, maxX: motoX + 0.45, minZ: motoZ - 0.85, maxZ: motoZ + 0.85 });
 
   // ==================== PORTAL E CIDADE HAPPY CITY (48m DE ALTITUDE) ====================
   addBox(360, 0.12, 360, 0x4ade80, -4450, cityY - 0.04, 0, 0, 0, 0, false, true, false);
