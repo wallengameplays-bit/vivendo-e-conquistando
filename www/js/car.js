@@ -14,7 +14,7 @@ window.buildCar = function (scene) {
   const benchX = 13.2;
   const benchZ = -17.08 + dz; // -45.08
   const benchTopY = 0.96;
-  const benchLowSurfaceY = 0.56; // Superfície superior do tampo de baixo da bancada
+  const benchLowSurfaceY = 0.56;
 
   const ALL_PART_IDS = [
     'doorL', 'doorR', 'hood', 'trunk',
@@ -43,7 +43,7 @@ window.buildCar = function (scene) {
   const leatherMat = new THREE.MeshLambertMaterial({ color: 0xc27849 });
   const amberMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
   const ghostMat = new THREE.MeshBasicMaterial({
-    color: 0x38bdf8, transparent: true, opacity: 0.35, wireframe: true
+    color: 0x38bdf8, transparent: true, opacity: 0.38, wireframe: true
   });
   const glassMat = new THREE.MeshLambertMaterial({
     color: 0xbae6fd, transparent: true, opacity: 0.36, side: THREE.DoubleSide, depthWrite: false
@@ -52,7 +52,6 @@ window.buildCar = function (scene) {
     color: 0xf8fafc, transparent: true, opacity: 0.42, depthWrite: false
   });
 
-  // Luz dedicada para iluminar as peças em cima do tampo inferior da bancada
   const underBenchLight = new THREE.PointLight(0xffffff, 0.95, 5.0);
   underBenchLight.position.set(benchX - 0.5, benchLowSurfaceY + 0.28, benchZ + 0.55);
   scene.add(underBenchLight);
@@ -464,7 +463,6 @@ window.buildCar = function (scene) {
   dash.position.set(0, 0.70, 0.62);
   sprung.add(dash);
 
-  // Tela do velocímetro bem visível fora da caixa do painel
   const speedoCanvas = document.createElement('canvas');
   speedoCanvas.width = 256;
   speedoCanvas.height = 128;
@@ -486,7 +484,6 @@ window.buildCar = function (scene) {
   clusterScreen.rotation.y = Math.PI;
   sprung.add(clusterScreen);
 
-  // Reloginhos da coluna A
   const podCanvas = document.createElement('canvas');
   podCanvas.width = 160;
   podCanvas.height = 512;
@@ -511,11 +508,12 @@ window.buildCar = function (scene) {
   podScreen.position.z = 0.025;
   podGroup.add(podScreen);
 
+  // PAINEL DIGITAL APAGADO QUANDO CHAVE OFF (0), ACENDE NO 1º GIRO DA CHAVE (>= 1)
   G.updateCockpitGauges = function () {
-    const powered = (G.ignition || 0) >= 1 || G.mode === 'drive';
-    speedoCtx.fillStyle = powered ? '#061523' : '#090d16';
+    const powered = (G.ignition || 0) >= 1 && !!G.assembly.battery;
+    speedoCtx.fillStyle = powered ? '#061523' : '#05080f';
     speedoCtx.fillRect(0, 0, 256, 128);
-    speedoCtx.strokeStyle = powered ? '#38bdf8' : '#1e293b';
+    speedoCtx.strokeStyle = powered ? '#38bdf8' : '#111827';
     speedoCtx.lineWidth = 6;
     speedoCtx.strokeRect(4, 4, 248, 120);
     if (powered) {
@@ -536,22 +534,22 @@ window.buildCar = function (scene) {
     }
     speedoTex.needsUpdate = true;
 
-    podCtx.fillStyle = powered ? '#09111e' : '#05080f';
+    podCtx.fillStyle = powered ? '#09111e' : '#04070d';
     podCtx.fillRect(0, 0, 160, 512);
     const items = [
       { title: 'TEMP', val: Math.round(G.engineTemp || 74) + '°C', color: (G.engineTemp || 74) > 102 ? '#ef4444' : '#4ade80' },
       { title: 'ÓLEO', val: (G.oilPressure || 1.7).toFixed(1) + 'b', color: ((G.ignition || 0) >= 2 && (G.oilPressure || 1.7) < 0.8) ? '#ef4444' : '#38bdf8' },
-      { title: 'RPM / M', val: Math.round((G.rpm || 900) / 100) / 10 + 'k [' + (G.gear || 'N') + ']', color: '#facc15' },
+      { title: 'RPM / M', val: Math.round((G.rpm || 0) / 100) / 10 + 'k [' + (G.gear || 'N') + ']', color: '#facc15' },
       { title: 'COMB', val: Math.round(G.fuel || 0) + '%', color: (G.fuel || 0) < 15 ? '#ef4444' : '#4ade80' },
       { title: 'BAT/KM', val: ((G.ignition || 0) >= 2 ? '14.4V' : '12.5V'), sub: (G.odometer || 0).toFixed(1) + 'km', color: '#cbd5e1' }
     ];
     items.forEach((it, i) => {
       const y = 12 + i * 98;
-      podCtx.fillStyle = '#111c2e';
+      podCtx.fillStyle = powered ? '#111c2e' : '#090e1a';
       podCtx.beginPath();
       podCtx.arc(80, y + 46, 43, 0, Math.PI * 2);
       podCtx.fill();
-      podCtx.strokeStyle = powered ? it.color : '#1e293b';
+      podCtx.strokeStyle = powered ? it.color : '#111827';
       podCtx.lineWidth = 4;
       podCtx.stroke();
 
@@ -622,7 +620,7 @@ window.buildCar = function (scene) {
   shifterPivot.add(shifterStick);
 
   // ==========================================
-  // 3. MOTOR E RESERVATÓRIOS EM CIMA DO TAMPO DE CIMA E DE BAIXO DA BANCADA
+  // 3. MOTOR E RESERVATÓRIOS EM CIMA DA BANCADA
   // ==========================================
   function makeDetachHit(parent, partId, label, size) {
     const h = new THREE.Mesh(new THREE.BoxGeometry(size[0], size[1], size[2]), new THREE.MeshBasicMaterial({ visible: false }));
@@ -634,9 +632,8 @@ window.buildCar = function (scene) {
   const engineBay = new THREE.Group();
   sprung.add(engineBay);
 
-  const lowZ = benchZ + 0.12; // Alinhado sobre o tampo inferior da bancada
+  const lowZ = benchZ + 0.12;
 
-  // Cada peça usa Y = benchLowSurfaceY + metade da sua altura para apoiar exatamente em cima do tampo de baixo
   const oilPan = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.09, 0.46), darkMetal);
   oilPan.position.set(0, 0.31, 1.32);
   engineBay.add(oilPan);
@@ -828,7 +825,6 @@ window.buildCar = function (scene) {
     doorPanel.add(windowFrame);
     windowFrame.add(createSideGlass(0.0, -0.84, -0.25, -0.84, 0.88));
 
-    // Hitbox da porta acessível tanto por fora quanto por dentro do carro
     const hit = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.90, 0.78), new THREE.MeshBasicMaterial({ visible: false }));
     hit.position.set(0, 0.35, -0.48);
     hit.userData = { action: partId, partId, label: isLeft ? 'Abrir/Fechar Porta Esq.' : 'Abrir/Fechar Porta Dir.' };
@@ -1046,14 +1042,13 @@ window.buildCar = function (scene) {
     G.jackSpots[corner] = spot;
   });
 
-  // MALETA DE FERRAMENTAS (afastada da parede em benchZ + 0.28)
+  // MALETA DE FERRAMENTAS
   const toolboxMesh = new THREE.Group();
   toolboxMesh.position.set(benchX - 1.75, benchTopY + 0.07, benchZ + 0.28);
   const boxRed = new THREE.MeshLambertMaterial({ color: 0xb91c1c });
 
   toolboxMesh.add(new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.26), boxRed));
 
-  // Hitbox no corpo vermelho da maleta para pegar/transportar até o carro
   const boxBodyHit = new THREE.Mesh(
     new THREE.BoxGeometry(0.48, 0.15, 0.28),
     new THREE.MeshBasicMaterial({ visible: false })
@@ -1106,7 +1101,6 @@ window.buildCar = function (scene) {
   boxLidPivot.add(boxHandle);
   G.boxLidPivot = boxLidPivot;
 
-  // Hitbox apenas na tampa e alça para abrir e fechar sem atrapalhar a chave catraca
   const lidHit = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.11, 0.28), new THREE.MeshBasicMaterial({ visible: false }));
   lidHit.position.set(0, 0.055, 0.13);
   lidHit.userData = { action: 'toolboxToggleLid', label: 'Abrir/Fechar Maleta de Ferramentas' };
@@ -1268,11 +1262,7 @@ window.buildCar = function (scene) {
       if (G.mountedMeshes[id]) G.mountedMeshes[id].visible = mounted;
       if (G.looseMeshes[id]) G.looseMeshes[id].visible = !mounted;
       if (G.ghostMeshes[id]) {
-        let canInstall = !mounted && (id.startsWith('wheel') ? holdingAnyWheel : G.holdingItem === id);
-        if (id === 'doorL' && !G.parts.doorL.hingeOpen) canInstall = false;
-        if (id === 'doorR' && !G.parts.doorR.hingeOpen) canInstall = false;
-        if (id === 'hood' && !G.parts.hood.hingeOpen) canInstall = false;
-        if (id === 'trunk' && !G.parts.trunk.hingeOpen) canInstall = false;
+        const canInstall = !mounted && (id.startsWith('wheel') ? holdingAnyWheel : G.holdingItem === id);
         G.ghostMeshes[id].visible = canInstall;
       }
     });
@@ -1305,12 +1295,12 @@ window.buildCar = function (scene) {
     let jackY = 0;
     let jackPitch = 0;
     let jackRoll = 0;
-    if (G.jackCorner && G.jackLift > 0) {
+    if (G.jackCorner && (G.jackLift || 0) > 0) {
       const isFront = G.jackCorner.startsWith('F');
       const isLeft = G.jackCorner.endsWith('L');
-      jackY = G.jackLift * 0.14;
-      jackPitch = (isFront ? -1 : 1) * G.jackLift * 0.085;
-      jackRoll = (isLeft ? 1 : -1) * G.jackLift * 0.125;
+      jackY = G.jackLift * 0.22;
+      jackPitch = (isFront ? -1 : 1) * G.jackLift * 0.11;
+      jackRoll = (isLeft ? 1 : -1) * G.jackLift * 0.15;
     }
 
     car.position.y += ((groundY + jackY) - car.position.y) * Math.min(1, dt * 10);
@@ -1323,8 +1313,8 @@ window.buildCar = function (scene) {
       G.carSprungGroup.rotation.z = G.suspRoll || 0;
     }
 
-    if (G.jackLiftArm) G.jackLiftArm.rotation.x = G.jackCorner ? G.jackLift * 0.45 : 0;
-    if (G.jackHandlePivot) G.jackHandlePivot.rotation.x = G.jackCorner ? G.jackLift * 0.35 : 0;
+    if (G.jackLiftArm) G.jackLiftArm.rotation.x = G.jackCorner ? (G.jackLift || 0) * 0.55 : 0;
+    if (G.jackHandlePivot) G.jackHandlePivot.rotation.x = G.jackCorner ? (G.jackLift || 0) * 0.42 : 0;
 
     if (G.boxLidPivot) {
       const targetLid = G.toolboxOpen ? -1.45 : 0;
@@ -1361,7 +1351,7 @@ window.buildCar = function (scene) {
     keyPivot.rotation.z = -(G.ignition || 0) * 0.55;
     if (G.updateCockpitGauges) G.updateCockpitGauges();
 
-    const on = G.headlights && ((G.ignition || 0) >= 1 || G.mode === 'drive');
+    const on = G.headlights && ((G.ignition || 0) >= 1 && !!G.assembly.battery);
     headBeam.intensity = on ? 2.4 : 0;
     headlightMeshes.forEach((m) => m.color.setHex(on ? 0xfef08a : 0x94a3b8));
     tailLights.forEach((m) => m.color.setHex(on ? 0xef4444 : 0x7f1d1d));
