@@ -751,12 +751,20 @@
       return;
     }
 
-    // MACACO JACARÉ: GUIAR, ENCAIXAR E BOMBEAR
+    // MACACO JACARÉ: GUIAR, DESTRAVAR (COM COOLDOWN PARA NÃO RE-ENCAIXAR SOZINHO), ENCAIXAR E BOMBEAR
     if (u.action === 'jackBody') {
       if (!G.jackCorner) {
         G.holdingItem = (G.holdingItem === 'jack') ? null : 'jack';
+        if (G.holdingItem === 'jack') {
+          G.jackDetachCooldown = performance.now() + 1800;
+        }
       } else if ((G.jackLift || 0) <= 0.5) {
         G.jackCorner = null;
+        G.holdingItem = 'jack';
+        G.jackDetachCooldown = performance.now() + 2200;
+        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+          window.GameAudio.playClick(420, 0.08);
+        }
       }
       if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
       return;
