@@ -86,6 +86,61 @@
     });
   }
 
+  // ==================== SELETOR DA CATRACA + DESTRAVA DE TOUCH ====================
+  let ratchetBtn = document.getElementById('btn-ratchet-dir') || document.getElementById('ratchet-btn');
+  if (!ratchetBtn) {
+    ratchetBtn = document.createElement('button');
+    ratchetBtn.id = 'btn-ratchet-dir';
+    ratchetBtn.type = 'button';
+    Object.assign(ratchetBtn.style, {
+      position: 'fixed',
+      bottom: '138px',
+      left: '50%',
+      transform: 'translateX(-50%)',
+      zIndex: '45',
+      padding: '10px 18px',
+      borderRadius: '999px',
+      border: '2px solid #facc15',
+      background: 'rgba(15, 23, 42, 0.92)',
+      color: '#facc15',
+      fontWeight: '800',
+      fontSize: '14px',
+      boxShadow: '0 4px 14px rgba(0,0,0,0.45)',
+      display: 'none',
+      touchAction: 'manipulation'
+    });
+    document.body.appendChild(ratchetBtn);
+  }
+
+  function updateRatchetSelectorUI() {
+    if (!ratchetBtn) return;
+    if (G.holdingItem === 'wrench' && G.mode === 'walk') {
+      ratchetBtn.style.display = 'block';
+      ratchetBtn.classList.remove('hidden');
+      const tighten = G.ratchetTighten !== false;
+      G.ratchetTighten = tighten;
+      ratchetBtn.textContent = tighten ? '🔧 Catraca: APERTAR (+)' : '🔧 Catraca: SOLTAR (-)';
+      ratchetBtn.style.borderColor = tighten ? '#4ade80' : '#f87171';
+      ratchetBtn.style.color = tighten ? '#4ade80' : '#f87171';
+    } else {
+      ratchetBtn.style.display = 'none';
+    }
+  }
+
+  ratchetBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    G.ratchetTighten = !(G.ratchetTighten !== false);
+    updateRatchetSelectorUI();
+    if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+      window.GameAudio.playClick(G.ratchetTighten ? 760 : 440, 0.06);
+    }
+  });
+
+  ['action-prompt', 'interact-prompt', 'target-label', 'hud-prompt', 'crosshair', 'action-banner'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.style.pointerEvents = 'none';
+  });
+
   function updateCarTelemetryHUD() {
     if (G.mode !== 'drive') return;
     const kmh = Math.round(Math.abs(G.speed || 0) * 3.6);
@@ -319,6 +374,12 @@
 
     G.camDist = G.camDist || 4.6;
 
+    const resetLookTouch = () => {
+      lookTouchId = null;
+      G.isLookingCam = false;
+      pinchStartDist = 0;
+    };
+
     canvas.addEventListener('touchstart', (e) => {
       if (e.touches.length === 2) {
         const t0 = e.touches[0];
@@ -329,7 +390,7 @@
         lookTouchId = null;
         return;
       }
-      if (lookTouchId === null && e.changedTouches.length > 0) {
+      if (e.changedTouches.length > 0) {
         const t = e.changedTouches[0];
         lookTouchId = t.identifier;
         lastLookX = t.clientX;
@@ -390,6 +451,9 @@
       }
     }, { passive: true });
 
+    canvas.addEventListener('touchcancel', resetLookTouch, { passive: true });
+    window.addEventListener('blur', resetLookTouch);
+
     canvas.addEventListener('click', (e) => {
       if (e.pointerType === 'mouse' || !('ontouchstart' in window)) {
         triggerInteraction();
@@ -409,6 +473,7 @@
     let hitData = null;
 
     if (hits.length > 0) {
+      let fallbackHit = null;
       for (let i = 0; i < hits.length; i++) {
         if (hits[i].distance > 3.2) break;
         const obj = hits[i].object;
@@ -422,11 +487,16 @@
 
         let visibleChain = true;
         obj.traverseAncestors((a) => { if (!a.visible) visibleChain = false; });
-        if (obj.visible && visibleChain) {
+        if (!obj.visible || !visibleChain) continue;
+
+        // Se estiver segurando a catraca, prioriza o parafuso sobre a lataria da porta/capô
+        if (G.holdingItem === 'wrench' && act === 'bolt') {
           hitData = obj.userData;
           break;
         }
+        if (!fallbackHit) fallbackHit = obj.userData;
       }
+      if (!hitData) hitData = fallbackHit;
     }
 
     if (!hitData && G.currentTarget) {
@@ -642,14 +712,14 @@
       return;
     }
     if (u.action === 'bolt' && G.holdingItem === 'wrench') {
-      if (G.ratchetTighten) {
+      if (G.ratchetTighten !== false) {
         u.tightness = Math.min(3, (u.tightness || 0) + 1);
       } else {
         u.tightness = Math.max(0, (u.tightness || 0) - 1);
       }
       if (G.syncBoltVisuals) G.syncBoltVisuals();
       if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
-        window.GameAudio.playClick(G.ratchetTighten ? 820 : 480, 0.06);
+        window.GameAudio.playClick(G.ratchetTighten !== false ? 820 : 480, 0.06);
       }
       return;
     }
@@ -1291,6 +1361,7 @@
 
       updateHouseOpenables(dt);
       updateRefueling(dt);
+      updateRatchetSelectorUI();
 
       const refX = G.mode === 'drive' && G.carGroup ? G.carGroup.position.x : (G.mode === 'moto' && G.motoGroup ? G.motoGroup.position.x : G.player.x);
       const regionName = refX <= -4250 ? 'Happy City' : (refX < -120 ? 'Serra Happy City' : 'Fazenda');
