@@ -564,6 +564,13 @@
 
         G.assembly[placedId] = true;
         G.holdingItem = null;
+
+        // Ao encaixar porta, capô ou porta-malas, abre a peça e libera a dobradiça para você poder parafusar e abrir/fechar
+        if (G.parts && G.parts[placedId]) {
+          G.parts[placedId].hingeOpen = false;
+          G.parts[placedId].open = true;
+        }
+
         if (G.bolts) {
           G.bolts.forEach((b) => {
             if (b.partId === placedId) b.tightness = 1;
@@ -670,6 +677,9 @@
     }
     if (u.action === 'jackPump' && G.jackCorner) {
       G.jackLift = (G.jackLift || 0) > 0.5 ? 0 : 1;
+      if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+        window.GameAudio.playClick(G.jackLift > 0.5 ? 520 : 320, 0.09);
+      }
       return;
     }
 
@@ -1259,16 +1269,19 @@
     if (G.started) {
       if (G.mode === 'drive') {
         if (typeof window.updateCarPhysics === 'function') window.updateCarPhysics(dt);
-        if (typeof window.updateCarVisuals === 'function') window.updateCarVisuals(dt);
+        if (typeof G.updateCarVisuals === 'function') G.updateCarVisuals(dt);
+        else if (typeof window.updateCarVisuals === 'function') window.updateCarVisuals(dt);
         enforceCarSteeringWheelsAndGauges(dt);
         if (typeof window.updatePlayerAndCamera === 'function') window.updatePlayerAndCamera(dt, raycaster);
         updateCarTelemetryHUD();
       } else if (G.mode === 'moto') {
         updateMoto(dt);
-        if (typeof window.updateCarVisuals === 'function') window.updateCarVisuals(dt);
+        if (typeof G.updateCarVisuals === 'function') G.updateCarVisuals(dt);
+        else if (typeof window.updateCarVisuals === 'function') window.updateCarVisuals(dt);
       } else {
         if (typeof window.updateCarPhysics === 'function') window.updateCarPhysics(dt);
-        if (typeof window.updateCarVisuals === 'function') window.updateCarVisuals(dt);
+        if (typeof G.updateCarVisuals === 'function') G.updateCarVisuals(dt);
+        else if (typeof window.updateCarVisuals === 'function') window.updateCarVisuals(dt);
         if (typeof window.updatePlayerAndCamera === 'function') window.updatePlayerAndCamera(dt, raycaster);
       }
 
