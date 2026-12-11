@@ -184,6 +184,25 @@
     if (btnGrau) btnGrau.classList.add('hidden');
   };
 
+  // ==================== ENCAIXE MAGNÉTICO DO MACACO JACARÉ ====================
+  G.onJackSnap = function (cd) {
+    if (!cd || !G.carGroup || !G.jackMesh) return;
+    G.jackCorner = cd.corner;
+    G.jackLift = 0;
+    G.holdingItem = null;
+
+    G.carGroup.updateMatrixWorld(true);
+    const spotWorld = new THREE.Vector3(cd.x, 0.04, cd.z).applyMatrix4(G.carGroup.matrixWorld);
+    const surfY = G.getSurfaceY ? G.getSurfaceY(spotWorld.x, spotWorld.z, spotWorld.y) : 0;
+    G.jackMesh.position.set(spotWorld.x, surfY + 0.04, spotWorld.z);
+    G.jackMesh.rotation.set(0, G.carGroup.rotation.y + (cd.x > 0 ? -Math.PI / 2 : Math.PI / 2), 0);
+
+    if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+    if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+      window.GameAudio.playClick(620, 0.09);
+    }
+  };
+
   // ==================== CONTROLE SUAVE DA CASA (PORTAS E JANELAS) ====================
   function updateHouseOpenables(dt) {
     if (!G.houseOpenables || G.houseOpenables.length === 0) return;
@@ -378,7 +397,7 @@
     });
   }
 
-  // ==================== INTERAÇÃO REALISTA (ENTRAR E SAIR PELA PORTA) ====================
+  // ==================== INTERAÇÃO REALISTA ====================
   const raycaster = new THREE.Raycaster();
   raycaster.far = 4.5;
 
@@ -394,6 +413,13 @@
         if (hits[i].distance > 3.2) break;
         const obj = hits[i].object;
         if (!obj || !obj.userData || obj.userData.devLabel) continue;
+        const act = obj.userData.action;
+
+        // Ignora o próprio item na mão para permitir encaixar no carro
+        if (G.holdingItem === 'jack' && act === 'jackBody') continue;
+        if (G.holdingItem === 'toolbox' && act === 'toolboxPickup') continue;
+        if (G.holdingItem && act === 'pickupPart' && obj.userData.partId === G.holdingItem) continue;
+
         let visibleChain = true;
         obj.traverseAncestors((a) => { if (!a.visible) visibleChain = false; });
         if (obj.visible && visibleChain) {
@@ -407,7 +433,6 @@
       hitData = G.currentTarget;
     }
 
-    // Dentro do carro: se a porta esquerda estiver aberta e o jogador mirar para o lado de fora, sai do carro
     if (G.mode === 'drive') {
       const doorLeftOpen = G.parts && G.parts.doorL && (G.parts.doorL.open || !G.assembly.doorL);
       if (hitData && (hitData.action === 'doorL' || hitData.action === 'doorR' || hitData.action === 'hood' || hitData.action === 'trunk')) {
@@ -433,7 +458,6 @@
         syncCarHudButtons();
         return;
       }
-      // Mirando para fora pela porta esquerda aberta (yaw apontando para a esquerda do carro)
       if (doorLeftOpen && !hitData && (G.player.yaw > 0.55 || (G.camMode || 0) !== 0)) {
         exitCarMode();
         return;
@@ -524,12 +548,20 @@
       return;
     }
 
+    // ENCAIXAR PEÇA NO CARRO
     if (u.action === 'installPart' && u.partId && G.assembly) {
       const canPlace = u.partId.startsWith('wheel')
         ? (G.holdingItem && G.holdingItem.startsWith('wheel'))
         : (G.holdingItem === u.partId);
       if (canPlace) {
         const placedId = u.partId;
+        const heldWheelId = G.holdingItem;
+
+        // Se segurou uma roda e encaixou em outro cubo, troca a posição da peça solta para manter as 4 rodas consistentes
+        if (placedId.startsWith('wheel') && heldWheelId && heldWheelId !== placedId && G.looseMeshes[placedId] && G.looseMeshes[heldWheelId]) {
+          G.looseMeshes[heldWheelId].position.copy(G.looseMeshes[placedId].position);
+        }
+
         G.assembly[placedId] = true;
         G.holdingItem = null;
         if (G.bolts) {
@@ -575,11 +607,20 @@
       return;
     }
 
-    if (u.action === 'toolboxToggleLid' || u.action === 'toolboxPickup') {
+    // MALETA: TAMPA ABRE/FECHA, CORPO VERMELHO PEGA/LEVA NA MÃO
+    if (u.action === 'toolboxToggleLid') {
       G.toolboxOpen = !G.toolboxOpen;
       if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
       if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
         window.GameAudio.playClick(G.toolboxOpen ? 640 : 480, 0.07);
+      }
+      return;
+    }
+    if (u.action === 'toolboxPickup' && G.mode === 'walk') {
+      G.holdingItem = (G.holdingItem === 'toolbox') ? null : 'toolbox';
+      if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+      if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+        window.GameAudio.playClick(560, 0.07);
       }
       return;
     }
@@ -606,6 +647,7 @@
       return;
     }
 
+    // MACACO JACARÉ: GUIAR, ENCAIXAR E BOMBEAR
     if (u.action === 'jackBody') {
       if (!G.jackCorner) {
         G.holdingItem = (G.holdingItem === 'jack') ? null : 'jack';
@@ -616,10 +658,14 @@
       return;
     }
     if (u.action === 'placeJack' && G.holdingItem === 'jack' && u.corner) {
-      G.jackCorner = u.corner;
-      G.jackLift = 0;
-      G.holdingItem = null;
-      if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+      if (typeof G.onJackSnap === 'function') {
+        G.onJackSnap({ corner: u.corner, x: u.localX, z: u.localZ });
+      } else {
+        G.jackCorner = u.corner;
+        G.jackLift = 0;
+        G.holdingItem = null;
+        if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+      }
       return;
     }
     if (u.action === 'jackPump' && G.jackCorner) {
@@ -655,7 +701,6 @@
       return;
     }
     if (u.action === 'enterDriverSeat' && G.mode === 'walk') {
-      // Exige que a porta esquerda esteja aberta (ou sem porta montada) para entrar no banco
       const canEnter = (G.parts && G.parts.doorL && G.parts.doorL.open) || (G.assembly && !G.assembly.doorL);
       if (canEnter) {
         enterCarMode();
@@ -728,7 +773,6 @@
       G.suspBounce = (G.suspBounce || 0) + (roadRipple - (G.suspBounce || 0)) * Math.min(1, dt * 12);
     }
 
-    // Aplica diretamente nas malhas do volante, rodas e suspensão após qualquer outro script
     if (G.steeringWheelMesh) {
       G.steeringWheelMesh.rotation.z = -(G.steerAngle || 0) * 7.5;
     }
@@ -958,7 +1002,7 @@
     const benchTopY = 0.96;
 
     if (G.toolboxMesh) {
-      G.toolboxMesh.position.set(benchX - 1.75, benchTopY + 0.07, benchZ + 0.12);
+      G.toolboxMesh.position.set(benchX - 1.75, benchTopY + 0.07, benchZ + 0.28);
       G.toolboxMesh.rotation.y = 0;
     }
 
