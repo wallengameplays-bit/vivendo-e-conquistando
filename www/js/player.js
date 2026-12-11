@@ -147,7 +147,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       }
     }
 
-    // MACACO JACARÉ: GUIAR NO CHÃO + ÍMÃ MAGNÉTICO NOS 4 CANTOS DO CARRO (COM COOLDOWN AO DESTRAVAR)
+    // MACACO JACARÉ: GUIAR NO CHÃO + ÍMÃ MAGNÉTICO NOS 4 CANTOS DO CARRO
     if (G.jackMesh) {
       if (G.holdingItem === 'jack') {
         const surfY = G.getSurfaceY
@@ -460,7 +460,11 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     G.currentTarget = u;
 
     if (u.action === 'installPart') {
-      hintEl.textContent = '🔩 Toque: ' + u.label;
+      if (u.partId && u.partId.startsWith('wheel') && typeof G.isWheelCornerLifted === 'function' && !G.isWheelCornerLifted(u.partId)) {
+        hintEl.textContent = '⚠️ Levante este canto com o macaco antes de colocar a roda';
+      } else {
+        hintEl.textContent = '🔩 Toque: ' + u.label;
+      }
       hintEl.classList.remove('hidden');
       return;
     }
@@ -505,7 +509,11 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     if (u.action === 'detachPart') {
       const anyTight = (G.bolts || []).some((b) => b.partId === u.partId && b.tightness > 0);
       if (!anyTight) {
-        hintEl.textContent = 'Toque: ' + u.label;
+        if (u.partId && u.partId.startsWith('wheel') && typeof G.isWheelCornerLifted === 'function' && !G.isWheelCornerLifted(u.partId)) {
+          hintEl.textContent = '⚠️ Levante este canto com o macaco antes de tirar a roda';
+        } else {
+          hintEl.textContent = 'Toque: ' + u.label;
+        }
         hintEl.classList.remove('hidden');
       } else {
         hintEl.classList.add('hidden');
