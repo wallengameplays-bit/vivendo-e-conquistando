@@ -582,6 +582,108 @@
     });
   }
 
+  // ==================== BANCADA, ITENS DA GARAGEM E NOVO JOGO DESMONTADO ====================
+  function placeGarageItemsOnBench() {
+    // Bancada fica em X = 13.2, Z = -44.68, tampo em Y = 0.96
+    const benchX = 13.2;
+    const benchZ = -44.68;
+    const benchTopY = 0.96;
+
+    // Maleta de ferramentas em cima da bancada (lado esquerdo do tampo, sem atravessar)
+    if (G.toolboxMesh) {
+      G.toolboxMesh.position.set(benchX - 1.45, benchTopY + 0.08, benchZ);
+      G.toolboxMesh.rotation.y = 0;
+    }
+
+    // Vidrinhos de fluidos alinhados em cima da bancada
+    if (G.fluidMeshes) {
+      if (G.fluidMeshes.coolantBottle) {
+        G.fluidMeshes.coolantBottle.position.set(benchX - 0.35, benchTopY + 0.11, benchZ + 0.05);
+      }
+      if (G.fluidMeshes.oilBottle) {
+        G.fluidMeshes.oilBottle.position.set(benchX + 0.35, benchTopY + 0.085, benchZ + 0.05);
+      }
+      if (G.fluidMeshes.brakeBottle) {
+        G.fluidMeshes.brakeBottle.position.set(benchX + 1.05, benchTopY + 0.0725, benchZ + 0.05);
+      }
+      // Galão vermelho dentro da garagem, ao lado esquerdo da bancada
+      if (G.fluidMeshes.jerrycan) {
+        G.fluidMeshes.jerrycan.position.set(benchX - 2.85, 0.21, -44.35);
+      }
+    }
+
+    // Macaco jacaré dentro da garagem ao lado do Barão 76
+    if (G.jackMesh && !G.jackCorner) {
+      G.jackMesh.position.set(5.2, 0.08, -40.2);
+    }
+  }
+
+  function resetToDisassembledNewGame(chosenColor) {
+    applyChosenCarColor(chosenColor);
+
+    // Desmonta todas as peças e folga todos os parafusos
+    if (G.assembly) {
+      Object.keys(G.assembly).forEach((k) => { G.assembly[k] = false; });
+    }
+    if (G.bolts) {
+      G.bolts.forEach((b) => { b.tightness = 0; });
+    }
+    if (G.parts) {
+      ['doorL', 'doorR', 'hood', 'trunk', 'fuelDoor'].forEach((k) => {
+        if (G.parts[k]) {
+          G.parts[k].open = false;
+          G.parts[k].anim = 0;
+          G.parts[k].hingeOpen = false;
+        }
+      });
+    }
+
+    G.jackCorner = null;
+    G.jackLift = 0;
+    G.holdingItem = null;
+    G.toolboxOpen = false;
+    G.ignition = 0;
+    G.gear = 'N';
+    G.rpm = 0;
+    G.speed = 0;
+    G.fuel = 15;
+    G.jerrycanFuel = 100;
+    G.coolant = 0;
+    G.engineOil = 0;
+    G.brakeFluid = 0;
+    G.money = 3000;
+
+    if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+
+    // Organiza as peças soltas no piso interno da garagem ao redor do carro e da bancada
+    if (G.looseMeshes) {
+      const partSpots = [
+        [4.2, -39.2], [4.2, -40.3], [4.2, -41.4], [4.2, -42.5],
+        [5.5, -43.6], [6.6, -43.8], [7.7, -43.8], [8.8, -43.8],
+        [10.2, -43.2], [10.2, -42.1], [10.2, -41.0], [10.2, -39.9],
+        [4.4, -43.5], [5.4, -39.0], [6.5, -38.8], [9.8, -38.8],
+        [8.6, -38.8], [7.5, -38.8], [6.0, -42.8], [9.3, -42.8]
+      ];
+      Object.keys(G.looseMeshes).forEach((pid, idx) => {
+        const lm = G.looseMeshes[pid];
+        if (!lm) return;
+        const spot = partSpots[idx % partSpots.length];
+        lm.position.set(spot[0], 0.14, spot[1]);
+      });
+    }
+
+    placeGarageItemsOnBench();
+
+    // Inicia o jogador dentro da garagem de frente para o carro desmontado e a bancada
+    if (G.player) {
+      G.player.x = 7.6;
+      G.player.y = 1.66;
+      G.player.z = -37.2;
+      G.player.yaw = 0;
+      G.player.pitch = -0.06;
+    }
+  }
+
   // ==================== TELA INICIAL E INTEGRAÇÃO COM GameSave ====================
   function enterGameSession() {
     G.started = true;
@@ -666,8 +768,8 @@
         if (window.GameSave && typeof window.GameSave.clearSave === 'function') {
           window.GameSave.clearSave();
         }
-        applyChosenCarColor(selectedColor);
-        if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+        resetToDisassembledNewGame(selectedColor);
+        G.mode = 'walk';
         enterGameSession();
         if (window.GameSave && typeof window.GameSave.save === 'function') {
           window.GameSave.save();
@@ -689,6 +791,7 @@
           G.bolts.forEach((b) => { b.tightness = 1; });
         }
         if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+        placeGarageItemsOnBench();
         G.fuel = 100;
         G.coolant = 100;
         G.engineOil = 100;
