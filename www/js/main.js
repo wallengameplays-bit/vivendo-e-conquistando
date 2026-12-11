@@ -166,7 +166,6 @@
     if (!G.heldPump || !G.player) return;
     const pump = G.heldPump;
 
-    // Verifica proximidade com o tanque da Motoca 99
     if (G.motoGroup) {
       const motoTankWorld = new THREE.Vector3(0, 0.88, 0.22);
       G.motoGroup.localToWorld(motoTankWorld);
@@ -248,7 +247,6 @@
       joyZone.addEventListener('touchcancel', resetJoy, { passive: false });
     }
 
-    // Arraste no canvas para girar a câmera (olhar ao redor) + toque rápido para interagir
     let lookTouchId = null;
     let lastLookX = 0;
     let lastLookY = 0;
@@ -312,67 +310,192 @@
     });
   }
 
-  // ==================== INTERAÇÃO UNIFICADA ====================
+  // ==================== INTERAÇÃO UNIFICADA (PEÇAS, FERRAMENTAS E VEÍCULOS) ====================
   const raycaster = new THREE.Raycaster();
   raycaster.far = 3.8;
 
   function triggerInteraction() {
     if (!G.started || G.mode === 'moto') return;
 
+    if (typeof window.onInteractTap === 'function') {
+      window.onInteractTap();
+      return;
+    }
+
     raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
     const hits = raycaster.intersectObjects(G.interactables || [], false);
+    let hitData = G.currentTarget || null;
 
-    if (hits.length > 0) {
-      const obj = hits[0].object;
-      const data = obj.userData || {};
-
-      if (data.action === 'toggleHouseOpenable' && data.openable) {
-        data.openable.open = !data.openable.open;
-        if (window.GameAudio) {
-          if (data.openable.kind === 'window' && typeof window.GameAudio.playWindowSound === 'function') {
-            window.GameAudio.playWindowSound(data.openable.open);
-          } else if (typeof window.GameAudio.playDoorSound === 'function') {
-            window.GameAudio.playDoorSound(data.openable.open);
-          } else if (typeof window.GameAudio.playClick === 'function') {
-            window.GameAudio.playClick(data.openable.open ? 680 : 520, 0.08);
-          }
+    if (!hitData && hits.length > 0) {
+      for (let i = 0; i < hits.length; i++) {
+        if (hits[i].distance > 2.9) break;
+        const obj = hits[i].object;
+        if (obj.visible && obj.userData && !obj.userData.devLabel) {
+          hitData = obj.userData;
+          break;
         }
-        return;
-      }
-
-      if (data.action === 'titanMoto' && G.mode === 'walk') {
-        if (!G.heldPump) {
-          G.enterMoto();
-          return;
-        }
-      }
-
-      if (data.action === 'pumpNozzle' && data.pump && G.mode === 'walk') {
-        const p = data.pump;
-        if (G.heldPump === p) {
-          p.nozzleGroup.position.copy(p.restPos);
-          p.nozzleGroup.rotation.set(0, 0, 0);
-          p.syncHose();
-          p.updatePumpScreen(p.litersDispensed, p.totalCost, false);
-          G.heldPump = null;
-        } else {
-          if (G.heldPump) {
-            G.heldPump.nozzleGroup.position.copy(G.heldPump.restPos);
-            G.heldPump.syncHose();
-          }
-          p.litersDispensed = 0;
-          p.totalCost = 0;
-          p.updatePumpScreen(0, 0, true);
-          G.heldPump = p;
-        }
-        return;
       }
     }
 
+    // Solta item segurado quando toca no vazio
+    if (!hitData) {
+      if (G.holdingItem && G.mode === 'walk') {
+        const dropId = G.holdingItem;
+        if (dropId === 'hood' && G.looseMeshes && G.looseMeshes.hood) {
+          G.looseMeshes.hood.rotation.set(0, 0, 0);
+        }
+        G.holdingItem = null;
+        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+          window.GameAudio.playClick(340, 0.06);
+        }
+      } else if (typeof window.handleInteract === 'function') {
+        window.handleInteract(raycaster);
+      }
+      return;
+    }
+
+    const u = hitData;
+
+    // Portas e janelas da casa
+    if (u.action === 'toggleHouseOpenable' && u.openable) {
+      u.openable.open = !u.openable.open;
+      if (window.GameAudio) {
+        if (u.openable.kind === 'window' && typeof window.GameAudio.playWindowSound === 'function') {
+          window.GameAudio.playWindowSound(u.openable.open);
+        } else if (typeof window.GameAudio.playDoorSound === 'function') {
+          window.GameAudio.playDoorSound(u.openable.open);
+        } else if (typeof window.GameAudio.playClick === 'function') {
+          window.GameAudio.playClick(u.openable.open ? 680 : 520, 0.08);
+        }
+      }
+      return;
+    }
+
+    // Motoca 99
+    if (u.action === 'titanMoto' && G.mode === 'walk' && !G.heldPump) {
+      G.enterMoto();
+      return;
+    }
+
+    // Bomba de combustível
+    if (u.action === 'pumpNozzle' && u.pump && G.mode === 'walk') {
+      const p = u.pump;
+      if (G.heldPump === p) {
+        p.nozzleGroup.position.copy(p.restPos);
+        p.nozzleGroup.rotation.set(0, 0, 0);
+        p.syncHose();
+        p.updatePumpScreen(p.litersDispensed, p.totalCost, false);
+        G.heldPump = null;
+      } else {
+        if (G.heldPump) {
+          G.heldPump.nozzleGroup.position.copy(G.heldPump.restPos);
+          G.heldPump.syncHose();
+        }
+        p.litersDispensed = 0;
+        p.totalCost = 0;
+        p.updatePumpScreen(0, 0, true);
+        G.heldPump = p;
+      }
+      return;
+    }
+
+    // Pegar peça solta do chão (Roda, Capô, Motor, Portas, Bancos, etc.)
+    const partId = u.partId || u.id || (u.action === 'pickupPart' ? u.part : null);
+    if (partId && G.looseMeshes && G.looseMeshes[partId] && G.mode === 'walk') {
+      const mesh = G.looseMeshes[partId];
+      if (partId === 'hood') {
+        mesh.rotation.set(0, 0, 0);
+      }
+      G.holdingItem = (G.holdingItem === partId) ? null : partId;
+      if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+        window.GameAudio.playClick(560, 0.07);
+      }
+      return;
+    }
+
+    // Instalar peça no carro
+    const installId = u.installPart || u.slot || (u.action === 'installPart' ? u.part : null);
+    if (installId && G.holdingItem === installId && G.assembly) {
+      G.assembly[installId] = true;
+      G.holdingItem = null;
+      if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+      if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+        window.GameAudio.playClick(740, 0.09);
+      }
+      return;
+    }
+
+    // Maleta, catraca, parafusos, macaco e fluidos
+    if (u.action === 'toolbox' || u.action === 'toggleToolbox') {
+      G.toolboxOpen = !G.toolboxOpen;
+      if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+      return;
+    }
+    if (u.action === 'pickupWrench' || u.action === 'wrench') {
+      G.holdingItem = (G.holdingItem === 'wrench') ? null : 'wrench';
+      return;
+    }
+    if (u.action === 'bolt' && G.holdingItem === 'wrench') {
+      if (G.ratchetTighten) {
+        u.tightness = Math.min(3, (u.tightness || 0) + 1);
+      } else {
+        u.tightness = Math.max(0, (u.tightness || 0) - 1);
+      }
+      if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+        window.GameAudio.playClick(G.ratchetTighten ? 820 : 480, 0.06);
+      }
+      return;
+    }
+    if (u.action === 'jackBody') {
+      if (!G.jackCorner) {
+        G.holdingItem = (G.holdingItem === 'jack') ? null : 'jack';
+      } else if ((G.jackLift || 0) <= 0.5) {
+        G.jackCorner = null;
+      }
+      return;
+    }
+    if (u.action === 'jackPump' && G.jackCorner) {
+      G.jackLift = (G.jackLift || 0) > 0.5 ? 0 : 1;
+      return;
+    }
+    if (u.action === 'pickupFluid' && u.fluidId) {
+      G.holdingItem = (G.holdingItem === u.fluidId) ? null : u.fluidId;
+      return;
+    }
+    if (u.action === 'fillCoolant' && G.holdingItem === 'coolantBottle') {
+      G.coolant = Math.min(100, (G.coolant || 0) + 25);
+      return;
+    }
+    if (u.action === 'fillEngineOil' && G.holdingItem === 'oilBottle') {
+      G.engineOil = Math.min(100, (G.engineOil || 0) + 25);
+      return;
+    }
+    if (u.action === 'fillBrakeFluid' && G.holdingItem === 'brakeBottle') {
+      G.brakeFluid = Math.min(100, (G.brakeFluid || 0) + 25);
+      return;
+    }
+
+    // Portas, capô, porta-malas e banco do motorista
+    if (u.action === 'doorL' || u.action === 'doorR' || u.action === 'hood' || u.action === 'trunk' || u.action === 'fuelDoor') {
+      if (G.parts && G.parts[u.action]) {
+        G.parts[u.action].open = !G.parts[u.action].open;
+        if (window.GameAudio && typeof window.GameAudio.playDoorSound === 'function') {
+          window.GameAudio.playDoorSound(G.parts[u.action].open);
+        }
+      }
+      return;
+    }
+    if (u.action === 'enterDriverSeat' && typeof window.enterCar === 'function') {
+      window.enterCar();
+      return;
+    }
+    if (u.action === 'exitCar' && typeof window.exitCar === 'function') {
+      window.exitCar();
+      return;
+    }
+
     if (typeof window.handleInteract === 'function') {
-      window.handleInteract();
-    } else if (typeof G.handleInteract === 'function') {
-      G.handleInteract();
+      window.handleInteract(raycaster);
     }
   }
 
@@ -513,7 +636,6 @@
   bindHoldButton('btn-brake', 'brake');
   bindHoldButton('btn-grau', 'wheelie');
 
-  // Marchas H-Shifter do Barão 76
   document.querySelectorAll('#h-shifter .gear-slot').forEach((slot) => {
     slot.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -526,7 +648,6 @@
     });
   });
 
-  // Botão Câmera (1ª/3ª pessoa na Moto ou Câmeras do Carro)
   const btnCam = document.getElementById('btn-cam');
   if (btnCam) {
     btnCam.addEventListener('click', (e) => {
@@ -542,7 +663,6 @@
     });
   }
 
-  // Botão Farol / Descer da Moto
   const btnLights = document.getElementById('btn-lights');
   if (btnLights) {
     btnLights.addEventListener('click', (e) => {
@@ -556,7 +676,6 @@
     });
   }
 
-  // Botão Ignição do Carro
   const btnIgnition = document.getElementById('btn-ignition');
   if (btnIgnition) {
     btnIgnition.addEventListener('click', (e) => {
@@ -571,7 +690,6 @@
     });
   }
 
-  // Botão Zoom
   const btnZoom = document.getElementById('btn-zoom');
   if (btnZoom) {
     btnZoom.addEventListener('click', (e) => {
@@ -584,18 +702,15 @@
 
   // ==================== BANCADA, ITENS DA GARAGEM E NOVO JOGO DESMONTADO ====================
   function placeGarageItemsOnBench() {
-    // Bancada fica em X = 13.2, Z = -44.68, tampo em Y = 0.96
     const benchX = 13.2;
     const benchZ = -44.68;
     const benchTopY = 0.96;
 
-    // Maleta de ferramentas em cima da bancada (lado esquerdo do tampo, sem atravessar)
     if (G.toolboxMesh) {
       G.toolboxMesh.position.set(benchX - 1.45, benchTopY + 0.08, benchZ);
       G.toolboxMesh.rotation.y = 0;
     }
 
-    // Vidrinhos de fluidos alinhados em cima da bancada
     if (G.fluidMeshes) {
       if (G.fluidMeshes.coolantBottle) {
         G.fluidMeshes.coolantBottle.position.set(benchX - 0.35, benchTopY + 0.11, benchZ + 0.05);
@@ -606,13 +721,11 @@
       if (G.fluidMeshes.brakeBottle) {
         G.fluidMeshes.brakeBottle.position.set(benchX + 1.05, benchTopY + 0.0725, benchZ + 0.05);
       }
-      // Galão vermelho dentro da garagem, ao lado esquerdo da bancada
       if (G.fluidMeshes.jerrycan) {
         G.fluidMeshes.jerrycan.position.set(benchX - 2.85, 0.21, -44.35);
       }
     }
 
-    // Macaco jacaré dentro da garagem ao lado do Barão 76
     if (G.jackMesh && !G.jackCorner) {
       G.jackMesh.position.set(5.2, 0.08, -40.2);
     }
@@ -621,7 +734,6 @@
   function resetToDisassembledNewGame(chosenColor) {
     applyChosenCarColor(chosenColor);
 
-    // Desmonta todas as peças e folga todos os parafusos
     if (G.assembly) {
       Object.keys(G.assembly).forEach((k) => { G.assembly[k] = false; });
     }
@@ -655,18 +767,26 @@
 
     if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
 
-    // Organiza as peças soltas no piso interno da garagem ao redor do carro e da bancada
+    // Posições livres longe debaixo do carro (carro fica em X ~ 7.6, Z ~ -40.8)
     if (G.looseMeshes) {
       const partSpots = [
-        [4.2, -39.2], [4.2, -40.3], [4.2, -41.4], [4.2, -42.5],
-        [5.5, -43.6], [6.6, -43.8], [7.7, -43.8], [8.8, -43.8],
-        [10.2, -43.2], [10.2, -42.1], [10.2, -41.0], [10.2, -39.9],
-        [4.4, -43.5], [5.4, -39.0], [6.5, -38.8], [9.8, -38.8],
-        [8.6, -38.8], [7.5, -38.8], [6.0, -42.8], [9.3, -42.8]
+        [4.2, -38.8], [4.2, -39.9], [4.2, -41.0], [4.2, -42.1],
+        [4.4, -43.3], [5.5, -43.8], [6.7, -43.9], [8.0, -43.9],
+        [9.3, -43.9], [10.4, -43.2], [10.4, -42.0], [10.4, -40.8],
+        [10.4, -39.6], [10.4, -38.5], [11.6, -42.6], [11.6, -41.4],
+        [11.6, -40.2], [11.6, -39.0], [12.8, -42.2], [12.8, -39.6]
       ];
       Object.keys(G.looseMeshes).forEach((pid, idx) => {
         const lm = G.looseMeshes[pid];
         if (!lm) return;
+
+        // Encosta o capô na parede direita da garagem, longe debaixo do carro
+        if (pid === 'hood') {
+          lm.position.set(14.55, 0.72, -40.8);
+          lm.rotation.set(0, -Math.PI / 2, 1.32);
+          return;
+        }
+
         const spot = partSpots[idx % partSpots.length];
         lm.position.set(spot[0], 0.14, spot[1]);
       });
@@ -674,7 +794,6 @@
 
     placeGarageItemsOnBench();
 
-    // Inicia o jogador dentro da garagem de frente para o carro desmontado e a bancada
     if (G.player) {
       G.player.x = 7.6;
       G.player.y = 1.66;
@@ -881,7 +1000,6 @@
         window.GameAudio.updateAmbient(G.player.x, G.player.z, G.mode === 'drive');
       }
     } else if (G.carGroup) {
-      // Câmera panorâmica suave na tela inicial
       const t = now * 0.00025;
       const cx = G.carGroup.position.x + Math.cos(t) * 6.5;
       const cz = G.carGroup.position.z + Math.sin(t) * 6.5;
