@@ -136,7 +136,7 @@
     }
   });
 
-  ['action-prompt', 'interact-prompt', 'target-label', 'hud-prompt', 'crosshair', 'action-banner'].forEach((id) => {
+  ['action-prompt', 'interact-prompt', 'target-label', 'hud-prompt', 'crosshair', 'action-banner', 'aim-hint'].forEach((id) => {
     const el = document.getElementById(id);
     if (el) el.style.pointerEvents = 'none';
   });
@@ -299,11 +299,14 @@
     }
   }
 
-  // ==================== JOYSTICK, OLHAR NA TELA E PINÇA 2 DEDOS ====================
+  // ==================== JOYSTICK + MULTITOQUE INDEPENDENTE (ANDAR E OLHAR AO MESMO TEMPO) ====================
   function initTouchControls() {
     const joyZone = document.getElementById('joy-zone');
     const joyStick = document.getElementById('joy-stick');
     let joyTouchId = null;
+
+    if (canvas) canvas.style.touchAction = 'none';
+    if (joyZone) joyZone.style.touchAction = 'none';
 
     if (joyZone && joyStick) {
       const maxR = 36;
@@ -332,6 +335,7 @@
 
       joyZone.addEventListener('touchstart', (e) => {
         e.preventDefault();
+        e.stopPropagation();
         if (joyTouchId === null && e.changedTouches.length > 0) {
           const t = e.changedTouches[0];
           joyTouchId = t.identifier;
@@ -341,6 +345,7 @@
 
       joyZone.addEventListener('touchmove', (e) => {
         e.preventDefault();
+        e.stopPropagation();
         for (let i = 0; i < e.changedTouches.length; i++) {
           const t = e.changedTouches[i];
           if (t.identifier === joyTouchId) {
@@ -351,6 +356,7 @@
       }, { passive: false });
 
       joyZone.addEventListener('touchend', (e) => {
+        e.stopPropagation();
         for (let i = 0; i < e.changedTouches.length; i++) {
           if (e.changedTouches[i].identifier === joyTouchId) {
             resetJoy();
@@ -380,40 +386,53 @@
       pinchStartDist = 0;
     };
 
+    // Usa e.targetTouches (apenas dedos que estão no canvas, ignorando o dedo do analógico)
     canvas.addEventListener('touchstart', (e) => {
-      if (e.touches.length === 2) {
-        const t0 = e.touches[0];
-        const t1 = e.touches[1];
+      e.preventDefault();
+      const canvasTouches = e.targetTouches;
+
+      if (canvasTouches.length >= 2) {
+        const t0 = canvasTouches[0];
+        const t1 = canvasTouches[1];
         pinchStartDist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
         pinchStartCamDist = G.camDist || 4.6;
         wasPinching = true;
         lookTouchId = null;
         return;
       }
-      if (e.changedTouches.length > 0) {
-        const t = e.changedTouches[0];
-        lookTouchId = t.identifier;
-        lastLookX = t.clientX;
-        lastLookY = t.clientY;
-        tapStartX = t.clientX;
-        tapStartY = t.clientY;
-        tapStartTime = performance.now();
-        wasPinching = false;
-        G.isLookingCam = true;
-        G.lastCamTouchTime = performance.now();
+
+      if (lookTouchId === null) {
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          const t = e.changedTouches[i];
+          if (t.identifier === joyTouchId) continue;
+          lookTouchId = t.identifier;
+          lastLookX = t.clientX;
+          lastLookY = t.clientY;
+          tapStartX = t.clientX;
+          tapStartY = t.clientY;
+          tapStartTime = performance.now();
+          wasPinching = false;
+          G.isLookingCam = true;
+          G.lastCamTouchTime = performance.now();
+          break;
+        }
       }
-    }, { passive: true });
+    }, { passive: false });
 
     canvas.addEventListener('touchmove', (e) => {
-      if (e.touches.length === 2 && pinchStartDist > 10) {
-        const t0 = e.touches[0];
-        const t1 = e.touches[1];
+      e.preventDefault();
+      const canvasTouches = e.targetTouches;
+
+      if (canvasTouches.length >= 2 && pinchStartDist > 10) {
+        const t0 = canvasTouches[0];
+        const t1 = canvasTouches[1];
         const curDist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
         const ratio = pinchStartDist / Math.max(10, curDist);
         G.camDist = Math.max(2.1, Math.min(11.5, pinchStartCamDist * ratio));
         G.lastCamTouchTime = performance.now();
         return;
       }
+
       for (let i = 0; i < e.changedTouches.length; i++) {
         const t = e.changedTouches[i];
         if (t.identifier === lookTouchId) {
@@ -429,10 +448,10 @@
           break;
         }
       }
-    }, { passive: true });
+    }, { passive: false });
 
     canvas.addEventListener('touchend', (e) => {
-      if (e.touches.length < 2) {
+      if (e.targetTouches.length < 2) {
         pinchStartDist = 0;
       }
       for (let i = 0; i < e.changedTouches.length; i++) {
@@ -451,7 +470,15 @@
       }
     }, { passive: true });
 
-    canvas.addEventListener('touchcancel', resetLookTouch, { passive: true });
+    canvas.addEventListener('touchcancel', (e) => {
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === lookTouchId) {
+          resetLookTouch();
+          break;
+        }
+      }
+    }, { passive: true });
+
     window.addEventListener('blur', resetLookTouch);
 
     canvas.addEventListener('click', (e) => {
