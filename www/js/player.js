@@ -234,7 +234,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
         G.handWrenchMesh.rotateX(0.32);
         G.handWrenchMesh.rotateY(-0.28);
         if (G.ratchetLeverMesh) {
-          G.ratchetLeverMesh.rotation.y = G.ratchetTighten ? 0.45 : -0.45;
+          G.ratchetLeverMesh.rotation.y = (G.ratchetTighten !== false) ? 0.45 : -0.45;
         }
       }
     }
@@ -327,6 +327,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
 
   const hintEl = document.getElementById('aim-hint');
   if (!hintEl || !raycaster) return;
+  hintEl.style.pointerEvents = 'none';
 
   raycaster.setFromCamera(new THREE.Vector2(0, 0), cam);
   const allHits = raycaster.intersectObjects(G.interactables, false);
@@ -423,8 +424,9 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
   }
 
   // ==================== A PÉ: RAYCAST DE PERTO (< 2.85m) ====================
-  // Quando estiver segurando algo, ignora o próprio item na mão para mirar no encaixe azul
+  // Prioriza parafusos quando estiver segurando a catraca (para não travar na lataria da porta/capô)
   let found = null;
+  let fallbackFound = null;
   for (let i = 0; i < allHits.length; i++) {
     const obj = allHits[i].object;
     if (!obj || !obj.userData || obj.userData.devLabel) continue;
@@ -440,9 +442,14 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     let visibleChain = true;
     obj.traverseAncestors((a) => { if (!a.visible) visibleChain = false; });
     if (!obj.visible || !visibleChain) continue;
-    found = obj;
-    break;
+
+    if (G.holdingItem === 'wrench' && act === 'bolt') {
+      found = obj;
+      break;
+    }
+    if (!fallbackFound) fallbackFound = obj;
   }
+  if (!found) found = fallbackFound;
 
   if (G.isRefueling && (!found || found.userData.action !== 'refuelCar')) {
     G.isRefueling = false;
@@ -532,7 +539,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       hintEl.classList.remove('hidden');
     } else if (u.action === 'bolt' && G.holdingItem === 'wrench') {
       u.outline.visible = true;
-      const modeTxt = G.ratchetTighten ? 'APERTAR (+)' : 'FOLGAR (-)';
+      const modeTxt = (G.ratchetTighten !== false) ? 'APERTAR (+)' : 'FOLGAR (-)';
       hintEl.textContent = `🔧 Catraca [${modeTxt}] • Parafuso [${u.tightness}/3]: ${u.label}`;
       hintEl.classList.remove('hidden');
     } else if (u.action === 'bolt') {
