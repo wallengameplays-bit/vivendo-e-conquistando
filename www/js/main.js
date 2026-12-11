@@ -39,36 +39,6 @@
   if (typeof window.buildWorld === 'function') window.buildWorld(scene);
   if (typeof window.buildCar === 'function') window.buildCar(scene);
 
-  // ==================== BOTÃO SAIR DO CARRO NO HUD ====================
-  let btnExitCar = document.getElementById('btn-exit-car');
-  if (!btnExitCar) {
-    btnExitCar = document.createElement('button');
-    btnExitCar.id = 'btn-exit-car';
-    btnExitCar.type = 'button';
-    btnExitCar.textContent = '🚪 Sair do Carro';
-    btnExitCar.className = 'hidden';
-    btnExitCar.style.cssText = [
-      'position:fixed',
-      'top:62px',
-      'right:14px',
-      'z-index:45',
-      'padding:8px 13px',
-      'border-radius:10px',
-      'border:1px solid rgba(255,255,255,0.28)',
-      'background:rgba(15,23,42,0.86)',
-      'color:#f8fafc',
-      'font-weight:700',
-      'font-size:13px',
-      'cursor:pointer',
-      'backdrop-filter:blur(6px)'
-    ].join(';');
-    document.body.appendChild(btnExitCar);
-  }
-  btnExitCar.addEventListener('click', (e) => {
-    e.stopPropagation();
-    if (G.mode === 'drive') exitCarMode();
-  });
-
   // ==================== CONTROLE DO BOTÃO GRAU vs H-SHIFTER ====================
   const btnGrau = document.getElementById('btn-grau');
   const hShifterEl = document.getElementById('h-shifter');
@@ -76,7 +46,6 @@
   function updateDrivingControlsUI() {
     if (G.mode === 'moto') {
       if (hShifterEl) hShifterEl.classList.add('hidden');
-      if (btnExitCar) btnExitCar.classList.add('hidden');
       const speedKmh = Math.abs(G.motoSpeed || 0) * 3.6;
       const wheelieVal = G.motoWheelie || 0;
       if (btnGrau) {
@@ -90,11 +59,9 @@
       }
     } else if (G.mode === 'drive') {
       if (hShifterEl) hShifterEl.classList.remove('hidden');
-      if (btnExitCar) btnExitCar.classList.remove('hidden');
       if (btnGrau) btnGrau.classList.add('hidden');
       G.input.wheelie = false;
     } else {
-      if (btnExitCar) btnExitCar.classList.add('hidden');
       if (btnGrau) btnGrau.classList.add('hidden');
       G.input.wheelie = false;
     }
@@ -135,9 +102,9 @@
     if (gearEl) gearEl.textContent = G.gear || 'N';
     if (rpmEl) rpmEl.textContent = `${Math.round(G.rpm || 0)} RPM`;
     if (fuelEl) fuelEl.textContent = `${Math.round(G.fuel || 0)}%`;
-    if (tempEl) tempEl.textContent = `${Math.round(G.engineTemp || 28)}°C`;
-    if (oilEl) oilEl.textContent = `${(G.oilPressure || 0).toFixed(1)}b`;
-    if (battEl) battEl.textContent = `${(G.battery || 12.5).toFixed(1)}V`;
+    if (tempEl) tempEl.textContent = `${Math.round(G.engineTemp || 74)}°C`;
+    if (oilEl) oilEl.textContent = `${(G.oilPressure || 1.7).toFixed(1)}b`;
+    if (battEl) battEl.textContent = `${(G.battery || 14.4).toFixed(1)}V`;
     if (odoEl) odoEl.textContent = `${(G.odometer || 0).toFixed(1)} km`;
   }
 
@@ -258,7 +225,7 @@
     }
   }
 
-  // ==================== JOYSTICK, OLHAR NA TELA E PINÇA 2 DEDOS (ZOOM CÂMERA 360) ====================
+  // ==================== JOYSTICK, OLHAR NA TELA E PINÇA 2 DEDOS ====================
   function initTouchControls() {
     const joyZone = document.getElementById('joy-zone');
     const joyStick = document.getElementById('joy-stick');
@@ -411,7 +378,7 @@
     });
   }
 
-  // ==================== INTERAÇÃO UNIFICADA (PEÇAS, FERRAMENTAS E VEÍCULOS) ====================
+  // ==================== INTERAÇÃO REALISTA (ENTRAR E SAIR PELA PORTA) ====================
   const raycaster = new THREE.Raycaster();
   raycaster.far = 4.5;
 
@@ -440,6 +407,39 @@
       hitData = G.currentTarget;
     }
 
+    // Dentro do carro: se a porta esquerda estiver aberta e o jogador mirar para o lado de fora, sai do carro
+    if (G.mode === 'drive') {
+      const doorLeftOpen = G.parts && G.parts.doorL && (G.parts.doorL.open || !G.assembly.doorL);
+      if (hitData && (hitData.action === 'doorL' || hitData.action === 'doorR' || hitData.action === 'hood' || hitData.action === 'trunk')) {
+        G.parts[hitData.action].open = !G.parts[hitData.action].open;
+        if (window.GameAudio && typeof window.GameAudio.playDoorSound === 'function') {
+          window.GameAudio.playDoorSound(G.parts[hitData.action].open);
+        }
+        return;
+      }
+      if (hitData && hitData.action === 'ignition') {
+        G.ignition = ((G.ignition || 0) + 1) % 3;
+        if (G.ignition === 2) {
+          G.rpm = Math.max(G.rpm || 0, 950);
+          if (window.GameAudio && typeof window.GameAudio.playStarter === 'function') {
+            window.GameAudio.playStarter();
+          }
+        }
+        syncCarHudButtons();
+        return;
+      }
+      if (hitData && hitData.action === 'headlights') {
+        G.headlights = !G.headlights;
+        syncCarHudButtons();
+        return;
+      }
+      // Mirando para fora pela porta esquerda aberta (yaw apontando para a esquerda do carro)
+      if (doorLeftOpen && !hitData && (G.player.yaw > 0.55 || (G.camMode || 0) !== 0)) {
+        exitCarMode();
+        return;
+      }
+    }
+
     if (!hitData) {
       if (G.holdingItem && G.mode === 'walk') {
         if (G.holdingItem === 'hood' && G.looseMeshes && G.looseMeshes.hood) {
@@ -450,8 +450,6 @@
         if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
           window.GameAudio.playClick(340, 0.06);
         }
-      } else if (typeof window.handleInteract === 'function') {
-        window.handleInteract(raycaster);
       }
       return;
     }
@@ -577,7 +575,6 @@
       return;
     }
 
-    // Maleta: abre e fecha diretamente ao tocar nela
     if (u.action === 'toolboxToggleLid' || u.action === 'toolboxPickup') {
       G.toolboxOpen = !G.toolboxOpen;
       if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
@@ -657,33 +654,17 @@
       }
       return;
     }
-    if (u.action === 'ignition') {
-      G.ignition = ((G.ignition || 0) + 1) % 3;
-      if (G.ignition === 2) {
-        G.rpm = Math.max(G.rpm || 0, 950);
-        if (window.GameAudio && typeof window.GameAudio.playStarter === 'function') {
-          window.GameAudio.playStarter();
-        }
+    if (u.action === 'enterDriverSeat' && G.mode === 'walk') {
+      // Exige que a porta esquerda esteja aberta (ou sem porta montada) para entrar no banco
+      const canEnter = (G.parts && G.parts.doorL && G.parts.doorL.open) || (G.assembly && !G.assembly.doorL);
+      if (canEnter) {
+        enterCarMode();
       }
-      syncCarHudButtons();
-      return;
-    }
-    if (u.action === 'headlights') {
-      G.headlights = !G.headlights;
-      syncCarHudButtons();
-      return;
-    }
-    if (u.action === 'enterDriverSeat') {
-      enterCarMode();
       return;
     }
     if (u.action === 'exitCar') {
       exitCarMode();
       return;
-    }
-
-    if (typeof window.handleInteract === 'function') {
-      window.handleInteract(raycaster);
     }
   }
 
@@ -698,7 +679,6 @@
     document.getElementById('btn-cam')?.classList.remove('hidden');
     document.getElementById('btn-ignition')?.classList.remove('hidden');
     document.getElementById('btn-lights')?.classList.remove('hidden');
-    if (btnExitCar) btnExitCar.classList.remove('hidden');
     syncCarHudButtons();
     updateDrivingControlsUI();
   }
@@ -725,30 +705,47 @@
     document.getElementById('btn-cam')?.classList.add('hidden');
     document.getElementById('btn-ignition')?.classList.add('hidden');
     document.getElementById('btn-lights')?.classList.add('hidden');
-    if (btnExitCar) btnExitCar.classList.add('hidden');
   }
 
-  // ==================== FÍSICA VISUAL AUXILIAR DE DIREÇÃO E SUSPENSÃO ====================
+  // ==================== FÍSICA VISUAL DE DIREÇÃO, RODAS E SUSPENSÃO ====================
   let prevCarSpeed = 0;
-  function updateCarSteeringAndSuspension(dt) {
-    if (G.mode !== 'drive') return;
-    // Esterçamento suave sempre responde aos botões ESQ / DIR
-    const targetSteer = ((G.input.left ? 1 : 0) - (G.input.right ? 1 : 0)) * 0.42;
-    G.steerAngle = (G.steerAngle || 0) + (targetSteer - (G.steerAngle || 0)) * Math.min(1, dt * 9);
+  function enforceCarSteeringWheelsAndGauges(dt) {
+    if (G.mode === 'drive') {
+      const targetSteer = ((G.input.left ? 1 : 0) - (G.input.right ? 1 : 0)) * 0.44;
+      G.steerAngle = (G.steerAngle || 0) + (targetSteer - (G.steerAngle || 0)) * Math.min(1, dt * 10);
 
-    // Inclinação realista da carroceria nas curvas e frenagens/acelerações
-    const curSpeed = G.speed || 0;
-    const accelLong = (curSpeed - prevCarSpeed) / Math.max(0.008, dt);
-    prevCarSpeed = curSpeed;
+      const curSpeed = G.speed || 0;
+      const accelLong = (curSpeed - prevCarSpeed) / Math.max(0.008, dt);
+      prevCarSpeed = curSpeed;
 
-    const targetPitch = Math.max(-0.045, Math.min(0.045, -accelLong * 0.0032));
-    const targetRoll = Math.max(-0.065, Math.min(0.065, -G.steerAngle * Math.min(1.4, Math.abs(curSpeed) * 0.14) * 0.14));
-    const speedRatio = Math.min(1, Math.abs(curSpeed) / 18);
-    const roadRipple = speedRatio > 0.05 ? Math.sin(performance.now() * 0.022) * 0.008 * speedRatio : 0;
+      const targetPitch = Math.max(-0.045, Math.min(0.045, -accelLong * 0.0032));
+      const targetRoll = Math.max(-0.065, Math.min(0.065, -G.steerAngle * Math.min(1.4, Math.abs(curSpeed) * 0.14) * 0.14));
+      const speedRatio = Math.min(1, Math.abs(curSpeed) / 18);
+      const roadRipple = speedRatio > 0.05 ? Math.sin(performance.now() * 0.022) * 0.008 * speedRatio : 0;
 
-    G.suspPitch = (G.suspPitch || 0) + (targetPitch - (G.suspPitch || 0)) * Math.min(1, dt * 8);
-    G.suspRoll = (G.suspRoll || 0) + (targetRoll - (G.suspRoll || 0)) * Math.min(1, dt * 8);
-    G.suspBounce = (G.suspBounce || 0) + (roadRipple - (G.suspBounce || 0)) * Math.min(1, dt * 12);
+      G.suspPitch = (G.suspPitch || 0) + (targetPitch - (G.suspPitch || 0)) * Math.min(1, dt * 8);
+      G.suspRoll = (G.suspRoll || 0) + (targetRoll - (G.suspRoll || 0)) * Math.min(1, dt * 8);
+      G.suspBounce = (G.suspBounce || 0) + (roadRipple - (G.suspBounce || 0)) * Math.min(1, dt * 12);
+    }
+
+    // Aplica diretamente nas malhas do volante, rodas e suspensão após qualquer outro script
+    if (G.steeringWheelMesh) {
+      G.steeringWheelMesh.rotation.z = -(G.steerAngle || 0) * 7.5;
+    }
+    if (G.carWheels) {
+      G.carWheels.forEach((w) => {
+        if (w.isFront) w.steerPivot.rotation.y = G.steerAngle || 0;
+        w.spinGroup.rotation.x += ((G.speed || 0) / 0.26) * dt;
+      });
+    }
+    if (G.carSprungGroup) {
+      G.carSprungGroup.position.y = G.suspBounce || 0;
+      G.carSprungGroup.rotation.x = G.suspPitch || 0;
+      G.carSprungGroup.rotation.z = G.suspRoll || 0;
+    }
+    if (G.updateCockpitGauges) {
+      G.updateCockpitGauges();
+    }
   }
 
   // ==================== FÍSICA DA MOTOCA 99 ====================
@@ -1076,7 +1073,6 @@
       document.getElementById('btn-cam')?.classList.add('hidden');
       document.getElementById('btn-ignition')?.classList.add('hidden');
       document.getElementById('btn-lights')?.classList.add('hidden');
-      if (btnExitCar) btnExitCar.classList.add('hidden');
     }
   }
 
@@ -1155,7 +1151,7 @@
         G.engineOil = 100;
         G.brakeFluid = 100;
         G.oilPressure = 2.4;
-        G.battery = 14.1;
+        G.battery = 14.4;
         G.ignition = 2;
         G.rpm = 950;
         G.gear = '1';
@@ -1189,7 +1185,6 @@
         }
         if (G.mode === 'moto') G.exitMoto();
         G.started = false;
-        if (btnExitCar) btnExitCar.classList.add('hidden');
         document.getElementById('hud')?.classList.add('hidden');
         document.getElementById('start-screen')?.classList.remove('hidden');
         if (btnContinue && window.GameSave && window.GameSave.hasSave()) {
@@ -1220,8 +1215,8 @@
     if (G.started) {
       if (G.mode === 'drive') {
         if (typeof window.updateCarPhysics === 'function') window.updateCarPhysics(dt);
-        updateCarSteeringAndSuspension(dt);
         if (typeof window.updateCarVisuals === 'function') window.updateCarVisuals(dt);
+        enforceCarSteeringWheelsAndGauges(dt);
         if (typeof window.updatePlayerAndCamera === 'function') window.updatePlayerAndCamera(dt, raycaster);
         updateCarTelemetryHUD();
       } else if (G.mode === 'moto') {
