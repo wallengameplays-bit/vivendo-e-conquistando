@@ -114,8 +114,8 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     cam.rotation.x = G.player.pitch;
     cam.rotation.z = 0;
 
-    const frontX = G.player.x - Math.sin(G.player.yaw) * 0.90;
-    const frontZ = G.player.z - Math.cos(G.player.yaw) * 0.90;
+    const frontX = G.player.x - Math.sin(G.player.yaw) * 0.92;
+    const frontZ = G.player.z - Math.cos(G.player.yaw) * 0.92;
 
     if (G.heldPump) {
       const distPump = Math.hypot(G.player.x - G.heldPump.position.x, G.player.z - G.heldPump.position.z);
@@ -135,17 +135,19 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       }
     }
 
+    // MALETA DE FERRAMENTAS NA MÃO OU APOIADA NA SUPERFÍCIE
     if (G.toolboxMesh) {
       if (G.holdingItem === 'toolbox') {
-        smoothMoveObject(G.toolboxMesh, frontX, G.player.y - 0.52, frontZ, G.player.yaw, 14);
+        smoothMoveObject(G.toolboxMesh, frontX, G.player.y - 0.50, frontZ, G.player.yaw, 15);
       } else {
         const surfY = G.getSurfaceY
           ? G.getSurfaceY(G.toolboxMesh.position.x, G.toolboxMesh.position.z, G.toolboxMesh.position.y)
           : 0;
-        smoothMoveObject(G.toolboxMesh, G.toolboxMesh.position.x, surfY + 0.07, G.toolboxMesh.position.z, null, 9);
+        smoothMoveObject(G.toolboxMesh, G.toolboxMesh.position.x, surfY + 0.07, G.toolboxMesh.position.z, null, 10);
       }
     }
 
+    // MACACO JACARÉ: GUIAR NO CHÃO + ÍMÃ MAGNÉTICO NOS 4 CANTOS DO CARRO
     if (G.jackMesh) {
       if (G.holdingItem === 'jack') {
         const surfY = G.getSurfaceY
@@ -153,18 +155,29 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
           : (G.getTerrainHeight ? G.getTerrainHeight(frontX, frontZ) : 0);
         smoothMoveObject(G.jackMesh, frontX, surfY + 0.04, frontZ, G.player.yaw + Math.PI, 15);
 
-        if (G.cornerDefs && G.onJackSnap) {
+        if (G.cornerDefs && typeof G.onJackSnap === 'function') {
           car.updateMatrixWorld(true);
           for (let c = 0; c < G.cornerDefs.length; c++) {
             const cd = G.cornerDefs[c];
             const spotWorld = new THREE.Vector3(cd.x, 0.08, cd.z).applyMatrix4(car.matrixWorld);
-            if (Math.hypot(frontX - spotWorld.x, frontZ - spotWorld.z) < 0.58) {
+            if (Math.hypot(frontX - spotWorld.x, frontZ - spotWorld.z) < 0.72) {
               G.onJackSnap(cd);
               break;
             }
           }
         }
-      } else if (!G.jackCorner) {
+      } else if (G.jackCorner && G.cornerDefs) {
+        const cd = G.cornerDefs.find((item) => item.corner === G.jackCorner);
+        if (cd) {
+          car.updateMatrixWorld(true);
+          const spotWorld = new THREE.Vector3(cd.x, 0.04, cd.z).applyMatrix4(car.matrixWorld);
+          const surfY = G.getSurfaceY
+            ? G.getSurfaceY(spotWorld.x, spotWorld.z, spotWorld.y)
+            : 0;
+          G.jackMesh.position.set(spotWorld.x, surfY + 0.04, spotWorld.z);
+          G.jackMesh.rotation.set(0, car.rotation.y + (cd.x > 0 ? -Math.PI / 2 : Math.PI / 2), 0);
+        }
+      } else {
         const surfY = G.getSurfaceY
           ? G.getSurfaceY(G.jackMesh.position.x, G.jackMesh.position.z, G.jackMesh.position.y)
           : 0;
@@ -194,14 +207,20 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       });
     }
 
+    // PEÇAS DO CARRO: SEGURAR NA MÃO OU APOIAR NO CHÃO/BANCADA
     if (G.looseMeshes) {
       Object.keys(G.looseMeshes).forEach((pid) => {
         const lm = G.looseMeshes[pid];
-        if (!lm || !lm.visible || G.holdingItem === pid) return;
-        const surfY = G.getSurfaceY
-          ? G.getSurfaceY(lm.position.x, lm.position.z, lm.position.y)
-          : 0;
-        smoothMoveObject(lm, lm.position.x, surfY + 0.08, lm.position.z, null, 8.5);
+        if (!lm || !lm.visible) return;
+        if (G.holdingItem === pid) {
+          smoothMoveObject(lm, frontX, G.player.y - 0.48, frontZ, G.player.yaw, 15);
+        } else {
+          const surfY = G.getSurfaceY
+            ? G.getSurfaceY(lm.position.x, lm.position.z, lm.position.y)
+            : 0;
+          const halfPartH = pid.startsWith('wheel') ? 0.17 : 0.08;
+          smoothMoveObject(lm, lm.position.x, surfY + halfPartH, lm.position.z, null, 8.5);
+        }
       });
     }
 
@@ -403,13 +422,21 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     }
   }
 
-  // ==================== A PÉ: RAYCAST DE PERTO (< 2.8m) ====================
+  // ==================== A PÉ: RAYCAST DE PERTO (< 2.85m) ====================
+  // Quando estiver segurando algo, ignora o próprio item na mão para mirar no encaixe azul
   let found = null;
   for (let i = 0; i < allHits.length; i++) {
-    const maxDist = (allHits[i].object.userData && allHits[i].object.userData.action === 'toggleHouseOpenable') ? 2.85 : 2.6;
-    if (allHits[i].distance > maxDist) continue;
     const obj = allHits[i].object;
-    if (obj.userData && obj.userData.devLabel) continue;
+    if (!obj || !obj.userData || obj.userData.devLabel) continue;
+    const act = obj.userData.action;
+
+    if (G.holdingItem === 'jack' && act === 'jackBody') continue;
+    if (G.holdingItem === 'toolbox' && act === 'toolboxPickup') continue;
+    if (G.holdingItem && act === 'pickupPart' && obj.userData.partId === G.holdingItem) continue;
+
+    const maxDist = act === 'toggleHouseOpenable' ? 2.85 : 2.75;
+    if (allHits[i].distance > maxDist) continue;
+
     let visibleChain = true;
     obj.traverseAncestors((a) => { if (!a.visible) visibleChain = false; });
     if (!obj.visible || !visibleChain) continue;
@@ -424,6 +451,18 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
   if (found) {
     const u = found.userData;
     G.currentTarget = u;
+
+    if (u.action === 'installPart') {
+      hintEl.textContent = '🔩 Toque: ' + u.label;
+      hintEl.classList.remove('hidden');
+      return;
+    }
+
+    if (u.action === 'placeJack') {
+      hintEl.textContent = '🧲 Toque: ' + u.label;
+      hintEl.classList.remove('hidden');
+      return;
+    }
 
     if (u.action === 'toggleHouseOpenable' && u.openable) {
       const stateTxt = u.openable.open ? 'Fechar' : 'Abrir';
@@ -456,8 +495,31 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       return;
     }
 
-    if (u.action === 'detachPart' || G.parts[u.action] || u.action === 'enterDriverSeat') {
-      hintEl.classList.add('hidden');
+    if (u.action === 'detachPart') {
+      const anyTight = (G.bolts || []).some((b) => b.partId === u.partId && b.tightness > 0);
+      if (!anyTight) {
+        hintEl.textContent = 'Toque: ' + u.label;
+        hintEl.classList.remove('hidden');
+      } else {
+        hintEl.classList.add('hidden');
+      }
+      return;
+    }
+
+    if (G.parts[u.action]) {
+      hintEl.textContent = 'Toque: ' + u.label;
+      hintEl.classList.remove('hidden');
+      return;
+    }
+
+    if (u.action === 'enterDriverSeat') {
+      const canEnter = (G.parts && G.parts.doorL && G.parts.doorL.open) || (G.assembly && !G.assembly.doorL);
+      if (canEnter) {
+        hintEl.textContent = 'Toque: Entrar no Carro';
+        hintEl.classList.remove('hidden');
+      } else {
+        hintEl.classList.add('hidden');
+      }
       return;
     }
 
