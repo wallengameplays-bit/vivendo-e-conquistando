@@ -39,6 +39,29 @@
   if (typeof window.buildWorld === 'function') window.buildWorld(scene);
   if (typeof window.buildCar === 'function') window.buildCar(scene);
 
+  // ==================== SUPERFÍCIE DA PRATELEIRA INFERIOR DA BANCADA ====================
+  G.BENCH_BOUNDS = {
+    minX: 10.75,
+    maxX: 15.65,
+    minZ: -45.55,
+    maxZ: -44.55,
+    lowerShelfY: 0.28,
+    upperTopY: 0.96
+  };
+
+  G.getSmartItemSurfaceY = function (x, z, currentY) {
+    const b = G.BENCH_BOUNDS;
+    const inBenchArea = x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ;
+    if (inBenchArea) {
+      // Se o objeto estiver abaixo do tampo superior, pousa na prateleira inferior de madeira
+      if (typeof currentY === 'number' && currentY < 0.78) {
+        return b.lowerShelfY;
+      }
+      return b.upperTopY;
+    }
+    return G.getSurfaceY ? G.getSurfaceY(x, z, currentY) : 0;
+  };
+
   // ==================== SOM REALISTA DE CHAVE DE CATRACA ====================
   let ratchetAudioCtx = null;
   G.playRatchetSound = function (tighten) {
@@ -55,7 +78,6 @@
       for (let i = 0; i < clicks; i++) {
         const t = now + i * spacing;
 
-        // Pulso metálico da engrenagem (dente da catraca)
         const osc = ratchetAudioCtx.createOscillator();
         const gain = ratchetAudioCtx.createGain();
         osc.type = 'triangle';
@@ -72,7 +94,6 @@
         osc.start(t);
         osc.stop(t + 0.026);
 
-        // Estalo agudo de aço batendo no dente
         const clickOsc = ratchetAudioCtx.createOscillator();
         const clickGain = ratchetAudioCtx.createGain();
         clickOsc.type = 'square';
@@ -1201,12 +1222,14 @@
     });
   }
 
-  // ==================== BANCADA, ITENS DA GARAGEM E NOVO JOGO DESMONTADO ====================
+  // ==================== BANCADA, PRATELEIRA INFERIOR E NOVO JOGO DESMONTADO ====================
   function placeGarageItemsOnBench() {
     const benchX = 13.2;
     const benchZ = -45.08;
-    const benchTopY = 0.96;
+    const benchTopY = G.BENCH_BOUNDS.upperTopY;
+    const lowerShelfY = G.BENCH_BOUNDS.lowerShelfY;
 
+    // Itens no tampo superior da bancada
     if (G.toolboxMesh) {
       G.toolboxMesh.position.set(benchX - 1.75, benchTopY + 0.07, benchZ + 0.28);
       G.toolboxMesh.rotation.y = 0;
@@ -1230,6 +1253,38 @@
     if (G.jackMesh && !G.jackCorner) {
       G.jackMesh.position.set(3.2, 0.04, -38.2);
       G.jackMesh.rotation.set(0, 0, 0);
+    }
+
+    // Organiza as peças do motor em cima da madeira da prateleira inferior da bancada
+    if (G.looseMeshes) {
+      const benchParts = [];
+      Object.keys(G.looseMeshes).forEach((pid) => {
+        const lm = G.looseMeshes[pid];
+        if (!lm) return;
+        const pos = lm.position;
+        if (pos.x >= G.BENCH_BOUNDS.minX && pos.x <= G.BENCH_BOUNDS.maxX &&
+            pos.z >= G.BENCH_BOUNDS.minZ && pos.z <= G.BENCH_BOUNDS.maxZ) {
+          benchParts.push({ pid, lm });
+        }
+      });
+
+      benchParts.sort((a, b) => a.lm.position.x - b.lm.position.x);
+      const count = benchParts.length;
+      benchParts.forEach((item, idx) => {
+        const { pid, lm } = item;
+        lm.rotation.set(0, 0, 0);
+
+        // Calcula a altura real da peça pela BoundingBox para pousar exato em cima da madeira
+        const box = new THREE.Box3().setFromObject(lm);
+        const sizeY = box.max.y - box.min.y;
+        const halfH = (sizeY > 0.01 && sizeY < 1.2) ? (sizeY * 0.5) : 0.08;
+
+        const spreadX = count > 1
+          ? (benchX - 1.85) + (idx / (count - 1)) * 3.70
+          : benchX;
+
+        lm.position.set(spreadX, lowerShelfY + halfH, benchZ + 0.05);
+      });
     }
   }
 
