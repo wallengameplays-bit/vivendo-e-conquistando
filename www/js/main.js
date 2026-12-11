@@ -39,6 +39,86 @@
   if (typeof window.buildWorld === 'function') window.buildWorld(scene);
   if (typeof window.buildCar === 'function') window.buildCar(scene);
 
+  // ==================== SOM REALISTA DE CHAVE DE CATRACA ====================
+  let ratchetAudioCtx = null;
+  G.playRatchetSound = function (tighten) {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      if (!ratchetAudioCtx) ratchetAudioCtx = new AudioCtx();
+      if (ratchetAudioCtx.state === 'suspended') ratchetAudioCtx.resume();
+
+      const now = ratchetAudioCtx.currentTime;
+      const clicks = 5;
+      const spacing = 0.032;
+
+      for (let i = 0; i < clicks; i++) {
+        const t = now + i * spacing;
+
+        // Pulso metálico da engrenagem (dente da catraca)
+        const osc = ratchetAudioCtx.createOscillator();
+        const gain = ratchetAudioCtx.createGain();
+        osc.type = 'triangle';
+        const baseFreq = tighten ? (1850 + i * 95) : (1520 - i * 65);
+        osc.frequency.setValueAtTime(baseFreq, t);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.42, t + 0.022);
+
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(0.16, t + 0.002);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.024);
+
+        osc.connect(gain);
+        gain.connect(ratchetAudioCtx.destination);
+        osc.start(t);
+        osc.stop(t + 0.026);
+
+        // Estalo agudo de aço batendo no dente
+        const clickOsc = ratchetAudioCtx.createOscillator();
+        const clickGain = ratchetAudioCtx.createGain();
+        clickOsc.type = 'square';
+        clickOsc.frequency.setValueAtTime(tighten ? 3400 : 2800, t);
+        clickOsc.frequency.exponentialRampToValueAtTime(900, t + 0.012);
+
+        clickGain.gain.setValueAtTime(0.06, t);
+        clickGain.gain.exponentialRampToValueAtTime(0.001, t + 0.014);
+
+        clickOsc.connect(clickGain);
+        clickGain.connect(ratchetAudioCtx.destination);
+        clickOsc.start(t);
+        clickOsc.stop(t + 0.015);
+      }
+    } catch (err) {
+      if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+        window.GameAudio.playClick(tighten ? 820 : 480, 0.06);
+      }
+    }
+  };
+
+  // ==================== VERIFICAÇÃO DO MACACO PARA RODAS ====================
+  G.isWheelCornerLifted = function (partId) {
+    if (!partId || !partId.startsWith('wheel')) return true;
+    if (!G.jackCorner || (G.jackLift || 0) <= 0.5) return false;
+
+    const wheelTag = partId.replace(/^wheel[_-]?/i, '').toUpperCase();
+    const jackTag = String(G.jackCorner).replace(/^wheel[_-]?/i, '').toUpperCase();
+    if (wheelTag === jackTag) return true;
+
+    const mapAliases = {
+      FL: ['FL', 'DE', 'FRONTLEFT', 'DIANTEIRAESQUERDA'],
+      FR: ['FR', 'DD', 'FRONTRIGHT', 'DIANTEIRADIREITA'],
+      RL: ['RL', 'TE', 'REARLEFT', 'TRASEIRAESQUERDA'],
+      RR: ['RR', 'TD', 'REARRIGHT', 'TRASEIRADIREITA']
+    };
+
+    for (const key of Object.keys(mapAliases)) {
+      const group = mapAliases[key];
+      if (group.includes(wheelTag) && group.includes(jackTag)) {
+        return true;
+      }
+    }
+    return false;
+  };
+
   // ==================== CONTROLE DO BOTÃO GRAU vs H-SHIFTER ====================
   const btnGrau = document.getElementById('btn-grau');
   const hShifterEl = document.getElementById('h-shifter');
@@ -131,8 +211,8 @@
     e.stopPropagation();
     G.ratchetTighten = !(G.ratchetTighten !== false);
     updateRatchetSelectorUI();
-    if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
-      window.GameAudio.playClick(G.ratchetTighten ? 760 : 440, 0.06);
+    if (typeof G.playRatchetSound === 'function') {
+      G.playRatchetSound(G.ratchetTighten);
     }
   });
 
@@ -386,7 +466,6 @@
       pinchStartDist = 0;
     };
 
-    // Usa e.targetTouches (apenas dedos que estão no canvas, ignorando o dedo do analógico)
     canvas.addEventListener('touchstart', (e) => {
       e.preventDefault();
       const canvasTouches = e.targetTouches;
@@ -507,7 +586,6 @@
         if (!obj || !obj.userData || obj.userData.devLabel) continue;
         const act = obj.userData.action;
 
-        // Ignora o próprio item na mão para permitir encaixar no carro
         if (G.holdingItem === 'jack' && act === 'jackBody') continue;
         if (G.holdingItem === 'toolbox' && act === 'toolboxPickup') continue;
         if (G.holdingItem && act === 'pickupPart' && obj.userData.partId === G.holdingItem) continue;
@@ -516,7 +594,6 @@
         obj.traverseAncestors((a) => { if (!a.visible) visibleChain = false; });
         if (!obj.visible || !visibleChain) continue;
 
-        // Se estiver segurando a catraca, prioriza o parafuso sobre a lataria da porta/capô
         if (G.holdingItem === 'wrench' && act === 'bolt') {
           hitData = obj.userData;
           break;
@@ -645,8 +722,15 @@
       return;
     }
 
-    // ENCAIXAR PEÇA NO CARRO
+    // ENCAIXAR PEÇA NO CARRO (RODA EXIGE O MACACO LEVANTADO NAQUELE CANTO)
     if (u.action === 'installPart' && u.partId && G.assembly) {
+      if (u.partId.startsWith('wheel') && !G.isWheelCornerLifted(u.partId)) {
+        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+          window.GameAudio.playClick(220, 0.08);
+        }
+        return;
+      }
+
       const canPlace = u.partId.startsWith('wheel')
         ? (G.holdingItem && G.holdingItem.startsWith('wheel'))
         : (G.holdingItem === u.partId);
@@ -654,7 +738,6 @@
         const placedId = u.partId;
         const heldWheelId = G.holdingItem;
 
-        // Se segurou uma roda e encaixou em outro cubo, troca a posição da peça solta para manter as 4 rodas consistentes
         if (placedId.startsWith('wheel') && heldWheelId && heldWheelId !== placedId && G.looseMeshes[placedId] && G.looseMeshes[heldWheelId]) {
           G.looseMeshes[heldWheelId].position.copy(G.looseMeshes[placedId].position);
         }
@@ -662,7 +745,6 @@
         G.assembly[placedId] = true;
         G.holdingItem = null;
 
-        // Ao encaixar porta, capô ou porta-malas, abre a peça e libera a dobradiça para você poder parafusar e abrir/fechar
         if (G.parts && G.parts[placedId]) {
           G.parts[placedId].hingeOpen = false;
           G.parts[placedId].open = true;
@@ -697,7 +779,15 @@
       return;
     }
 
+    // REMOVER PEÇA DO CARRO (RODA TAMBÉM EXIGE O MACACO LEVANTADO NAQUELE CANTO)
     if (u.action === 'detachPart' && u.partId && G.assembly && G.mode === 'walk') {
+      if (u.partId.startsWith('wheel') && !G.isWheelCornerLifted(u.partId)) {
+        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+          window.GameAudio.playClick(220, 0.08);
+        }
+        return;
+      }
+
       const partId = u.partId;
       const anyTight = (G.bolts || []).some((b) => b.partId === partId && b.tightness > 0);
       if (!anyTight && G.assembly[partId]) {
@@ -739,19 +829,20 @@
       return;
     }
     if (u.action === 'bolt' && G.holdingItem === 'wrench') {
-      if (G.ratchetTighten !== false) {
+      const tighten = G.ratchetTighten !== false;
+      if (tighten) {
         u.tightness = Math.min(3, (u.tightness || 0) + 1);
       } else {
         u.tightness = Math.max(0, (u.tightness || 0) - 1);
       }
       if (G.syncBoltVisuals) G.syncBoltVisuals();
-      if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
-        window.GameAudio.playClick(G.ratchetTighten !== false ? 820 : 480, 0.06);
+      if (typeof G.playRatchetSound === 'function') {
+        G.playRatchetSound(tighten);
       }
       return;
     }
 
-    // MACACO JACARÉ: GUIAR, DESTRAVAR (COM COOLDOWN PARA NÃO RE-ENCAIXAR SOZINHO), ENCAIXAR E BOMBEAR
+    // MACACO JACARÉ
     if (u.action === 'jackBody') {
       if (!G.jackCorner) {
         G.holdingItem = (G.holdingItem === 'jack') ? null : 'jack';
