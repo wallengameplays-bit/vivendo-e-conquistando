@@ -1046,11 +1046,22 @@ window.buildCar = function (scene) {
     G.jackSpots[corner] = spot;
   });
 
+  // MALETA DE FERRAMENTAS (afastada da parede em benchZ + 0.28)
   const toolboxMesh = new THREE.Group();
-  toolboxMesh.position.set(benchX - 1.75, benchTopY + 0.07, benchZ + 0.12);
+  toolboxMesh.position.set(benchX - 1.75, benchTopY + 0.07, benchZ + 0.28);
   const boxRed = new THREE.MeshLambertMaterial({ color: 0xb91c1c });
 
   toolboxMesh.add(new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.26), boxRed));
+
+  // Hitbox no corpo vermelho da maleta para pegar/transportar até o carro
+  const boxBodyHit = new THREE.Mesh(
+    new THREE.BoxGeometry(0.48, 0.15, 0.28),
+    new THREE.MeshBasicMaterial({ visible: false })
+  );
+  boxBodyHit.userData = { action: 'toolboxPickup', label: 'Pegar Maleta de Ferramentas' };
+  toolboxMesh.add(boxBodyHit);
+  G.interactables.push(boxBodyHit);
+
   const boxInner = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.02, 0.22), darkMetal);
   boxInner.position.y = 0.065;
   toolboxMesh.add(boxInner);
@@ -1079,7 +1090,7 @@ window.buildCar = function (scene) {
   toolboxMesh.add(wrenchInBox);
   G.wrenchInBox = wrenchInBox;
 
-  const wrenchHit = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.10, 0.14), new THREE.MeshBasicMaterial({ visible: false }));
+  const wrenchHit = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.12, 0.16), new THREE.MeshBasicMaterial({ visible: false }));
   wrenchHit.userData = { action: 'toolboxTakeWrench', label: 'Pegar Chave Catraca' };
   wrenchInBox.add(wrenchHit);
   G.interactables.push(wrenchHit);
@@ -1095,8 +1106,9 @@ window.buildCar = function (scene) {
   boxLidPivot.add(boxHandle);
   G.boxLidPivot = boxLidPivot;
 
-  const lidHit = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.22, 0.34), new THREE.MeshBasicMaterial({ visible: false }));
-  lidHit.position.set(0, 0.03, 0.13);
+  // Hitbox apenas na tampa e alça para abrir e fechar sem atrapalhar a chave catraca
+  const lidHit = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.11, 0.28), new THREE.MeshBasicMaterial({ visible: false }));
+  lidHit.position.set(0, 0.055, 0.13);
   lidHit.userData = { action: 'toolboxToggleLid', label: 'Abrir/Fechar Maleta de Ferramentas' };
   boxLidPivot.add(lidHit);
   G.interactables.push(lidHit);
