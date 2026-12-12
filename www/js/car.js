@@ -1636,6 +1636,15 @@ window.buildCar = function (scene) {
     doorPanel.add(hit);
     G.interactables.push(hit);
 
+    // Hitbox de remoção na região próxima às dobradiças (funciona quando os 2 parafusos estiverem em 0/3)
+    makeDetachHit(
+      doorPanel,
+      partId,
+      isLeft ? 'Porta Esquerda' : 'Porta Direita',
+      [0.24, 0.34, 0.24],
+      [0, 0, -0.14]
+    );
+
     const innerBoltAxis = sign > 0 ? '-x' : '+x';
     addBolt(doorPanel, partId, partId + '_b1', -sign * 0.045,  0.10, -0.06, isLeft ? 'Dobradiça Sup. Porta Esq.' : 'Dobradiça Sup. Porta Dir.', innerBoltAxis);
     addBolt(doorPanel, partId, partId + '_b2', -sign * 0.045, -0.10, -0.06, isLeft ? 'Dobradiça Inf. Porta Esq.' : 'Dobradiça Inf. Porta Dir.', innerBoltAxis);
@@ -1676,11 +1685,16 @@ window.buildCar = function (scene) {
   const hoodMesh = makeBodyMesh(new THREE.BoxGeometry(1.30, 0.045, 1.24));
   hoodMesh.position.set(0, 0.015, 0.62);
   hoodPanelGroup.add(hoodMesh);
-  const hoodHit = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.14, 0.90), new THREE.MeshBasicMaterial({ visible: false }));
+  const hoodHit = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.14, 0.86), new THREE.MeshBasicMaterial({ visible: false }));
   hoodHit.position.set(0, 0.04, 0.78);
   hoodHit.userData = { action: 'hood', partId: 'hood', label: 'Abrir/Fechar Capô' };
   hoodPanelGroup.add(hoodHit);
   G.interactables.push(hoodHit);
+
+  // Hitboxes de remoção do Capô (bordas laterais/traseira perto das dobradiças para remover após soltar os 4 parafusos)
+  makeDetachHit(hoodPanelGroup, 'hood', 'Capô', [1.26, 0.14, 0.28], [0, 0.02, 0.22]);
+  makeDetachHit(hoodPanelGroup, 'hood', 'Capô', [0.22, 0.14, 1.10], [0.56, 0.02, 0.62]);
+  makeDetachHit(hoodPanelGroup, 'hood', 'Capô', [0.22, 0.14, 1.10], [-0.56, 0.02, 0.62]);
 
   addBolt(hoodPanelGroup, 'hood', 'hood_b1',  0.58, -0.014, 0.06, 'Dobradiça Esq. Capô 1', '-y');
   addBolt(hoodPanelGroup, 'hood', 'hood_b2',  0.58, -0.014, 0.20, 'Dobradiça Esq. Capô 2', '-y');
@@ -1712,11 +1726,16 @@ window.buildCar = function (scene) {
   const trunkMesh = makeBodyMesh(new THREE.BoxGeometry(1.30, 0.045, 0.90));
   trunkMesh.position.set(0, 0.015, -0.45);
   trunkPanelGroup.add(trunkMesh);
-  const trunkHit = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.14, 0.62), new THREE.MeshBasicMaterial({ visible: false }));
+  const trunkHit = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.14, 0.58), new THREE.MeshBasicMaterial({ visible: false }));
   trunkHit.position.set(0, 0.04, -0.58);
   trunkHit.userData = { action: 'trunk', partId: 'trunk', label: 'Abrir/Fechar Porta-Malas' };
   trunkPanelGroup.add(trunkHit);
   G.interactables.push(trunkHit);
+
+  // Hitboxes de remoção da Tampa do Porta-Malas
+  makeDetachHit(trunkPanelGroup, 'trunk', 'Tampa do Porta-Malas', [1.26, 0.14, 0.24], [0, 0.02, -0.18]);
+  makeDetachHit(trunkPanelGroup, 'trunk', 'Tampa do Porta-Malas', [0.22, 0.14, 0.80], [0.55, 0.02, -0.45]);
+  makeDetachHit(trunkPanelGroup, 'trunk', 'Tampa do Porta-Malas', [0.22, 0.14, 0.80], [-0.55, 0.02, -0.45]);
 
   addBolt(trunkPanelGroup, 'trunk', 'trunk_b1',  0.56, -0.014, -0.05, 'Dobradiça Esq. Porta-Malas 1', '-y');
   addBolt(trunkPanelGroup, 'trunk', 'trunk_b2',  0.56, -0.014, -0.19, 'Dobradiça Esq. Porta-Malas 2', '-y');
@@ -2066,7 +2085,20 @@ window.buildCar = function (scene) {
   // 7. SINCRONIZAÇÃO VISUAL E LOOP DO CARRO / GIRAFA
   // ==========================================
   G.syncBoltVisuals = function () {
+    // Sincroniza aperto entre os parafusos da bancada (_bench) e do cofre
+    const baseTightness = {};
     G.bolts.forEach((b) => {
+      const baseKey = String(b.boltKey || '').replace(/_bench$/, '');
+      if (baseTightness[baseKey] === undefined) {
+        baseTightness[baseKey] = b.tightness;
+      }
+    });
+
+    G.bolts.forEach((b) => {
+      const baseKey = String(b.boltKey || '').replace(/_bench$/, '');
+      if (baseTightness[baseKey] !== undefined) {
+        b.tightness = baseTightness[baseKey];
+      }
       const t = Math.max(0, Math.min(3, b.tightness));
       b.screwGroup.position.y = (3 - t) * 0.007;
       b.screwGroup.rotation.y = t * 1.1;
@@ -2164,7 +2196,6 @@ window.buildCar = function (scene) {
     if (corner && lift > 0.01) {
       targetLiftY = 0.24 * lift;
       targetPitch = (corner.startsWith('F') ? -0.09 : 0.09) * lift;
-      // Sinal corrigido: rotação Z positiva levanta o lado esquerdo (+X) e negativa levanta o lado direito (-X)
       targetRoll = (corner.endsWith('L') ? 0.13 : -0.13) * lift;
     }
     const groundY = G.getSurfaceY ? G.getSurfaceY(car.position.x, car.position.z, car.position.y) : 0;
