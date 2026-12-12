@@ -228,17 +228,23 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       });
     }
 
-    // PEÇAS DO CARRO E DO MOTOR
+    // PEÇAS DO CARRO E DO MOTOR (INCLUINDO BLOCO NORMAL OU DE PONTA CABEÇA)
     if (G.looseMeshes) {
       Object.keys(G.looseMeshes).forEach((pid) => {
         if (pid === 'engineBlock') return;
         const lm = G.looseMeshes[pid];
         if (!lm || !lm.visible) return;
         if (pid === 'block' && G.hoistEngineAttached && G.getHoistHookWorldPos) {
+          G.blockFlipped = false;
           const hookPos = G.getHoistHookWorldPos();
           lm.position.set(hookPos.x, hookPos.y - 0.28, hookPos.z);
+          lm.rotation.z = 0;
           if (G.hoistMesh) lm.rotation.y = G.hoistMesh.rotation.y;
           return;
+        }
+        if (pid === 'block') {
+          const targetRotZ = G.blockFlipped ? Math.PI : 0;
+          lm.rotation.z += (targetRotZ - lm.rotation.z) * (1 - Math.exp(-16 * dt));
         }
         if (G.holdingItem === pid) {
           smoothMoveObject(lm, frontX, G.player.y - 0.48, frontZ, G.player.yaw, 15);
@@ -246,7 +252,10 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
           const surfY = G.getSmartItemSurfaceY
             ? G.getSmartItemSurfaceY(lm.position.x, lm.position.z, lm.position.y)
             : (G.getSurfaceY ? G.getSurfaceY(lm.position.x, lm.position.z, lm.position.y) : 0);
-          const halfPartH = pid.startsWith('wheel') ? 0.17 : (pid === 'block' ? 0.22 : (pid === 'radiator' ? 0.16 : 0.08));
+          let halfPartH = pid.startsWith('wheel') ? 0.17 : (pid === 'block' ? 0.22 : (pid === 'radiator' ? 0.16 : 0.08));
+          if (pid === 'block' && G.blockFlipped) {
+            halfPartH = G.assembly && G.assembly.valveCover ? 0.25 : 0.21;
+          }
           smoothMoveObject(lm, lm.position.x, surfY + halfPartH, lm.position.z, null, 8.5);
         }
       });
@@ -491,6 +500,8 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     if (u.action === 'installPart') {
       if (u.partId && u.partId.startsWith('wheel') && typeof G.isWheelCornerLifted === 'function' && !G.isWheelCornerLifted(u.partId)) {
         hintEl.textContent = '⚠️ Levante este canto com o macaco antes de colocar a roda';
+      } else if (u.partId === 'block' && G.blockFlipped) {
+        hintEl.textContent = '⚠️ Clique em "Virar" para desvirar o bloco antes de colocar no carro';
       } else {
         hintEl.textContent = '🔩 Toque: ' + u.label;
       }
