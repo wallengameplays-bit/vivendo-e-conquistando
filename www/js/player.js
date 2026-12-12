@@ -419,6 +419,8 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
   // ==================== DIRIGINDO: INTERAÇÃO NA CÂMERA INTERNA ====================
   if (G.mode === 'drive') {
     G.currentTarget = null;
+    const ignFeedback = typeof G.getIgnitionFeedback === 'function' ? G.getIgnitionFeedback() : null;
+
     if (G.camMode === 0) {
       let insideHit = null;
       for (let i = 0; i < allHits.length; i++) {
@@ -433,7 +435,15 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       }
       if (insideHit) {
         G.currentTarget = insideHit.userData;
-        hintEl.textContent = 'Toque: ' + insideHit.userData.label;
+        if (insideHit.userData.action === 'ignition') {
+          const ignState = G.ignition || 0;
+          const nextStep = ignState === 0
+            ? 'Girar Chave (Ligar Painel ACC)'
+            : (ignState === 1 ? 'Dar Partida no Motor (ON)' : 'Desligar Chave e Painel (OFF)');
+          hintEl.textContent = ignFeedback || ('Toque: ' + nextStep);
+        } else {
+          hintEl.textContent = ignFeedback || ('Toque: ' + insideHit.userData.label);
+        }
         hintEl.classList.remove('hidden');
         return;
       }
@@ -447,6 +457,13 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
         return;
       }
     }
+
+    if (ignFeedback) {
+      hintEl.textContent = ignFeedback;
+      hintEl.classList.remove('hidden');
+      return;
+    }
+
     hintEl.classList.add('hidden');
     return;
   }
@@ -633,13 +650,24 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       return;
     }
 
-    if (u.action === 'pickupFluid' && u.fluidId && u.fluidId.startsWith('oilBottle')) {
-      const lvl = (G.oilBottleLevels && typeof G.oilBottleLevels[u.fluidId] === 'number')
-        ? G.oilBottleLevels[u.fluidId]
-        : 100;
-      hintEl.textContent = `Toque: ${u.label} [${lvl > 0 ? lvl + '%' : 'Vazio'}]`;
-      hintEl.classList.remove('hidden');
-      return;
+    // EXIBIÇÃO DE PORCENTAGEM E [Vazio] NOS FRASCOS (ÓLEO, RADIADOR E FREIO)
+    if (u.action === 'pickupFluid' && u.fluidId) {
+      if (u.fluidId.startsWith('oilBottle')) {
+        const lvl = (G.oilBottleLevels && typeof G.oilBottleLevels[u.fluidId] === 'number')
+          ? G.oilBottleLevels[u.fluidId]
+          : 100;
+        hintEl.textContent = `Toque: ${u.label} [${lvl > 0 ? lvl + '%' : 'Vazio'}]`;
+        hintEl.classList.remove('hidden');
+        return;
+      }
+      if (u.fluidId === 'coolantBottle' || u.fluidId === 'brakeBottle') {
+        const lvl = (G.fluidBottleLevels && typeof G.fluidBottleLevels[u.fluidId] === 'number')
+          ? G.fluidBottleLevels[u.fluidId]
+          : 100;
+        hintEl.textContent = `Toque: ${u.label} [${lvl > 0 ? lvl + '%' : 'Vazio'}]`;
+        hintEl.classList.remove('hidden');
+        return;
+      }
     }
 
     if (u.action === 'pumpNozzle') {
@@ -672,9 +700,20 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       hintEl.textContent = `🛢️ Vareta de Óleo: ${status} (${oilPct}%)`;
       hintEl.classList.remove('hidden');
     } else if (u.action === 'fillCoolant') {
-      hintEl.textContent = G.holdingItem === 'coolantBottle'
-        ? `Toque: Encher Água/Aditivo (Atual: ${Math.round(G.coolant)}%)`
-        : `Reservatório Água/Aditivo: ${Math.round(G.coolant)}%`;
+      if (G.holdingItem === 'coolantBottle') {
+        const lvl = (G.fluidBottleLevels && typeof G.fluidBottleLevels.coolantBottle === 'number')
+          ? G.fluidBottleLevels.coolantBottle
+          : 100;
+        if (lvl <= 0) {
+          hintEl.textContent = `Galão vazio! (Reservatório: ${Math.round(G.coolant)}%)`;
+        } else if ((G.coolant || 0) >= 100) {
+          hintEl.textContent = `Reservatório 100% Cheio! [Galão: ${lvl}%]`;
+        } else {
+          hintEl.textContent = `Toque: Encher Água/Aditivo [Galão: ${lvl}%] (Reservatório: ${Math.round(G.coolant)}%)`;
+        }
+      } else {
+        hintEl.textContent = `Reservatório Água/Aditivo: ${Math.round(G.coolant)}%`;
+      }
       hintEl.classList.remove('hidden');
     } else if (u.action === 'fillEngineOil') {
       if (G.holdingItem && G.holdingItem.startsWith('oilBottle')) {
@@ -693,9 +732,20 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       }
       hintEl.classList.remove('hidden');
     } else if (u.action === 'fillBrakeFluid') {
-      hintEl.textContent = G.holdingItem === 'brakeBottle'
-        ? `Toque: Colocar Fluido de Freio (Atual: ${Math.round(G.brakeFluid)}%)`
-        : `Reservatório Freio: ${Math.round(G.brakeFluid)}%`;
+      if (G.holdingItem === 'brakeBottle') {
+        const lvl = (G.fluidBottleLevels && typeof G.fluidBottleLevels.brakeBottle === 'number')
+          ? G.fluidBottleLevels.brakeBottle
+          : 100;
+        if (lvl <= 0) {
+          hintEl.textContent = `Frasco DOT 4 vazio! (Reservatório: ${Math.round(G.brakeFluid)}%)`;
+        } else if ((G.brakeFluid || 0) >= 100) {
+          hintEl.textContent = `Reservatório de Freio 100% Cheio! [Frasco: ${lvl}%]`;
+        } else {
+          hintEl.textContent = `Toque: Colocar Fluido de Freio [Frasco: ${lvl}%] (Reservatório: ${Math.round(G.brakeFluid)}%)`;
+        }
+      } else {
+        hintEl.textContent = `Reservatório Freio: ${Math.round(G.brakeFluid)}%`;
+      }
       hintEl.classList.remove('hidden');
     } else if (u.action === 'jackBody') {
       if (G.jackCorner) {
