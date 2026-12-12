@@ -666,13 +666,11 @@
         obj.traverseAncestors((a) => { if (!a.visible) visibleChain = false; });
         if (!obj.visible || !visibleChain) continue;
 
-        // Prioridade 1: Chave catraca nos parafusos
         if (G.holdingItem === 'wrench' && act === 'bolt') {
           hitData = obj.userData;
           break;
         }
 
-        // Prioridade 2: Encaixar a peça que está na mão (pistões, virabrequim, radiador, etc.)
         if (G.holdingItem && act === 'installPart') {
           const matchesHeld = obj.userData.partId.startsWith('wheel')
             ? G.holdingItem.startsWith('wheel')
@@ -846,6 +844,13 @@
         return;
       }
 
+      if (u.partId === 'belt' && (!G.assembly.alternator || !G.assembly.crankshaft)) {
+        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+          window.GameAudio.playClick(220, 0.08);
+        }
+        return;
+      }
+
       const canPlace = u.partId.startsWith('wheel')
         ? (G.holdingItem && G.holdingItem.startsWith('wheel'))
         : (G.holdingItem === u.partId);
@@ -888,7 +893,9 @@
         if (partId === 'hood') G.looseMeshes.hood.rotation.set(0, 0, 0);
         G.holdingItem = null;
       } else {
-        if (partId !== 'block') {
+        if (partId === 'belt') {
+          G.looseMeshes.belt.rotation.set(Math.PI / 2, 0, 0);
+        } else if (partId !== 'block') {
           G.looseMeshes[partId].rotation.set(0, 0, 0);
         }
         G.holdingItem = partId;
@@ -919,6 +926,9 @@
 
       if (!anyTight && !reason && G.assembly[partId]) {
         if (partId === 'block') G.blockFlipped = false;
+        if (partId === 'belt' && G.looseMeshes && G.looseMeshes.belt) {
+          G.looseMeshes.belt.rotation.set(Math.PI / 2, 0, 0);
+        }
         G.assembly[partId] = false;
         G.holdingItem = partId;
         if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
@@ -1428,15 +1438,19 @@
       benchParts.sort((a, b) => a.lm.position.x - b.lm.position.x);
       const count = benchParts.length;
       benchParts.forEach((item, idx) => {
-        const { lm } = item;
-        lm.rotation.set(0, 0, 0);
+        const { pid, lm } = item;
+        if (pid === 'belt') {
+          lm.rotation.set(Math.PI / 2, 0, 0);
+        } else {
+          lm.rotation.set(0, 0, 0);
+        }
 
         const box = new THREE.Box3().setFromObject(lm);
         const sizeY = box.max.y - box.min.y;
         const halfH = (sizeY > 0.01 && sizeY < 1.2) ? (sizeY * 0.5) : 0.08;
 
         const spreadX = count > 1
-          ? (benchX - 1.85) + (idx / (count - 1)) * 3.70
+          ? (benchX - 1.95) + (idx / (count - 1)) * 3.90
           : benchX;
 
         lm.position.set(spreadX, lowerShelfY + halfH, frontEdgeZ);
@@ -1488,7 +1502,8 @@
       Object.keys(G.looseMeshes).forEach((pid) => {
         const lm = G.looseMeshes[pid];
         if (!lm) return;
-        lm.rotation.set(0, 0, 0);
+        if (pid === 'belt') lm.rotation.set(Math.PI / 2, 0, 0);
+        else lm.rotation.set(0, 0, 0);
         if (Array.isArray(lm.userData.defaultPos)) {
           lm.position.set(
             lm.userData.defaultPos[0],
