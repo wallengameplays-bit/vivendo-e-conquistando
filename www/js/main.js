@@ -909,14 +909,25 @@
       }
 
       const partId = u.partId;
-      const anyTight = (G.bolts || []).some((b) => b.partId === partId && b.tightness > 0);
-      if (!anyTight && G.assembly[partId]) {
+      const blockInCar = !!(G.assembly && G.assembly.block);
+      const anyTight = (G.bolts || []).some((b) => {
+        if (b.partId !== partId || b.tightness <= 0) return false;
+        const isBenchBolt = b.boltKey && b.boltKey.endsWith('_bench');
+        return blockInCar ? !isBenchBolt : isBenchBolt;
+      });
+      const reason = typeof G.getDetachBlockReason === 'function' ? G.getDetachBlockReason(partId) : null;
+
+      if (!anyTight && !reason && G.assembly[partId]) {
         if (partId === 'block') G.blockFlipped = false;
         G.assembly[partId] = false;
         G.holdingItem = partId;
         if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
         if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
           window.GameAudio.playClick(460, 0.08);
+        }
+      } else {
+        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+          window.GameAudio.playClick(220, 0.08);
         }
       }
       return;
