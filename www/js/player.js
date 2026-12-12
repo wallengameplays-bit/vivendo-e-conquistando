@@ -147,7 +147,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       }
     }
 
-    // GIRAFA HIDRÁULICA (EMPURRAR NO CHÃO)
+    // GIRAFA HIDRÁULICA
     if (G.hoistMesh) {
       if (G.holdingItem === 'hoist') {
         const hoistFrontX = G.player.x - Math.sin(G.player.yaw) * 1.45;
@@ -206,7 +206,10 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     const bottleHalfHeights = {
       jerrycan: 0.17,
       coolantBottle: 0.11,
-      oilBottle: 0.085,
+      oilBottle1: 0.085,
+      oilBottle2: 0.085,
+      oilBottle3: 0.085,
+      oilBottle4: 0.085,
       brakeBottle: 0.0725
     };
     if (G.fluidMeshes) {
@@ -228,9 +231,10 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     // PEÇAS DO CARRO E DO MOTOR
     if (G.looseMeshes) {
       Object.keys(G.looseMeshes).forEach((pid) => {
+        if (pid === 'engineBlock') return;
         const lm = G.looseMeshes[pid];
         if (!lm || !lm.visible) return;
-        if (pid === 'engineBlock' && G.hoistEngineAttached && G.getHoistHookWorldPos) {
+        if (pid === 'block' && G.hoistEngineAttached && G.getHoistHookWorldPos) {
           const hookPos = G.getHoistHookWorldPos();
           lm.position.set(hookPos.x, hookPos.y - 0.28, hookPos.z);
           if (G.hoistMesh) lm.rotation.y = G.hoistMesh.rotation.y;
@@ -242,7 +246,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
           const surfY = G.getSmartItemSurfaceY
             ? G.getSmartItemSurfaceY(lm.position.x, lm.position.z, lm.position.y)
             : (G.getSurfaceY ? G.getSurfaceY(lm.position.x, lm.position.z, lm.position.y) : 0);
-          const halfPartH = pid.startsWith('wheel') ? 0.17 : (pid === 'engineBlock' ? 0.22 : 0.08);
+          const halfPartH = pid.startsWith('wheel') ? 0.17 : (pid === 'block' ? 0.22 : (pid === 'radiator' ? 0.16 : 0.08));
           smoothMoveObject(lm, lm.position.x, surfY + halfPartH, lm.position.z, null, 8.5);
         }
       });
@@ -459,6 +463,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     if (G.holdingItem === 'hoist' && act === 'hoistBody') continue;
     if (G.holdingItem === 'toolbox' && act === 'toolboxPickup') continue;
     if (G.holdingItem && act === 'pickupPart' && obj.userData.partId === G.holdingItem) continue;
+    if (G.holdingItem && act === 'pickupFluid' && obj.userData.fluidId === G.holdingItem) continue;
 
     const maxDist = act === 'toggleHouseOpenable' ? 2.85 : 2.75;
     if (allHits[i].distance > maxDist) continue;
@@ -562,6 +567,15 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       return;
     }
 
+    if (u.action === 'pickupFluid' && u.fluidId && u.fluidId.startsWith('oilBottle')) {
+      const lvl = (G.oilBottleLevels && typeof G.oilBottleLevels[u.fluidId] === 'number')
+        ? G.oilBottleLevels[u.fluidId]
+        : 100;
+      hintEl.textContent = `Toque: ${u.label} [${lvl > 0 ? lvl + '%' : 'Vazio'}]`;
+      hintEl.classList.remove('hidden');
+      return;
+    }
+
     if (u.action === 'pumpNozzle') {
       if (G.heldPump && G.heldPump.id === u.pump.id) {
         hintEl.textContent = `⛽ Toque: Devolver bico de ${u.pump.label} à bomba`;
@@ -579,7 +593,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       hintEl.classList.remove('hidden');
     } else if (u.action === 'checkDipstick') {
       const oilPct = Math.round(G.engineOil || 0);
-      const status = oilPct <= 5 ? 'SECO!' : oilPct < 40 ? 'MÍNIMO' : oilPct < 80 ? 'MÉDIO' : 'CHEIO';
+      const status = oilPct <= 5 ? 'SECO!' : oilPct < 40 ? 'MÍNIMO' : oilPct < 95 ? 'MÉDIO' : 'CHEIO (4L)';
       hintEl.textContent = `🛢️ Vareta de Óleo: ${status} (${oilPct}%)`;
       hintEl.classList.remove('hidden');
     } else if (u.action === 'fillCoolant') {
@@ -588,9 +602,20 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
         : `Reservatório Água/Aditivo: ${Math.round(G.coolant)}%`;
       hintEl.classList.remove('hidden');
     } else if (u.action === 'fillEngineOil') {
-      hintEl.textContent = G.holdingItem === 'oilBottle'
-        ? `Toque: Colocar Óleo no Motor (Atual: ${Math.round(G.engineOil)}%)`
-        : `Tampa de Óleo do Motor (Atual: ${Math.round(G.engineOil)}%)`;
+      if (G.holdingItem && G.holdingItem.startsWith('oilBottle')) {
+        const lvl = (G.oilBottleLevels && typeof G.oilBottleLevels[G.holdingItem] === 'number')
+          ? G.oilBottleLevels[G.holdingItem]
+          : 100;
+        if (lvl <= 0) {
+          hintEl.textContent = `Frasco vazio! Pegue outro litro na bancada (Motor: ${Math.round(G.engineOil)}%)`;
+        } else if ((G.engineOil || 0) >= 100) {
+          hintEl.textContent = `Motor 100% Cheio (4L)! Etiqueta marcada p/ ${G.nextOilChangeKm || 500} km`;
+        } else {
+          hintEl.textContent = `Toque: Despejar 1L de Óleo [Frasco: ${lvl}%] (Motor: ${Math.round(G.engineOil)}%)`;
+        }
+      } else {
+        hintEl.textContent = `Tampa de Óleo do Motor (Atual: ${Math.round(G.engineOil)}%)`;
+      }
       hintEl.classList.remove('hidden');
     } else if (u.action === 'fillBrakeFluid') {
       hintEl.textContent = G.holdingItem === 'brakeBottle'
