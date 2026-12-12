@@ -134,47 +134,70 @@ window.buildCar = function (scene) {
   // ==================== MODELOS 3D REALISTAS DAS PEÇAS ====================
   function createDetailedEngineBlockMesh() {
     const g = new THREE.Group();
-    const skirt = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.06, 0.46), castIron);
-    skirt.position.y = -0.06;
-    g.add(skirt);
+    const boreZs = [-0.15, -0.05, 0.05, 0.15];
 
+    // Bloco principal com 4 cilindros realmente vazados de fora a fora (Shape + Holes + Extrude)
+    const blockW = 0.28;
+    const blockL = 0.45;
+    const blockH = 0.175;
+
+    const blockShape = new THREE.Shape();
+    blockShape.moveTo(-blockW / 2, -blockL / 2);
+    blockShape.lineTo( blockW / 2, -blockL / 2);
+    blockShape.lineTo( blockW / 2,  blockL / 2);
+    blockShape.lineTo(-blockW / 2,  blockL / 2);
+    blockShape.closePath();
+
+    boreZs.forEach((bz) => {
+      const hole = new THREE.Path();
+      hole.absarc(0, -bz, 0.042, 0, Math.PI * 2, true);
+      blockShape.holes.push(hole);
+    });
+
+    const coreGeom = new THREE.ExtrudeGeometry(blockShape, {
+      depth: blockH,
+      bevelEnabled: false,
+      curveSegments: 20
+    });
+    coreGeom.rotateX(-Math.PI / 2);
+    const coreMesh = new THREE.Mesh(coreGeom, castIron);
+    coreMesh.position.y = -0.075;
+    g.add(coreMesh);
+
+    // Saia inferior do cárter (vazado no centro para ver o virabrequim e pistões por baixo)
     [-0.145, 0.145].forEach((sx) => {
-      const sideWall = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.13, 0.46), castIron);
-      sideWall.position.set(sx, 0.035, 0);
-      g.add(sideWall);
+      const sideSkirt = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 0.46), castIron);
+      sideSkirt.position.set(sx, -0.075, 0);
+      g.add(sideSkirt);
+
       for (let r = -2; r <= 2; r++) {
-        const rib = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.11, 0.018), castIron);
-        rib.position.set(sx, 0.035, r * 0.09);
+        const rib = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.13, 0.018), castIron);
+        rib.position.set(sx, 0.02, r * 0.09);
         g.add(rib);
       }
     });
 
     [-0.215, 0.215].forEach((sz) => {
-      const endWall = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.13, 0.035), castIron);
-      endWall.position.set(0, 0.035, sz);
-      g.add(endWall);
+      const endSkirt = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.04, 0.035), castIron);
+      endSkirt.position.set(0, -0.075, sz);
+      g.add(endSkirt);
     });
 
-    const boreZs = [-0.15, -0.05, 0.05, 0.15];
-    boreZs.forEach((bz, idx) => {
-      if (idx < 3) {
-        const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.125, 0.022), castIron);
-        bridge.position.set(0, 0.035, bz + 0.05);
-        g.add(bridge);
-      }
+    // Camisas internas e anéis de topo dos 4 cilindros
+    boreZs.forEach((bz) => {
       const liner = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.042, 0.042, 0.128, 16, 1, true),
+        new THREE.CylinderGeometry(0.0418, 0.0418, blockH + 0.002, 20, 1, true),
         new THREE.MeshLambertMaterial({ color: 0x0f172a, side: THREE.DoubleSide })
       );
-      liner.position.set(0, 0.036, bz);
+      liner.position.set(0, -0.075 + blockH / 2, bz);
       g.add(liner);
 
       const rim = new THREE.Mesh(
-        new THREE.TorusGeometry(0.043, 0.005, 8, 18),
+        new THREE.TorusGeometry(0.043, 0.0045, 8, 20),
         chromeMat
       );
       rim.rotation.x = Math.PI / 2;
-      rim.position.set(0, 0.10, bz);
+      rim.position.set(0, 0.101, bz);
       g.add(rim);
     });
 
@@ -1118,7 +1141,6 @@ window.buildCar = function (scene) {
     makeDetachHit(mounted, partId, label, dSize, detachOffset);
   }
 
-  // Virabrequim: hitbox de remoção focado no volante/polia e eixo traseiro/dianteiro para não bloquear os 4 pistões no meio
   registerEngineSubPart(
     'crankshaft',
     'Virabrequim',
@@ -1134,7 +1156,6 @@ window.buildCar = function (scene) {
     [0, 0, -0.24]
   );
 
-  // 4 Pistões: cada um pode ser colocado e removido livremente (inclusive com o bloco de ponta cabeça)
   const pistonZs = [-0.15, -0.05, 0.05, 0.15];
   pistonZs.forEach((pz, idx) => {
     const pid = 'piston' + (idx + 1);
@@ -1265,7 +1286,7 @@ window.buildCar = function (scene) {
 
   engineBay.add(radGroup);
   G.mountedMeshes.radiator = radGroup;
-  registerRemovablePart('radiator', 'Radiador', [benchX + 1.35, benchTopY + 0.16, benchZ - 0.04], engineBay, [0, 0.48, 1.84], [0.64, 0.32, 0.10]);
+  registerRemovablePart('radiator', 'Radiador', [benchX + 1.15, benchTopY + 0.16, benchZ + 0.24], engineBay, [0, 0.48, 1.84], [0.64, 0.32, 0.10]);
   addBolt(radGroup, 'radiator', 'rad_b1', 0.26, 0.165, 0, 'Radiador');
   addBolt(radGroup, 'radiator', 'rad_b2', -0.26, 0.165, 0, 'Radiador');
   makeDetachHit(radGroup, 'radiator', 'Radiador', [0.62, 0.30, 0.08]);
