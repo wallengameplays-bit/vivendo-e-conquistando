@@ -6,6 +6,32 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
 
   G.player.pitch = Math.max(-1.25, Math.min(1.25, G.player.pitch || 0));
 
+  // Regra de ordem realista para remover peças do motor sem atravessar uma pela outra
+  G.getDetachBlockReason = function (partId) {
+    const a = G.assembly || {};
+    if (partId === 'crankshaft') {
+      if (a.oilPan) return 'Remova o Cárter antes de tirar o Virabrequim';
+    }
+    if (partId && partId.startsWith('piston')) {
+      if (a.head && a.oilPan) return 'Remova o Cabeçote ou o Cárter antes de tirar o Pistão';
+    }
+    if (partId === 'head') {
+      if (a.valveCover) return 'Remova a Tampa de Válvulas antes do Cabeçote';
+      if (a.carburetor) return 'Remova o Carburador antes do Cabeçote';
+    }
+    if (partId === 'block') {
+      const attachedSub = [
+        'crankshaft', 'piston1', 'piston2', 'piston3', 'piston4',
+        'oilPan', 'head', 'valveCover', 'alternator', 'carburetor', 'starter'
+      ].filter((id) => a[id]);
+      if (attachedSub.length > 0 && !G.hoistEngineAttached) {
+        // Permite tirar o bloco completo com a girafa se os coxins estiverem soltos
+        return null;
+      }
+    }
+    return null;
+  };
+
   if (!G.handWrenchMesh && G.scene) {
     const wg = new THREE.Group();
     const chrome = new THREE.MeshLambertMaterial({ color: 0xf1f5f9 });
@@ -547,16 +573,26 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     }
 
     if (u.action === 'detachPart') {
-      const anyTight = (G.bolts || []).some((b) => b.partId === u.partId && b.tightness > 0);
-      if (!anyTight) {
-        if (u.partId && u.partId.startsWith('wheel') && typeof G.isWheelCornerLifted === 'function' && !G.isWheelCornerLifted(u.partId)) {
-          hintEl.textContent = '⚠️ Levante este canto com o macaco antes de tirar a roda';
-        } else {
-          hintEl.textContent = 'Toque: ' + u.label;
-        }
+      const blockInCar = !!(G.assembly && G.assembly.block);
+      const anyTight = (G.bolts || []).some((b) => {
+        if (b.partId !== u.partId || b.tightness <= 0) return false;
+        const isBenchBolt = b.boltKey && b.boltKey.endsWith('_bench');
+        return blockInCar ? !isBenchBolt : isBenchBolt;
+      });
+      const reason = typeof G.getDetachBlockReason === 'function' ? G.getDetachBlockReason(u.partId) : null;
+
+      if (anyTight) {
+        hintEl.textContent = '🔧 Folgue todos os parafusos com a Chave Catraca antes de remover';
+        hintEl.classList.remove('hidden');
+      } else if (reason) {
+        hintEl.textContent = '⚠️ ' + reason;
+        hintEl.classList.remove('hidden');
+      } else if (u.partId && u.partId.startsWith('wheel') && typeof G.isWheelCornerLifted === 'function' && !G.isWheelCornerLifted(u.partId)) {
+        hintEl.textContent = '⚠️ Levante este canto com o macaco antes de tirar a roda';
         hintEl.classList.remove('hidden');
       } else {
-        hintEl.classList.add('hidden');
+        hintEl.textContent = 'Toque: ' + u.label;
+        hintEl.classList.remove('hidden');
       }
       return;
     }
