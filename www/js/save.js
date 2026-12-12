@@ -209,6 +209,16 @@ window.GameSave = (function () {
         });
       }
 
+      // Garante que o radiador apareça na bancada se o save for de uma versão anterior ou se tiver ficado atrás da parede
+      if (G.looseMeshes && G.looseMeshes.radiator) {
+        const rp = data.loosePositions && data.loosePositions.radiator;
+        if (!Array.isArray(rp) || rp[2] < -45.0) {
+          G.assembly.radiator = false;
+          G.looseMeshes.radiator.rotation.set(0, 0, 0);
+          G.looseMeshes.radiator.position.set(14.35, 1.12, -44.84);
+        }
+      }
+
       if (data.fluidPositions && G.fluidMeshes) {
         Object.keys(data.fluidPositions).forEach((k) => {
           const p = data.fluidPositions[k];
