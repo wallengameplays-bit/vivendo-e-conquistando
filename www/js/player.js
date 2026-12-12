@@ -9,7 +9,11 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
   // Regra de ordem realista para remover peças do motor sem atravessar uma pela outra
   G.getDetachBlockReason = function (partId) {
     const a = G.assembly || {};
+    if (partId === 'alternator') {
+      if (a.belt) return 'Remova a Correia do Alternador antes de tirar o Alternador';
+    }
     if (partId === 'crankshaft') {
+      if (a.belt) return 'Remova a Correia do Alternador antes de tirar o Virabrequim';
       if (a.oilPan) return 'Remova o Cárter antes de tirar o Virabrequim';
     }
     if (partId && partId.startsWith('piston')) {
@@ -22,10 +26,9 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     if (partId === 'block') {
       const attachedSub = [
         'crankshaft', 'piston1', 'piston2', 'piston3', 'piston4',
-        'oilPan', 'head', 'valveCover', 'alternator', 'carburetor', 'starter'
+        'oilPan', 'head', 'valveCover', 'alternator', 'belt', 'carburetor', 'starter'
       ].filter((id) => a[id]);
       if (attachedSub.length > 0 && !G.hoistEngineAttached) {
-        // Permite tirar o bloco completo com a girafa se os coxins estiverem soltos
         return null;
       }
     }
@@ -254,7 +257,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       });
     }
 
-    // PEÇAS DO CARRO E DO MOTOR (INCLUINDO BLOCO NORMAL OU DE PONTA CABEÇA)
+    // PEÇAS DO CARRO E DO MOTOR
     if (G.looseMeshes) {
       Object.keys(G.looseMeshes).forEach((pid) => {
         if (pid === 'engineBlock') return;
@@ -278,7 +281,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
           const surfY = G.getSmartItemSurfaceY
             ? G.getSmartItemSurfaceY(lm.position.x, lm.position.z, lm.position.y)
             : (G.getSurfaceY ? G.getSurfaceY(lm.position.x, lm.position.z, lm.position.y) : 0);
-          let halfPartH = pid.startsWith('wheel') ? 0.17 : (pid === 'block' ? 0.22 : (pid === 'radiator' ? 0.16 : 0.08));
+          let halfPartH = pid.startsWith('wheel') ? 0.17 : (pid === 'block' ? 0.22 : (pid === 'radiator' ? 0.16 : (pid === 'belt' ? 0.02 : 0.08)));
           if (pid === 'block' && G.blockFlipped) {
             halfPartH = G.assembly && G.assembly.valveCover ? 0.25 : 0.21;
           }
@@ -511,6 +514,15 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       found = obj;
       break;
     }
+    if (G.holdingItem && act === 'installPart') {
+      const matchesHeld = obj.userData.partId.startsWith('wheel')
+        ? G.holdingItem.startsWith('wheel')
+        : (obj.userData.partId === G.holdingItem);
+      if (matchesHeld) {
+        found = obj;
+        break;
+      }
+    }
     if (!fallbackFound) fallbackFound = obj;
   }
   if (!found) found = fallbackFound;
@@ -528,6 +540,8 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
         hintEl.textContent = '⚠️ Levante este canto com o macaco antes de colocar a roda';
       } else if (u.partId === 'block' && G.blockFlipped) {
         hintEl.textContent = '⚠️ Clique em "Virar" para desvirar o bloco antes de colocar no carro';
+      } else if (u.partId === 'belt' && (!G.assembly || !G.assembly.alternator || !G.assembly.crankshaft)) {
+        hintEl.textContent = '⚠️ Encaixe o Virabrequim e o Alternador antes de colocar a Correia';
       } else {
         hintEl.textContent = '🔩 Toque: ' + u.label;
       }
