@@ -175,7 +175,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       }
     }
 
-    // GIRAFA HIDRÁULICA (barra traseira na mão e braço/gancho apontando para a frente!)
+    // GIRAFA HIDRÁULICA
     if (G.hoistMesh) {
       if (G.holdingItem === 'hoist') {
         const hoistFrontX = G.player.x - Math.sin(G.player.yaw) * 1.15;
@@ -280,7 +280,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
           const surfY = G.getSmartItemSurfaceY
             ? G.getSmartItemSurfaceY(lm.position.x, lm.position.z, lm.position.y)
             : (G.getSurfaceY ? G.getSurfaceY(lm.position.x, lm.position.z, lm.position.y) : 0);
-          let halfPartH = pid.startsWith('wheel') ? 0.17 : (pid === 'block' ? 0.22 : (pid === 'radiator' ? 0.16 : (pid === 'belt' ? 0.02 : 0.08)));
+          let halfPartH = pid.startsWith('wheel') ? 0.17 : (pid === 'block' ? 0.22 : (pid === 'radiator' ? 0.16 : (pid === 'belt' ? 0.02 : (pid === 'battery' ? 0.09 : 0.08))));
           if (pid === 'block' && G.blockFlipped) {
             halfPartH = G.assembly && G.assembly.valveCover ? 0.25 : 0.21;
           }
@@ -599,7 +599,9 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       const reason = typeof G.getDetachBlockReason === 'function' ? G.getDetachBlockReason(u.partId) : null;
 
       if (anyTight) {
-        hintEl.textContent = '🔧 Folgue todos os parafusos com a Chave Catraca antes de remover';
+        hintEl.textContent = u.partId === 'battery'
+          ? '🔧 Solte os polos da bateria com a Chave Catraca antes de remover'
+          : '🔧 Folgue todos os parafusos com a Chave Catraca antes de remover';
         hintEl.classList.remove('hidden');
       } else if (reason) {
         hintEl.textContent = '⚠️ ' + reason;
@@ -650,10 +652,19 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     } else if (u.action === 'bolt' && G.holdingItem === 'wrench') {
       u.outline.visible = true;
       const modeTxt = (G.ratchetTighten !== false) ? 'APERTAR (+)' : 'FOLGAR (-)';
-      hintEl.textContent = `🔧 Catraca [${modeTxt}] • Parafuso [${u.tightness}/3]: ${u.label}`;
+      if (u.partId === 'battery') {
+        const wireTip = u.tightness >= 2 ? ' • Fiação Conectada!' : ' • Aperte p/ conectar fiação';
+        hintEl.textContent = `⚡ Catraca [${modeTxt}] • [${u.tightness}/3]: ${u.label}${wireTip}`;
+      } else {
+        hintEl.textContent = `🔧 Catraca [${modeTxt}] • Parafuso [${u.tightness}/3]: ${u.label}`;
+      }
       hintEl.classList.remove('hidden');
     } else if (u.action === 'bolt') {
-      hintEl.textContent = `Parafuso [${u.tightness}/3] — Pegue a Chave Catraca na Maleta`;
+      if (u.partId === 'battery') {
+        hintEl.textContent = `${u.label} [${u.tightness}/3] — Pegue a Chave Catraca na Maleta`;
+      } else {
+        hintEl.textContent = `Parafuso [${u.tightness}/3] — Pegue a Chave Catraca na Maleta`;
+      }
       hintEl.classList.remove('hidden');
     } else if (u.action === 'checkDipstick') {
       const oilPct = Math.round(G.engineOil || 0);
