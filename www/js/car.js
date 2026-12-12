@@ -491,7 +491,6 @@ window.buildCar = function (scene) {
 
   function createBrakeMasterAndReservoirMesh(withLiquid) {
     const g = new THREE.Group();
-    // Cilindro mestre de freio (corpo metálico horizontal)
     const masterCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.14, 12), castIron);
     masterCyl.rotation.x = Math.PI / 2;
     masterCyl.position.set(0, -0.045, 0.01);
@@ -501,7 +500,6 @@ window.buildCar = function (scene) {
     flange.position.set(0, -0.045, -0.062);
     g.add(flange);
 
-    // Reservatório translúcido acima do cilindro
     const brakeShell = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.042, 0.095, 12), clearPlasticMat);
     brakeShell.position.y = 0.022;
     brakeShell.renderOrder = 3;
@@ -2166,7 +2164,8 @@ window.buildCar = function (scene) {
     if (corner && lift > 0.01) {
       targetLiftY = 0.24 * lift;
       targetPitch = (corner.startsWith('F') ? -0.09 : 0.09) * lift;
-      targetRoll = (corner.endsWith('L') ? -0.13 : 0.13) * lift;
+      // Sinal corrigido: rotação Z positiva levanta o lado esquerdo (+X) e negativa levanta o lado direito (-X)
+      targetRoll = (corner.endsWith('L') ? 0.13 : -0.13) * lift;
     }
     const groundY = G.getSurfaceY ? G.getSurfaceY(car.position.x, car.position.z, car.position.y) : 0;
     const targetCarY = groundY + targetLiftY;
