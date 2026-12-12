@@ -136,7 +136,6 @@ window.buildCar = function (scene) {
     const g = new THREE.Group();
     const boreZs = [-0.15, -0.05, 0.05, 0.15];
 
-    // Bloco principal com 4 cilindros realmente vazados de fora a fora (Shape + Holes + Extrude)
     const blockW = 0.28;
     const blockL = 0.45;
     const blockH = 0.175;
@@ -164,7 +163,6 @@ window.buildCar = function (scene) {
     coreMesh.position.y = -0.075;
     g.add(coreMesh);
 
-    // Saia inferior do cárter (vazado no centro para ver o virabrequim e pistões por baixo)
     [-0.145, 0.145].forEach((sx) => {
       const sideSkirt = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 0.46), castIron);
       sideSkirt.position.set(sx, -0.075, 0);
@@ -183,7 +181,6 @@ window.buildCar = function (scene) {
       g.add(endSkirt);
     });
 
-    // Camisas internas e anéis de topo dos 4 cilindros
     boreZs.forEach((bz) => {
       const liner = new THREE.Mesh(
         new THREE.CylinderGeometry(0.0418, 0.0418, blockH + 0.002, 20, 1, true),
@@ -1061,14 +1058,22 @@ window.buildCar = function (scene) {
   G.looseMeshes.block = looseBlock;
   G.looseMeshes.engineBlock = looseBlock;
 
-  const blockPickupHit = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.24, 0.50), new THREE.MeshBasicMaterial({ visible: false }));
-  blockPickupHit.userData = { action: 'pickupPart', partId: 'block', label: 'Pegar / Posicionar Bloco do Motor' };
-  looseBlock.add(blockPickupHit);
-  G.interactables.push(blockPickupHit);
+  // Hitbox do bloco fora do carro posicionado nas laterais (orelhas de fixação) para não bloquear a mira nos pistões/virabrequim
+  [-0.20, 0.20].forEach((sideX) => {
+    const blockSideHit = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.18, 0.46), new THREE.MeshBasicMaterial({ visible: false }));
+    blockSideHit.position.set(sideX, 0.01, 0);
+    blockSideHit.userData = { action: 'pickupPart', partId: 'block', label: 'Pegar / Posicionar Bloco do Motor' };
+    looseBlock.add(blockSideHit);
+    G.interactables.push(blockSideHit);
+  });
 
   addBolt(mountedBlock, 'block', 'mount_b1',  0.22, -0.05, 0.02, 'Coxim Esquerdo do Motor');
   addBolt(mountedBlock, 'block', 'mount_b2', -0.22, -0.05, 0.02, 'Coxim Direito do Motor');
-  makeDetachHit(mountedBlock, 'block', 'Motor do Cofre (Usar Girafa)', [0.38, 0.22, 0.48]);
+
+  // Hitbox de remover bloco do carro também nas laterais para permitir remover pistões/virabrequim sem bloquear
+  [-0.20, 0.20].forEach((sideX) => {
+    makeDetachHit(mountedBlock, 'block', 'Motor do Cofre (Usar Girafa)', [0.09, 0.18, 0.46], [sideX, 0.01, 0]);
+  });
 
   const dipstickGroup = new THREE.Group();
   dipstickGroup.position.set(0.19, 0.06, 0.14);
@@ -1092,7 +1097,7 @@ window.buildCar = function (scene) {
     'oilPan', 'head', 'valveCover', 'alternator', 'carburetor', 'starter'
   ];
 
-  function registerEngineSubPart(partId, label, loosePos, buildFn, localPos, ghostSize, boltsSpec, detachSize, detachOffset) {
+  function registerEngineSubPart(partId, label, loosePos, buildFn, localPos, ghostSize, boltsSpec, detachHitsList) {
     const mounted = buildFn();
     mounted.position.set(localPos[0], localPos[1], localPos[2]);
     engineAssembly.add(mounted);
@@ -1136,11 +1141,17 @@ window.buildCar = function (scene) {
       addBolt(mounted, partId, bKey, bx, by, bz, bLabel, bAxis);
     });
 
-    const dSize = detachSize || ghostSize;
-    makeDetachHit(onLooseBlock, partId, label, dSize, detachOffset);
-    makeDetachHit(mounted, partId, label, dSize, detachOffset);
+    const hitsToAdd = Array.isArray(detachHitsList) && detachHitsList.length > 0
+      ? detachHitsList
+      : [{ size: ghostSize, offset: [0, 0, 0] }];
+
+    hitsToAdd.forEach((hSpec) => {
+      makeDetachHit(onLooseBlock, partId, label, hSpec.size, hSpec.offset);
+      makeDetachHit(mounted, partId, label, hSpec.size, hSpec.offset);
+    });
   }
 
+  // Virabrequim com áreas de clique tanto no volante traseiro, polia dianteira quanto no eixo inferior
   registerEngineSubPart(
     'crankshaft',
     'Virabrequim',
@@ -1152,8 +1163,11 @@ window.buildCar = function (scene) {
       ['crank_b1', 0, -0.025, -0.19, 'Mancal Traseiro Virabrequim', '-y'],
       ['crank_b2', 0, -0.025,  0.19, 'Mancal Dianteiro Virabrequim', '-y']
     ],
-    [0.24, 0.16, 0.14],
-    [0, 0, -0.24]
+    [
+      { size: [0.24, 0.24, 0.12], offset: [0, 0, -0.25] }, // Volante do motor (trás)
+      { size: [0.15, 0.15, 0.10], offset: [0, 0,  0.26] }, // Polia dianteira (frente)
+      { size: [0.14, 0.11, 0.44], offset: [0, -0.02, 0] }  // Eixo central por baixo
+    ]
   );
 
   const pistonZs = [-0.15, -0.05, 0.05, 0.15];
@@ -1170,8 +1184,9 @@ window.buildCar = function (scene) {
       [
         [pid + '_b1', 0, -0.082, 0, 'Capa da Biela Pistão ' + num, '-y']
       ],
-      [0.095, 0.16, 0.090],
-      [0, -0.01, 0]
+      [
+        { size: [0.095, 0.17, 0.090], offset: [0, 0, 0] }
+      ]
     );
   });
 
@@ -1314,6 +1329,7 @@ window.buildCar = function (scene) {
   G.mountedMeshes.coolantTank = coolantGroup;
   registerRemovablePart('coolantTank', 'Reservatório do Radiador', [benchX + 0.18, benchTopY + 0.08, benchZ - 0.16], engineBay, [0.48, 0.54, 1.56], [0.16, 0.18, 0.16]);
   addBolt(coolantGroup, 'coolantTank', 'cool_b1', 0, -0.08, 0.06, 'Reservatório Água');
+  makeDetachHit(coolantGroup, 'coolantTank', 'Reservatório do Radiador', [0.16, 0.18, 0.16]);
 
   const batGroup = new THREE.Group();
   batGroup.position.set(-0.46, 0.46, 1.62);
@@ -1354,6 +1370,7 @@ window.buildCar = function (scene) {
   registerRemovablePart('brakeReservoir', 'Reservatório de Freio', [benchX + 0.85, benchTopY + 0.05, benchZ - 0.16], engineBay, [0.42, 0.62, 0.90], [0.14, 0.14, 0.16]);
   addBolt(brakeResGroup, 'brakeReservoir', 'brk_b1', 0.045, -0.045, 0, 'Reservatório Freio 1');
   addBolt(brakeResGroup, 'brakeReservoir', 'brk_b2', -0.045, -0.045, 0, 'Reservatório Freio 2');
+  makeDetachHit(brakeResGroup, 'brakeReservoir', 'Reservatório de Freio', [0.14, 0.14, 0.16]);
 
   // ==========================================
   // 4. GIRAFA HIDRÁULICA (GUINCHO DE MOTOR)
