@@ -6,7 +6,6 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
 
   G.player.pitch = Math.max(-1.25, Math.min(1.25, G.player.pitch || 0));
 
-  // Regra de ordem realista para remover peças do motor sem atravessar uma pela outra
   G.getDetachBlockReason = function (partId) {
     const a = G.assembly || {};
     if (partId === 'alternator') {
@@ -176,15 +175,15 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       }
     }
 
-    // GIRAFA HIDRÁULICA
+    // GIRAFA HIDRÁULICA (barra traseira na mão e braço/gancho apontando para a frente!)
     if (G.hoistMesh) {
       if (G.holdingItem === 'hoist') {
-        const hoistFrontX = G.player.x - Math.sin(G.player.yaw) * 1.45;
-        const hoistFrontZ = G.player.z - Math.cos(G.player.yaw) * 1.45;
+        const hoistFrontX = G.player.x - Math.sin(G.player.yaw) * 1.15;
+        const hoistFrontZ = G.player.z - Math.cos(G.player.yaw) * 1.15;
         const surfY = G.getSurfaceY
           ? G.getSurfaceY(hoistFrontX, hoistFrontZ, G.hoistMesh.position.y)
           : 0;
-        smoothMoveObject(G.hoistMesh, hoistFrontX, surfY, hoistFrontZ, G.player.yaw, 12);
+        smoothMoveObject(G.hoistMesh, hoistFrontX, surfY, hoistFrontZ, G.player.yaw + Math.PI, 12);
       } else {
         const surfY = G.getSurfaceY
           ? G.getSurfaceY(G.hoistMesh.position.x, G.hoistMesh.position.z, G.hoistMesh.position.y)
@@ -511,6 +510,10 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     if (!obj.visible || !visibleChain) continue;
 
     if (G.holdingItem === 'wrench' && act === 'bolt') {
+      found = obj;
+      break;
+    }
+    if (act === 'hoistPump' || act === 'hoistHookEngine') {
       found = obj;
       break;
     }
