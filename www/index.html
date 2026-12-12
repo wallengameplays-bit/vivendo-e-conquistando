@@ -184,19 +184,21 @@
     #dev-gps-hud b { color: #4ade80; }
     #dev-gps-hud .target-line { color: #facc15; margin-top: 2px; }
 
-    /* BARRA DE TELEMETRIA */
+    /* BARRA DE TELEMETRIA INTELIGENTE (SÓ APARECE FORA DA CÂMERA INTERNA) */
     .telemetry-bar {
       position: fixed;
       top: 12px;
-      left: 50%;
+      left: 46%;
       transform: translateX(-50%);
-      background: rgba(15, 23, 42, 0.82);
-      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(15, 23, 42, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.18);
       border-radius: 14px;
       padding: 6px 14px;
       text-align: center;
       backdrop-filter: blur(6px);
       pointer-events: none;
+      z-index: 22;
+      white-space: nowrap;
     }
     .telem-main {
       display: flex;
@@ -220,14 +222,16 @@
     }
     .telem-sub {
       display: flex;
-      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
       margin-top: 4px;
       font-size: 11px;
       color: #cbd5e1;
     }
     .telem-sub b { color: #f8fafc; }
 
-    /* BOTÕES TOPO DIREITO */
+    /* BOTÕES TOPO DIREITO (POSICIONADOS SEM TAMPAR A TELEMETRIA) */
     .hud-top-right {
       position: fixed;
       top: 12px;
@@ -236,15 +240,16 @@
       flex-wrap: wrap;
       justify-content: flex-end;
       gap: 6px;
-      max-width: 44vw;
+      max-width: 34vw;
       pointer-events: auto;
+      z-index: 25;
     }
     .hud-btn {
-      background: rgba(30, 41, 59, 0.85);
-      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(30, 41, 59, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.2);
       color: #f8fafc;
       border-radius: 11px;
-      padding: 8px 12px;
+      padding: 7px 11px;
       font-size: 12px;
       font-weight: 700;
       cursor: pointer;
@@ -490,12 +495,12 @@
       <div class="target-line" id="dev-target">Mira: Nenhum objeto</div>
     </div>
 
-    <!-- PAINEL TELEMETRIA CARRO -->
+    <!-- PAINEL TELEMETRIA INTELIGENTE (EXIBIDO APENAS NA CÂMERA EXTERNA) -->
     <div id="car-telemetry" class="telemetry-bar hidden">
       <div class="telem-main">
         <span id="telem-speed">0 km/h</span>
         <span id="telem-gear" class="gear-badge">N</span>
-        <span id="telem-rpm">900 RPM</span>
+        <span id="telem-rpm">0 RPM</span>
       </div>
       <div class="telem-sub">
         <span>⛽ <b id="telem-fuel">100%</b></span>
@@ -567,7 +572,6 @@
   </div>
 
   <script>
-    // Garante que window.Window exista e captura qualquer erro na tela
     window.Window = window;
     window.onerror = function (msg, url, line) {
       const box = document.createElement('div');
@@ -587,5 +591,3 @@
   <script src="js/main.js"></script>
 </body>
 </html>
-
-
