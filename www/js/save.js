@@ -1,6 +1,6 @@
 window.GameSave = (function () {
-  const SAVE_KEY = 'barao76_save_v4';
-  const LEGACY_KEYS = ['barao76_save_v3', 'vivendo_conquistando_save_v2', 'vivendo_conquistando_save_v1'];
+  const SAVE_KEY = 'barao76_save_v5';
+  const LEGACY_KEYS = ['barao76_save_v4', 'barao76_save_v3', 'vivendo_conquistando_save_v2', 'vivendo_conquistando_save_v1'];
 
   function readRawSave() {
     try {
@@ -37,6 +37,7 @@ window.GameSave = (function () {
       const loosePositions = {};
       if (G.looseMeshes) {
         Object.keys(G.looseMeshes).forEach((id) => {
+          if (id === 'engineBlock') return;
           const m = G.looseMeshes[id];
           if (m) loosePositions[id] = [m.position.x, m.position.y, m.position.z];
         });
@@ -71,6 +72,9 @@ window.GameSave = (function () {
         jackCorner: G.jackCorner,
         jackLift: G.jackLift,
         jackPos: G.jackMesh ? [G.jackMesh.position.x, G.jackMesh.position.y, G.jackMesh.position.z, G.jackMesh.rotation.y] : null,
+        hoistLift: G.hoistLift || 0,
+        hoistEngineAttached: !!G.hoistEngineAttached,
+        hoistPos: G.hoistMesh ? [G.hoistMesh.position.x, G.hoistMesh.position.y, G.hoistMesh.position.z, G.hoistMesh.rotation.y] : null,
         toolboxOpen: !!G.toolboxOpen,
         toolboxPos: G.toolboxMesh ? [G.toolboxMesh.position.x, G.toolboxMesh.position.y, G.toolboxMesh.position.z] : null,
         holdingItem: G.holdingItem,
@@ -164,6 +168,13 @@ window.GameSave = (function () {
         G.jackMesh.rotation.y = data.jackPos[3] || 0;
       }
 
+      G.hoistLift = typeof data.hoistLift === 'number' ? data.hoistLift : 0;
+      G.hoistEngineAttached = !!data.hoistEngineAttached;
+      if (data.hoistPos && G.hoistMesh) {
+        G.hoistMesh.position.set(data.hoistPos[0], data.hoistPos[1], data.hoistPos[2]);
+        G.hoistMesh.rotation.y = data.hoistPos[3] || 0;
+      }
+
       G.toolboxOpen = !!data.toolboxOpen;
       if (data.toolboxPos && G.toolboxMesh) {
         G.toolboxMesh.position.set(data.toolboxPos[0], data.toolboxPos[1], data.toolboxPos[2]);
@@ -225,4 +236,3 @@ window.GameSave = (function () {
 
   return { save, load, hasSave, clearSave, initAutoSave };
 })();
-                         
