@@ -339,7 +339,7 @@
     let place = 'Fazenda';
     if (pz > 45 || Math.abs(px) > 75) place = 'Happy City';
     else if (pz > -10) place = 'Estrada';
-    const moneyVal = typeof G.money === 'number' ? G.money : 500;
+    const moneyVal = typeof G.money === 'number' ? G.money : 3000;
     locEl.textContent = `${place} • R$ ${moneyVal.toFixed(2).replace('.', ',')}`;
   }
 
@@ -1363,11 +1363,14 @@
     if (window.GameSave) window.GameSave.clearSave();
 
     G.setCarColor(G.carColor || 0x22c55e);
-    G.money = 500;
+    G.money = 3000;
     G.fuel = 65;
     G.jerrycanFuel = 100;
     G.coolant = assembled ? 100 : 0;
     G.engineOil = assembled ? 100 : 0;
+    G.oilBottleLevels = { oilBottle1: 100, oilBottle2: 100, oilBottle3: 100, oilBottle4: 100 };
+    G.oilChangeOdo = assembled ? 0 : null;
+    G.nextOilChangeKm = assembled ? 500 : null;
     G.brakeFluid = assembled ? 100 : 0;
     G.odometer = 0;
     G.ignition = 0;
@@ -1419,6 +1422,7 @@
     }
 
     if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+    if (typeof G.updateOilSticker === 'function') G.updateOilSticker();
     enterGameScreen();
     if (window.GameSave) window.GameSave.save();
   }
