@@ -1,4 +1,4 @@
-Window.buildCar = function (scene) {
+window.buildCar = function (scene) {
   const G = window.Game;
   G.interactables = G.interactables || [];
   G.bolts = [];
@@ -38,12 +38,16 @@ Window.buildCar = function (scene) {
   G.carSprungGroup = sprung;
 
   const bodyMat = new THREE.MeshLambertMaterial({ color: G.carColor });
+  const valvePaintMat = new THREE.MeshLambertMaterial({
+    color: typeof G.valveCoverColor === 'number' ? G.valveCoverColor : G.carColor
+  });
+  G.valvePaintMat = valvePaintMat;
+
   const darkMetal = new THREE.MeshLambertMaterial({ color: 0x1e293b });
   const castIron = new THREE.MeshLambertMaterial({ color: 0x475569 });
   const alloyMat = new THREE.MeshLambertMaterial({ color: 0xcbd5e1 });
   const forgedSteel = new THREE.MeshLambertMaterial({ color: 0x94a3b8 });
   const brassMat = new THREE.MeshLambertMaterial({ color: 0xd97706 });
-  const valveBlueMat = new THREE.MeshLambertMaterial({ color: 0x2563eb });
   const airFilterRed = new THREE.MeshLambertMaterial({ color: 0xdc2626 });
   const tireMat = new THREE.MeshLambertMaterial({ color: 0x111827 });
   const rubberBeltMat = new THREE.MeshLambertMaterial({ color: 0x0f172a });
@@ -336,11 +340,15 @@ Window.buildCar = function (scene) {
 
   function createValveCoverMesh() {
     const g = new THREE.Group();
-    const base = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.052, 0.43), valveBlueMat);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.052, 0.43), valvePaintMat);
+    base.userData.isValveCoverPaint = true;
     g.add(base);
-    const dome = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.022, 0.40), valveBlueMat);
+
+    const dome = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.022, 0.40), valvePaintMat);
     dome.position.y = 0.034;
+    dome.userData.isValveCoverPaint = true;
     g.add(dome);
+
     [-0.045, 0.045].forEach((fx) => {
       const strip = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.008, 0.36), chromeMat);
       strip.position.set(fx, 0.046, 0);
@@ -481,6 +489,40 @@ Window.buildCar = function (scene) {
     return g;
   }
 
+  function createBrakeMasterAndReservoirMesh(withLiquid) {
+    const g = new THREE.Group();
+    // Cilindro mestre de freio (corpo metálico horizontal)
+    const masterCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.14, 12), castIron);
+    masterCyl.rotation.x = Math.PI / 2;
+    masterCyl.position.set(0, -0.045, 0.01);
+    g.add(masterCyl);
+
+    const flange = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.016), darkMetal);
+    flange.position.set(0, -0.045, -0.062);
+    g.add(flange);
+
+    // Reservatório translúcido acima do cilindro
+    const brakeShell = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.042, 0.095, 12), clearPlasticMat);
+    brakeShell.position.y = 0.022;
+    brakeShell.renderOrder = 3;
+    g.add(brakeShell);
+
+    if (withLiquid) {
+      const brakeLiquid = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.039, 0.036, 0.08, 12),
+        new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.88 })
+      );
+      brakeLiquid.position.y = 0.020;
+      g.add(brakeLiquid);
+      G.brakeLiquidMesh = brakeLiquid;
+    }
+
+    const brakeCap = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.015, 12), darkMetal);
+    brakeCap.position.y = 0.074;
+    g.add(brakeCap);
+    return g;
+  }
+
   function buildLooseVisual(partId) {
     if (partId === 'block') return createDetailedEngineBlockMesh();
     if (partId === 'crankshaft') return createCrankshaftMesh();
@@ -534,10 +576,7 @@ Window.buildCar = function (scene) {
       p2.position.set(0.06, 0.10, 0);
       g.add(p2);
     } else {
-      g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.042, 0.10, 12), clearPlasticMat));
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.015, 12), darkMetal);
-      cap.position.y = 0.055;
-      g.add(cap);
+      return createBrakeMasterAndReservoirMesh(false);
     }
     return g;
   }
@@ -1375,7 +1414,7 @@ Window.buildCar = function (scene) {
 
   engineBay.add(coolantGroup);
   G.mountedMeshes.coolantTank = coolantGroup;
-  registerRemovablePart('coolantTank', 'Reservatório do Radiador', [benchX + 0.18, benchTopY + 0.08, benchZ - 0.16], engineBay, [0.48, 0.54, 1.56], [0.16, 0.18, 0.16]);
+  registerRemovablePart('coolantTank', 'Reservatório do Radiador', [benchX + 0.05, benchTopY + 0.08, benchZ + 0.24], engineBay, [0.48, 0.54, 1.56], [0.16, 0.18, 0.16]);
   addBolt(coolantGroup, 'coolantTank', 'cool_b1', 0, -0.08, 0.06, 'Reservatório Água');
   makeDetachHit(coolantGroup, 'coolantTank', 'Reservatório do Radiador', [0.16, 0.18, 0.16]);
 
@@ -1390,35 +1429,23 @@ Window.buildCar = function (scene) {
   batGroup.add(batMinus);
   engineBay.add(batGroup);
   G.mountedMeshes.battery = batGroup;
-  registerRemovablePart('battery', 'Bateria', [benchX + 0.55, benchTopY + 0.09, benchZ - 0.16], engineBay, [-0.46, 0.46, 1.62], [0.24, 0.20, 0.18]);
+  registerRemovablePart('battery', 'Bateria', [benchX + 0.42, benchTopY + 0.09, benchZ + 0.24], engineBay, [-0.46, 0.46, 1.62], [0.24, 0.20, 0.18]);
   addBolt(batGroup, 'battery', 'bat_b1', 0, 0.095, 0, 'Bateria');
   makeDetachHit(batGroup, 'battery', 'Bateria', [0.22, 0.18, 0.16]);
 
-  const brakeResGroup = new THREE.Group();
-  brakeResGroup.position.set(0.42, 0.62, 0.90);
-  const brakeShell = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.042, 0.10, 12), clearPlasticMat);
-  brakeShell.renderOrder = 3;
-  brakeResGroup.add(brakeShell);
-  const brakeLiquid = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.039, 0.036, 0.085, 12),
-    new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.88 })
-  );
-  brakeResGroup.add(brakeLiquid);
-  G.brakeLiquidMesh = brakeLiquid;
-  const brakeCap = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.015, 12), darkMetal);
-  brakeCap.position.y = 0.055;
-  brakeResGroup.add(brakeCap);
-  const brakeFillHit = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.12), new THREE.MeshBasicMaterial({ visible: false }));
+  const brakeResGroup = createBrakeMasterAndReservoirMesh(true);
+  brakeResGroup.position.set(0.42, 0.60, 0.90);
+  const brakeFillHit = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.18, 0.18), new THREE.MeshBasicMaterial({ visible: false }));
   brakeFillHit.userData = { action: 'fillBrakeFluid', label: 'Reservatório de Fluido de Freio' };
   brakeResGroup.add(brakeFillHit);
   G.interactables.push(brakeFillHit);
 
   engineBay.add(brakeResGroup);
   G.mountedMeshes.brakeReservoir = brakeResGroup;
-  registerRemovablePart('brakeReservoir', 'Reservatório de Freio', [benchX + 0.85, benchTopY + 0.05, benchZ - 0.16], engineBay, [0.42, 0.62, 0.90], [0.14, 0.14, 0.16]);
-  addBolt(brakeResGroup, 'brakeReservoir', 'brk_b1', 0.045, -0.045, 0, 'Reservatório Freio 1');
-  addBolt(brakeResGroup, 'brakeReservoir', 'brk_b2', -0.045, -0.045, 0, 'Reservatório Freio 2');
-  makeDetachHit(brakeResGroup, 'brakeReservoir', 'Reservatório de Freio', [0.14, 0.14, 0.16]);
+  registerRemovablePart('brakeReservoir', 'Cilindro e Reservatório de Freio', [benchX + 0.72, benchTopY + 0.06, benchZ + 0.24], engineBay, [0.42, 0.60, 0.90], [0.14, 0.18, 0.18]);
+  addBolt(brakeResGroup, 'brakeReservoir', 'brk_b1', 0.045, -0.045, -0.05, 'Cilindro Freio 1');
+  addBolt(brakeResGroup, 'brakeReservoir', 'brk_b2', -0.045, -0.045, -0.05, 'Cilindro Freio 2');
+  makeDetachHit(brakeResGroup, 'brakeReservoir', 'Cilindro e Reservatório de Freio', [0.14, 0.18, 0.18]);
 
   // ==========================================
   // 4. GIRAFA HIDRÁULICA (GUINCHO DE MOTOR)
@@ -2030,12 +2057,12 @@ Window.buildCar = function (scene) {
   }
 
   createFluidBottle('jerrycan', 'Galão de Combustível (20L)', [3.2, 0.21, -9.2 + dz]);
-  createFluidBottle('coolantBottle', 'Galão de Água / Aditivo Radiador', [benchX - 1.48, benchTopY + 0.11, benchZ + 0.24]);
-  createFluidBottle('oilBottle1', 'Óleo de Motor 1L (#1)', [benchX - 1.15, benchTopY + 0.085, benchZ + 0.24]);
-  createFluidBottle('oilBottle2', 'Óleo de Motor 1L (#2)', [benchX - 0.95, benchTopY + 0.085, benchZ + 0.24]);
-  createFluidBottle('oilBottle3', 'Óleo de Motor 1L (#3)', [benchX - 0.75, benchTopY + 0.085, benchZ + 0.24]);
-  createFluidBottle('oilBottle4', 'Óleo de Motor 1L (#4)', [benchX - 0.55, benchTopY + 0.085, benchZ + 0.24]);
-  createFluidBottle('brakeBottle', 'Fluido de Freio DOT 4', [benchX - 0.26, benchTopY + 0.072, benchZ + 0.24]);
+  createFluidBottle('coolantBottle', 'Galão de Água / Aditivo Radiador', [benchX - 1.56, benchTopY + 0.11, benchZ + 0.24]);
+  createFluidBottle('oilBottle1', 'Óleo de Motor 1L (#1)', [benchX - 1.24, benchTopY + 0.085, benchZ + 0.24]);
+  createFluidBottle('oilBottle2', 'Óleo de Motor 1L (#2)', [benchX - 1.04, benchTopY + 0.085, benchZ + 0.24]);
+  createFluidBottle('oilBottle3', 'Óleo de Motor 1L (#3)', [benchX - 0.84, benchTopY + 0.085, benchZ + 0.24]);
+  createFluidBottle('oilBottle4', 'Óleo de Motor 1L (#4)', [benchX - 0.64, benchTopY + 0.085, benchZ + 0.24]);
+  createFluidBottle('brakeBottle', 'Fluido de Freio DOT 4', [benchX - 0.36, benchTopY + 0.072, benchZ + 0.24]);
 
   // ==========================================
   // 7. SINCRONIZAÇÃO VISUAL E LOOP DO CARRO / GIRAFA
@@ -2158,7 +2185,7 @@ Window.buildCar = function (scene) {
     if (G.brakeLiquidMesh) {
       const bRatio = Math.max(0.02, (G.brakeFluid || 0) / 100);
       G.brakeLiquidMesh.scale.y = bRatio;
-      G.brakeLiquidMesh.position.y = -0.042 * (1 - bRatio);
+      G.brakeLiquidMesh.position.y = 0.020 - 0.040 * (1 - bRatio);
     }
 
     const lightsOn = G.headlights && (G.ignition >= 1) && G.assembly.battery;
