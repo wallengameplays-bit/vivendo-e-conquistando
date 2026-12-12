@@ -184,8 +184,11 @@ window.GameSave = (function () {
 
       if (data.bolts && G.bolts) {
         G.bolts.forEach((b) => {
+          const baseKey = String(b.boltKey || '').replace(/_bench$/, '');
           if (typeof data.bolts[b.boltKey] === 'number') {
             b.tightness = data.bolts[b.boltKey];
+          } else if (typeof data.bolts[baseKey] === 'number') {
+            b.tightness = data.bolts[baseKey];
           }
         });
       }
