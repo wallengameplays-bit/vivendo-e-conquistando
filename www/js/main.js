@@ -19,7 +19,7 @@
   const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.12, 650);
   G.camera = camera;
 
-  // Câmera panorâmica inicial da Fazenda/Oficina (evita parede cortando a tela no menu)
+  // Câmera panorâmica inicial da Fazenda/Oficina
   camera.position.set(14.5, 4.6, -24.5);
   camera.lookAt(5.2, 1.2, -40.8);
 
@@ -43,7 +43,7 @@
   if (typeof window.buildWorld === 'function') window.buildWorld(scene);
   if (typeof window.buildCar === 'function') window.buildCar(scene);
 
-  // ==================== APLICAR COR DA TAMPA DE VÁLVULAS (FUTURO SPRAY) ====================
+  // ==================== APLICAR COR DA TAMPA DE VÁLVULAS ====================
   G.setValveCoverColor = function (hex) {
     G.valveCoverColor = hex;
     if (G.valvePaintMat && G.valvePaintMat.color) {
@@ -87,7 +87,6 @@
         });
       });
     }
-    // Se a tampa de válvulas ainda não foi pintada com spray, segue a cor do carro
     if (!G.valveCoverCustomPainted) {
       G.setValveCoverColor(hex);
     }
@@ -194,6 +193,61 @@
     return false;
   };
 
+  // ==================== CICLO DE 3 CLIQUES NA IGNIÇÃO ====================
+  // Clique 1: OFF (0) -> ACC (1) [Acende painel e instrumentos]
+  // Clique 2: ACC (1) -> ON  (2) [Dá a partida no motor]
+  // Clique 3: ON  (2) -> OFF (0) [Desliga o motor, painel e tudo]
+  let ignFeedbackUntil = 0;
+  let ignFeedbackMsg = '';
+
+  G.cycleIgnition = function () {
+    const cur = G.ignition || 0;
+    if (cur === 0) {
+      // 1º Clique: Liga painel (ACC)
+      G.ignition = 1;
+      G.rpm = 0;
+      if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+        window.GameAudio.playClick(640, 0.07);
+      }
+    } else if (cur === 1) {
+      // 2º Clique: Dá a partida (ON)
+      G.ignition = 2;
+      if (window.GameAudio && typeof window.GameAudio.playStarter === 'function') {
+        window.GameAudio.playStarter();
+      }
+      if (typeof G.canEngineStart === 'function' && G.canEngineStart()) {
+        G.rpm = Math.max(G.rpm || 0, 950);
+        ignFeedbackUntil = 0;
+      } else {
+        // Volta para ACC se faltar peça essencial, combustível ou bateria
+        G.ignition = 1;
+        G.rpm = 0;
+        const reason = typeof G.getStartFailureReason === 'function'
+          ? G.getStartFailureReason()
+          : 'Motor não pegou! Verifique peças, bateria e combustível.';
+        ignFeedbackMsg = '⚠️ ' + reason;
+        ignFeedbackUntil = performance.now() + 3400;
+      }
+    } else {
+      // 3º Clique: Desliga o carro, painel e tudo (OFF)
+      G.ignition = 0;
+      G.rpm = 0;
+      G.headlights = false;
+      if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+        window.GameAudio.playClick(320, 0.08);
+      }
+    }
+    syncCarHudButtons();
+    if (typeof G.updateCockpitGauges === 'function') {
+      G.updateCockpitGauges();
+    }
+  };
+
+  G.getIgnitionFeedback = function () {
+    if (ignFeedbackUntil > performance.now()) return ignFeedbackMsg;
+    return null;
+  };
+
   // ==================== CONTROLE DO BOTÃO GRAU vs H-SHIFTER ====================
   const btnGrau = document.getElementById('btn-grau');
   const hShifterEl = document.getElementById('h-shifter');
@@ -222,6 +276,30 @@
     }
   }
 
+  // ==================== HUD INTELIGENTE (OCULTA TELEMETRIA NA CÂMERA INTERNA) ====================
+  function updateSmartTelemetryVisibility() {
+    const telemBar = document.getElementById('car-telemetry');
+    if (!telemBar) return;
+
+    if (G.mode === 'drive') {
+      const isInternalCam = (G.camMode || 0) === 0;
+      if (isInternalCam) {
+        telemBar.classList.add('hidden');
+      } else {
+        telemBar.classList.remove('hidden');
+      }
+    } else if (G.mode === 'moto') {
+      const isFirstPerson = G.motoCamMode === 'first';
+      if (isFirstPerson) {
+        telemBar.classList.add('hidden');
+      } else {
+        telemBar.classList.remove('hidden');
+      }
+    } else {
+      telemBar.classList.add('hidden');
+    }
+  }
+
   function syncCarHudButtons() {
     const btnIgn = document.getElementById('btn-ignition');
     if (btnIgn) {
@@ -239,6 +317,7 @@
     document.querySelectorAll('#h-shifter .gear-slot').forEach((s) => {
       s.classList.toggle('active', s.dataset.gear === G.gear);
     });
+    updateSmartTelemetryVisibility();
   }
 
   // ==================== SELETOR DA CATRACA + BOTÃO VIRAR BLOCO + SOLTAR ====================
@@ -513,8 +592,11 @@
   }
 
   function updateCarTelemetryHUD() {
-    if (G.mode !== 'drive') return;
-    const kmh = Math.round(Math.abs(G.speed || 0) * 3.6);
+    updateSmartTelemetryVisibility();
+    if (G.mode !== 'drive' || (G.camMode || 0) === 0) return;
+
+    const powered = (G.ignition || 0) >= 1 && !!G.assembly.battery && (typeof G.isBatteryWired !== 'function' || G.isBatteryWired());
+    const kmh = powered ? Math.round(Math.abs(G.speed || 0) * 3.6) : 0;
     const speedEl = document.getElementById('telem-speed');
     const gearEl = document.getElementById('telem-gear');
     const rpmEl = document.getElementById('telem-rpm');
@@ -526,11 +608,11 @@
 
     if (speedEl) speedEl.textContent = `${kmh} km/h`;
     if (gearEl) gearEl.textContent = G.gear || 'N';
-    if (rpmEl) rpmEl.textContent = `${Math.round(G.rpm || 0)} RPM`;
-    if (fuelEl) fuelEl.textContent = `${Math.round(G.fuel || 0)}%`;
-    if (tempEl) tempEl.textContent = `${Math.round(G.engineTemp || 74)}°C`;
-    if (oilEl) oilEl.textContent = `${(G.oilPressure || 1.7).toFixed(1)}b`;
-    if (battEl) battEl.textContent = `${(G.battery || 14.4).toFixed(1)}V`;
+    if (rpmEl) rpmEl.textContent = powered ? `${Math.round(G.rpm || 0)} RPM` : 'OFF';
+    if (fuelEl) fuelEl.textContent = powered ? `${Math.round(G.fuel || 0)}%` : '--%';
+    if (tempEl) tempEl.textContent = powered ? `${Math.round(G.engineTemp || 28)}°C` : '--°C';
+    if (oilEl) oilEl.textContent = powered ? `${(G.oilPressure || 0).toFixed(1)}b` : '--b';
+    if (battEl) battEl.textContent = powered ? `${(G.battery || 12.6).toFixed(1)}V` : '0.0V';
     if (odoEl) odoEl.textContent = `${(G.odometer || 0).toFixed(1)} km`;
   }
 
@@ -558,7 +640,6 @@
 
     document.getElementById('walk-controls')?.classList.add('hidden');
     document.getElementById('drive-controls')?.classList.remove('hidden');
-    document.getElementById('car-telemetry')?.classList.remove('hidden');
     document.getElementById('btn-ignition')?.classList.add('hidden');
 
     const btnCam = document.getElementById('btn-cam');
@@ -573,6 +654,7 @@
       btnLights.textContent = '🏍️ Descer';
     }
 
+    updateSmartTelemetryVisibility();
     updateDrivingControlsUI();
     updateTopLocationHUD();
 
@@ -930,20 +1012,7 @@
         return;
       }
       if (hitData && hitData.action === 'ignition') {
-        const prevIgn = G.ignition || 0;
-        G.ignition = (prevIgn + 1) % 3;
-        if (G.ignition === 2) {
-          if (window.GameAudio && typeof window.GameAudio.playStarter === 'function') {
-            window.GameAudio.playStarter();
-          }
-          if (typeof G.canEngineStart === 'function' && G.canEngineStart()) {
-            G.rpm = Math.max(G.rpm || 0, 950);
-          } else {
-            G.ignition = 1;
-            G.rpm = 0;
-          }
-        }
-        syncCarHudButtons();
+        G.cycleIgnition();
         return;
       }
       if (hitData && hitData.action === 'headlights') {
@@ -1058,7 +1127,7 @@
       return;
     }
 
-    // ENCAIXAR PEÇA (NO CARRO OU NO BLOCO DO MOTOR) — PARAFUSOS COMEÇAM EM 0/3
+    // ENCAIXAR PEÇA
     if (u.action === 'installPart' && u.partId && G.assembly) {
       if (u.partId.startsWith('wheel') && !G.isWheelCornerLifted(u.partId)) {
         if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
@@ -1262,14 +1331,25 @@
       return;
     }
 
-    // FLUIDOS E OS 4 FRASCOS DE 1L DE ÓLEO DO MOTOR
+    // FLUIDOS (ÓLEO, ADITIVO RADIADOR E FLUIDO DE FREIO COM PORCENTAGEM E VAZIO)
     if (u.action === 'pickupFluid' && u.fluidId) {
       G.holdingItem = (G.holdingItem === u.fluidId) ? null : u.fluidId;
       return;
     }
     if (u.action === 'fillCoolant' && G.holdingItem === 'coolantBottle') {
-      G.coolant = Math.min(100, (G.coolant || 0) + 25);
-      if (window.GameAudio && typeof window.GameAudio.playClick === 'function') window.GameAudio.playClick(580, 0.07);
+      G.fluidBottleLevels = G.fluidBottleLevels || { coolantBottle: 100, brakeBottle: 100 };
+      const bottleRem = typeof G.fluidBottleLevels.coolantBottle === 'number' ? G.fluidBottleLevels.coolantBottle : 100;
+      const curCoolant = G.coolant || 0;
+
+      if (bottleRem > 0 && curCoolant < 100) {
+        const needed = 100 - curCoolant;
+        const added = Math.min(25, bottleRem, needed);
+        G.coolant = Math.min(100, Math.round((curCoolant + added) * 10) / 10);
+        G.fluidBottleLevels.coolantBottle = Math.max(0, Math.round(bottleRem - added));
+        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+          window.GameAudio.playClick(G.coolant >= 100 ? 840 : 580, 0.08);
+        }
+      }
       return;
     }
     if (u.action === 'fillEngineOil' && G.holdingItem && G.holdingItem.startsWith('oilBottle')) {
@@ -1302,8 +1382,19 @@
       return;
     }
     if (u.action === 'fillBrakeFluid' && G.holdingItem === 'brakeBottle') {
-      G.brakeFluid = Math.min(100, (G.brakeFluid || 0) + 25);
-      if (window.GameAudio && typeof window.GameAudio.playClick === 'function') window.GameAudio.playClick(580, 0.07);
+      G.fluidBottleLevels = G.fluidBottleLevels || { coolantBottle: 100, brakeBottle: 100 };
+      const bottleRem = typeof G.fluidBottleLevels.brakeBottle === 'number' ? G.fluidBottleLevels.brakeBottle : 100;
+      const curBrake = G.brakeFluid || 0;
+
+      if (bottleRem > 0 && curBrake < 100) {
+        const needed = 100 - curBrake;
+        const added = Math.min(25, bottleRem, needed);
+        G.brakeFluid = Math.min(100, Math.round((curBrake + added) * 10) / 10);
+        G.fluidBottleLevels.brakeBottle = Math.max(0, Math.round(bottleRem - added));
+        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+          window.GameAudio.playClick(G.brakeFluid >= 100 ? 840 : 580, 0.08);
+        }
+      }
       return;
     }
 
@@ -1338,7 +1429,6 @@
     G.player.pitch = 0;
     document.getElementById('walk-controls')?.classList.add('hidden');
     document.getElementById('drive-controls')?.classList.remove('hidden');
-    document.getElementById('car-telemetry')?.classList.remove('hidden');
     document.getElementById('btn-cam')?.classList.remove('hidden');
     document.getElementById('btn-ignition')?.classList.remove('hidden');
     document.getElementById('btn-lights')?.classList.remove('hidden');
@@ -1423,6 +1513,7 @@
 
     if (G.mode === 'moto') {
       updateDrivingControlsUI();
+      updateSmartTelemetryVisibility();
     }
 
     if (G.mode === 'moto') {
@@ -1514,14 +1605,16 @@
         );
       }
 
-      const speedEl = document.getElementById('telem-speed');
-      const gearEl = document.getElementById('telem-gear');
-      const rpmEl = document.getElementById('telem-rpm');
-      const fuelEl = document.getElementById('telem-fuel');
-      if (speedEl) speedEl.textContent = `${Math.round(speedKmh)} km/h`;
-      if (gearEl) gearEl.textContent = G.motoWheelie > 0.18 ? 'GRAU' : (G.motoSpeed < -0.2 ? 'R' : 'M');
-      if (rpmEl) rpmEl.textContent = `${Math.round(1150 + speedKmh * 68 + G.motoWheelie * 1800)} RPM`;
-      if (fuelEl) fuelEl.textContent = `${Math.round((G.motoFuel / G.motoMaxFuel) * 100)}%`;
+      if (G.motoCamMode !== 'first') {
+        const speedEl = document.getElementById('telem-speed');
+        const gearEl = document.getElementById('telem-gear');
+        const rpmEl = document.getElementById('telem-rpm');
+        const fuelEl = document.getElementById('telem-fuel');
+        if (speedEl) speedEl.textContent = `${Math.round(speedKmh)} km/h`;
+        if (gearEl) gearEl.textContent = G.motoWheelie > 0.18 ? 'GRAU' : (G.motoSpeed < -0.2 ? 'R' : 'M');
+        if (rpmEl) rpmEl.textContent = `${Math.round(1150 + speedKmh * 68 + G.motoWheelie * 1800)} RPM`;
+        if (fuelEl) fuelEl.textContent = `${Math.round((G.motoFuel / G.motoMaxFuel) * 100)}%`;
+      }
 
       if (window.GameAudio && typeof window.GameAudio.updateMotoSound === 'function') {
         window.GameAudio.updateMotoSound(Math.abs(G.motoSpeed), wantsThrottle || G.motoWheelie > 0.08);
@@ -1533,7 +1626,7 @@
     }
   }
 
-  // ==================== INICIALIZAÇÃO DO JOGO (CONTINUAR / NOVO / MONTADO) ====================
+  // ==================== INICIALIZAÇÃO DO JOGO ====================
   function enterGameScreen() {
     document.getElementById('start-screen')?.classList.add('hidden');
     document.getElementById('hud')?.classList.remove('hidden');
@@ -1560,6 +1653,7 @@
     G.coolant = assembled ? 100 : 0;
     G.engineOil = assembled ? 100 : 0;
     G.oilBottleLevels = { oilBottle1: 100, oilBottle2: 100, oilBottle3: 100, oilBottle4: 100 };
+    G.fluidBottleLevels = { coolantBottle: 100, brakeBottle: 100 };
     G.oilChangeOdo = assembled ? 0 : null;
     G.nextOilChangeKm = assembled ? 500 : null;
     G.brakeFluid = assembled ? 100 : 0;
@@ -1635,7 +1729,6 @@
     initTopLeftHudMenu();
     refreshStartMenuButtons();
 
-    // Botão CONTINUAR (carrega o save salvo)
     document.getElementById('btn-continue')?.addEventListener('click', () => {
       if (window.GameSave && window.GameSave.load()) {
         enterGameScreen();
@@ -1645,17 +1738,14 @@
       }
     });
 
-    // Botão NOVO JOGO (carro desmontado na oficina)
     document.getElementById('btn-new-game')?.addEventListener('click', () => {
       setupNewGame(false);
     });
 
-    // Botão INICIAR MONTADO (carro pronto para rodar)
     document.getElementById('btn-quick-start')?.addEventListener('click', () => {
       setupNewGame(true);
     });
 
-    // Botão SAIR do Menu Inicial
     document.getElementById('btn-exit-app')?.addEventListener('click', () => {
       if (window.GameSave && G.started) window.GameSave.save();
       if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
@@ -1667,7 +1757,6 @@
       }
     });
 
-    // Seletor de cores do Barão 76 (.swatch)
     document.querySelectorAll('.swatch').forEach((btn) => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('.swatch').forEach((b) => b.classList.remove('active'));
@@ -1692,7 +1781,6 @@
       }
     });
 
-    // Botão SAIR dentro do jogo (#btn-menu) -> salva e volta para o menu inicial
     document.getElementById('btn-menu')?.addEventListener('click', () => {
       if (G.mode === 'moto') {
         G.exitMoto();
@@ -1763,6 +1851,7 @@
         G.player.yaw = 0;
         G.player.pitch = 0;
         e.currentTarget.textContent = G.motoCamMode === 'first' ? '📷 3ª Pessoa' : '📷 1ª Pessoa';
+        updateSmartTelemetryVisibility();
         return;
       }
       if (G.mode === 'drive') {
@@ -1776,19 +1865,7 @@
 
     document.getElementById('btn-ignition')?.addEventListener('click', () => {
       if (G.mode !== 'drive') return;
-      G.ignition = ((G.ignition || 0) + 1) % 3;
-      if (G.ignition === 2) {
-        if (window.GameAudio && typeof window.GameAudio.playStarter === 'function') {
-          window.GameAudio.playStarter();
-        }
-        if (typeof G.canEngineStart === 'function' && G.canEngineStart()) {
-          G.rpm = Math.max(G.rpm || 0, 950);
-        } else {
-          G.ignition = 1;
-          G.rpm = 0;
-        }
-      }
-      syncCarHudButtons();
+      G.cycleIgnition();
     });
 
     document.getElementById('btn-lights')?.addEventListener('click', () => {
