@@ -5,31 +5,40 @@ window.updateCarPhysics = function (dt) {
 
   // ==================== PEÇA SOLTA SEGURADA NA MÃO DO JOGADOR ====================
   if (G.mode === 'walk' && G.holdingItem && G.looseMeshes && G.looseMeshes[G.holdingItem] && G.player) {
-    const heldMesh = G.looseMeshes[G.holdingItem];
-    const frontX = G.player.x - Math.sin(G.player.yaw) * 0.92;
-    const frontZ = G.player.z - Math.cos(G.player.yaw) * 0.92;
-    const targetY = G.player.y - 0.44;
-    const factor = 1 - Math.exp(-18 * dt);
+    if (!(G.holdingItem === 'block' && G.hoistEngineAttached)) {
+      const heldMesh = G.looseMeshes[G.holdingItem];
+      const frontX = G.player.x - Math.sin(G.player.yaw) * 0.92;
+      const frontZ = G.player.z - Math.cos(G.player.yaw) * 0.92;
+      const targetY = G.player.y - 0.44;
+      const factor = 1 - Math.exp(-18 * dt);
 
-    heldMesh.position.x += (frontX - heldMesh.position.x) * factor;
-    heldMesh.position.y += (targetY - heldMesh.position.y) * factor;
-    heldMesh.position.z += (frontZ - heldMesh.position.z) * factor;
-    heldMesh.rotation.y += (G.player.yaw - heldMesh.rotation.y) * factor;
+      heldMesh.position.x += (frontX - heldMesh.position.x) * factor;
+      heldMesh.position.y += (targetY - heldMesh.position.y) * factor;
+      heldMesh.position.z += (frontZ - heldMesh.position.z) * factor;
+      heldMesh.rotation.y += (G.player.yaw - heldMesh.rotation.y) * factor;
+    }
   }
 
+  // ==================== VERIFICAÇÃO COMPLETA DO MOTOR E PERIFÉRICOS ====================
   const hasEngineParts =
-    G.assembly.oilPan &&
     G.assembly.block &&
+    G.assembly.crankshaft &&
     G.assembly.piston1 &&
     G.assembly.piston2 &&
     G.assembly.piston3 &&
     G.assembly.piston4 &&
-    G.assembly.head;
+    G.assembly.oilPan &&
+    G.assembly.head &&
+    G.assembly.valveCover &&
+    G.assembly.alternator &&
+    G.assembly.carburetor;
 
   const canRun =
     hasEngineParts &&
     G.assembly.radiator &&
+    G.assembly.coolantTank &&
     G.assembly.battery &&
+    G.assembly.brakeReservoir &&
     G.fuel > 0.5 &&
     G.battery > 10.2 &&
     G.coolant > 5;
