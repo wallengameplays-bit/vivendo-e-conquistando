@@ -343,7 +343,6 @@ window.buildCar = function (scene) {
     return g;
   }
 
-  // Alternador com orelha/base lateral de fixação no bloco do motor
   function createAlternatorMesh() {
     const g = new THREE.Group();
     const housing = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.13, 16), alloyMat);
@@ -359,12 +358,10 @@ window.buildCar = function (scene) {
     pulley.position.z = 0.082;
     g.add(pulley);
 
-    // Base inferior que encosta na lateral do bloco do motor
     const bracketBase = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.026, 0.095), castIron);
     bracketBase.position.set(0.048, -0.055, 0.01);
     g.add(bracketBase);
 
-    // Orelha lateral de aperto do parafuso da base no motor
     const mountEar = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.044, 0.055), alloyMat);
     mountEar.position.set(0.072, -0.048, 0.01);
     g.add(mountEar);
@@ -372,18 +369,17 @@ window.buildCar = function (scene) {
     return g;
   }
 
-  // Correia em V que interliga a polia do virabrequim, bomba d'água e polia do alternador
   function createAlternatorBeltMesh() {
     const g = new THREE.Group();
 
     const beltPts = [
-      new THREE.Vector3( 0.00, -0.108, 0), // Polia inferior (Virabrequim)
+      new THREE.Vector3( 0.00, -0.108, 0),
       new THREE.Vector3( 0.055, -0.04, 0),
-      new THREE.Vector3( 0.050,  0.045, 0), // Polia superior (Bomba d'água)
+      new THREE.Vector3( 0.050,  0.045, 0),
       new THREE.Vector3(-0.08,   0.048, 0),
-      new THREE.Vector3(-0.22,   0.048, 0), // Topo polia do alternador
-      new THREE.Vector3(-0.252,  0.020, 0), // Lateral externa polia alternador
-      new THREE.Vector3(-0.22,  -0.012, 0), // Base polia do alternador
+      new THREE.Vector3(-0.22,   0.048, 0),
+      new THREE.Vector3(-0.252,  0.020, 0),
+      new THREE.Vector3(-0.22,  -0.012, 0),
       new THREE.Vector3(-0.10,  -0.068, 0)
     ];
 
@@ -433,7 +429,6 @@ window.buildCar = function (scene) {
     return g;
   }
 
-  // Carburador e filtro de ar reposicionados lateralmente para não invadir a tampa de válvulas azul
   function createCarburetorMesh() {
     const g = new THREE.Group();
     const manifold = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.032, 0.24), alloyMat);
@@ -1280,7 +1275,6 @@ window.buildCar = function (scene) {
     G.interactables.push(oilFillHit);
   }
 
-  // Alternador com parafuso na base lateral (+x) encostando no bloco
   registerEngineSubPart(
     'alternator',
     'Alternador',
@@ -1293,7 +1287,6 @@ window.buildCar = function (scene) {
     ]
   );
 
-  // Correia do Alternador (encaixe direto, 0 parafusos)
   registerEngineSubPart(
     'belt',
     'Correia do Alternador',
@@ -1308,7 +1301,6 @@ window.buildCar = function (scene) {
     ]
   );
 
-  // Carburador e filtro de ar mais afastados para fora (x: 0.215) para não atravessar a tampa azul
   registerEngineSubPart(
     'carburetor',
     'Carburador e Filtro de Ar',
@@ -1482,24 +1474,27 @@ window.buildCar = function (scene) {
   hydCylinder.rotation.x = 0.65;
   hoistGroup.add(hydCylinder);
 
-  const hoistPumpLever = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.48, 8), chromeMat);
-  hoistPumpLever.position.set(0.12, 0.86, -0.45);
-  hoistPumpLever.rotation.z = -0.35;
+  const hoistPumpLever = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.52, 8), chromeMat);
+  hoistPumpLever.position.set(0.14, 0.90, -0.45);
+  hoistPumpLever.rotation.z = -0.38;
   hoistGroup.add(hoistPumpLever);
 
-  const hoistBodyHit = new THREE.Mesh(new THREE.BoxGeometry(0.84, 1.25, 0.85), new THREE.MeshBasicMaterial({ visible: false }));
-  hoistBodyHit.position.set(0, 0.65, -0.25);
+  // Hitbox da barra traseira/mastro (deixa a alavanca lateral livre para mira)
+  const hoistBodyHit = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.34, 0.24), new THREE.MeshBasicMaterial({ visible: false }));
+  hoistBodyHit.position.set(0, 1.05, -0.54);
   hoistBodyHit.userData = { action: 'hoistBody', label: 'Guiar / Soltar Girafa Hidráulica' };
   hoistGroup.add(hoistBodyHit);
   G.interactables.push(hoistBodyHit);
 
-  const hoistPumpHit = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.45, 0.28), new THREE.MeshBasicMaterial({ visible: false }));
-  hoistPumpHit.position.set(0.14, 0.88, -0.45);
+  // Hitbox dedicada e ampla na alavanca hidráulica
+  const hoistPumpHit = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.56, 0.32), new THREE.MeshBasicMaterial({ visible: false }));
+  hoistPumpHit.position.set(0.16, 0.92, -0.45);
   hoistPumpHit.userData = { action: 'hoistPump', label: 'Bombear Girafa (Subir / Descer Motor)' };
   hoistGroup.add(hoistPumpHit);
   G.interactables.push(hoistPumpHit);
 
-  const hoistHookHit = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.46, 0.36), new THREE.MeshBasicMaterial({ visible: false }));
+  // Hitbox no gancho da corrente
+  const hoistHookHit = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.48, 0.38), new THREE.MeshBasicMaterial({ visible: false }));
   hoistHookHit.position.set(0, -0.26, 1.50);
   hoistHookHit.userData = { action: 'hoistHookEngine', label: 'Engatar / Soltar Motor no Gancho da Girafa' };
   boomPivot.add(hoistHookHit);
