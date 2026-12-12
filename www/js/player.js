@@ -135,7 +135,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       }
     }
 
-    // MALETA DE FERRAMENTAS NA MÃO OU APOIADA NA SUPERFÍCIE / PRATELEIRA
+    // MALETA DE FERRAMENTAS
     if (G.toolboxMesh) {
       if (G.holdingItem === 'toolbox') {
         smoothMoveObject(G.toolboxMesh, frontX, G.player.y - 0.50, frontZ, G.player.yaw, 15);
@@ -144,6 +144,23 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
           ? G.getSmartItemSurfaceY(G.toolboxMesh.position.x, G.toolboxMesh.position.z, G.toolboxMesh.position.y)
           : (G.getSurfaceY ? G.getSurfaceY(G.toolboxMesh.position.x, G.toolboxMesh.position.z, G.toolboxMesh.position.y) : 0);
         smoothMoveObject(G.toolboxMesh, G.toolboxMesh.position.x, surfY + 0.07, G.toolboxMesh.position.z, null, 10);
+      }
+    }
+
+    // GIRAFA HIDRÁULICA (EMPURRAR NO CHÃO)
+    if (G.hoistMesh) {
+      if (G.holdingItem === 'hoist') {
+        const hoistFrontX = G.player.x - Math.sin(G.player.yaw) * 1.45;
+        const hoistFrontZ = G.player.z - Math.cos(G.player.yaw) * 1.45;
+        const surfY = G.getSurfaceY
+          ? G.getSurfaceY(hoistFrontX, hoistFrontZ, G.hoistMesh.position.y)
+          : 0;
+        smoothMoveObject(G.hoistMesh, hoistFrontX, surfY, hoistFrontZ, G.player.yaw, 12);
+      } else {
+        const surfY = G.getSurfaceY
+          ? G.getSurfaceY(G.hoistMesh.position.x, G.hoistMesh.position.z, G.hoistMesh.position.y)
+          : 0;
+        smoothMoveObject(G.hoistMesh, G.hoistMesh.position.x, surfY, G.hoistMesh.position.z, null, 10);
       }
     }
 
@@ -208,18 +225,24 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       });
     }
 
-    // PEÇAS DO CARRO: SEGURAR NA MÃO OU APOIAR NA PRATELEIRA DA BANCADA / CHÃO
+    // PEÇAS DO CARRO E DO MOTOR
     if (G.looseMeshes) {
       Object.keys(G.looseMeshes).forEach((pid) => {
         const lm = G.looseMeshes[pid];
         if (!lm || !lm.visible) return;
+        if (pid === 'engineBlock' && G.hoistEngineAttached && G.getHoistHookWorldPos) {
+          const hookPos = G.getHoistHookWorldPos();
+          lm.position.set(hookPos.x, hookPos.y - 0.28, hookPos.z);
+          if (G.hoistMesh) lm.rotation.y = G.hoistMesh.rotation.y;
+          return;
+        }
         if (G.holdingItem === pid) {
           smoothMoveObject(lm, frontX, G.player.y - 0.48, frontZ, G.player.yaw, 15);
         } else {
           const surfY = G.getSmartItemSurfaceY
             ? G.getSmartItemSurfaceY(lm.position.x, lm.position.z, lm.position.y)
             : (G.getSurfaceY ? G.getSurfaceY(lm.position.x, lm.position.z, lm.position.y) : 0);
-          const halfPartH = pid.startsWith('wheel') ? 0.17 : 0.08;
+          const halfPartH = pid.startsWith('wheel') ? 0.17 : (pid === 'engineBlock' ? 0.22 : 0.08);
           smoothMoveObject(lm, lm.position.x, surfY + halfPartH, lm.position.z, null, 8.5);
         }
       });
@@ -433,6 +456,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     const act = obj.userData.action;
 
     if (G.holdingItem === 'jack' && act === 'jackBody') continue;
+    if (G.holdingItem === 'hoist' && act === 'hoistBody') continue;
     if (G.holdingItem === 'toolbox' && act === 'toolboxPickup') continue;
     if (G.holdingItem && act === 'pickupPart' && obj.userData.partId === G.holdingItem) continue;
 
