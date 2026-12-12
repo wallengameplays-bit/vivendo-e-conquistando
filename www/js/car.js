@@ -54,6 +54,10 @@ window.buildCar = function (scene) {
   const chromeMat = new THREE.MeshLambertMaterial({ color: 0xf1f5f9 });
   const leatherMat = new THREE.MeshLambertMaterial({ color: 0xc27849 });
   const amberMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+  const wireRedMat = new THREE.MeshLambertMaterial({ color: 0xdc2626 });
+  const wireBlackMat = new THREE.MeshLambertMaterial({ color: 0x0f172a });
+  const wireBlueMat = new THREE.MeshLambertMaterial({ color: 0x2563eb });
+  const wireYellowMat = new THREE.MeshLambertMaterial({ color: 0xeab308 });
   const ghostMat = new THREE.MeshBasicMaterial({
     color: 0x38bdf8, transparent: true, opacity: 0.42, wireframe: true
   });
@@ -87,7 +91,7 @@ window.buildCar = function (scene) {
     return mesh;
   }
 
-  function addBolt(parent, partId, boltKey, x, y, z, label, dirAxis) {
+  function addBolt(parent, partId, boltKey, x, y, z, label, dirAxis, customColorHex) {
     const axis = dirAxis || 'y';
     const grp = new THREE.Group();
     grp.position.set(x, y, z);
@@ -108,9 +112,10 @@ window.buildCar = function (scene) {
     thread.position.y = -0.011;
     screwGroup.add(thread);
 
+    const headColor = typeof customColorHex === 'number' ? customColorHex : 0xe2e8f0;
     const head = new THREE.Mesh(
       new THREE.CylinderGeometry(0.021, 0.021, 0.016, 6),
-      new THREE.MeshLambertMaterial({ color: 0xe2e8f0 })
+      new THREE.MeshLambertMaterial({ color: headColor })
     );
     head.position.y = 0.008;
     screwGroup.add(head);
@@ -487,23 +492,78 @@ window.buildCar = function (scene) {
     cap.position.set(-0.18, 0.172, 0);
     g.add(cap);
 
-    // Chapinhas de ferro laterais que fixam o radiador na carroceria do carro
+    // Suportes laterais em L (2 parafusos de cada lado) parafusados na parede verde interna da frente do carro
     [-1, 1].forEach((side) => {
-      // Braço lateral que sai da caixa superior do radiador
-      const sideArm = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.014, 0.052), castIron);
-      sideArm.position.set(side * 0.34, 0.145, 0);
-      g.add(sideArm);
+      // Coluna lateral do suporte
+      const sidePillar = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.28, 0.048), castIron);
+      sidePillar.position.set(side * 0.305, 0, 0.006);
+      g.add(sidePillar);
 
-      // Aba traseira da chapinha onde vai o parafuso
-      const rearTab = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.014, 0.13), castIron);
-      rearTab.position.set(side * 0.35, 0.145, -0.055);
-      g.add(rearTab);
+      // Orelha superior (recebe o parafuso superior)
+      const topLug = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.044, 0.022), castIron);
+      topLug.position.set(side * 0.332, 0.105, 0.026);
+      g.add(topLug);
 
-      // Apoio/batente inferior da chapinha encostando na carroceria
-      const bodyMountPad = new THREE.Mesh(new THREE.BoxGeometry(0.074, 0.024, 0.095), darkMetal);
-      bodyMountPad.position.set(side * 0.35, 0.126, -0.075);
-      g.add(bodyMountPad);
+      // Orelha inferior (recebe o parafuso inferior)
+      const botLug = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.044, 0.022), castIron);
+      botLug.position.set(side * 0.332, -0.105, 0.026);
+      g.add(botLug);
     });
+
+    return g;
+  }
+
+  function createBatteryMesh() {
+    const g = new THREE.Group();
+    const caseMat = new THREE.MeshLambertMaterial({ color: 0x111827 });
+    const lidMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+    const labelBlue = new THREE.MeshBasicMaterial({ color: 0x2563eb });
+    const labelRed = new THREE.MeshBasicMaterial({ color: 0xdc2626 });
+
+    // Caixa principal da bateria
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.165, 0.165), caseMat);
+    body.position.y = -0.005;
+    g.add(body);
+
+    // Tampa superior saliente
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(0.246, 0.022, 0.172), lidMat);
+    lid.position.y = 0.084;
+    g.add(lid);
+
+    // Adesivo frontal estilo bateria automotiva 60Ah
+    const sticker = new THREE.Mesh(new THREE.PlaneGeometry(0.19, 0.085), labelBlue);
+    sticker.position.set(0, 0.005, 0.084);
+    g.add(sticker);
+    const stickerStripe = new THREE.Mesh(new THREE.PlaneGeometry(0.19, 0.022), labelRed);
+    stickerStripe.position.set(0, 0.032, 0.085);
+    g.add(stickerStripe);
+
+    // 6 tampinhas das células na tampa
+    for (let i = 0; i < 6; i++) {
+      const cellCap = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.008, 10), castIron);
+      cellCap.position.set(-0.068 + i * 0.027, 0.097, 0.028);
+      g.add(cellCap);
+    }
+
+    // Alça superior rebatida
+    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.008, 0.016), castIron);
+    handle.position.set(0, 0.098, -0.048);
+    g.add(handle);
+
+    // Rebaixos e anéis indicadores dos polos (+ vermelho à esquerda, - preto/chumbo à direita)
+    const plusRing = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.024, 0.024, 0.006, 12),
+      new THREE.MeshBasicMaterial({ color: 0xef4444 })
+    );
+    plusRing.position.set(-0.085, 0.096, -0.042);
+    g.add(plusRing);
+
+    const minusRing = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.024, 0.024, 0.006, 12),
+      new THREE.MeshBasicMaterial({ color: 0x334155 })
+    );
+    minusRing.position.set(0.085, 0.096, -0.042);
+    g.add(minusRing);
 
     return g;
   }
@@ -557,6 +617,17 @@ window.buildCar = function (scene) {
     if (partId === 'starter') return createStarterMesh();
     if (partId === 'carburetor') return createCarburetorMesh();
     if (partId === 'radiator') return createRadiatorMesh();
+    if (partId === 'battery') {
+      const bat = createBatteryMesh();
+      // Pinos dos polos visíveis na bateria solta
+      const pPlus = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.015, 0.026, 10), new THREE.MeshLambertMaterial({ color: 0xef4444 }));
+      pPlus.position.set(-0.085, 0.108, -0.042);
+      bat.add(pPlus);
+      const pMinus = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.015, 0.026, 10), chromeMat);
+      pMinus.position.set(0.085, 0.108, -0.042);
+      bat.add(pMinus);
+      return bat;
+    }
 
     const g = new THREE.Group();
     if (partId.startsWith('wheel')) {
@@ -584,14 +655,6 @@ window.buildCar = function (scene) {
       const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.02, 10), new THREE.MeshBasicMaterial({ color: 0x0284c7 }));
       cap.position.y = 0.09;
       g.add(cap);
-    } else if (partId === 'battery') {
-      g.add(new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.18, 0.16), darkMetal));
-      const p1 = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.03, 8), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
-      p1.position.set(-0.06, 0.10, 0);
-      g.add(p1);
-      const p2 = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.03, 8), chromeMat);
-      p2.position.set(0.06, 0.10, 0);
-      g.add(p2);
     } else {
       return createBrakeMasterAndReservoirMesh(false);
     }
@@ -1013,7 +1076,7 @@ window.buildCar = function (scene) {
   podGroup.add(podScreen);
 
   G.updateCockpitGauges = function () {
-    const powered = (G.ignition || 0) >= 1 && !!G.assembly.battery;
+    const powered = (G.ignition || 0) >= 1 && !!G.assembly.battery && (typeof G.isBatteryWired !== 'function' || G.isBatteryWired());
     speedoCtx.fillStyle = powered ? '#061523' : '#05080f';
     speedoCtx.fillRect(0, 0, 256, 128);
     speedoCtx.strokeStyle = powered ? '#38bdf8' : '#111827';
@@ -1406,8 +1469,13 @@ window.buildCar = function (scene) {
   engineBay.add(radGroup);
   G.mountedMeshes.radiator = radGroup;
   registerRemovablePart('radiator', 'Radiador', [benchX + 1.15, benchTopY + 0.16, benchZ + 0.24], engineBay, [0, 0.48, 1.84], [0.76, 0.32, 0.16]);
-  addBolt(radGroup, 'radiator', 'rad_b1',  0.35, 0.156, -0.08, 'Suporte Esq. Radiador');
-  addBolt(radGroup, 'radiator', 'rad_b2', -0.35, 0.156, -0.08, 'Suporte Dir. Radiador');
+
+  // 2 parafusos de cada lado nos suportes laterais (apontando para a parede verde interna)
+  addBolt(radGroup, 'radiator', 'rad_b1',  0.345,  0.105, 0.036, 'Suporte Sup. Esq. Radiador', '+z');
+  addBolt(radGroup, 'radiator', 'rad_b2',  0.345, -0.105, 0.036, 'Suporte Inf. Esq. Radiador', '+z');
+  addBolt(radGroup, 'radiator', 'rad_b3', -0.345,  0.105, 0.036, 'Suporte Sup. Dir. Radiador', '+z');
+  addBolt(radGroup, 'radiator', 'rad_b4', -0.345, -0.105, 0.036, 'Suporte Inf. Dir. Radiador', '+z');
+
   makeDetachHit(radGroup, 'radiator', 'Radiador', [0.74, 0.30, 0.14]);
 
   const coolantGroup = new THREE.Group();
@@ -1435,20 +1503,104 @@ window.buildCar = function (scene) {
   addBolt(coolantGroup, 'coolantTank', 'cool_b1', 0, -0.08, 0.06, 'Reservatório Água');
   makeDetachHit(coolantGroup, 'coolantTank', 'Reservatório do Radiador', [0.16, 0.18, 0.16]);
 
-  const batGroup = new THREE.Group();
+  // Bateria com polos interativos (Positivo + e Negativo -) no lugar do parafuso central
+  const batGroup = createBatteryMesh();
   batGroup.position.set(-0.46, 0.46, 1.62);
-  batGroup.add(new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.18, 0.16), darkMetal));
-  const batPlus = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.03, 8), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
-  batPlus.position.set(-0.06, 0.10, 0);
-  batGroup.add(batPlus);
-  const batMinus = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.03, 8), chromeMat);
-  batMinus.position.set(0.06, 0.10, 0);
-  batGroup.add(batMinus);
   engineBay.add(batGroup);
   G.mountedMeshes.battery = batGroup;
-  registerRemovablePart('battery', 'Bateria', [benchX + 0.42, benchTopY + 0.09, benchZ + 0.24], engineBay, [-0.46, 0.46, 1.62], [0.24, 0.20, 0.18]);
-  addBolt(batGroup, 'battery', 'bat_b1', 0, 0.095, 0, 'Bateria');
-  makeDetachHit(batGroup, 'battery', 'Bateria', [0.22, 0.18, 0.16]);
+  registerRemovablePart('battery', 'Bateria', [benchX + 0.42, benchTopY + 0.09, benchZ + 0.24], engineBay, [-0.46, 0.46, 1.62], [0.26, 0.21, 0.19]);
+
+  // Polos da bateria (apertados com a Chave Catraca para conectar a elétrica)
+  addBolt(batGroup, 'battery', 'bat_plus',  -0.085, 0.104, -0.042, 'Polo Positivo (+) da Bateria', 'y', 0xef4444);
+  addBolt(batGroup, 'battery', 'bat_minus',  0.085, 0.104, -0.042, 'Polo Negativo (-) da Bateria', 'y', 0xcbd5e1);
+  makeDetachHit(batGroup, 'battery', 'Bateria', [0.24, 0.17, 0.17], [0, -0.01, 0]);
+
+  // ==========================================
+  // FIAÇÃO ELÉTRICA DO COFRE DO MOTOR (APARECE AO APERTAR OS POLOS DA BATERIA)
+  // ==========================================
+  const engineWiringGroup = new THREE.Group();
+  engineWiringGroup.visible = false;
+  engineBay.add(engineWiringGroup);
+  G.engineWiringMesh = engineWiringGroup;
+
+  function addWireCurve(pts, radius, mat) {
+    const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.35);
+    const geom = new THREE.TubeGeometry(curve, 28, radius, 8, false);
+    const mesh = new THREE.Mesh(geom, mat);
+    engineWiringGroup.add(mesh);
+    return mesh;
+  }
+
+  // Bornes encaixados nos polos da bateria quando apertados
+  const clampPlus = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.023, 0.022, 12), wireRedMat);
+  clampPlus.position.set(-0.545, 0.562, 1.578);
+  engineWiringGroup.add(clampPlus);
+
+  const clampMinus = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.023, 0.022, 12), wireBlackMat);
+  clampMinus.position.set(-0.375, 0.562, 1.578);
+  engineWiringGroup.add(clampMinus);
+
+  // Cabo grosso Positivo (+ vermelho): sai do polo + da bateria, passa pela lateral até o alternador e motor de partida
+  addWireCurve([
+    new THREE.Vector3(-0.545, 0.565, 1.578),
+    new THREE.Vector3(-0.58,  0.54,  1.48),
+    new THREE.Vector3(-0.48,  0.50,  1.45),
+    new THREE.Vector3(-0.26,  0.50,  1.44),
+    new THREE.Vector3(-0.08,  0.48,  1.30),
+    new THREE.Vector3( 0.16,  0.52,  1.24)
+  ], 0.0105, wireRedMat);
+
+  // Ramificação positiva para o Alternador
+  addWireCurve([
+    new THREE.Vector3(-0.48, 0.50, 1.45),
+    new THREE.Vector3(-0.34, 0.52, 1.46),
+    new THREE.Vector3(-0.24, 0.50, 1.45)
+  ], 0.008, wireRedMat);
+
+  // Cabo grosso Negativo (- preto): sai do polo - da bateria e aterra no chassi e bloco do motor
+  addWireCurve([
+    new THREE.Vector3(-0.375, 0.565, 1.578),
+    new THREE.Vector3(-0.42,  0.52,  1.46),
+    new THREE.Vector3(-0.42,  0.38,  1.40),
+    new THREE.Vector3(-0.22,  0.43,  1.36)
+  ], 0.010, wireBlackMat);
+
+  // Chicote principal pela parede corta-fogo (firewall)
+  addWireCurve([
+    new THREE.Vector3(-0.56, 0.54, 1.52),
+    new THREE.Vector3(-0.62, 0.58, 1.18),
+    new THREE.Vector3(-0.56, 0.62, 0.84),
+    new THREE.Vector3(-0.12, 0.64, 0.82),
+    new THREE.Vector3( 0.34, 0.63, 0.83),
+    new THREE.Vector3( 0.58, 0.58, 1.02)
+  ], 0.0085, wireBlackMat);
+
+  // Fio de ignição/bobina (amarelo) indo do chicote até o topo/lateral do motor
+  addWireCurve([
+    new THREE.Vector3(-0.18, 0.64, 0.83),
+    new THREE.Vector3(-0.16, 0.66, 1.06),
+    new THREE.Vector3(-0.12, 0.63, 1.24)
+  ], 0.0055, wireYellowMat);
+
+  // Fio sensor/ventilador (azul) indo para a frente (radiador e faróis)
+  addWireCurve([
+    new THREE.Vector3(-0.62, 0.56, 1.28),
+    new THREE.Vector3(-0.60, 0.54, 1.72),
+    new THREE.Vector3(-0.34, 0.56, 1.84),
+    new THREE.Vector3( 0.32, 0.56, 1.84)
+  ], 0.0055, wireBlueMat);
+
+  // Pequena caixa de relés / fusíveis presa no chicote
+  const fuseBox = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.036, 0.085), darkMetal);
+  fuseBox.position.set(-0.60, 0.59, 1.16);
+  engineWiringGroup.add(fuseBox);
+
+  G.isBatteryWired = function () {
+    if (!G.assembly || !G.assembly.battery) return false;
+    const batBolts = (G.bolts || []).filter((b) => b.partId === 'battery');
+    if (batBolts.length === 0) return true;
+    return batBolts.every((b) => b.tightness >= 2);
+  };
 
   const brakeResGroup = createBrakeMasterAndReservoirMesh(true);
   brakeResGroup.position.set(0.42, 0.60, 0.90);
@@ -1655,7 +1807,6 @@ window.buildCar = function (scene) {
     doorPanel.add(hit);
     G.interactables.push(hit);
 
-    // Hitbox de remoção na região próxima às dobradiças (funciona quando os 2 parafusos estiverem em 0/3)
     makeDetachHit(
       doorPanel,
       partId,
@@ -1710,7 +1861,6 @@ window.buildCar = function (scene) {
   hoodPanelGroup.add(hoodHit);
   G.interactables.push(hoodHit);
 
-  // Hitboxes de remoção do Capô (bordas laterais/traseira perto das dobradiças para remover após soltar os 4 parafusos)
   makeDetachHit(hoodPanelGroup, 'hood', 'Capô', [1.26, 0.14, 0.28], [0, 0.02, 0.22]);
   makeDetachHit(hoodPanelGroup, 'hood', 'Capô', [0.22, 0.14, 1.10], [0.56, 0.02, 0.62]);
   makeDetachHit(hoodPanelGroup, 'hood', 'Capô', [0.22, 0.14, 1.10], [-0.56, 0.02, 0.62]);
@@ -1751,7 +1901,6 @@ window.buildCar = function (scene) {
   trunkPanelGroup.add(trunkHit);
   G.interactables.push(trunkHit);
 
-  // Hitboxes de remoção da Tampa do Porta-Malas
   makeDetachHit(trunkPanelGroup, 'trunk', 'Tampa do Porta-Malas', [1.26, 0.14, 0.24], [0, 0.02, -0.18]);
   makeDetachHit(trunkPanelGroup, 'trunk', 'Tampa do Porta-Malas', [0.22, 0.14, 0.80], [0.55, 0.02, -0.45]);
   makeDetachHit(trunkPanelGroup, 'trunk', 'Tampa do Porta-Malas', [0.22, 0.14, 0.80], [-0.55, 0.02, -0.45]);
@@ -2104,7 +2253,6 @@ window.buildCar = function (scene) {
   // 7. SINCRONIZAÇÃO VISUAL E LOOP DO CARRO / GIRAFA
   // ==========================================
   G.syncBoltVisuals = function () {
-    // Sincroniza aperto entre os parafusos da bancada (_bench) e do cofre
     const baseTightness = {};
     G.bolts.forEach((b) => {
       const baseKey = String(b.boltKey || '').replace(/_bench$/, '');
@@ -2122,6 +2270,11 @@ window.buildCar = function (scene) {
       b.screwGroup.position.y = (3 - t) * 0.007;
       b.screwGroup.rotation.y = t * 1.1;
     });
+
+    // Fiação elétrica do cofre do motor surge ao apertar os polos da bateria
+    if (G.engineWiringMesh) {
+      G.engineWiringMesh.visible = typeof G.isBatteryWired === 'function' ? G.isBatteryWired() : !!G.assembly.battery;
+    }
   };
 
   G.syncAssemblyVisuals = function () {
@@ -2237,7 +2390,12 @@ window.buildCar = function (scene) {
       G.brakeLiquidMesh.position.y = 0.020 - 0.040 * (1 - bRatio);
     }
 
-    const lightsOn = G.headlights && (G.ignition >= 1) && G.assembly.battery;
+    const batteryWired = typeof G.isBatteryWired === 'function' ? G.isBatteryWired() : !!G.assembly.battery;
+    if (G.engineWiringMesh) {
+      G.engineWiringMesh.visible = batteryWired;
+    }
+
+    const lightsOn = G.headlights && (G.ignition >= 1) && batteryWired;
     headBeam.intensity = lightsOn ? 2.4 : 0;
     headlightMeshes.forEach((m) => m.color.setHex(lightsOn ? 0xfef08a : 0x94a3b8));
     tailLights.forEach((m) => m.color.setHex((G.input.brake || lightsOn) ? 0xef4444 : 0x7f1d1d));
@@ -2353,8 +2511,9 @@ window.updateCarPhysics = function (dt) {
     G.oilPressure += (0 - (G.oilPressure || 0)) * Math.min(1, dt * 4);
   }
 
-  const chargingOk = running && G.isPartReady('alternator') && !!G.assembly.belt;
-  G.battery = G.assembly.battery ? (chargingOk ? 14.2 : 12.6) : 0;
+  const batteryWired = G.isPartReady('battery');
+  const chargingOk = running && G.isPartReady('alternator') && !!G.assembly.belt && batteryWired;
+  G.battery = batteryWired ? (chargingOk ? 14.2 : 12.6) : 0;
 
   if (G.mode !== 'drive') return;
 
