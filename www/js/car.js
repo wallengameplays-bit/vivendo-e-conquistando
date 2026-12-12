@@ -486,6 +486,25 @@ window.buildCar = function (scene) {
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.018, 12), chromeMat);
     cap.position.set(-0.18, 0.172, 0);
     g.add(cap);
+
+    // Chapinhas de ferro laterais que fixam o radiador na carroceria do carro
+    [-1, 1].forEach((side) => {
+      // Braço lateral que sai da caixa superior do radiador
+      const sideArm = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.014, 0.052), castIron);
+      sideArm.position.set(side * 0.34, 0.145, 0);
+      g.add(sideArm);
+
+      // Aba traseira da chapinha onde vai o parafuso
+      const rearTab = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.014, 0.13), castIron);
+      rearTab.position.set(side * 0.35, 0.145, -0.055);
+      g.add(rearTab);
+
+      // Apoio/batente inferior da chapinha encostando na carroceria
+      const bodyMountPad = new THREE.Mesh(new THREE.BoxGeometry(0.074, 0.024, 0.095), darkMetal);
+      bodyMountPad.position.set(side * 0.35, 0.126, -0.075);
+      g.add(bodyMountPad);
+    });
+
     return g;
   }
 
@@ -1386,10 +1405,10 @@ window.buildCar = function (scene) {
 
   engineBay.add(radGroup);
   G.mountedMeshes.radiator = radGroup;
-  registerRemovablePart('radiator', 'Radiador', [benchX + 1.15, benchTopY + 0.16, benchZ + 0.24], engineBay, [0, 0.48, 1.84], [0.64, 0.32, 0.10]);
-  addBolt(radGroup, 'radiator', 'rad_b1', 0.26, 0.165, 0, 'Radiador');
-  addBolt(radGroup, 'radiator', 'rad_b2', -0.26, 0.165, 0, 'Radiador');
-  makeDetachHit(radGroup, 'radiator', 'Radiador', [0.62, 0.30, 0.08]);
+  registerRemovablePart('radiator', 'Radiador', [benchX + 1.15, benchTopY + 0.16, benchZ + 0.24], engineBay, [0, 0.48, 1.84], [0.76, 0.32, 0.16]);
+  addBolt(radGroup, 'radiator', 'rad_b1',  0.35, 0.156, -0.08, 'Suporte Esq. Radiador');
+  addBolt(radGroup, 'radiator', 'rad_b2', -0.35, 0.156, -0.08, 'Suporte Dir. Radiador');
+  makeDetachHit(radGroup, 'radiator', 'Radiador', [0.74, 0.30, 0.14]);
 
   const coolantGroup = new THREE.Group();
   coolantGroup.position.set(0.48, 0.54, 1.56);
