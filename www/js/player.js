@@ -135,19 +135,19 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       }
     }
 
-    // MALETA DE FERRAMENTAS NA MÃO OU APOIADA NA SUPERFÍCIE
+    // MALETA DE FERRAMENTAS NA MÃO OU APOIADA NA SUPERFÍCIE / PRATELEIRA
     if (G.toolboxMesh) {
       if (G.holdingItem === 'toolbox') {
         smoothMoveObject(G.toolboxMesh, frontX, G.player.y - 0.50, frontZ, G.player.yaw, 15);
       } else {
-        const surfY = G.getSurfaceY
-          ? G.getSurfaceY(G.toolboxMesh.position.x, G.toolboxMesh.position.z, G.toolboxMesh.position.y)
-          : 0;
+        const surfY = G.getSmartItemSurfaceY
+          ? G.getSmartItemSurfaceY(G.toolboxMesh.position.x, G.toolboxMesh.position.z, G.toolboxMesh.position.y)
+          : (G.getSurfaceY ? G.getSurfaceY(G.toolboxMesh.position.x, G.toolboxMesh.position.z, G.toolboxMesh.position.y) : 0);
         smoothMoveObject(G.toolboxMesh, G.toolboxMesh.position.x, surfY + 0.07, G.toolboxMesh.position.z, null, 10);
       }
     }
 
-    // MACACO JACARÉ: GUIAR NO CHÃO + ÍMÃ MAGNÉTICO NOS 4 CANTOS DO CARRO
+    // MACACO JACARÉ
     if (G.jackMesh) {
       if (G.holdingItem === 'jack') {
         const surfY = G.getSurfaceY
@@ -200,15 +200,15 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
           smoothMoveObject(fb, frontX, G.player.y - 0.45, frontZ, G.player.yaw, 14);
         } else {
           const halfH = bottleHalfHeights[fid] || 0.10;
-          const surfY = G.getSurfaceY
-            ? G.getSurfaceY(fb.position.x, fb.position.z, fb.position.y)
-            : 0;
+          const surfY = G.getSmartItemSurfaceY
+            ? G.getSmartItemSurfaceY(fb.position.x, fb.position.z, fb.position.y)
+            : (G.getSurfaceY ? G.getSurfaceY(fb.position.x, fb.position.z, fb.position.y) : 0);
           smoothMoveObject(fb, fb.position.x, surfY + halfH, fb.position.z, null, 8.5);
         }
       });
     }
 
-    // PEÇAS DO CARRO: SEGURAR NA MÃO OU APOIAR NO CHÃO/BANCADA
+    // PEÇAS DO CARRO: SEGURAR NA MÃO OU APOIAR NA PRATELEIRA DA BANCADA / CHÃO
     if (G.looseMeshes) {
       Object.keys(G.looseMeshes).forEach((pid) => {
         const lm = G.looseMeshes[pid];
@@ -216,9 +216,9 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
         if (G.holdingItem === pid) {
           smoothMoveObject(lm, frontX, G.player.y - 0.48, frontZ, G.player.yaw, 15);
         } else {
-          const surfY = G.getSurfaceY
-            ? G.getSurfaceY(lm.position.x, lm.position.z, lm.position.y)
-            : 0;
+          const surfY = G.getSmartItemSurfaceY
+            ? G.getSmartItemSurfaceY(lm.position.x, lm.position.z, lm.position.y)
+            : (G.getSurfaceY ? G.getSurfaceY(lm.position.x, lm.position.z, lm.position.y) : 0);
           const halfPartH = pid.startsWith('wheel') ? 0.17 : 0.08;
           smoothMoveObject(lm, lm.position.x, surfY + halfPartH, lm.position.z, null, 8.5);
         }
