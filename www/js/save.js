@@ -189,6 +189,10 @@ window.GameSave = (function () {
             b.tightness = data.bolts[b.boltKey];
           } else if (typeof data.bolts[baseKey] === 'number') {
             b.tightness = data.bolts[baseKey];
+          } else if ((b.boltKey === 'bat_plus' || b.boltKey === 'bat_minus') && typeof data.bolts.bat_b1 === 'number') {
+            b.tightness = data.bolts.bat_b1;
+          } else if ((b.boltKey === 'rad_b3' || b.boltKey === 'rad_b4') && typeof data.bolts.rad_b1 === 'number') {
+            b.tightness = data.bolts.rad_b1;
           }
         });
       }
@@ -212,7 +216,6 @@ window.GameSave = (function () {
         });
       }
 
-      // Garante que o radiador apareça na bancada se o save for de uma versão anterior ou se tiver ficado atrás da parede
       if (G.looseMeshes && G.looseMeshes.radiator) {
         const rp = data.loosePositions && data.loosePositions.radiator;
         if (!Array.isArray(rp) || rp[2] < -45.0) {
