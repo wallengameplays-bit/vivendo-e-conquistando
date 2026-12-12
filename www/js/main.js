@@ -39,7 +39,7 @@
   if (typeof window.buildWorld === 'function') window.buildWorld(scene);
   if (typeof window.buildCar === 'function') window.buildCar(scene);
 
-  // ==================== SUPERFÍCIE DA PRATELEIRA INFERIOR DA BANCADA ====================
+  // ==================== SUPERFÍCIE DA PRATELEIRA E TAMPO DA BANCADA ====================
   G.BENCH_BOUNDS = {
     minX: 10.75,
     maxX: 15.65,
@@ -47,7 +47,7 @@
     maxZ: -44.45,
     lowerShelfY: 0.28,
     upperTopY: 0.96,
-    frontEdgeZ: -44.76 // Borda de dentro (frente da prateleira, longe da parede)
+    frontEdgeZ: -44.76
   };
 
   G.getSmartItemSurfaceY = function (x, z, currentY) {
@@ -400,7 +400,7 @@
     }
   }
 
-  // ==================== JOYSTICK + MULTITOQUE INDEPENDENTE (ANDAR E OLHAR AO MESMO TEMPO) ====================
+  // ==================== JOYSTICK + MULTITOQUE INDEPENDENTE ====================
   function initTouchControls() {
     const joyZone = document.getElementById('joy-zone');
     const joyStick = document.getElementById('joy-stick');
@@ -611,6 +611,7 @@
         if (G.holdingItem === 'hoist' && act === 'hoistBody') continue;
         if (G.holdingItem === 'toolbox' && act === 'toolboxPickup') continue;
         if (G.holdingItem && act === 'pickupPart' && obj.userData.partId === G.holdingItem) continue;
+        if (G.holdingItem && act === 'pickupFluid' && obj.userData.fluidId === G.holdingItem) continue;
 
         let visibleChain = true;
         obj.traverseAncestors((a) => { if (!a.visible) visibleChain = false; });
@@ -917,20 +918,50 @@
       return;
     }
 
+    // FLUIDOS E OS 4 FRASCOS DE 1L DE ÓLEO DO MOTOR
     if (u.action === 'pickupFluid' && u.fluidId) {
       G.holdingItem = (G.holdingItem === u.fluidId) ? null : u.fluidId;
       return;
     }
     if (u.action === 'fillCoolant' && G.holdingItem === 'coolantBottle') {
       G.coolant = Math.min(100, (G.coolant || 0) + 25);
+      if (window.GameAudio && typeof window.GameAudio.playClick === 'function') window.GameAudio.playClick(580, 0.07);
       return;
     }
-    if (u.action === 'fillEngineOil' && G.holdingItem === 'oilBottle') {
-      G.engineOil = Math.min(100, (G.engineOil || 0) + 25);
+    if (u.action === 'fillEngineOil' && G.holdingItem && G.holdingItem.startsWith('oilBottle')) {
+      const bottleId = G.holdingItem;
+      G.oilBottleLevels = G.oilBottleLevels || { oilBottle1: 100, oilBottle2: 100, oilBottle3: 100, oilBottle4: 100 };
+      const bottleRem = typeof G.oilBottleLevels[bottleId] === 'number' ? G.oilBottleLevels[bottleId] : 100;
+      const curEngineOil = G.engineOil || 0;
+
+      if (bottleRem > 0 && curEngineOil < 100) {
+        // Cada frasco de 1L equivale a 25% da capacidade total (4L) do motor
+        const maxFromBottle = bottleRem * 0.25;
+        const needed = 100 - curEngineOil;
+        const added = Math.min(25, maxFromBottle, needed);
+
+        G.engineOil = Math.min(100, Math.round((curEngineOil + added) * 10) / 10);
+        G.oilBottleLevels[bottleId] = Math.max(0, Math.round(bottleRem - (added / 0.25)));
+
+        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+          window.GameAudio.playClick(G.engineOil >= 100 ? 840 : 560, 0.08);
+        }
+
+        // Completou 100% do óleo: cola/atualiza etiqueta de +500 km no para-brisa!
+        if (G.engineOil >= 100) {
+          const curOdo = Number((G.odometer || 0).toFixed(1));
+          G.oilChangeOdo = curOdo;
+          G.nextOilChangeKm = Number((curOdo + 500).toFixed(1));
+          if (typeof G.updateOilSticker === 'function') {
+            G.updateOilSticker();
+          }
+        }
+      }
       return;
     }
     if (u.action === 'fillBrakeFluid' && G.holdingItem === 'brakeBottle') {
       G.brakeFluid = Math.min(100, (G.brakeFluid || 0) + 25);
+      if (window.GameAudio && typeof window.GameAudio.playClick === 'function') window.GameAudio.playClick(580, 0.07);
       return;
     }
 
@@ -1239,28 +1270,31 @@
     });
   }
 
-  // ==================== BANCADA, PRATELEIRA INFERIOR (BORDA DE DENTRO) E GIRAFA ====================
+  // ==================== BANCADA: TAMPO SUPERIOR (FRASCOS + RADIADOR) E PRATELEIRA INFERIOR ====================
   function placeGarageItemsOnBench() {
     const benchX = 13.2;
     const benchZ = -45.08;
     const benchTopY = G.BENCH_BOUNDS.upperTopY;
     const lowerShelfY = G.BENCH_BOUNDS.lowerShelfY;
-    const frontEdgeZ = G.BENCH_BOUNDS.frontEdgeZ; // Mais para a borda interna (longe da parede)
+    const frontEdgeZ = G.BENCH_BOUNDS.frontEdgeZ;
 
     if (G.toolboxMesh) {
-      G.toolboxMesh.position.set(benchX - 1.75, benchTopY + 0.07, benchZ + 0.30);
+      G.toolboxMesh.position.set(benchX - 2.05, benchTopY + 0.07, benchZ + 0.28);
       G.toolboxMesh.rotation.y = 0;
     }
 
     if (G.fluidMeshes) {
       if (G.fluidMeshes.coolantBottle) {
-        G.fluidMeshes.coolantBottle.position.set(benchX - 0.85, benchTopY + 0.11, benchZ + 0.24);
+        G.fluidMeshes.coolantBottle.position.set(benchX - 1.48, benchTopY + 0.11, benchZ + 0.24);
       }
-      if (G.fluidMeshes.oilBottle) {
-        G.fluidMeshes.oilBottle.position.set(benchX - 0.35, benchTopY + 0.085, benchZ + 0.24);
-      }
+      // 4 frascos de 1L de óleo do motor lado a lado no tampo superior
+      ['oilBottle1', 'oilBottle2', 'oilBottle3', 'oilBottle4'].forEach((oid, idx) => {
+        if (G.fluidMeshes[oid]) {
+          G.fluidMeshes[oid].position.set(benchX - 1.15 + idx * 0.20, benchTopY + 0.085, benchZ + 0.24);
+        }
+      });
       if (G.fluidMeshes.brakeBottle) {
-        G.fluidMeshes.brakeBottle.position.set(benchX + 0.05, benchTopY + 0.072, benchZ + 0.24);
+        G.fluidMeshes.brakeBottle.position.set(benchX - 0.26, benchTopY + 0.072, benchZ + 0.24);
       }
       if (G.fluidMeshes.jerrycan) {
         G.fluidMeshes.jerrycan.position.set(3.2, 0.21, -37.2);
@@ -1277,15 +1311,23 @@
       G.hoistMesh.rotation.set(0, 0, 0);
     }
 
-    // Organiza as peças do motor na borda interna da prateleira inferior (sem encostar na parede)
+    // Radiador fica no tampo superior direito da bancada (bem livre e sem atravessar nada)
+    if (G.looseMeshes && G.looseMeshes.radiator) {
+      G.looseMeshes.radiator.rotation.set(0, 0, 0);
+      G.looseMeshes.radiator.position.set(benchX + 1.35, benchTopY + 0.16, benchZ - 0.04);
+    }
+
+    // Organiza APENAS as peças da prateleira inferior na borda interna
     if (G.looseMeshes) {
       const benchParts = [];
       Object.keys(G.looseMeshes).forEach((pid) => {
+        if (pid === 'radiator' || pid === 'engineBlock') return;
         const lm = G.looseMeshes[pid];
         if (!lm) return;
         const pos = lm.position;
         if (pos.x >= G.BENCH_BOUNDS.minX && pos.x <= G.BENCH_BOUNDS.maxX &&
-            pos.z >= G.BENCH_BOUNDS.minZ && pos.z <= G.BENCH_BOUNDS.maxZ) {
+            pos.z >= G.BENCH_BOUNDS.minZ && pos.z <= G.BENCH_BOUNDS.maxZ &&
+            pos.y < 0.78) {
           benchParts.push({ pid, lm });
         }
       });
@@ -1342,6 +1384,9 @@
     G.jerrycanFuel = 100;
     G.coolant = 0;
     G.engineOil = 0;
+    G.oilBottleLevels = { oilBottle1: 100, oilBottle2: 100, oilBottle3: 100, oilBottle4: 100 };
+    G.oilChangeOdo = null;
+    G.nextOilChangeKm = null;
     G.brakeFluid = 0;
     G.money = 3000;
 
@@ -1362,6 +1407,7 @@
 
     if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
     placeGarageItemsOnBench();
+    if (typeof G.updateOilSticker === 'function') G.updateOilSticker();
 
     if (G.player) {
       G.player.x = 7.4;
@@ -1477,6 +1523,10 @@
         G.fuel = 100;
         G.coolant = 100;
         G.engineOil = 100;
+        G.oilBottleLevels = { oilBottle1: 0, oilBottle2: 0, oilBottle3: 0, oilBottle4: 0 };
+        G.oilChangeOdo = Number((G.odometer || 0).toFixed(1));
+        G.nextOilChangeKm = Number(((G.odometer || 0) + 500).toFixed(1));
+        if (typeof G.updateOilSticker === 'function') G.updateOilSticker();
         G.brakeFluid = 100;
         G.oilPressure = 2.4;
         G.battery = 14.4;
