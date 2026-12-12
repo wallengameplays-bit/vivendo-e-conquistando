@@ -43,27 +43,53 @@
   if (typeof window.buildWorld === 'function') window.buildWorld(scene);
   if (typeof window.buildCar === 'function') window.buildCar(scene);
 
+  // ==================== APLICAR COR DA TAMPA DE VÁLVULAS (FUTURO SPRAY) ====================
+  G.setValveCoverColor = function (hex) {
+    G.valveCoverColor = hex;
+    if (G.valvePaintMat && G.valvePaintMat.color) {
+      G.valvePaintMat.color.setHex(hex);
+    }
+    const targets = [
+      G.mountedMeshes && G.mountedMeshes.valveCover,
+      G.blockSubMeshes && G.blockSubMeshes.valveCover,
+      G.looseMeshes && G.looseMeshes.valveCover
+    ];
+    targets.forEach((grp) => {
+      if (!grp) return;
+      grp.traverse((obj) => {
+        if (obj.isMesh && obj.material && obj.material.color && obj.userData && obj.userData.isValveCoverPaint) {
+          obj.material.color.setHex(hex);
+        }
+      });
+    });
+  };
+
   // ==================== APLICAR COR DO BARÃO 76 ====================
   G.setCarColor = function (hex) {
     G.carColor = hex;
-    if (!G.carGroup) return;
-    const targetHex = hex;
-    G.carGroup.traverse((obj) => {
-      if (!obj.isMesh || !obj.material || !obj.material.color) return;
-      if (obj.userData && obj.userData.isBodyPaint) {
-        obj.material.color.setHex(targetHex);
-      }
-    });
+    if (G.carGroup) {
+      const targetHex = hex;
+      G.carGroup.traverse((obj) => {
+        if (!obj.isMesh || !obj.material || !obj.material.color) return;
+        if (obj.userData && obj.userData.isBodyPaint) {
+          obj.material.color.setHex(targetHex);
+        }
+      });
+    }
     if (G.looseMeshes) {
       ['doorL', 'doorR', 'hood', 'trunk'].forEach((pid) => {
         const lm = G.looseMeshes[pid];
         if (!lm) return;
         lm.traverse((obj) => {
           if (obj.isMesh && obj.material && obj.material.color && obj.userData && obj.userData.isBodyPaint) {
-            obj.material.color.setHex(targetHex);
+            obj.material.color.setHex(hex);
           }
         });
       });
+    }
+    // Se a tampa de válvulas ainda não foi pintada com spray, segue a cor do carro
+    if (!G.valveCoverCustomPainted) {
+      G.setValveCoverColor(hex);
     }
   };
 
@@ -331,16 +357,159 @@
     if (el) el.style.pointerEvents = 'none';
   });
 
+  // ==================== PAINEL SUPERIOR ESQUERDO + MENU "..." + GPS DESENVOLVEDOR ====================
+  G.devGpsEnabled = localStorage.getItem('barao76_dev_gps') !== 'false';
+  let devMenuOpen = false;
+  let hudDotsBtn = null;
+  let devMenuPopover = null;
+  let devGpsToggleBtn = null;
+
+  function applyDevGpsVisibility() {
+    const gpsBox = document.getElementById('dev-gps-hud');
+    if (gpsBox) {
+      gpsBox.style.display = G.devGpsEnabled ? 'block' : 'none';
+    }
+    if (devGpsToggleBtn) {
+      devGpsToggleBtn.innerHTML = G.devGpsEnabled
+        ? '🛰️ GPS desenvolvedor: <strong style="color:#4ade80;">ON</strong>'
+        : '🛰️ GPS desenvolvedor: <strong style="color:#f87171;">OFF</strong>';
+    }
+  }
+
+  function initTopLeftHudMenu() {
+    const locEl = document.getElementById('hud-location');
+    if (!locEl || !locEl.parentElement) return;
+    const cardEl = locEl.parentElement;
+    cardEl.style.pointerEvents = 'auto';
+
+    if (!document.getElementById('btn-hud-dots')) {
+      const dotsRow = document.createElement('div');
+      dotsRow.style.marginTop = '3px';
+      dotsRow.style.display = 'flex';
+      dotsRow.style.alignItems = 'center';
+
+      hudDotsBtn = document.createElement('button');
+      hudDotsBtn.id = 'btn-hud-dots';
+      hudDotsBtn.type = 'button';
+      hudDotsBtn.textContent = '•••';
+      Object.assign(hudDotsBtn.style, {
+        background: 'rgba(255, 255, 255, 0.12)',
+        border: '1px solid rgba(255, 255, 255, 0.22)',
+        color: '#e2e8f0',
+        borderRadius: '8px',
+        padding: '1px 10px',
+        fontSize: '13px',
+        fontWeight: '900',
+        letterSpacing: '2px',
+        lineHeight: '1.2',
+        cursor: 'pointer',
+        touchAction: 'manipulation'
+      });
+
+      dotsRow.appendChild(hudDotsBtn);
+      cardEl.appendChild(dotsRow);
+
+      devMenuPopover = document.createElement('div');
+      devMenuPopover.id = 'hud-dev-menu';
+      Object.assign(devMenuPopover.style, {
+        display: 'none',
+        marginTop: '6px',
+        padding: '6px',
+        borderRadius: '10px',
+        background: 'rgba(15, 23, 42, 0.96)',
+        border: '1px solid rgba(56, 189, 248, 0.45)',
+        boxShadow: '0 6px 18px rgba(0, 0, 0, 0.5)',
+        pointerEvents: 'auto'
+      });
+
+      devGpsToggleBtn = document.createElement('button');
+      devGpsToggleBtn.id = 'btn-toggle-dev-gps';
+      devGpsToggleBtn.type = 'button';
+      Object.assign(devGpsToggleBtn.style, {
+        width: '100%',
+        textAlign: 'left',
+        background: 'rgba(30, 41, 59, 0.9)',
+        border: '1px solid rgba(148, 163, 184, 0.35)',
+        color: '#f8fafc',
+        borderRadius: '8px',
+        padding: '7px 10px',
+        fontSize: '12px',
+        fontWeight: '700',
+        whiteSpace: 'nowrap',
+        cursor: 'pointer',
+        touchAction: 'manipulation'
+      });
+
+      devGpsToggleBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        G.devGpsEnabled = !G.devGpsEnabled;
+        try {
+          localStorage.setItem('barao76_dev_gps', G.devGpsEnabled ? 'true' : 'false');
+        } catch (err) {}
+        applyDevGpsVisibility();
+        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+          window.GameAudio.playClick(G.devGpsEnabled ? 680 : 420, 0.06);
+        }
+      });
+
+      hudDotsBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        devMenuOpen = !devMenuOpen;
+        devMenuPopover.style.display = devMenuOpen ? 'block' : 'none';
+        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+          window.GameAudio.playClick(540, 0.05);
+        }
+      });
+
+      devMenuPopover.appendChild(devGpsToggleBtn);
+      cardEl.appendChild(devMenuPopover);
+    }
+
+    applyDevGpsVisibility();
+  }
+
   function updateTopLocationHUD() {
     const locEl = document.getElementById('hud-location');
     if (!locEl) return;
-    const px = G.mode === 'drive' && G.carGroup ? G.carGroup.position.x : (G.player ? G.player.x : 0);
-    const pz = G.mode === 'drive' && G.carGroup ? G.carGroup.position.z : (G.player ? G.player.z : 0);
-    let place = 'Fazenda';
-    if (pz > 45 || Math.abs(px) > 75) place = 'Happy City';
-    else if (pz > -10) place = 'Estrada';
+
+    const cardEl = locEl.parentElement;
+    if (cardEl && cardEl.children.length > 0) {
+      const titleEl = cardEl.children[0];
+      if (titleEl && titleEl !== locEl && titleEl.id !== 'btn-hud-dots' && titleEl.id !== 'hud-dev-menu') {
+        let vehicleLabel = '';
+        if (G.mode === 'drive') {
+          vehicleLabel = G.currentVehicleName || 'BARÃO 76';
+        } else if (G.mode === 'moto') {
+          vehicleLabel = G.currentVehicleName || 'MOTOCA 99';
+        } else if (G.mode && G.mode !== 'walk' && G.currentVehicleName) {
+          vehicleLabel = G.currentVehicleName;
+        }
+
+        if (vehicleLabel) {
+          titleEl.style.display = 'block';
+          if (titleEl.textContent !== vehicleLabel) {
+            titleEl.textContent = vehicleLabel;
+          }
+        } else {
+          titleEl.style.display = 'none';
+        }
+      }
+    }
+
     const moneyVal = typeof G.money === 'number' ? G.money : 3000;
-    locEl.textContent = `${place} • R$ ${moneyVal.toFixed(2).replace('.', ',')}`;
+    const formattedMoney = moneyVal.toLocaleString('pt-BR', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+    locEl.textContent = `Dinheiro: R$ ${formattedMoney}`;
+
+    const gpsBox = document.getElementById('dev-gps-hud');
+    if (gpsBox) {
+      const wantDisplay = G.devGpsEnabled ? 'block' : 'none';
+      if (gpsBox.style.display !== wantDisplay) {
+        gpsBox.style.display = wantDisplay;
+      }
+    }
   }
 
   function updateCarTelemetryHUD() {
@@ -381,6 +550,7 @@
       G.heldPump = null;
     }
     G.mode = 'moto';
+    G.currentVehicleName = 'MOTOCA 99';
     G.motoSpeed = 0;
     G.motoWheelie = 0;
     G.input.wheelie = false;
@@ -404,6 +574,7 @@
     }
 
     updateDrivingControlsUI();
+    updateTopLocationHUD();
 
     if (window.GameAudio && typeof window.GameAudio.playMotoMount === 'function') {
       window.GameAudio.playMotoMount();
@@ -413,6 +584,7 @@
   G.exitMoto = function () {
     if (G.mode !== 'moto') return;
     G.mode = 'walk';
+    G.currentVehicleName = null;
     G.motoSpeed = 0;
     G.motoWheelie = 0;
     G.input.gas = false;
@@ -439,6 +611,7 @@
     document.getElementById('btn-cam')?.classList.add('hidden');
     document.getElementById('btn-lights')?.classList.add('hidden');
     if (btnGrau) btnGrau.classList.add('hidden');
+    updateTopLocationHUD();
   };
 
   // ==================== ENCAIXE MAGNÉTICO DO MACACO JACARÉ ====================
@@ -1149,6 +1322,7 @@
 
   function enterCarMode() {
     G.mode = 'drive';
+    G.currentVehicleName = 'BARÃO 76';
     G.camMode = 0;
     G.player.yaw = 0;
     G.player.pitch = 0;
@@ -1160,10 +1334,12 @@
     document.getElementById('btn-lights')?.classList.remove('hidden');
     syncCarHudButtons();
     updateDrivingControlsUI();
+    updateTopLocationHUD();
   }
 
   function exitCarMode() {
     G.mode = 'walk';
+    G.currentVehicleName = null;
     G.input.gas = false;
     G.input.brake = false;
     G.input.left = false;
@@ -1184,6 +1360,7 @@
     document.getElementById('btn-cam')?.classList.add('hidden');
     document.getElementById('btn-ignition')?.classList.add('hidden');
     document.getElementById('btn-lights')?.classList.add('hidden');
+    updateTopLocationHUD();
   }
 
   // ==================== FÍSICA VISUAL DE DIREÇÃO, RODAS E SUSPENSÃO ====================
@@ -1351,9 +1528,12 @@
     document.getElementById('start-screen')?.classList.add('hidden');
     document.getElementById('hud')?.classList.remove('hidden');
     G.started = true;
+    devMenuOpen = false;
+    if (devMenuPopover) devMenuPopover.style.display = 'none';
     syncCarHudButtons();
     updateDrivingControlsUI();
     updateTopLocationHUD();
+    applyDevGpsVisibility();
     if (window.GameAudio && typeof window.GameAudio.init === 'function') {
       window.GameAudio.init();
     }
@@ -1362,6 +1542,7 @@
   function setupNewGame(assembled) {
     if (window.GameSave) window.GameSave.clearSave();
 
+    G.valveCoverCustomPainted = false;
     G.setCarColor(G.carColor || 0x22c55e);
     G.money = 3000;
     G.fuel = 65;
@@ -1384,6 +1565,7 @@
     G.hoistEngineAttached = false;
     G.blockFlipped = false;
     G.mode = 'walk';
+    G.currentVehicleName = null;
 
     if (G.carGroup) {
       G.carGroup.position.set(5.2, 0, -40.8);
@@ -1440,6 +1622,7 @@
 
   // ==================== CONTROLES DE HUD E BOTÕES ====================
   function bindUIControls() {
+    initTopLeftHudMenu();
     refreshStartMenuButtons();
 
     // Botão CONTINUAR (carrega o save salvo)
