@@ -15,7 +15,7 @@ window.buildCar = function (scene) {
   const benchZ = -17.08 + dz; // -45.08
   const benchTopY = 0.96;
   const benchLowSurfaceY = 0.28;
-  const frontEdgeZ = -44.76; // Borda interna da prateleira inferior (longe da parede)
+  const frontEdgeZ = -44.76;
 
   const ALL_PART_IDS = [
     'doorL', 'doorR', 'hood', 'trunk',
@@ -134,12 +134,10 @@ window.buildCar = function (scene) {
   // ==================== MODELOS 3D REALISTAS DAS PEÇAS ====================
   function createDetailedEngineBlockMesh() {
     const g = new THREE.Group();
-    // Base do cárter superior / saia do bloco
     const skirt = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.06, 0.46), castIron);
     skirt.position.y = -0.06;
     g.add(skirt);
 
-    // Paredes laterais do bloco com nervuras de fundição
     [-0.145, 0.145].forEach((sx) => {
       const sideWall = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.13, 0.46), castIron);
       sideWall.position.set(sx, 0.035, 0);
@@ -151,23 +149,19 @@ window.buildCar = function (scene) {
       }
     });
 
-    // Paredes frontal e traseira do bloco
     [-0.215, 0.215].forEach((sz) => {
       const endWall = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.13, 0.035), castIron);
       endWall.position.set(0, 0.035, sz);
       g.add(endWall);
     });
 
-    // Deck superior e os 4 furos (camisas dos cilindros)
     const boreZs = [-0.15, -0.05, 0.05, 0.15];
     boreZs.forEach((bz, idx) => {
-      // Parede entre cilindros
       if (idx < 3) {
         const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.125, 0.022), castIron);
         bridge.position.set(0, 0.035, bz + 0.05);
         g.add(bridge);
       }
-      // Camisa interna escura (furo do cilindro)
       const liner = new THREE.Mesh(
         new THREE.CylinderGeometry(0.042, 0.042, 0.128, 16, 1, true),
         new THREE.MeshLambertMaterial({ color: 0x0f172a, side: THREE.DoubleSide })
@@ -175,7 +169,6 @@ window.buildCar = function (scene) {
       liner.position.set(0, 0.036, bz);
       g.add(liner);
 
-      // Anel superior usinado da camisa
       const rim = new THREE.Mesh(
         new THREE.TorusGeometry(0.043, 0.005, 8, 18),
         chromeMat
@@ -185,7 +178,6 @@ window.buildCar = function (scene) {
       g.add(rim);
     });
 
-    // Polia dianteira da árvore e bomba d'água
     const waterPump = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.056, 0.05, 14), alloyMat);
     waterPump.rotation.x = Math.PI / 2;
     waterPump.position.set(0, 0.045, 0.245);
@@ -196,7 +188,6 @@ window.buildCar = function (scene) {
     wpPulley.position.set(0, 0.045, 0.275);
     g.add(wpPulley);
 
-    // Orelhas laterais dos coxins do motor
     [-0.19, 0.19].forEach((mx) => {
       const ear = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.025, 0.09), castIron);
       ear.position.set(mx, -0.05, 0.02);
@@ -208,24 +199,20 @@ window.buildCar = function (scene) {
 
   function createCrankshaftMesh() {
     const g = new THREE.Group();
-    // Eixo principal longitudinal
     const mainShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.50, 14), forgedSteel);
     mainShaft.rotation.x = Math.PI / 2;
     g.add(mainShaft);
 
-    // Polia dianteira do virabrequim
     const frontPulley = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.058, 0.028, 18), darkMetal);
     frontPulley.rotation.x = Math.PI / 2;
     frontPulley.position.z = 0.26;
     g.add(frontPulley);
 
-    // Volante traseiro dentado
     const flywheel = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.024, 22), castIron);
     flywheel.rotation.x = Math.PI / 2;
     flywheel.position.z = -0.25;
     g.add(flywheel);
 
-    // 4 colos de biela + contrapesos (ordem 1-3-4-2)
     const crankSpecs = [
       { z: -0.15, dir: 1 },
       { z: -0.05, dir: -1 },
@@ -248,12 +235,10 @@ window.buildCar = function (scene) {
 
   function createPistonMesh() {
     const g = new THREE.Group();
-    // Cabeça do pistão em alumínio usinado
     const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.052, 16), alloyMat);
     crown.position.y = 0.032;
     g.add(crown);
 
-    // 3 anéis de segmento escuros
     [0.048, 0.039, 0.030].forEach((ry) => {
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.0385, 0.0022, 6, 18), darkMetal);
       ring.rotation.x = Math.PI / 2;
@@ -261,18 +246,15 @@ window.buildCar = function (scene) {
       g.add(ring);
     });
 
-    // Pino do pistão
     const wristPin = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.068, 10), chromeMat);
     wristPin.rotation.z = Math.PI / 2;
     wristPin.position.y = 0.022;
     g.add(wristPin);
 
-    // Haste da biela
     const rod = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.072, 0.022), forgedSteel);
     rod.position.y = -0.024;
     g.add(rod);
 
-    // Capa inferior da biela (mancal que abraça o virabrequim)
     const bigEnd = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.024, 14), forgedSteel);
     bigEnd.rotation.x = Math.PI / 2;
     bigEnd.position.y = -0.062;
@@ -282,24 +264,20 @@ window.buildCar = function (scene) {
 
   function createOilPanMesh() {
     const g = new THREE.Group();
-    // Flange superior de vedação
     const flange = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.016, 0.46), darkMetal);
     flange.position.y = 0.038;
     g.add(flange);
 
-    // Cuba principal do óleo
     const sump = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.075, 0.40), darkMetal);
     sump.position.y = -0.005;
     g.add(sump);
 
-    // Aletas inferiores de refrigeração
     for (let i = -2; i <= 2; i++) {
       const fin = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, 0.36), castIron);
       fin.position.set(i * 0.048, -0.044, 0);
       g.add(fin);
     }
 
-    // Bujão de drenagem dourado
     const drainPlug = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.014, 6), brassMat);
     drainPlug.position.set(0, -0.046, -0.14);
     g.add(drainPlug);
@@ -308,11 +286,9 @@ window.buildCar = function (scene) {
 
   function createCylinderHeadMesh() {
     const g = new THREE.Group();
-    // Corpo principal do cabeçote em alumínio
     const body = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.068, 0.45), alloyMat);
     g.add(body);
 
-    // Galerias laterais (admissão/escape)
     [-0.14, 0.14].forEach((sx) => {
       for (let i = 0; i < 4; i++) {
         const port = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.032, 12), castIron);
@@ -322,7 +298,6 @@ window.buildCar = function (scene) {
       }
     });
 
-    // 4 velas de ignição inclinadas
     [-0.15, -0.05, 0.05, 0.15].forEach((pz) => {
       const plug = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.008, 0.042, 8), chromeMat);
       plug.position.set(-0.135, 0.032, pz);
@@ -339,7 +314,6 @@ window.buildCar = function (scene) {
     const dome = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.022, 0.40), valveBlueMat);
     dome.position.y = 0.034;
     g.add(dome);
-    // Frisos cromados decorativos
     [-0.045, 0.045].forEach((fx) => {
       const strip = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.008, 0.36), chromeMat);
       strip.position.set(fx, 0.046, 0);
@@ -371,17 +345,14 @@ window.buildCar = function (scene) {
 
   function createCarburetorMesh() {
     const g = new THREE.Group();
-    // Coletor de admissão
     const manifold = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.035, 0.24), alloyMat);
     manifold.position.y = -0.045;
     g.add(manifold);
 
-    // Corpo do carburador
     const carbBody = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.065, 0.095), brassMat);
     carbBody.position.y = 0.005;
     g.add(carbBody);
 
-    // Panela redonda do filtro de ar
     const filterPan = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.048, 20), airFilterRed);
     filterPan.position.y = 0.062;
     g.add(filterPan);
@@ -399,7 +370,6 @@ window.buildCar = function (scene) {
 
   function createRadiatorMesh() {
     const g = new THREE.Group();
-    // Colmeia central com aletas
     const core = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.26, 0.048), darkMetal);
     g.add(core);
     for (let i = -5; i <= 5; i++) {
@@ -407,14 +377,12 @@ window.buildCar = function (scene) {
       fin.position.y = i * 0.022;
       g.add(fin);
     }
-    // Caixas superior e inferior
     const topTank = new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.036, 0.072), darkMetal);
     topTank.position.y = 0.145;
     g.add(topTank);
     const botTank = new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.036, 0.072), darkMetal);
     botTank.position.y = -0.145;
     g.add(botTank);
-    // Tampa metálica do radiador
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.018, 12), chromeMat);
     cap.position.set(-0.18, 0.172, 0);
     g.add(cap);
@@ -538,14 +506,12 @@ window.buildCar = function (scene) {
   wellBottom.position.set(0, 0.24, -1.49);
   sprung.add(wellBottom);
 
-  // Longarinas dianteiras + Coxins de borracha do motor
   [-0.42, 0.42].forEach((lx) => {
     const rail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 1.25), darkMetal);
     rail.position.set(lx, 0.30, 1.35);
     sprung.add(rail);
   });
 
-  // Travessa e coxins onde o bloco do motor é parafusado
   const crossMember = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.06, 0.14), darkMetal);
   crossMember.position.set(0, 0.26, 1.34);
   sprung.add(crossMember);
@@ -700,7 +666,7 @@ window.buildCar = function (scene) {
   });
 
   // ==========================================
-  // 2. CABINE E PAINEL DIGITAL
+  // 2. CABINE, PAINEL DIGITAL E ETIQUETA DE TROCA DE ÓLEO NO PARA-BRISA
   // ==========================================
   const roof = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.07, 1.24), bodyMat);
   roof.position.set(0, 1.62, -0.14);
@@ -735,6 +701,66 @@ window.buildCar = function (scene) {
   windshield.rotation.x = -0.32;
   windshield.renderOrder = 2;
   sprung.add(windshield);
+
+  // ETIQUETA DE TROCA DE ÓLEO NO CANTO SUPERIOR ESQUERDO DO PARA-BRISA
+  const stickerCanvas = document.createElement('canvas');
+  stickerCanvas.width = 256;
+  stickerCanvas.height = 176;
+  const stickerCtx = stickerCanvas.getContext('2d');
+  const stickerTex = new THREE.CanvasTexture(stickerCanvas);
+  const stickerMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.18, 0.125),
+    new THREE.MeshBasicMaterial({
+      map: stickerTex,
+      side: THREE.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -6
+    })
+  );
+  // Canto superior esquerdo do para-brisa (lado do motorista)
+  stickerMesh.position.set(0.42, 1.44, 0.51);
+  stickerMesh.rotation.set(-0.32, Math.PI, 0);
+  stickerMesh.visible = false;
+  sprung.add(stickerMesh);
+
+  G.updateOilSticker = function () {
+    const hasSticker = typeof G.nextOilChangeKm === 'number' && !Number.isNaN(G.nextOilChangeKm);
+    stickerMesh.visible = hasSticker;
+    if (!hasSticker) return;
+
+    const curOdo = G.odometer || 0;
+    const overdue = curOdo >= G.nextOilChangeKm;
+
+    stickerCtx.fillStyle = '#fefce8';
+    stickerCtx.fillRect(0, 0, 256, 176);
+
+    stickerCtx.strokeStyle = overdue ? '#dc2626' : '#16a34a';
+    stickerCtx.lineWidth = 8;
+    stickerCtx.strokeRect(4, 4, 248, 168);
+
+    stickerCtx.fillStyle = overdue ? '#dc2626' : '#15803d';
+    stickerCtx.fillRect(4, 4, 248, 42);
+
+    stickerCtx.fillStyle = '#ffffff';
+    stickerCtx.font = 'bold 21px sans-serif';
+    stickerCtx.textAlign = 'center';
+    stickerCtx.fillText('TROCA DE ÓLEO', 128, 32);
+
+    stickerCtx.fillStyle = '#334155';
+    stickerCtx.font = 'bold 17px sans-serif';
+    stickerCtx.fillText(`Troca: ${(G.oilChangeOdo || 0).toFixed(1)} km`, 128, 74);
+
+    stickerCtx.fillStyle = '#0f172a';
+    stickerCtx.font = 'bold 16px sans-serif';
+    stickerCtx.fillText('PRÓXIMA TROCA:', 128, 108);
+
+    stickerCtx.fillStyle = overdue ? '#dc2626' : '#16a34a';
+    stickerCtx.font = 'bold 30px monospace';
+    stickerCtx.fillText(`${G.nextOilChangeKm.toFixed(1)} km`, 128, 146);
+
+    stickerTex.needsUpdate = true;
+  };
+  G.updateOilSticker();
 
   const rearGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.26, 0.92), glassMat);
   rearGlass.position.set(0, 1.18, -0.89);
@@ -944,24 +970,20 @@ window.buildCar = function (scene) {
   shifterPivot.add(shifterStick);
 
   // ==========================================
-  // 3. MOTOR COMPLETO (MONTADO FORA -> IÇADO NA GIRAFA -> PARAFUSADO NOS COXINS)
-  //    + PEÇAS DO COFRE (RADIADOR, RESERVATÓRIOS, BATERIA)
+  // 3. MOTOR COMPLETO E PEÇAS DO COFRE
   // ==========================================
   const engineBay = new THREE.Group();
   sprung.add(engineBay);
 
-  // Conjunto do motor montado dentro do cofre (quando G.assembly.block === true)
   const engineAssembly = new THREE.Group();
   engineAssembly.position.set(0, 0.48, 1.32);
   engineBay.add(engineAssembly);
   G.mountedEngineBayGroup = engineAssembly;
 
-  // Bloco do motor (com furos dos 4 cilindros)
   const mountedBlock = createDetailedEngineBlockMesh();
   engineAssembly.add(mountedBlock);
   G.mountedMeshes.block = mountedBlock;
 
-  // Ghost do bloco nos coxins do cofre (quando baixando com a girafa)
   const blockGhost = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.26, 0.52), ghostMat);
   blockGhost.position.set(0, 0.48, 1.32);
   blockGhost.userData = { action: 'installPart', partId: 'block', label: 'Assentar Motor nos Coxins' };
@@ -969,25 +991,22 @@ window.buildCar = function (scene) {
   G.interactables.push(blockGhost);
   G.ghostMeshes.block = blockGhost;
 
-  // Bloco solto na bancada (que também recebe as peças internas/externas fora do carro!)
   const looseBlock = createDetailedEngineBlockMesh();
   looseBlock.position.set(11.45, benchLowSurfaceY + 0.10, frontEdgeZ);
   looseBlock.userData.defaultPos = [11.45, benchLowSurfaceY + 0.10, frontEdgeZ];
   scene.add(looseBlock);
   G.looseMeshes.block = looseBlock;
-  G.looseMeshes.engineBlock = looseBlock; // Alias para a girafa em player.js
+  G.looseMeshes.engineBlock = looseBlock;
 
   const blockPickupHit = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.24, 0.50), new THREE.MeshBasicMaterial({ visible: false }));
   blockPickupHit.userData = { action: 'pickupPart', partId: 'block', label: 'Pegar / Posicionar Bloco do Motor' };
   looseBlock.add(blockPickupHit);
   G.interactables.push(blockPickupHit);
 
-  // Parafusos dos coxins (prendem o motor no chassi depois de descer com a girafa)
   addBolt(mountedBlock, 'block', 'mount_b1',  0.22, -0.05, 0.02, 'Coxim Esquerdo do Motor');
   addBolt(mountedBlock, 'block', 'mount_b2', -0.22, -0.05, 0.02, 'Coxim Direito do Motor');
   makeDetachHit(mountedBlock, 'block', 'Motor do Cofre (Usar Girafa)', [0.38, 0.22, 0.48]);
 
-  // Vareta de óleo no bloco
   const dipstickGroup = new THREE.Group();
   dipstickGroup.position.set(0.19, 0.06, 0.14);
   dipstickGroup.rotation.z = -0.25;
@@ -1003,7 +1022,6 @@ window.buildCar = function (scene) {
   dipstickGroup.add(dipHit);
   G.interactables.push(dipHit);
 
-  // Helper para peças que encaixam NO BLOCO DO MOTOR (tanto no bloco fora quanto no bloco no carro!)
   G.blockSubMeshes = {};
   G.blockSubGhosts = {};
   const ENGINE_SUBPARTS = [
@@ -1012,26 +1030,22 @@ window.buildCar = function (scene) {
   ];
 
   function registerEngineSubPart(partId, label, loosePos, buildFn, localPos, ghostSize, boltsSpec) {
-    // 1) Visual montado no motor dentro do carro
     const mounted = buildFn();
     mounted.position.set(localPos[0], localPos[1], localPos[2]);
     engineAssembly.add(mounted);
     G.mountedMeshes[partId] = mounted;
 
-    // 2) Visual montado no bloco solto (quando monta o motor na bancada/girafa)
     const onLooseBlock = buildFn();
     onLooseBlock.position.set(localPos[0], localPos[1], localPos[2]);
     looseBlock.add(onLooseBlock);
     G.blockSubMeshes[partId] = onLooseBlock;
 
-    // 3) Ghost de encaixe no bloco solto (para montar fora do carro)
     const gBlock = new THREE.Mesh(new THREE.BoxGeometry(ghostSize[0], ghostSize[1], ghostSize[2]), ghostMat);
     gBlock.position.set(localPos[0], localPos[1], localPos[2]);
     gBlock.userData = { action: 'installPart', partId, label: 'Encaixar ' + label + ' no Bloco' };
     looseBlock.add(gBlock);
     G.interactables.push(gBlock);
 
-    // 4) Ghost de encaixe no motor dentro do carro (caso repare no cofre)
     const gBay = new THREE.Mesh(new THREE.BoxGeometry(ghostSize[0], ghostSize[1], ghostSize[2]), ghostMat);
     gBay.position.set(localPos[0], localPos[1], localPos[2]);
     gBay.userData = { action: 'installPart', partId, label: 'Encaixar ' + label };
@@ -1040,7 +1054,6 @@ window.buildCar = function (scene) {
 
     G.blockSubGhosts[partId] = [gBlock, gBay];
 
-    // 5) Peça solta na borda interna da prateleira da bancada
     const loose = buildFn();
     loose.position.set(loosePos[0], loosePos[1], loosePos[2]);
     loose.userData.defaultPos = [loosePos[0], loosePos[1], loosePos[2]];
@@ -1055,7 +1068,6 @@ window.buildCar = function (scene) {
     loose.add(hit);
     G.interactables.push(hit);
 
-    // 6) Parafusos tanto no bloco solto quanto no motor montado no carro
     boltsSpec.forEach(([bKey, bx, by, bz, bLabel, bAxis]) => {
       addBolt(onLooseBlock, partId, bKey + '_bench', bx, by, bz, bLabel, bAxis);
       addBolt(mounted, partId, bKey, bx, by, bz, bLabel, bAxis);
@@ -1065,7 +1077,6 @@ window.buildCar = function (scene) {
     makeDetachHit(mounted, partId, label, ghostSize);
   }
 
-  // VIRABREQUIM (encaixa por baixo do bloco)
   registerEngineSubPart(
     'crankshaft',
     'Virabrequim',
@@ -1079,7 +1090,6 @@ window.buildCar = function (scene) {
     ]
   );
 
-  // 4 PISTÕES COM BIELAS (encaixam nos 4 furos do bloco e parafusados por baixo no virabrequim!)
   const pistonZs = [-0.15, -0.05, 0.05, 0.15];
   pistonZs.forEach((pz, idx) => {
     const pid = 'piston' + (idx + 1);
@@ -1097,7 +1107,6 @@ window.buildCar = function (scene) {
     );
   });
 
-  // CÁRTER (fecha por baixo depois de parafusar virabrequim e pistões)
   registerEngineSubPart(
     'oilPan',
     'Cárter',
@@ -1113,7 +1122,6 @@ window.buildCar = function (scene) {
     ]
   );
 
-  // CABEÇOTE
   registerEngineSubPart(
     'head',
     'Cabeçote',
@@ -1129,7 +1137,6 @@ window.buildCar = function (scene) {
     ]
   );
 
-  // TAMPA DE VÁLVULAS (com bocal de óleo do motor)
   registerEngineSubPart(
     'valveCover',
     'Tampa de Válvulas',
@@ -1143,7 +1150,6 @@ window.buildCar = function (scene) {
     ]
   );
 
-  // Bocal de óleo na tampa de válvulas montada no carro
   if (G.mountedMeshes.valveCover) {
     const oilCap = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.02, 12), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
     oilCap.position.set(0, 0.048, 0.16);
@@ -1155,7 +1161,6 @@ window.buildCar = function (scene) {
     G.interactables.push(oilFillHit);
   }
 
-  // ALTERNADOR (lateral direita do motor)
   registerEngineSubPart(
     'alternator',
     'Alternador',
@@ -1168,7 +1173,6 @@ window.buildCar = function (scene) {
     ]
   );
 
-  // CARBURADOR E FILTRO DE AR (topo/lateral esquerda do motor)
   registerEngineSubPart(
     'carburetor',
     'Carburador e Filtro de Ar',
@@ -1184,7 +1188,6 @@ window.buildCar = function (scene) {
 
   // ==========================================
   // PEÇAS INSTALADAS À PARTE NO COFRE DO CARRO
-  // (Radiador, Reservatório de Água, Reservatório de Freio e Bateria)
   // ==========================================
   const radGroup = createRadiatorMesh();
   radGroup.position.set(0, 0.48, 1.84);
@@ -1202,7 +1205,8 @@ window.buildCar = function (scene) {
 
   engineBay.add(radGroup);
   G.mountedMeshes.radiator = radGroup;
-  registerRemovablePart('radiator', 'Radiador', [13.55, benchTopY + 0.15, benchZ - 0.12], engineBay, [0, 0.48, 1.84], [0.64, 0.32, 0.10]);
+  // Radiador no tampo superior direito da bancada, bem livre e sem atravessar nada
+  registerRemovablePart('radiator', 'Radiador', [benchX + 1.35, benchTopY + 0.16, benchZ - 0.04], engineBay, [0, 0.48, 1.84], [0.64, 0.32, 0.10]);
   addBolt(radGroup, 'radiator', 'rad_b1', 0.26, 0.165, 0, 'Radiador');
   addBolt(radGroup, 'radiator', 'rad_b2', -0.26, 0.165, 0, 'Radiador');
   makeDetachHit(radGroup, 'radiator', 'Radiador', [0.62, 0.30, 0.08]);
@@ -1228,7 +1232,7 @@ window.buildCar = function (scene) {
 
   engineBay.add(coolantGroup);
   G.mountedMeshes.coolantTank = coolantGroup;
-  registerRemovablePart('coolantTank', 'Reservatório do Radiador', [14.20, benchTopY + 0.08, benchZ - 0.12], engineBay, [0.48, 0.54, 1.56], [0.16, 0.18, 0.16]);
+  registerRemovablePart('coolantTank', 'Reservatório do Radiador', [benchX + 0.18, benchTopY + 0.08, benchZ - 0.16], engineBay, [0.48, 0.54, 1.56], [0.16, 0.18, 0.16]);
   addBolt(coolantGroup, 'coolantTank', 'cool_b1', 0, -0.08, 0.06, 'Reservatório Água');
 
   const batGroup = new THREE.Group();
@@ -1242,7 +1246,7 @@ window.buildCar = function (scene) {
   batGroup.add(batMinus);
   engineBay.add(batGroup);
   G.mountedMeshes.battery = batGroup;
-  registerRemovablePart('battery', 'Bateria', [14.65, benchTopY + 0.09, benchZ - 0.12], engineBay, [-0.46, 0.46, 1.62], [0.24, 0.20, 0.18]);
+  registerRemovablePart('battery', 'Bateria', [benchX + 0.55, benchTopY + 0.09, benchZ - 0.16], engineBay, [-0.46, 0.46, 1.62], [0.24, 0.20, 0.18]);
   addBolt(batGroup, 'battery', 'bat_b1', 0, 0.095, 0, 'Bateria');
   makeDetachHit(batGroup, 'battery', 'Bateria', [0.22, 0.18, 0.16]);
 
@@ -1267,7 +1271,7 @@ window.buildCar = function (scene) {
 
   engineBay.add(brakeResGroup);
   G.mountedMeshes.brakeReservoir = brakeResGroup;
-  registerRemovablePart('brakeReservoir', 'Reservatório de Freio', [15.05, benchTopY + 0.05, benchZ - 0.12], engineBay, [0.42, 0.62, 0.90], [0.14, 0.14, 0.16]);
+  registerRemovablePart('brakeReservoir', 'Reservatório de Freio', [benchX + 0.85, benchTopY + 0.05, benchZ - 0.16], engineBay, [0.42, 0.62, 0.90], [0.14, 0.14, 0.16]);
   addBolt(brakeResGroup, 'brakeReservoir', 'brk_b1', 0.045, -0.045, 0, 'Reservatório Freio 1');
   addBolt(brakeResGroup, 'brakeReservoir', 'brk_b2', -0.045, -0.045, 0, 'Reservatório Freio 2');
 
@@ -1278,7 +1282,6 @@ window.buildCar = function (scene) {
   hoistGroup.position.set(9.6, 0, -44.2);
   const hoistYellow = new THREE.MeshLambertMaterial({ color: 0xeab308 });
 
-  // Pernas inferiores em "V" / paralelo com rodízios
   [-0.36, 0.36].forEach((hx) => {
     const leg = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.075, 1.38), hoistYellow);
     leg.position.set(hx, 0.08, 0.18);
@@ -1292,7 +1295,6 @@ window.buildCar = function (scene) {
     });
   });
 
-  // Travessa traseira e coluna vertical
   const rearCross = new THREE.Mesh(new THREE.BoxGeometry(0.80, 0.08, 0.09), hoistYellow);
   rearCross.position.set(0, 0.08, -0.45);
   hoistGroup.add(rearCross);
@@ -1301,12 +1303,10 @@ window.buildCar = function (scene) {
   mast.position.set(0, 0.72, -0.45);
   hoistGroup.add(mast);
 
-  // Alça traseira para o jogador guiar a girafa
   const pushHandle = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.035, 0.035), darkMetal);
   pushHandle.position.set(0, 1.05, -0.58);
   hoistGroup.add(pushHandle);
 
-  // Braço articulado da girafa (sobe e desce com o pistão hidráulico)
   const boomPivot = new THREE.Group();
   boomPivot.position.set(0, 1.32, -0.45);
   hoistGroup.add(boomPivot);
@@ -1319,7 +1319,6 @@ window.buildCar = function (scene) {
   boomExt.position.set(0, 0, 1.34);
   boomPivot.add(boomExt);
 
-  // Corrente e gancho na ponta do braço
   const chainMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.32, 8), chromeMat);
   chainMesh.position.set(0, -0.17, 1.50);
   boomPivot.add(chainMesh);
@@ -1328,19 +1327,16 @@ window.buildCar = function (scene) {
   hookMesh.position.set(0, -0.34, 1.50);
   boomPivot.add(hookMesh);
 
-  // Cilindro hidráulico inclinado
   const hydCylinder = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.62, 12), darkMetal);
   hydCylinder.position.set(0, 0.88, -0.18);
   hydCylinder.rotation.x = 0.65;
   hoistGroup.add(hydCylinder);
 
-  // Alavanca de bombeamento da girafa
   const hoistPumpLever = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.48, 8), chromeMat);
   hoistPumpLever.position.set(0.12, 0.86, -0.45);
   hoistPumpLever.rotation.z = -0.35;
   hoistGroup.add(hoistPumpLever);
 
-  // Hitboxes da girafa
   const hoistBodyHit = new THREE.Mesh(new THREE.BoxGeometry(0.84, 1.25, 0.85), new THREE.MeshBasicMaterial({ visible: false }));
   hoistBodyHit.position.set(0, 0.65, -0.25);
   hoistBodyHit.userData = { action: 'hoistBody', label: 'Guiar / Soltar Girafa Hidráulica' };
@@ -1378,7 +1374,6 @@ window.buildCar = function (scene) {
     }
 
     const hookPos = G.getHoistHookWorldPos();
-    // 1) Se o bloco solto estiver perto do gancho (fora do carro), engata ele!
     if (!G.assembly.block && looseBlock) {
       const distLoose = hookPos.distanceTo(looseBlock.position);
       if (distLoose < 1.15) {
@@ -1391,7 +1386,6 @@ window.buildCar = function (scene) {
       }
     }
 
-    // 2) Se o motor estiver no cofre do carro com os coxins desparafusados, saca o motor do carro!
     if (G.assembly.block && G.mountedEngineBayGroup) {
       const anyMountTight = (G.bolts || []).some((b) => b.partId === 'block' && b.tightness > 0);
       if (!anyMountTight) {
@@ -1411,7 +1405,6 @@ window.buildCar = function (scene) {
   };
 
   G.pumpHoist = function () {
-    // Alterna suavemente entre altura baixa (0.0), média (0.5) e alta (1.0)
     const cur = G.hoistLift || 0;
     if (cur < 0.25) G.hoistLift = 0.55;
     else if (cur < 0.8) G.hoistLift = 1.0;
@@ -1610,7 +1603,7 @@ window.buildCar = function (scene) {
   G.carWheels = wheels;
 
   // ==========================================
-  // 6. MACACO JACARÉ, MALETA COM CATRACA E RECIPIENTES
+  // 6. MACACO JACARÉ, MALETA COM CATRACA E RECIPIENTES (4 LITROS DE ÓLEO)
   // ==========================================
   const jackMesh = new THREE.Group();
   jackMesh.position.set(3.2, 0.04, -10.2 + dz);
@@ -1684,7 +1677,7 @@ window.buildCar = function (scene) {
 
   // MALETA DE FERRAMENTAS
   const toolboxMesh = new THREE.Group();
-  toolboxMesh.position.set(benchX - 1.75, benchTopY + 0.07, benchZ + 0.28);
+  toolboxMesh.position.set(benchX - 2.05, benchTopY + 0.07, benchZ + 0.28);
   const boxRed = new THREE.MeshLambertMaterial({ color: 0xb91c1c });
 
   toolboxMesh.add(new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.26), boxRed));
@@ -1769,6 +1762,13 @@ window.buildCar = function (scene) {
     return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv) });
   }
 
+  G.oilBottleLevels = G.oilBottleLevels || {
+    oilBottle1: 100,
+    oilBottle2: 100,
+    oilBottle3: 100,
+    oilBottle4: 100
+  };
+
   function createFluidBottle(id, label, pos) {
     const grp = new THREE.Group();
     grp.position.set(pos[0], pos[1], pos[2]);
@@ -1829,7 +1829,7 @@ window.buildCar = function (scene) {
       );
       grp.add(lbl);
       hitSize = [0.26, 0.38, 0.26];
-    } else if (id === 'oilBottle') {
+    } else if (id.startsWith('oilBottle')) {
       const yellow = new THREE.MeshLambertMaterial({ color: 0xeab308 });
       const base = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.17, 0.085), yellow);
       grp.add(base);
@@ -1851,11 +1851,11 @@ window.buildCar = function (scene) {
       grp.add(cap);
       const lbl = new THREE.Mesh(
         new THREE.PlaneGeometry(0.11, 0.12),
-        makeLabelMat('#fef08a', '#dc2626', 'ÓLEO', '20W-50')
+        makeLabelMat('#fef08a', '#dc2626', 'ÓLEO 1L', '20W-50')
       );
       lbl.position.set(-0.005, 0.005, 0.044);
       grp.add(lbl);
-      hitSize = [0.24, 0.36, 0.22];
+      hitSize = [0.19, 0.34, 0.20];
     } else {
       const blue = new THREE.MeshLambertMaterial({ color: 0x0284c7 });
       const body = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.06, 0.145, 14), blue);
@@ -1883,12 +1883,15 @@ window.buildCar = function (scene) {
   }
 
   createFluidBottle('jerrycan', 'Galão de Combustível (20L)', [3.2, 0.21, -9.2 + dz]);
-  createFluidBottle('coolantBottle', 'Galão de Água / Aditivo Radiador', [benchX - 0.85, benchTopY + 0.11, benchZ + 0.24]);
-  createFluidBottle('oilBottle', 'Frasco de Óleo de Motor', [benchX - 0.35, benchTopY + 0.085, benchZ + 0.24]);
-  createFluidBottle('brakeBottle', 'Fluido de Freio DOT 4', [benchX + 0.05, benchTopY + 0.072, benchZ + 0.24]);
+  createFluidBottle('coolantBottle', 'Galão de Água / Aditivo Radiador', [benchX - 1.48, benchTopY + 0.11, benchZ + 0.24]);
+  createFluidBottle('oilBottle1', 'Óleo de Motor 1L (#1)', [benchX - 1.15, benchTopY + 0.085, benchZ + 0.24]);
+  createFluidBottle('oilBottle2', 'Óleo de Motor 1L (#2)', [benchX - 0.95, benchTopY + 0.085, benchZ + 0.24]);
+  createFluidBottle('oilBottle3', 'Óleo de Motor 1L (#3)', [benchX - 0.75, benchTopY + 0.085, benchZ + 0.24]);
+  createFluidBottle('oilBottle4', 'Óleo de Motor 1L (#4)', [benchX - 0.55, benchTopY + 0.085, benchZ + 0.24]);
+  createFluidBottle('brakeBottle', 'Fluido de Freio DOT 4', [benchX - 0.26, benchTopY + 0.072, benchZ + 0.24]);
 
   // ==========================================
-  // 7. SINCRONIZAÇÃO VISUAL E LOOP DO CARRO / GIRAFA
+  // 7. SINCRONIZAÇÃO VISUAL E LOOP DO CARRO / GIRAFA (SEM TREMEDEIRA)
   // ==========================================
   G.syncBoltVisuals = function () {
     G.bolts.forEach((b) => {
@@ -1949,13 +1952,15 @@ window.buildCar = function (scene) {
     const groundY = G.getSurfaceY
       ? G.getSurfaceY(car.position.x, car.position.z, car.position.y)
       : (G.getTerrainHeight ? G.getTerrainHeight(car.position.x, car.position.z) : 0);
-    const aheadX = car.position.x + Math.sin(car.rotation.y) * 1.5;
-    const aheadZ = car.position.z + Math.cos(car.rotation.y) * 1.5;
-    const behindX = car.position.x - Math.sin(car.rotation.y) * 1.5;
-    const behindZ = car.position.z - Math.cos(car.rotation.y) * 1.5;
-    const terrainPitch = G.getTerrainHeight
-      ? Math.atan2(G.getTerrainHeight(behindX, behindZ) - G.getTerrainHeight(aheadX, aheadZ), 3.0)
-      : 0;
+
+    let terrainPitch = 0;
+    if (Math.abs(G.speed || 0) > 0.08 && G.getTerrainHeight) {
+      const aheadX = car.position.x + Math.sin(car.rotation.y) * 1.5;
+      const aheadZ = car.position.z + Math.cos(car.rotation.y) * 1.5;
+      const behindX = car.position.x - Math.sin(car.rotation.y) * 1.5;
+      const behindZ = car.position.z - Math.cos(car.rotation.y) * 1.5;
+      terrainPitch = Math.atan2(G.getTerrainHeight(behindX, behindZ) - G.getTerrainHeight(aheadX, aheadZ), 3.0);
+    }
 
     let jackY = 0;
     let jackPitch = 0;
@@ -1968,9 +1973,25 @@ window.buildCar = function (scene) {
       jackRoll = (isLeft ? 1 : -1) * G.jackLift * 0.15;
     }
 
-    car.position.y += ((groundY + jackY) - car.position.y) * Math.min(1, dt * 10);
-    car.rotation.x += ((terrainPitch + jackPitch) - car.rotation.x) * Math.min(1, dt * 8);
-    car.rotation.z += (jackRoll - car.rotation.z) * Math.min(1, dt * 6);
+    const targetY = groundY + jackY;
+    if (Math.abs(targetY - car.position.y) < 0.002) {
+      car.position.y = targetY;
+    } else {
+      car.position.y += (targetY - car.position.y) * Math.min(1, dt * 10);
+    }
+
+    const targetPitch = terrainPitch + jackPitch;
+    if (Math.abs(targetPitch - car.rotation.x) < 0.001) {
+      car.rotation.x = targetPitch;
+    } else {
+      car.rotation.x += (targetPitch - car.rotation.x) * Math.min(1, dt * 8);
+    }
+
+    if (Math.abs(jackRoll - car.rotation.z) < 0.001) {
+      car.rotation.z = jackRoll;
+    } else {
+      car.rotation.z += (jackRoll - car.rotation.z) * Math.min(1, dt * 6);
+    }
 
     if (G.carSprungGroup) {
       G.carSprungGroup.position.y = G.suspBounce || 0;
@@ -1978,10 +1999,23 @@ window.buildCar = function (scene) {
       G.carSprungGroup.rotation.z = G.suspRoll || 0;
     }
 
+    // Motor fica 100% imóvel quando desligado e vibra suavemente apenas se estiver ligado
+    if (G.mountedEngineBayGroup) {
+      if ((G.ignition || 0) >= 2 && G.assembly.block) {
+        const tVib = performance.now() * 0.045;
+        G.mountedEngineBayGroup.position.set(
+          Math.sin(tVib) * 0.0018,
+          0.48 + Math.cos(tVib * 1.3) * 0.0012,
+          1.32
+        );
+      } else {
+        G.mountedEngineBayGroup.position.set(0, 0.48, 1.32);
+      }
+    }
+
     if (G.jackLiftArm) G.jackLiftArm.rotation.x = G.jackCorner ? (G.jackLift || 0) * 0.55 : 0;
     if (G.jackHandlePivot) G.jackHandlePivot.rotation.x = G.jackCorner ? (G.jackLift || 0) * 0.42 : 0;
 
-    // Movimento suave do braço da girafa + encaixe magnético automático nos coxins ao descer no cofre
     if (G.hoistBoomPivot) {
       const targetAngle = ((G.hoistLift || 0) - 0.35) * 0.65;
       G.hoistBoomPivot.rotation.x += (targetAngle - G.hoistBoomPivot.rotation.x) * Math.min(1, dt * 6);
@@ -1997,14 +2031,13 @@ window.buildCar = function (scene) {
       const distXZ = Math.hypot(looseBlock.position.x - bayWorld.x, looseBlock.position.z - bayWorld.z);
       const diffY = looseBlock.position.y - bayWorld.y;
 
-      // Quando o motor desce perto dos coxins do carro, assenta automaticamente!
       if (distXZ < 0.48 && diffY <= 0.14 && diffY >= -0.25) {
         G.assembly.block = true;
         G.hoistEngineAttached = false;
         G.holdingItem = null;
         if (G.bolts) {
           G.bolts.forEach((b) => {
-            if (b.partId === 'block') b.tightness = 1; // Fica apontado nos coxins pronto para apertar até 3!
+            if (b.partId === 'block') b.tightness = 1;
           });
         }
         if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
@@ -2048,6 +2081,7 @@ window.buildCar = function (scene) {
 
     keyPivot.rotation.z = -(G.ignition || 0) * 0.55;
     if (G.updateCockpitGauges) G.updateCockpitGauges();
+    if (G.updateOilSticker) G.updateOilSticker();
 
     const on = G.headlights && ((G.ignition || 0) >= 1 && !!G.assembly.battery);
     headBeam.intensity = on ? 2.4 : 0;
@@ -2072,3 +2106,478 @@ window.buildCar = function (scene) {
     shifterPivot.rotation.x = gearPos[1];
   };
 };
+
+window.updateCarPhysics = function (dt) {
+  const G = window.Game;
+  const car = G.carGroup;
+  if (!car) return;
+
+  if (G.mode === 'walk' && G.holdingItem && G.looseMeshes && G.looseMeshes[G.holdingItem] && G.player) {
+    if (!(G.holdingItem === 'block' && G.hoistEngineAttached)) {
+      const heldMesh = G.looseMeshes[G.holdingItem];
+      const frontX = G.player.x - Math.sin(G.player.yaw) * 0.92;
+      const frontZ = G.player.z - Math.cos(G.player.yaw) * 0.92;
+      const targetY = G.player.y - 0.44;
+      const factor = 1 - Math.exp(-18 * dt);
+
+      heldMesh.position.x += (frontX - heldMesh.position.x) * factor;
+      heldMesh.position.y += (targetY - heldMesh.position.y) * factor;
+      heldMesh.position.z += (frontZ - heldMesh.position.z) * factor;
+      heldMesh.rotation.y += (G.player.yaw - heldMesh.rotation.y) * factor;
+    }
+  }
+
+  const hasEngineParts =
+    G.assembly.block &&
+    G.assembly.crankshaft &&
+    G.assembly.piston1 &&
+    G.assembly.piston2 &&
+    G.assembly.piston3 &&
+    G.assembly.piston4 &&
+    G.assembly.oilPan &&
+    G.assembly.head &&
+    G.assembly.valveCover &&
+    G.assembly.alternator &&
+    G.assembly.carburetor;
+
+  const canRun =
+    hasEngineParts &&
+    G.assembly.radiator &&
+    G.assembly.coolantTank &&
+    G.assembly.battery &&
+    G.assembly.brakeReservoir &&
+    G.fuel > 0.5 &&
+    G.battery > 10.2 &&
+    G.coolant > 5;
+
+  if (G.ignition >= 2 && !canRun) {
+    G.ignition = 1;
+  }
+
+  if (G.ignition >= 2) {
+    const targetTemp = G.coolant > 35 ? 90 + (G.rpm / 6500) * 12 : 122;
+    G.engineTemp += (targetTemp - G.engineTemp) * Math.min(1, dt * 0.25);
+    G.battery = Math.min(14.4, G.battery + dt * 0.08);
+    G.oilPressure = (G.engineOil / 100) * (1.2 + (G.rpm / 6500) * 3.4);
+  } else {
+    G.engineTemp += (28 - G.engineTemp) * Math.min(1, dt * 0.08);
+    G.oilPressure = 0;
+  }
+
+  const speedAbs = Math.abs(G.speed || 0);
+  const speedRatio = Math.min(1, speedAbs / 34);
+  const maxSteer = 0.44 * (1 - speedRatio * 0.62);
+
+  let steerInput = 0;
+  if (G.mode === 'drive') {
+    if (G.input.left) steerInput += 1;
+    if (G.input.right) steerInput -= 1;
+  }
+
+  const steerSpeed = steerInput !== 0 ? (1.35 - speedRatio * 0.45) : 2.8;
+  const targetSteer = steerInput * maxSteer;
+  G.steerAngle += (targetSteer - G.steerAngle) * Math.min(1, dt * steerSpeed * 2.4);
+
+  const gearRatios = {
+    R: -3.4,
+    N: 0,
+    1: 3.6,
+    2: 2.25,
+    3: 1.52,
+    4: 1.12,
+    5: 0.86
+  };
+
+  const maxSpeedByGear = {
+    R: 13,
+    N: 55,
+    1: 12.5,
+    2: 21.0,
+    3: 30.5,
+    4: 39.5,
+    5: 47.0
+  };
+
+  const ratio = gearRatios[G.gear] || 0;
+  const hasWheels = G.assembly.wheelFL && G.assembly.wheelFR && G.assembly.wheelRL && G.assembly.wheelRR;
+
+  const fwdX = Math.sin(car.rotation.y);
+  const fwdZ = Math.cos(car.rotation.y);
+  const hFront = G.getTerrainHeight ? G.getTerrainHeight(car.position.x + fwdX * 1.3, car.position.z + fwdZ * 1.3) : 0;
+  const hBack = G.getTerrainHeight ? G.getTerrainHeight(car.position.x - fwdX * 1.3, car.position.z - fwdZ * 1.3) : 0;
+  const roadPitch = Math.atan2(hFront - hBack, 2.6);
+
+  const gravityForce = -Math.sin(roadPitch) * 19.5;
+  let accelForce = 0;
+
+  if (G.ignition >= 2 && hasWheels) {
+    const gas = G.mode === 'drive' && G.input.gas ? 1 : 0;
+
+    if (G.gear === 'N') {
+      const targetRpm = 900 + gas * 5100;
+      G.rpm += (targetRpm - G.rpm) * Math.min(1, dt * 7);
+    } else if (ratio !== 0) {
+      const gearTop = maxSpeedByGear[G.gear] || 30;
+      const wheelRpm = 900 + (speedAbs / gearTop) * 5300;
+      G.rpm += (wheelRpm - G.rpm) * Math.min(1, dt * 8);
+      if (gas > 0) G.rpm = Math.max(G.rpm, 1350);
+
+      if (gas > 0) {
+        const dir = ratio > 0 ? 1 : -1;
+        const torqueCurve = 1.15 - 0.35 * (speedAbs / gearTop);
+        const drivePower = 13.8 * Math.min(2.4, Math.abs(ratio) * 0.72) * Math.max(0.45, torqueCurve);
+        accelForce = dir * drivePower;
+        G.fuel = Math.max(0, G.fuel - dt * (0.045 + (G.rpm / 6500) * 0.085));
+      } else {
+        accelForce = -G.speed * 0.14;
+      }
+    }
+  } else {
+    G.rpm += (0 - G.rpm) * Math.min(1, dt * 5);
+  }
+
+  const braking = G.mode === 'drive' && G.input.brake;
+  let brakeForce = 0;
+  if (braking) {
+    const brakeEff = G.brakeFluid > 15 ? 24.0 : 9.0;
+    if (Math.abs(G.speed) > 0.15) {
+      brakeForce = -Math.sign(G.speed) * brakeEff;
+    } else {
+      G.speed = 0;
+    }
+  }
+
+  const rollingDrag = -G.speed * 0.055 - G.speed * Math.abs(G.speed) * 0.0022;
+
+  if (hasWheels && !G.jackCorner) {
+    G.speed += (accelForce + gravityForce + brakeForce + rollingDrag) * dt;
+    if (!braking && Math.abs(G.speed) < 0.03 && accelForce === 0 && Math.abs(gravityForce) < 0.35) {
+      G.speed = 0;
+    }
+  } else {
+    G.speed = 0;
+  }
+
+  const prevX = car.position.x;
+  const prevZ = car.position.z;
+
+  if (Math.abs(G.speed) > 0.001) {
+    const wheelBase = 2.55;
+    const angularVel = (G.speed / wheelBase) * Math.tan(G.steerAngle);
+    car.rotation.y += angularVel * dt;
+
+    const moveX = Math.sin(car.rotation.y) * G.speed * dt;
+    const moveZ = Math.cos(car.rotation.y) * G.speed * dt;
+    car.position.x += moveX;
+    car.position.z += moveZ;
+
+    G.odometer += Math.hypot(moveX, moveZ) / 1000;
+  }
+
+  const cosY = Math.abs(Math.cos(car.rotation.y));
+  const sinY = Math.abs(Math.sin(car.rotation.y));
+  const halfLen = 2.26;
+  const halfWidth = 1.02;
+  const extX = halfWidth * cosY + halfLen * sinY;
+  const extZ = halfLen * cosY + halfWidth * sinY;
+
+  for (let i = 0; i < (G.colliders || []).length; i++) {
+    const b = G.colliders[i];
+    if (
+      car.position.x + extX > b.minX &&
+      car.position.x - extX < b.maxX &&
+      car.position.z + extZ > b.minZ &&
+      car.position.z - extZ < b.maxZ
+    ) {
+      car.position.x = prevX;
+      car.position.z = prevZ;
+      G.speed *= -0.25;
+      break;
+    }
+  }
+
+  if (G.isRefueling) {
+    const pump = G.heldPump;
+    const usingJerry = !pump && G.holdingItem === 'jerrycan';
+
+    if (!pump && !usingJerry) {
+      G.isRefueling = false;
+    } else if (!G.parts.fuelDoor.open || G.fuel >= 99.95) {
+      G.fuel = Math.min(100, G.fuel);
+      G.isRefueling = false;
+    } else if (pump) {
+      const litersPerSec = 2.4;
+      const dLiters = litersPerSec * dt;
+      const dCost = dLiters * pump.pricePerLiter;
+      const dFuelPct = (dLiters / 45) * 100;
+
+      if (G.money >= dCost && G.fuel < 100) {
+        G.money = Math.max(0, G.money - dCost);
+        G.fuel = Math.min(100, G.fuel + dFuelPct);
+        pump.litersDispensed += dLiters;
+        pump.totalCost += dCost;
+        pump.updatePumpScreen(pump.litersDispensed, pump.totalCost, true);
+      } else {
+        G.isRefueling = false;
+      }
+    } else if (usingJerry) {
+      if (G.jerrycanFuel > 0.1 && G.fuel < 100) {
+        const dPct = 8.0 * dt;
+        const actual = Math.min(dPct, G.jerrycanFuel, 100 - G.fuel);
+        G.jerrycanFuel -= actual;
+        G.fuel += actual;
+      } else {
+        G.isRefueling = false;
+      }
+    }
+  }
+};
+
+
+window.GameSave = (function () {
+  const SAVE_KEY = 'barao76_save_v5';
+  const LEGACY_KEYS = ['barao76_save_v4', 'barao76_save_v3', 'vivendo_conquistando_save_v2', 'vivendo_conquistando_save_v1'];
+
+  function readRawSave() {
+    try {
+      const current = localStorage.getItem(SAVE_KEY);
+      if (current) return current;
+      for (let i = 0; i < LEGACY_KEYS.length; i++) {
+        const legacy = localStorage.getItem(LEGACY_KEYS[i]);
+        if (legacy) return legacy;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function hasSave() {
+    return !!readRawSave();
+  }
+
+  function clearSave() {
+    try {
+      localStorage.removeItem(SAVE_KEY);
+      LEGACY_KEYS.forEach((k) => localStorage.removeItem(k));
+    } catch (_) {}
+  }
+
+  function save() {
+    const G = window.Game;
+    if (!G || !G.carGroup) return;
+
+    try {
+      const boltStates = {};
+      if (G.bolts) {
+        G.bolts.forEach((b) => { boltStates[b.boltKey] = b.tightness; });
+      }
+      const loosePositions = {};
+      if (G.looseMeshes) {
+        Object.keys(G.looseMeshes).forEach((id) => {
+          if (id === 'engineBlock') return;
+          const m = G.looseMeshes[id];
+          if (m) loosePositions[id] = [m.position.x, m.position.y, m.position.z];
+        });
+      }
+      const bottlePositions = {};
+      if (G.fluidMeshes) {
+        Object.keys(G.fluidMeshes).forEach((id) => {
+          const m = G.fluidMeshes[id];
+          if (m) bottlePositions[id] = [m.position.x, m.position.y, m.position.z];
+        });
+      }
+
+      const data = {
+        money: G.money,
+        carColor: G.carColor,
+        fuel: G.fuel,
+        jerrycanFuel: G.jerrycanFuel,
+        coolant: G.coolant,
+        engineOil: G.engineOil,
+        oilBottleLevels: Object.assign({}, G.oilBottleLevels || {}),
+        oilChangeOdo: typeof G.oilChangeOdo === 'number' ? G.oilChangeOdo : null,
+        nextOilChangeKm: typeof G.nextOilChangeKm === 'number' ? G.nextOilChangeKm : null,
+        brakeFluid: G.brakeFluid,
+        engineTemp: G.engineTemp,
+        odometer: G.odometer,
+        mode: G.mode,
+        camMode: G.camMode,
+        ignition: G.ignition,
+        headlights: G.headlights,
+        gear: G.gear,
+        assembly: Object.assign({}, G.assembly),
+        bolts: boltStates,
+        loosePositions,
+        bottlePositions,
+        jackCorner: G.jackCorner,
+        jackLift: G.jackLift,
+        jackPos: G.jackMesh ? [G.jackMesh.position.x, G.jackMesh.position.y, G.jackMesh.position.z, G.jackMesh.rotation.y] : null,
+        hoistLift: G.hoistLift || 0,
+        hoistEngineAttached: !!G.hoistEngineAttached,
+        hoistPos: G.hoistMesh ? [G.hoistMesh.position.x, G.hoistMesh.position.y, G.hoistMesh.position.z, G.hoistMesh.rotation.y] : null,
+        toolboxOpen: !!G.toolboxOpen,
+        toolboxPos: G.toolboxMesh ? [G.toolboxMesh.position.x, G.toolboxMesh.position.y, G.toolboxMesh.position.z] : null,
+        holdingItem: G.holdingItem,
+        ratchetTighten: !!G.ratchetTighten,
+        player: {
+          x: G.player.x,
+          y: G.player.y,
+          z: G.player.z,
+          yaw: G.player.yaw,
+          pitch: G.player.pitch
+        },
+        car: {
+          x: G.carGroup.position.x,
+          y: G.carGroup.position.y,
+          z: G.carGroup.position.z,
+          rotY: G.carGroup.rotation.y
+        },
+        parts: {
+          doorL: !!(G.parts.doorL && G.parts.doorL.open),
+          doorR: !!(G.parts.doorR && G.parts.doorR.open),
+          hood: !!(G.parts.hood && G.parts.hood.open),
+          trunk: !!(G.parts.trunk && G.parts.trunk.open),
+          fuelDoor: !!(G.parts.fuelDoor && G.parts.fuelDoor.open),
+          doorLHinge: !!(G.parts.doorL && G.parts.doorL.hingeOpen),
+          doorRHinge: !!(G.parts.doorR && G.parts.doorR.hingeOpen),
+          hoodHinge: !!(G.parts.hood && G.parts.hood.hingeOpen),
+          trunkHinge: !!(G.parts.trunk && G.parts.trunk.hingeOpen)
+        }
+      };
+      localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+    } catch (_) {}
+  }
+
+  function load() {
+    const G = window.Game;
+    if (!G || !G.carGroup) return false;
+
+    try {
+      const raw = readRawSave();
+      if (!raw) return false;
+      const data = JSON.parse(raw);
+
+      if (typeof data.money === 'number') G.money = data.money;
+      if (typeof data.carColor === 'number') G.carColor = data.carColor;
+      if (typeof data.fuel === 'number') G.fuel = data.fuel;
+      if (typeof data.jerrycanFuel === 'number') G.jerrycanFuel = data.jerrycanFuel;
+      if (typeof data.coolant === 'number') G.coolant = data.coolant;
+      if (typeof data.engineOil === 'number') G.engineOil = data.engineOil;
+      if (data.oilBottleLevels && typeof data.oilBottleLevels === 'object') {
+        G.oilBottleLevels = Object.assign({ oilBottle1: 100, oilBottle2: 100, oilBottle3: 100, oilBottle4: 100 }, data.oilBottleLevels);
+      }
+      if (typeof data.oilChangeOdo === 'number') G.oilChangeOdo = data.oilChangeOdo;
+      if (typeof data.nextOilChangeKm === 'number') G.nextOilChangeKm = data.nextOilChangeKm;
+      if (typeof data.brakeFluid === 'number') G.brakeFluid = data.brakeFluid;
+      if (typeof data.engineTemp === 'number') G.engineTemp = data.engineTemp;
+      if (typeof data.odometer === 'number') G.odometer = data.odometer;
+      if (data.mode === 'walk' || data.mode === 'drive') G.mode = data.mode;
+      if (typeof data.camMode === 'number') G.camMode = data.camMode;
+      if (typeof data.ignition === 'number') {
+        G.ignition = data.ignition;
+        G.rpm = G.ignition === 2 ? 1000 : 0;
+      }
+      if (typeof data.headlights === 'boolean') G.headlights = data.headlights;
+      if (typeof data.gear === 'string') G.gear = data.gear;
+      if (typeof data.ratchetTighten === 'boolean') G.ratchetTighten = data.ratchetTighten;
+
+      if (data.assembly && G.assembly) {
+        Object.keys(data.assembly).forEach((k) => { G.assembly[k] = !!data.assembly[k]; });
+      }
+      if (data.bolts && G.bolts) {
+        G.bolts.forEach((b) => {
+          if (typeof data.bolts[b.boltKey] === 'number') b.tightness = data.bolts[b.boltKey];
+        });
+      }
+      if (data.loosePositions && G.looseMeshes) {
+        Object.keys(data.loosePositions).forEach((id) => {
+          const p = data.loosePositions[id];
+          if (G.looseMeshes[id] && Array.isArray(p)) {
+            G.looseMeshes[id].position.set(p[0], p[1], p[2]);
+          }
+        });
+      }
+      if (data.bottlePositions && G.fluidMeshes) {
+        Object.keys(data.bottlePositions).forEach((id) => {
+          const p = data.bottlePositions[id];
+          if (G.fluidMeshes[id] && Array.isArray(p)) {
+            G.fluidMeshes[id].position.set(p[0], p[1], p[2]);
+          }
+        });
+      }
+
+      G.jackCorner = data.jackCorner || null;
+      G.jackLift = typeof data.jackLift === 'number' ? data.jackLift : 0;
+      if (data.jackPos && G.jackMesh) {
+        G.jackMesh.position.set(data.jackPos[0], data.jackPos[1], data.jackPos[2]);
+        G.jackMesh.rotation.y = data.jackPos[3] || 0;
+      }
+
+      G.hoistLift = typeof data.hoistLift === 'number' ? data.hoistLift : 0;
+      G.hoistEngineAttached = !!data.hoistEngineAttached;
+      if (data.hoistPos && G.hoistMesh) {
+        G.hoistMesh.position.set(data.hoistPos[0], data.hoistPos[1], data.hoistPos[2]);
+        G.hoistMesh.rotation.y = data.hoistPos[3] || 0;
+      }
+
+      G.toolboxOpen = !!data.toolboxOpen;
+      if (data.toolboxPos && G.toolboxMesh) {
+        G.toolboxMesh.position.set(data.toolboxPos[0], data.toolboxPos[1], data.toolboxPos[2]);
+      }
+      G.holdingItem = data.holdingItem || null;
+
+      if (data.player) {
+        G.player.x = data.player.x ?? G.player.x;
+        G.player.y = data.player.y ?? G.player.y;
+        G.player.z = data.player.z ?? G.player.z;
+        G.player.yaw = data.player.yaw ?? G.player.yaw;
+        G.player.pitch = data.player.pitch ?? G.player.pitch;
+      }
+
+      if (data.car) {
+        G.carGroup.position.set(
+          data.car.x ?? G.carGroup.position.x,
+          data.car.y ?? G.carGroup.position.y,
+          data.car.z ?? G.carGroup.position.z
+        );
+        G.carGroup.rotation.y = data.car.rotY ?? G.carGroup.rotation.y;
+      }
+
+      if (data.parts) {
+        ['doorL', 'doorR', 'hood', 'trunk', 'fuelDoor'].forEach((k) => {
+          if (G.parts[k] && typeof data.parts[k] === 'boolean') {
+            G.parts[k].open = data.parts[k];
+            G.parts[k].anim = data.parts[k] ? 1 : 0;
+          }
+        });
+        if (G.parts.doorL) G.parts.doorL.hingeOpen = !!data.parts.doorLHinge;
+        if (G.parts.doorR) G.parts.doorR.hingeOpen = !!data.parts.doorRHinge;
+        if (G.parts.hood) G.parts.hood.hingeOpen = !!data.parts.hoodHinge;
+        if (G.parts.trunk) G.parts.trunk.hingeOpen = !!data.parts.trunkHinge;
+      }
+
+      if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+      if (G.updateOilSticker) G.updateOilSticker();
+      const moneyEl = document.getElementById('hud-money');
+      if (moneyEl) moneyEl.textContent = G.money;
+      save();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  let autoSaveStarted = false;
+  function initAutoSave() {
+    if (autoSaveStarted) return;
+    autoSaveStarted = true;
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') save();
+    });
+    window.addEventListener('pagehide', save);
+    window.addEventListener('beforeunload', save);
+    document.addEventListener('pause', save, false);
+    setInterval(save, 5000);
+  }
+
+  return { save, load, hasSave, clearSave, initAutoSave };
+})();
