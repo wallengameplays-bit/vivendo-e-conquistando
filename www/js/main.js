@@ -1058,7 +1058,7 @@
       return;
     }
 
-    // ENCAIXAR PEÇA (NO CARRO OU NO BLOCO DO MOTOR)
+    // ENCAIXAR PEÇA (NO CARRO OU NO BLOCO DO MOTOR) — PARAFUSOS COMEÇAM EM 0/3
     if (u.action === 'installPart' && u.partId && G.assembly) {
       if (u.partId.startsWith('wheel') && !G.isWheelCornerLifted(u.partId)) {
         if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
@@ -1107,7 +1107,7 @@
 
         if (G.bolts) {
           G.bolts.forEach((b) => {
-            if (b.partId === placedId) b.tightness = 1;
+            if (b.partId === placedId) b.tightness = 0;
           });
         }
         if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
@@ -1203,11 +1203,21 @@
     }
     if (u.action === 'bolt' && G.holdingItem === 'wrench') {
       const tighten = G.ratchetTighten !== false;
-      if (tighten) {
-        u.tightness = Math.min(3, (u.tightness || 0) + 1);
-      } else {
-        u.tightness = Math.max(0, (u.tightness || 0) - 1);
+      const nextVal = tighten
+        ? Math.min(3, (u.tightness || 0) + 1)
+        : Math.max(0, (u.tightness || 0) - 1);
+
+      u.tightness = nextVal;
+      const baseKey = String(u.boltKey || '').replace(/_bench$/, '');
+      if (G.bolts) {
+        G.bolts.forEach((b) => {
+          const bBase = String(b.boltKey || '').replace(/_bench$/, '');
+          if (bBase === baseKey) {
+            b.tightness = nextVal;
+          }
+        });
       }
+
       if (G.syncBoltVisuals) G.syncBoltVisuals();
       if (typeof G.playRatchetSound === 'function') {
         G.playRatchetSound(tighten);
