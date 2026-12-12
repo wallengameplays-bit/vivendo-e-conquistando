@@ -21,7 +21,7 @@ window.buildCar = function (scene) {
     'doorL', 'doorR', 'hood', 'trunk',
     'wheelFL', 'wheelFR', 'wheelRL', 'wheelRR',
     'block', 'crankshaft', 'piston1', 'piston2', 'piston3', 'piston4',
-    'oilPan', 'head', 'valveCover', 'alternator', 'carburetor', 'starter',
+    'oilPan', 'head', 'valveCover', 'alternator', 'belt', 'carburetor', 'starter',
     'radiator', 'coolantTank', 'battery', 'brakeReservoir'
   ];
   ALL_PART_IDS.forEach((id) => {
@@ -46,6 +46,7 @@ window.buildCar = function (scene) {
   const valveBlueMat = new THREE.MeshLambertMaterial({ color: 0x2563eb });
   const airFilterRed = new THREE.MeshLambertMaterial({ color: 0xdc2626 });
   const tireMat = new THREE.MeshLambertMaterial({ color: 0x111827 });
+  const rubberBeltMat = new THREE.MeshLambertMaterial({ color: 0x0f172a });
   const chromeMat = new THREE.MeshLambertMaterial({ color: 0xf1f5f9 });
   const leatherMat = new THREE.MeshLambertMaterial({ color: 0xc27849 });
   const amberMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
@@ -342,6 +343,7 @@ window.buildCar = function (scene) {
     return g;
   }
 
+  // Alternador com orelha/base lateral de fixação no bloco do motor
   function createAlternatorMesh() {
     const g = new THREE.Group();
     const housing = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.13, 16), alloyMat);
@@ -357,9 +359,39 @@ window.buildCar = function (scene) {
     pulley.position.z = 0.082;
     g.add(pulley);
 
-    const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.025, 0.08), castIron);
-    bracket.position.set(-0.045, -0.055, 0);
-    g.add(bracket);
+    // Base inferior que encosta na lateral do bloco do motor
+    const bracketBase = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.026, 0.095), castIron);
+    bracketBase.position.set(0.048, -0.055, 0.01);
+    g.add(bracketBase);
+
+    // Orelha lateral de aperto do parafuso da base no motor
+    const mountEar = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.044, 0.055), alloyMat);
+    mountEar.position.set(0.072, -0.048, 0.01);
+    g.add(mountEar);
+
+    return g;
+  }
+
+  // Correia em V que interliga a polia do virabrequim, bomba d'água e polia do alternador
+  function createAlternatorBeltMesh() {
+    const g = new THREE.Group();
+
+    const beltPts = [
+      new THREE.Vector3( 0.00, -0.108, 0), // Polia inferior (Virabrequim)
+      new THREE.Vector3( 0.055, -0.04, 0),
+      new THREE.Vector3( 0.050,  0.045, 0), // Polia superior (Bomba d'água)
+      new THREE.Vector3(-0.08,   0.048, 0),
+      new THREE.Vector3(-0.22,   0.048, 0), // Topo polia do alternador
+      new THREE.Vector3(-0.252,  0.020, 0), // Lateral externa polia alternador
+      new THREE.Vector3(-0.22,  -0.012, 0), // Base polia do alternador
+      new THREE.Vector3(-0.10,  -0.068, 0)
+    ];
+
+    const curve = new THREE.CatmullRomCurve3(beltPts, true, 'catmullrom', 0.25);
+    const tubeGeom = new THREE.TubeGeometry(curve, 44, 0.009, 8, true);
+    const beltMesh = new THREE.Mesh(tubeGeom, rubberBeltMat);
+    g.add(beltMesh);
+
     return g;
   }
 
@@ -401,27 +433,28 @@ window.buildCar = function (scene) {
     return g;
   }
 
+  // Carburador e filtro de ar reposicionados lateralmente para não invadir a tampa de válvulas azul
   function createCarburetorMesh() {
     const g = new THREE.Group();
-    const manifold = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.035, 0.24), alloyMat);
-    manifold.position.y = -0.045;
+    const manifold = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.032, 0.24), alloyMat);
+    manifold.position.set(-0.025, -0.045, 0);
     g.add(manifold);
 
-    const carbBody = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.065, 0.095), brassMat);
-    carbBody.position.y = 0.005;
+    const carbBody = new THREE.Mesh(new THREE.BoxGeometry(0.092, 0.062, 0.092), brassMat);
+    carbBody.position.set(0.015, 0.005, 0);
     g.add(carbBody);
 
-    const filterPan = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.048, 20), airFilterRed);
-    filterPan.position.y = 0.062;
+    const filterPan = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.046, 20), airFilterRed);
+    filterPan.position.set(0.025, 0.066, 0);
     g.add(filterPan);
 
-    const snorkel = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.026, 0.11), airFilterRed);
-    snorkel.position.set(0.09, 0.062, 0.08);
+    const snorkel = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.024, 0.10), airFilterRed);
+    snorkel.position.set(0.105, 0.066, 0.075);
     snorkel.rotation.y = 0.45;
     g.add(snorkel);
 
-    const wingNut = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.014, 8), chromeMat);
-    wingNut.position.y = 0.09;
+    const wingNut = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.014, 8), chromeMat);
+    wingNut.position.set(0.025, 0.093, 0);
     g.add(wingNut);
     return g;
   }
@@ -455,6 +488,12 @@ window.buildCar = function (scene) {
     if (partId === 'head') return createCylinderHeadMesh();
     if (partId === 'valveCover') return createValveCoverMesh();
     if (partId === 'alternator') return createAlternatorMesh();
+    if (partId === 'belt') {
+      const b = createAlternatorBeltMesh();
+      b.rotation.x = Math.PI / 2;
+      b.position.x = 0.11;
+      return b;
+    }
     if (partId === 'starter') return createStarterMesh();
     if (partId === 'carburetor') return createCarburetorMesh();
     if (partId === 'radiator') return createRadiatorMesh();
@@ -1058,7 +1097,6 @@ window.buildCar = function (scene) {
   G.looseMeshes.block = looseBlock;
   G.looseMeshes.engineBlock = looseBlock;
 
-  // Hitbox do bloco fora do carro posicionado nas laterais (orelhas de fixação) para não bloquear a mira nos pistões/virabrequim
   [-0.20, 0.20].forEach((sideX) => {
     const blockSideHit = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.18, 0.46), new THREE.MeshBasicMaterial({ visible: false }));
     blockSideHit.position.set(sideX, 0.01, 0);
@@ -1070,7 +1108,6 @@ window.buildCar = function (scene) {
   addBolt(mountedBlock, 'block', 'mount_b1',  0.22, -0.05, 0.02, 'Coxim Esquerdo do Motor');
   addBolt(mountedBlock, 'block', 'mount_b2', -0.22, -0.05, 0.02, 'Coxim Direito do Motor');
 
-  // Hitbox de remover bloco do carro também nas laterais para permitir remover pistões/virabrequim sem bloquear
   [-0.20, 0.20].forEach((sideX) => {
     makeDetachHit(mountedBlock, 'block', 'Motor do Cofre (Usar Girafa)', [0.09, 0.18, 0.46], [sideX, 0.01, 0]);
   });
@@ -1094,7 +1131,7 @@ window.buildCar = function (scene) {
   G.blockSubGhosts = {};
   const ENGINE_SUBPARTS = [
     'crankshaft', 'piston1', 'piston2', 'piston3', 'piston4',
-    'oilPan', 'head', 'valveCover', 'alternator', 'carburetor', 'starter'
+    'oilPan', 'head', 'valveCover', 'alternator', 'belt', 'carburetor', 'starter'
   ];
 
   function registerEngineSubPart(partId, label, loosePos, buildFn, localPos, ghostSize, boltsSpec, detachHitsList) {
@@ -1136,7 +1173,7 @@ window.buildCar = function (scene) {
     loose.add(hit);
     G.interactables.push(hit);
 
-    boltsSpec.forEach(([bKey, bx, by, bz, bLabel, bAxis]) => {
+    (boltsSpec || []).forEach(([bKey, bx, by, bz, bLabel, bAxis]) => {
       addBolt(onLooseBlock, partId, bKey + '_bench', bx, by, bz, bLabel, bAxis);
       addBolt(mounted, partId, bKey, bx, by, bz, bLabel, bAxis);
     });
@@ -1151,7 +1188,6 @@ window.buildCar = function (scene) {
     });
   }
 
-  // Virabrequim com áreas de clique tanto no volante traseiro, polia dianteira quanto no eixo inferior
   registerEngineSubPart(
     'crankshaft',
     'Virabrequim',
@@ -1164,9 +1200,9 @@ window.buildCar = function (scene) {
       ['crank_b2', 0, -0.025,  0.19, 'Mancal Dianteiro Virabrequim', '-y']
     ],
     [
-      { size: [0.24, 0.24, 0.12], offset: [0, 0, -0.25] }, // Volante do motor (trás)
-      { size: [0.15, 0.15, 0.10], offset: [0, 0,  0.26] }, // Polia dianteira (frente)
-      { size: [0.14, 0.11, 0.44], offset: [0, -0.02, 0] }  // Eixo central por baixo
+      { size: [0.24, 0.24, 0.12], offset: [0, 0, -0.25] },
+      { size: [0.15, 0.15, 0.10], offset: [0, 0,  0.26] },
+      { size: [0.14, 0.11, 0.44], offset: [0, -0.02, 0] }
     ]
   );
 
@@ -1244,6 +1280,7 @@ window.buildCar = function (scene) {
     G.interactables.push(oilFillHit);
   }
 
+  // Alternador com parafuso na base lateral (+x) encostando no bloco
   registerEngineSubPart(
     'alternator',
     'Alternador',
@@ -1252,27 +1289,43 @@ window.buildCar = function (scene) {
     [-0.22, 0.02, 0.14],
     [0.16, 0.16, 0.18],
     [
-      ['alt_b1', 0, 0.072, 0.03, 'Parafuso Esticador Alternador', 'y']
+      ['alt_b1', 0.088, -0.048, 0.01, 'Parafuso da Base Lateral do Alternador', '+x']
     ]
   );
 
+  // Correia do Alternador (encaixe direto, 0 parafusos)
+  registerEngineSubPart(
+    'belt',
+    'Correia do Alternador',
+    [14.52, benchLowSurfaceY + 0.03, frontEdgeZ],
+    createAlternatorBeltMesh,
+    [0, 0, 0.275],
+    [0.34, 0.22, 0.055],
+    [],
+    [
+      { size: [0.22, 0.16, 0.07], offset: [-0.12, 0.02, 0] },
+      { size: [0.16, 0.18, 0.07], offset: [0.0, -0.02, 0] }
+    ]
+  );
+
+  // Carburador e filtro de ar mais afastados para fora (x: 0.215) para não atravessar a tampa azul
   registerEngineSubPart(
     'carburetor',
     'Carburador e Filtro de Ar',
-    [14.68, benchLowSurfaceY + 0.07, frontEdgeZ],
+    [14.78, benchLowSurfaceY + 0.07, frontEdgeZ],
     createCarburetorMesh,
-    [0.14, 0.17, 0.02],
+    [0.215, 0.175, 0.02],
     [0.24, 0.16, 0.25],
     [
-      ['carb_b1',  0.04, -0.025,  0.05, 'Parafuso Coletor Carburador 1', 'y'],
-      ['carb_b2', -0.04, -0.025, -0.05, 'Parafuso Coletor Carburador 2', 'y']
+      ['carb_b1', -0.025, -0.026,  0.055, 'Parafuso Coletor Carburador 1', 'y'],
+      ['carb_b2', -0.025, -0.026, -0.055, 'Parafuso Coletor Carburador 2', 'y']
     ]
   );
 
   registerEngineSubPart(
     'starter',
     'Motor de Partida (Arranque)',
-    [15.08, benchLowSurfaceY + 0.08, frontEdgeZ],
+    [15.12, benchLowSurfaceY + 0.08, frontEdgeZ],
     createStarterMesh,
     [0.22, -0.02, -0.10],
     [0.14, 0.15, 0.26],
@@ -1990,7 +2043,7 @@ window.buildCar = function (scene) {
   createFluidBottle('brakeBottle', 'Fluido de Freio DOT 4', [benchX - 0.26, benchTopY + 0.072, benchZ + 0.24]);
 
   // ==========================================
-  // 7. SINCRONIZAÇÃO VISUAL E LOOP DO CARRO / GIRAFA (SEM TREMEDEIRA)
+  // 7. SINCRONIZAÇÃO VISUAL E LOOP DO CARRO / GIRAFA
   // ==========================================
   G.syncBoltVisuals = function () {
     G.bolts.forEach((b) => {
@@ -2149,7 +2202,7 @@ window.updateCarPhysics = function (dt) {
   G.canEngineStart = function () {
     const reqParts = [
       'block', 'crankshaft', 'piston1', 'piston2', 'piston3', 'piston4',
-      'oilPan', 'head', 'valveCover', 'alternator', 'carburetor', 'starter', 'battery'
+      'oilPan', 'head', 'valveCover', 'alternator', 'belt', 'carburetor', 'starter', 'battery'
     ];
     if (!reqParts.every((p) => G.isPartReady(p))) return false;
     if ((G.fuel || 0) <= 0.5) return false;
@@ -2158,7 +2211,7 @@ window.updateCarPhysics = function (dt) {
 
   const isEngineAssembled = [
     'block', 'crankshaft', 'piston1', 'piston2', 'piston3', 'piston4',
-    'oilPan', 'head', 'valveCover', 'alternator', 'carburetor', 'starter'
+    'oilPan', 'head', 'valveCover', 'alternator', 'belt', 'carburetor', 'starter'
   ].every((p) => G.isPartReady(p));
 
   const hasCooling = G.isPartReady('radiator') && G.isPartReady('coolantTank') && (G.coolant || 0) > 25;
@@ -2229,7 +2282,8 @@ window.updateCarPhysics = function (dt) {
     G.oilPressure += (0 - (G.oilPressure || 0)) * Math.min(1, dt * 4);
   }
 
-  G.battery = G.assembly.battery ? (running ? 14.2 : 12.6) : 0;
+  const chargingOk = running && G.isPartReady('alternator') && !!G.assembly.belt;
+  G.battery = G.assembly.battery ? (chargingOk ? 14.2 : 12.6) : 0;
 
   if (G.mode !== 'drive') return;
 
