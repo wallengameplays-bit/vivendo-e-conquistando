@@ -44,16 +44,16 @@
     minX: 10.75,
     maxX: 15.65,
     minZ: -45.55,
-    maxZ: -44.55,
+    maxZ: -44.45,
     lowerShelfY: 0.28,
-    upperTopY: 0.96
+    upperTopY: 0.96,
+    frontEdgeZ: -44.76 // Borda de dentro (frente da prateleira, longe da parede)
   };
 
   G.getSmartItemSurfaceY = function (x, z, currentY) {
     const b = G.BENCH_BOUNDS;
     const inBenchArea = x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ;
     if (inBenchArea) {
-      // Se o objeto estiver abaixo do tampo superior, pousa na prateleira inferior de madeira
       if (typeof currentY === 'number' && currentY < 0.78) {
         return b.lowerShelfY;
       }
@@ -608,6 +608,7 @@
         const act = obj.userData.action;
 
         if (G.holdingItem === 'jack' && act === 'jackBody') continue;
+        if (G.holdingItem === 'hoist' && act === 'hoistBody') continue;
         if (G.holdingItem === 'toolbox' && act === 'toolboxPickup') continue;
         if (G.holdingItem && act === 'pickupPart' && obj.userData.partId === G.holdingItem) continue;
 
@@ -743,7 +744,24 @@
       return;
     }
 
-    // ENCAIXAR PEÇA NO CARRO (RODA EXIGE O MACACO LEVANTADO NAQUELE CANTO)
+    // GIRAFA HIDRÁULICA (GUINCHO DE MOTOR)
+    if (u.action === 'hoistBody' && G.mode === 'walk') {
+      G.holdingItem = (G.holdingItem === 'hoist') ? null : 'hoist';
+      if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+        window.GameAudio.playClick(G.holdingItem === 'hoist' ? 540 : 380, 0.08);
+      }
+      return;
+    }
+    if (u.action === 'hoistHookEngine' && typeof G.toggleHoistEngine === 'function') {
+      G.toggleHoistEngine();
+      return;
+    }
+    if (u.action === 'hoistPump' && typeof G.pumpHoist === 'function') {
+      G.pumpHoist();
+      return;
+    }
+
+    // ENCAIXAR PEÇA (NO CARRO OU NO BLOCO DO MOTOR)
     if (u.action === 'installPart' && u.partId && G.assembly) {
       if (u.partId.startsWith('wheel') && !G.isWheelCornerLifted(u.partId)) {
         if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
@@ -800,7 +818,6 @@
       return;
     }
 
-    // REMOVER PEÇA DO CARRO (RODA TAMBÉM EXIGE O MACACO LEVANTADO NAQUELE CANTO)
     if (u.action === 'detachPart' && u.partId && G.assembly && G.mode === 'walk') {
       if (u.partId.startsWith('wheel') && !G.isWheelCornerLifted(u.partId)) {
         if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
@@ -822,7 +839,7 @@
       return;
     }
 
-    // MALETA: TAMPA ABRE/FECHA, CORPO VERMELHO PEGA/LEVA NA MÃO
+    // MALETA DE FERRAMENTAS
     if (u.action === 'toolboxToggleLid') {
       G.toolboxOpen = !G.toolboxOpen;
       if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
@@ -1222,28 +1239,28 @@
     });
   }
 
-  // ==================== BANCADA, PRATELEIRA INFERIOR E NOVO JOGO DESMONTADO ====================
+  // ==================== BANCADA, PRATELEIRA INFERIOR (BORDA DE DENTRO) E GIRAFA ====================
   function placeGarageItemsOnBench() {
     const benchX = 13.2;
     const benchZ = -45.08;
     const benchTopY = G.BENCH_BOUNDS.upperTopY;
     const lowerShelfY = G.BENCH_BOUNDS.lowerShelfY;
+    const frontEdgeZ = G.BENCH_BOUNDS.frontEdgeZ; // Mais para a borda interna (longe da parede)
 
-    // Itens no tampo superior da bancada
     if (G.toolboxMesh) {
-      G.toolboxMesh.position.set(benchX - 1.75, benchTopY + 0.07, benchZ + 0.28);
+      G.toolboxMesh.position.set(benchX - 1.75, benchTopY + 0.07, benchZ + 0.30);
       G.toolboxMesh.rotation.y = 0;
     }
 
     if (G.fluidMeshes) {
       if (G.fluidMeshes.coolantBottle) {
-        G.fluidMeshes.coolantBottle.position.set(benchX - 0.85, benchTopY + 0.11, benchZ + 0.16);
+        G.fluidMeshes.coolantBottle.position.set(benchX - 0.85, benchTopY + 0.11, benchZ + 0.24);
       }
       if (G.fluidMeshes.oilBottle) {
-        G.fluidMeshes.oilBottle.position.set(benchX - 0.35, benchTopY + 0.085, benchZ + 0.16);
+        G.fluidMeshes.oilBottle.position.set(benchX - 0.35, benchTopY + 0.085, benchZ + 0.24);
       }
       if (G.fluidMeshes.brakeBottle) {
-        G.fluidMeshes.brakeBottle.position.set(benchX + 0.05, benchTopY + 0.072, benchZ + 0.16);
+        G.fluidMeshes.brakeBottle.position.set(benchX + 0.05, benchTopY + 0.072, benchZ + 0.24);
       }
       if (G.fluidMeshes.jerrycan) {
         G.fluidMeshes.jerrycan.position.set(3.2, 0.21, -37.2);
@@ -1255,7 +1272,12 @@
       G.jackMesh.rotation.set(0, 0, 0);
     }
 
-    // Organiza as peças do motor em cima da madeira da prateleira inferior da bancada
+    if (G.hoistMesh) {
+      G.hoistMesh.position.set(9.6, 0, -44.2);
+      G.hoistMesh.rotation.set(0, 0, 0);
+    }
+
+    // Organiza as peças do motor na borda interna da prateleira inferior (sem encostar na parede)
     if (G.looseMeshes) {
       const benchParts = [];
       Object.keys(G.looseMeshes).forEach((pid) => {
@@ -1271,10 +1293,9 @@
       benchParts.sort((a, b) => a.lm.position.x - b.lm.position.x);
       const count = benchParts.length;
       benchParts.forEach((item, idx) => {
-        const { pid, lm } = item;
+        const { lm } = item;
         lm.rotation.set(0, 0, 0);
 
-        // Calcula a altura real da peça pela BoundingBox para pousar exato em cima da madeira
         const box = new THREE.Box3().setFromObject(lm);
         const sizeY = box.max.y - box.min.y;
         const halfH = (sizeY > 0.01 && sizeY < 1.2) ? (sizeY * 0.5) : 0.08;
@@ -1283,7 +1304,7 @@
           ? (benchX - 1.85) + (idx / (count - 1)) * 3.70
           : benchX;
 
-        lm.position.set(spreadX, lowerShelfY + halfH, benchZ + 0.05);
+        lm.position.set(spreadX, lowerShelfY + halfH, frontEdgeZ);
       });
     }
   }
@@ -1309,6 +1330,8 @@
 
     G.jackCorner = null;
     G.jackLift = 0;
+    G.hoistLift = 0;
+    G.hoistEngineAttached = false;
     G.holdingItem = null;
     G.toolboxOpen = false;
     G.ignition = 0;
