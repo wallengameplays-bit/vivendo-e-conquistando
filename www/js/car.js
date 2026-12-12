@@ -21,7 +21,7 @@ window.buildCar = function (scene) {
     'doorL', 'doorR', 'hood', 'trunk',
     'wheelFL', 'wheelFR', 'wheelRL', 'wheelRR',
     'block', 'crankshaft', 'piston1', 'piston2', 'piston3', 'piston4',
-    'oilPan', 'head', 'valveCover', 'alternator', 'carburetor',
+    'oilPan', 'head', 'valveCover', 'alternator', 'carburetor', 'starter',
     'radiator', 'coolantTank', 'battery', 'brakeReservoir'
   ];
   ALL_PART_IDS.forEach((id) => {
@@ -343,6 +343,44 @@ window.buildCar = function (scene) {
     return g;
   }
 
+  function createStarterMesh() {
+    const g = new THREE.Group();
+
+    const motorBody = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.19, 16), darkMetal);
+    motorBody.rotation.x = Math.PI / 2;
+    g.add(motorBody);
+
+    const endCap = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.046, 0.025, 14), castIron);
+    endCap.rotation.x = Math.PI / 2;
+    endCap.position.z = 0.105;
+    g.add(endCap);
+
+    const noseCone = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.036, 0.065, 14), alloyMat);
+    noseCone.rotation.x = Math.PI / 2;
+    noseCone.position.z = -0.125;
+    g.add(noseCone);
+
+    const bendixGear = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.020, 0.028, 12), chromeMat);
+    bendixGear.rotation.x = Math.PI / 2;
+    bendixGear.position.z = -0.165;
+    g.add(bendixGear);
+
+    const solenoid = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.125, 14), castIron);
+    solenoid.rotation.x = Math.PI / 2;
+    solenoid.position.set(-0.024, 0.056, -0.02);
+    g.add(solenoid);
+
+    const copperTerminal = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.024, 8), brassMat);
+    copperTerminal.position.set(-0.024, 0.082, 0.032);
+    g.add(copperTerminal);
+
+    const mountFlange = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.085, 0.022), alloyMat);
+    mountFlange.position.set(-0.048, 0.005, -0.095);
+    g.add(mountFlange);
+
+    return g;
+  }
+
   function createCarburetorMesh() {
     const g = new THREE.Group();
     const manifold = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.035, 0.24), alloyMat);
@@ -397,6 +435,7 @@ window.buildCar = function (scene) {
     if (partId === 'head') return createCylinderHeadMesh();
     if (partId === 'valveCover') return createValveCoverMesh();
     if (partId === 'alternator') return createAlternatorMesh();
+    if (partId === 'starter') return createStarterMesh();
     if (partId === 'carburetor') return createCarburetorMesh();
     if (partId === 'radiator') return createRadiatorMesh();
 
@@ -474,8 +513,11 @@ window.buildCar = function (scene) {
     G.looseMeshes[partId] = loose;
   }
 
-  function makeDetachHit(parent, partId, label, size) {
+  function makeDetachHit(parent, partId, label, size, offset) {
     const h = new THREE.Mesh(new THREE.BoxGeometry(size[0], size[1], size[2]), new THREE.MeshBasicMaterial({ visible: false }));
+    if (Array.isArray(offset)) {
+      h.position.set(offset[0], offset[1], offset[2]);
+    }
     h.userData = { action: 'detachPart', partId, label: 'Remover ' + label };
     parent.add(h);
     G.interactables.push(h);
@@ -702,7 +744,6 @@ window.buildCar = function (scene) {
   windshield.renderOrder = 2;
   sprung.add(windshield);
 
-  // ETIQUETA DE TROCA DE ÓLEO NO CANTO SUPERIOR ESQUERDO DO PARA-BRISA
   const stickerCanvas = document.createElement('canvas');
   stickerCanvas.width = 256;
   stickerCanvas.height = 176;
@@ -717,7 +758,6 @@ window.buildCar = function (scene) {
       polygonOffsetFactor: -6
     })
   );
-  // Canto superior esquerdo do para-brisa (lado do motorista)
   stickerMesh.position.set(0.42, 1.44, 0.51);
   stickerMesh.rotation.set(-0.32, Math.PI, 0);
   stickerMesh.visible = false;
@@ -992,8 +1032,8 @@ window.buildCar = function (scene) {
   G.ghostMeshes.block = blockGhost;
 
   const looseBlock = createDetailedEngineBlockMesh();
-  looseBlock.position.set(11.45, benchLowSurfaceY + 0.10, frontEdgeZ);
-  looseBlock.userData.defaultPos = [11.45, benchLowSurfaceY + 0.10, frontEdgeZ];
+  looseBlock.position.set(11.35, benchLowSurfaceY + 0.10, frontEdgeZ);
+  looseBlock.userData.defaultPos = [11.35, benchLowSurfaceY + 0.10, frontEdgeZ];
   scene.add(looseBlock);
   G.looseMeshes.block = looseBlock;
   G.looseMeshes.engineBlock = looseBlock;
@@ -1026,10 +1066,10 @@ window.buildCar = function (scene) {
   G.blockSubGhosts = {};
   const ENGINE_SUBPARTS = [
     'crankshaft', 'piston1', 'piston2', 'piston3', 'piston4',
-    'oilPan', 'head', 'valveCover', 'alternator', 'carburetor'
+    'oilPan', 'head', 'valveCover', 'alternator', 'carburetor', 'starter'
   ];
 
-  function registerEngineSubPart(partId, label, loosePos, buildFn, localPos, ghostSize, boltsSpec) {
+  function registerEngineSubPart(partId, label, loosePos, buildFn, localPos, ghostSize, boltsSpec, detachSize, detachOffset) {
     const mounted = buildFn();
     mounted.position.set(localPos[0], localPos[1], localPos[2]);
     engineAssembly.add(mounted);
@@ -1073,23 +1113,28 @@ window.buildCar = function (scene) {
       addBolt(mounted, partId, bKey, bx, by, bz, bLabel, bAxis);
     });
 
-    makeDetachHit(onLooseBlock, partId, label, ghostSize);
-    makeDetachHit(mounted, partId, label, ghostSize);
+    const dSize = detachSize || ghostSize;
+    makeDetachHit(onLooseBlock, partId, label, dSize, detachOffset);
+    makeDetachHit(mounted, partId, label, dSize, detachOffset);
   }
 
+  // Virabrequim: hitbox de remoção focado no volante/polia e eixo traseiro/dianteiro para não bloquear os 4 pistões no meio
   registerEngineSubPart(
     'crankshaft',
     'Virabrequim',
-    [11.95, benchLowSurfaceY + 0.08, frontEdgeZ],
+    [11.82, benchLowSurfaceY + 0.08, frontEdgeZ],
     createCrankshaftMesh,
     [0, -0.055, 0],
     [0.24, 0.12, 0.54],
     [
-      ['crank_b1', 0, -0.025, -0.18, 'Mancal Traseiro Virabrequim', '-y'],
-      ['crank_b2', 0, -0.025,  0.18, 'Mancal Dianteiro Virabrequim', '-y']
-    ]
+      ['crank_b1', 0, -0.025, -0.19, 'Mancal Traseiro Virabrequim', '-y'],
+      ['crank_b2', 0, -0.025,  0.19, 'Mancal Dianteiro Virabrequim', '-y']
+    ],
+    [0.24, 0.16, 0.14],
+    [0, 0, -0.24]
   );
 
+  // 4 Pistões: cada um pode ser colocado e removido livremente (inclusive com o bloco de ponta cabeça)
   const pistonZs = [-0.15, -0.05, 0.05, 0.15];
   pistonZs.forEach((pz, idx) => {
     const pid = 'piston' + (idx + 1);
@@ -1097,20 +1142,22 @@ window.buildCar = function (scene) {
     registerEngineSubPart(
       pid,
       'Pistão ' + num,
-      [12.40 + idx * 0.16, benchLowSurfaceY + 0.08, frontEdgeZ],
+      [12.22 + idx * 0.15, benchLowSurfaceY + 0.08, frontEdgeZ],
       createPistonMesh,
       [0, 0.045, pz],
-      [0.085, 0.13, 0.085],
+      [0.085, 0.14, 0.085],
       [
-        [pid + '_b1', 0, -0.082, 0, 'Capa da Biela Pistão ' + num + ' (por baixo)', '-y']
-      ]
+        [pid + '_b1', 0, -0.082, 0, 'Capa da Biela Pistão ' + num, '-y']
+      ],
+      [0.095, 0.16, 0.090],
+      [0, -0.01, 0]
     );
   });
 
   registerEngineSubPart(
     'oilPan',
     'Cárter',
-    [13.15, benchLowSurfaceY + 0.06, frontEdgeZ],
+    [12.92, benchLowSurfaceY + 0.06, frontEdgeZ],
     createOilPanMesh,
     [0, -0.125, 0],
     [0.34, 0.10, 0.46],
@@ -1125,7 +1172,7 @@ window.buildCar = function (scene) {
   registerEngineSubPart(
     'head',
     'Cabeçote',
-    [13.65, benchLowSurfaceY + 0.05, frontEdgeZ],
+    [13.40, benchLowSurfaceY + 0.05, frontEdgeZ],
     createCylinderHeadMesh,
     [0, 0.135, 0],
     [0.32, 0.08, 0.46],
@@ -1140,7 +1187,7 @@ window.buildCar = function (scene) {
   registerEngineSubPart(
     'valveCover',
     'Tampa de Válvulas',
-    [14.12, benchLowSurfaceY + 0.05, frontEdgeZ],
+    [13.86, benchLowSurfaceY + 0.05, frontEdgeZ],
     createValveCoverMesh,
     [0, 0.195, 0],
     [0.25, 0.08, 0.44],
@@ -1164,7 +1211,7 @@ window.buildCar = function (scene) {
   registerEngineSubPart(
     'alternator',
     'Alternador',
-    [14.52, benchLowSurfaceY + 0.08, frontEdgeZ],
+    [14.28, benchLowSurfaceY + 0.08, frontEdgeZ],
     createAlternatorMesh,
     [-0.22, 0.02, 0.14],
     [0.16, 0.16, 0.18],
@@ -1176,13 +1223,26 @@ window.buildCar = function (scene) {
   registerEngineSubPart(
     'carburetor',
     'Carburador e Filtro de Ar',
-    [14.92, benchLowSurfaceY + 0.07, frontEdgeZ],
+    [14.68, benchLowSurfaceY + 0.07, frontEdgeZ],
     createCarburetorMesh,
     [0.14, 0.17, 0.02],
     [0.24, 0.16, 0.25],
     [
       ['carb_b1',  0.04, -0.025,  0.05, 'Parafuso Coletor Carburador 1', 'y'],
       ['carb_b2', -0.04, -0.025, -0.05, 'Parafuso Coletor Carburador 2', 'y']
+    ]
+  );
+
+  registerEngineSubPart(
+    'starter',
+    'Motor de Partida (Arranque)',
+    [15.08, benchLowSurfaceY + 0.08, frontEdgeZ],
+    createStarterMesh,
+    [0.22, -0.02, -0.10],
+    [0.14, 0.15, 0.26],
+    [
+      ['st_b1', 0.024,  0.028, -0.095, 'Parafuso Sup. Motor de Partida', '+x'],
+      ['st_b2', 0.024, -0.024, -0.095, 'Parafuso Inf. Motor de Partida', '+x']
     ]
   );
 
@@ -1205,7 +1265,6 @@ window.buildCar = function (scene) {
 
   engineBay.add(radGroup);
   G.mountedMeshes.radiator = radGroup;
-  // Radiador no tampo superior direito da bancada, bem livre e sem atravessar nada
   registerRemovablePart('radiator', 'Radiador', [benchX + 1.35, benchTopY + 0.16, benchZ - 0.04], engineBay, [0, 0.48, 1.84], [0.64, 0.32, 0.10]);
   addBolt(radGroup, 'radiator', 'rad_b1', 0.26, 0.165, 0, 'Radiador');
   addBolt(radGroup, 'radiator', 'rad_b2', -0.26, 0.165, 0, 'Radiador');
@@ -1377,6 +1436,7 @@ window.buildCar = function (scene) {
     if (!G.assembly.block && looseBlock) {
       const distLoose = hookPos.distanceTo(looseBlock.position);
       if (distLoose < 1.15) {
+        G.blockFlipped = false;
         G.hoistEngineAttached = true;
         G.holdingItem = null;
         if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
@@ -1393,6 +1453,7 @@ window.buildCar = function (scene) {
         const bayWorld = new THREE.Vector3(0, 0.48, 1.32).applyMatrix4(car.matrixWorld);
         if (hookPos.distanceTo(bayWorld) < 1.25) {
           G.assembly.block = false;
+          G.blockFlipped = false;
           G.hoistEngineAttached = true;
           G.hoistLift = Math.max(G.hoistLift || 0, 0.65);
           if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
@@ -1949,635 +2010,264 @@ window.buildCar = function (scene) {
   G.syncAssemblyVisuals();
 
   G.updateCarVisuals = function (dt) {
-    const groundY = G.getSurfaceY
-      ? G.getSurfaceY(car.position.x, car.position.z, car.position.y)
-      : (G.getTerrainHeight ? G.getTerrainHeight(car.position.x, car.position.z) : 0);
+    const smoothRate = 1 - Math.exp(-14 * dt);
 
-    let terrainPitch = 0;
-    if (Math.abs(G.speed || 0) > 0.08 && G.getTerrainHeight) {
-      const aheadX = car.position.x + Math.sin(car.rotation.y) * 1.5;
-      const aheadZ = car.position.z + Math.cos(car.rotation.y) * 1.5;
-      const behindX = car.position.x - Math.sin(car.rotation.y) * 1.5;
-      const behindZ = car.position.z - Math.cos(car.rotation.y) * 1.5;
-      terrainPitch = Math.atan2(G.getTerrainHeight(behindX, behindZ) - G.getTerrainHeight(aheadX, aheadZ), 3.0);
-    }
-
-    let jackY = 0;
-    let jackPitch = 0;
-    let jackRoll = 0;
-    if (G.jackCorner && (G.jackLift || 0) > 0) {
-      const isFront = G.jackCorner.startsWith('F');
-      const isLeft = G.jackCorner.endsWith('L');
-      jackY = G.jackLift * 0.22;
-      jackPitch = (isFront ? -1 : 1) * G.jackLift * 0.11;
-      jackRoll = (isLeft ? 1 : -1) * G.jackLift * 0.15;
-    }
-
-    const targetY = groundY + jackY;
-    if (Math.abs(targetY - car.position.y) < 0.002) {
-      car.position.y = targetY;
-    } else {
-      car.position.y += (targetY - car.position.y) * Math.min(1, dt * 10);
-    }
-
-    const targetPitch = terrainPitch + jackPitch;
-    if (Math.abs(targetPitch - car.rotation.x) < 0.001) {
-      car.rotation.x = targetPitch;
-    } else {
-      car.rotation.x += (targetPitch - car.rotation.x) * Math.min(1, dt * 8);
-    }
-
-    if (Math.abs(jackRoll - car.rotation.z) < 0.001) {
-      car.rotation.z = jackRoll;
-    } else {
-      car.rotation.z += (jackRoll - car.rotation.z) * Math.min(1, dt * 6);
-    }
-
-    if (G.carSprungGroup) {
-      G.carSprungGroup.position.y = G.suspBounce || 0;
-      G.carSprungGroup.rotation.x = G.suspPitch || 0;
-      G.carSprungGroup.rotation.z = G.suspRoll || 0;
-    }
-
-    // Motor fica 100% imóvel quando desligado e vibra suavemente apenas se estiver ligado
-    if (G.mountedEngineBayGroup) {
-      if ((G.ignition || 0) >= 2 && G.assembly.block) {
-        const tVib = performance.now() * 0.045;
-        G.mountedEngineBayGroup.position.set(
-          Math.sin(tVib) * 0.0018,
-          0.48 + Math.cos(tVib * 1.3) * 0.0012,
-          1.32
-        );
-      } else {
-        G.mountedEngineBayGroup.position.set(0, 0.48, 1.32);
-      }
-    }
-
-    if (G.jackLiftArm) G.jackLiftArm.rotation.x = G.jackCorner ? (G.jackLift || 0) * 0.55 : 0;
-    if (G.jackHandlePivot) G.jackHandlePivot.rotation.x = G.jackCorner ? (G.jackLift || 0) * 0.42 : 0;
-
-    if (G.hoistBoomPivot) {
-      const targetAngle = ((G.hoistLift || 0) - 0.35) * 0.65;
-      G.hoistBoomPivot.rotation.x += (targetAngle - G.hoistBoomPivot.rotation.x) * Math.min(1, dt * 6);
-    }
-
-    if (G.hoistEngineAttached && !G.assembly.block && looseBlock && G.getHoistHookWorldPos) {
-      const hookPos = G.getHoistHookWorldPos();
-      looseBlock.position.set(hookPos.x, hookPos.y - 0.30, hookPos.z);
-      if (G.hoistMesh) looseBlock.rotation.y = G.hoistMesh.rotation.y;
-
-      car.updateMatrixWorld(true);
-      const bayWorld = new THREE.Vector3(0, 0.48, 1.32).applyMatrix4(car.matrixWorld);
-      const distXZ = Math.hypot(looseBlock.position.x - bayWorld.x, looseBlock.position.z - bayWorld.z);
-      const diffY = looseBlock.position.y - bayWorld.y;
-
-      if (distXZ < 0.48 && diffY <= 0.14 && diffY >= -0.25) {
-        G.assembly.block = true;
-        G.hoistEngineAttached = false;
-        G.holdingItem = null;
-        if (G.bolts) {
-          G.bolts.forEach((b) => {
-            if (b.partId === 'block') b.tightness = 1;
-          });
-        }
-        if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
-        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
-          window.GameAudio.playClick(760, 0.10);
-        }
-      }
-    }
+    ['doorL', 'doorR', 'hood', 'trunk', 'fuelDoor'].forEach((k) => {
+      const p = G.parts[k];
+      if (!p || !p.pivot) return;
+      const isAttached = (k === 'fuelDoor') ? true : !!G.assembly[k];
+      const target = isAttached ? (p.open ? 1 : 0) : (p.hingeOpen ? 1 : 0);
+      p.anim += (target - p.anim) * smoothRate;
+      if (k === 'doorL') p.pivot.rotation.y = p.anim * 1.15;
+      else if (k === 'doorR') p.pivot.rotation.y = -p.anim * 1.15;
+      else if (k === 'hood') p.pivot.rotation.x = -p.anim * 0.98;
+      else if (k === 'trunk') p.pivot.rotation.x = p.anim * 0.98;
+      else if (k === 'fuelDoor') p.pivot.rotation.y = -p.anim * 1.25;
+    });
 
     if (G.boxLidPivot) {
-      const targetLid = G.toolboxOpen ? -1.45 : 0;
-      G.boxLidPivot.rotation.x += (targetLid - G.boxLidPivot.rotation.x) * Math.min(1, dt * 10);
+      G.toolboxAnim = G.toolboxAnim || 0;
+      G.toolboxAnim += ((G.toolboxOpen ? 1 : 0) - G.toolboxAnim) * smoothRate;
+      G.boxLidPivot.rotation.x = -G.toolboxAnim * 1.65;
+    }
+
+    if (G.hoistBoomPivot) {
+      G.hoistBoomAnim = G.hoistBoomAnim || 0;
+      const targetHoist = G.hoistLift || 0;
+      G.hoistBoomAnim += (targetHoist - G.hoistBoomAnim) * smoothRate;
+      G.hoistBoomPivot.rotation.x = 0.28 - G.hoistBoomAnim * 0.62;
+    }
+
+    if (G.jackLiftArm) {
+      G.jackAnim = G.jackAnim || 0;
+      G.jackAnim += ((G.jackLift || 0) - G.jackAnim) * smoothRate;
+      G.jackLiftArm.rotation.x = -G.jackAnim * 0.55;
+      if (G.jackHandlePivot) G.jackHandlePivot.rotation.x = G.jackAnim * 0.45;
+    }
+
+    const lift = G.jackAnim || 0;
+    const corner = G.jackCorner;
+    let targetLiftY = 0;
+    let targetPitch = 0;
+    let targetRoll = 0;
+    if (corner && lift > 0.01) {
+      targetLiftY = 0.24 * lift;
+      targetPitch = (corner.startsWith('F') ? -0.09 : 0.09) * lift;
+      targetRoll = (corner.endsWith('L') ? -0.13 : 0.13) * lift;
+    }
+    const groundY = G.getSurfaceY ? G.getSurfaceY(car.position.x, car.position.z, car.position.y) : 0;
+    const targetCarY = groundY + targetLiftY;
+
+    if (G.mode !== 'drive') {
+      car.position.y += (targetCarY - car.position.y) * smoothRate;
+      car.rotation.x += (targetPitch - car.rotation.x) * smoothRate;
+      car.rotation.z += (targetRoll - car.rotation.z) * smoothRate;
     }
 
     if (G.coolantLiquidMesh) {
-      const cRatio = Math.max(0.02, Math.min(1, (G.coolant || 0) / 100));
-      G.coolantLiquidMesh.visible = (G.coolant || 0) > 0;
+      const cRatio = Math.max(0.02, (G.coolant || 0) / 100);
       G.coolantLiquidMesh.scale.y = cRatio;
       G.coolantLiquidMesh.position.y = -0.07 * (1 - cRatio);
     }
     if (G.brakeLiquidMesh) {
-      const bRatio = Math.max(0.02, Math.min(1, (G.brakeFluid || 0) / 100));
-      G.brakeLiquidMesh.visible = (G.brakeFluid || 0) > 0;
+      const bRatio = Math.max(0.02, (G.brakeFluid || 0) / 100);
       G.brakeLiquidMesh.scale.y = bRatio;
       G.brakeLiquidMesh.position.y = -0.042 * (1 - bRatio);
     }
 
-    ['doorL', 'doorR', 'hood', 'trunk'].forEach((k) => {
-      const p = G.parts[k];
-      const target = (p.open || p.hingeOpen) ? 1 : 0;
-      p.anim += (target - p.anim) * Math.min(1, dt * 8);
-    });
-    G.parts.doorL.pivot.rotation.y = -1.12 * G.parts.doorL.anim;
-    G.parts.doorR.pivot.rotation.y =  1.12 * G.parts.doorR.anim;
-    G.parts.hood.pivot.rotation.x  = -0.82 * G.parts.hood.anim;
-    G.parts.trunk.pivot.rotation.x =  0.85 * G.parts.trunk.anim;
+    const lightsOn = G.headlights && (G.ignition >= 1) && G.assembly.battery;
+    headBeam.intensity = lightsOn ? 2.4 : 0;
+    headlightMeshes.forEach((m) => m.color.setHex(lightsOn ? 0xfef08a : 0x94a3b8));
+    tailLights.forEach((m) => m.color.setHex((G.input.brake || lightsOn) ? 0xef4444 : 0x7f1d1d));
 
-    const fTarget = G.parts.fuelDoor.open ? 1 : 0;
-    G.parts.fuelDoor.anim += (fTarget - G.parts.fuelDoor.anim) * Math.min(1, dt * 10);
-    G.parts.fuelDoor.pivot.rotation.y = -1.35 * G.parts.fuelDoor.anim;
+    const gearOffsets = {
+      '1': [-0.04, 0.04], '2': [-0.04, -0.04],
+      '3': [0, 0.04],     '4': [0, -0.04],
+      'R': [0.04, -0.04], 'N': [0, 0]
+    };
+    const [gx, gz] = gearOffsets[G.gear] || [0, 0];
+    shifterPivot.rotation.z = -gx * 4.5;
+    shifterPivot.rotation.x = gz * 4.5;
 
-    keyPivot.rotation.z = -(G.ignition || 0) * 0.55;
     if (G.updateCockpitGauges) G.updateCockpitGauges();
-    if (G.updateOilSticker) G.updateOilSticker();
-
-    const on = G.headlights && ((G.ignition || 0) >= 1 && !!G.assembly.battery);
-    headBeam.intensity = on ? 2.4 : 0;
-    headlightMeshes.forEach((m) => m.color.setHex(on ? 0xfef08a : 0x94a3b8));
-    tailLights.forEach((m) => m.color.setHex(on ? 0xef4444 : 0x7f1d1d));
-    lightBtnMesh.material.color.setHex(G.headlights ? 0x22c55e : 0xef4444);
-
-    const visualSteer = G.steerAngle || 0;
-    wheelSpinGroup.rotation.z = -visualSteer * 7.5;
-    wheels.forEach((w) => {
-      if (w.isFront) w.steerPivot.rotation.y = visualSteer;
-      w.spinGroup.rotation.x += ((G.speed || 0) / 0.26) * dt;
-    });
-
-    const gearPos = {
-      '1': [0.06, 0.25], '2': [0.06, -0.25],
-      '3': [0, 0.25],    '4': [0, -0.25],
-      '5': [-0.06, 0.25],'R': [-0.06, -0.25],
-      'N': [0, 0]
-    }[G.gear] || [0, 0];
-    shifterPivot.rotation.z = gearPos[0];
-    shifterPivot.rotation.x = gearPos[1];
   };
 };
 
+// ==========================================
+// 8. FÍSICA REALISTA DE MONTAGEM, MOTOR COMPLETO E DIRIGIBILIDADE
+// ==========================================
 window.updateCarPhysics = function (dt) {
   const G = window.Game;
   const car = G.carGroup;
   if (!car) return;
 
-  if (G.mode === 'walk' && G.holdingItem && G.looseMeshes && G.looseMeshes[G.holdingItem] && G.player) {
-    if (!(G.holdingItem === 'block' && G.hoistEngineAttached)) {
-      const heldMesh = G.looseMeshes[G.holdingItem];
-      const frontX = G.player.x - Math.sin(G.player.yaw) * 0.92;
-      const frontZ = G.player.z - Math.cos(G.player.yaw) * 0.92;
-      const targetY = G.player.y - 0.44;
-      const factor = 1 - Math.exp(-18 * dt);
-
-      heldMesh.position.x += (frontX - heldMesh.position.x) * factor;
-      heldMesh.position.y += (targetY - heldMesh.position.y) * factor;
-      heldMesh.position.z += (frontZ - heldMesh.position.z) * factor;
-      heldMesh.rotation.y += (G.player.yaw - heldMesh.rotation.y) * factor;
-    }
-  }
-
-  const hasEngineParts =
-    G.assembly.block &&
-    G.assembly.crankshaft &&
-    G.assembly.piston1 &&
-    G.assembly.piston2 &&
-    G.assembly.piston3 &&
-    G.assembly.piston4 &&
-    G.assembly.oilPan &&
-    G.assembly.head &&
-    G.assembly.valveCover &&
-    G.assembly.alternator &&
-    G.assembly.carburetor;
-
-  const canRun =
-    hasEngineParts &&
-    G.assembly.radiator &&
-    G.assembly.coolantTank &&
-    G.assembly.battery &&
-    G.assembly.brakeReservoir &&
-    G.fuel > 0.5 &&
-    G.battery > 10.2 &&
-    G.coolant > 5;
-
-  if (G.ignition >= 2 && !canRun) {
-    G.ignition = 1;
-  }
-
-  if (G.ignition >= 2) {
-    const targetTemp = G.coolant > 35 ? 90 + (G.rpm / 6500) * 12 : 122;
-    G.engineTemp += (targetTemp - G.engineTemp) * Math.min(1, dt * 0.25);
-    G.battery = Math.min(14.4, G.battery + dt * 0.08);
-    G.oilPressure = (G.engineOil / 100) * (1.2 + (G.rpm / 6500) * 3.4);
-  } else {
-    G.engineTemp += (28 - G.engineTemp) * Math.min(1, dt * 0.08);
-    G.oilPressure = 0;
-  }
-
-  const speedAbs = Math.abs(G.speed || 0);
-  const speedRatio = Math.min(1, speedAbs / 34);
-  const maxSteer = 0.44 * (1 - speedRatio * 0.62);
-
-  let steerInput = 0;
-  if (G.mode === 'drive') {
-    if (G.input.left) steerInput += 1;
-    if (G.input.right) steerInput -= 1;
-  }
-
-  const steerSpeed = steerInput !== 0 ? (1.35 - speedRatio * 0.45) : 2.8;
-  const targetSteer = steerInput * maxSteer;
-  G.steerAngle += (targetSteer - G.steerAngle) * Math.min(1, dt * steerSpeed * 2.4);
-
-  const gearRatios = {
-    R: -3.4,
-    N: 0,
-    1: 3.6,
-    2: 2.25,
-    3: 1.52,
-    4: 1.12,
-    5: 0.86
+  G.isPartReady = function (partId) {
+    if (!G.assembly[partId]) return false;
+    const partBolts = (G.bolts || []).filter((b) => b.partId === partId);
+    if (partBolts.length === 0) return true;
+    return partBolts.every((b) => b.tightness >= 2);
   };
 
-  const maxSpeedByGear = {
-    R: 13,
-    N: 55,
-    1: 12.5,
-    2: 21.0,
-    3: 30.5,
-    4: 39.5,
-    5: 47.0
+  G.canEngineStart = function () {
+    const reqParts = [
+      'block', 'crankshaft', 'piston1', 'piston2', 'piston3', 'piston4',
+      'oilPan', 'head', 'valveCover', 'alternator', 'carburetor', 'starter', 'battery'
+    ];
+    if (!reqParts.every((p) => G.isPartReady(p))) return false;
+    if ((G.fuel || 0) <= 0.5) return false;
+    return true;
   };
 
-  const ratio = gearRatios[G.gear] || 0;
-  const hasWheels = G.assembly.wheelFL && G.assembly.wheelFR && G.assembly.wheelRL && G.assembly.wheelRR;
+  const isEngineAssembled = [
+    'block', 'crankshaft', 'piston1', 'piston2', 'piston3', 'piston4',
+    'oilPan', 'head', 'valveCover', 'alternator', 'carburetor', 'starter'
+  ].every((p) => G.isPartReady(p));
 
-  const fwdX = Math.sin(car.rotation.y);
-  const fwdZ = Math.cos(car.rotation.y);
-  const hFront = G.getTerrainHeight ? G.getTerrainHeight(car.position.x + fwdX * 1.3, car.position.z + fwdZ * 1.3) : 0;
-  const hBack = G.getTerrainHeight ? G.getTerrainHeight(car.position.x - fwdX * 1.3, car.position.z - fwdZ * 1.3) : 0;
-  const roadPitch = Math.atan2(hFront - hBack, 2.6);
+  const hasCooling = G.isPartReady('radiator') && G.isPartReady('coolantTank') && (G.coolant || 0) > 25;
+  const hasOil = (G.engineOil || 0) > 20;
+  const hasBrakes = G.isPartReady('brakeReservoir') && (G.brakeFluid || 0) > 20;
+  const allWheelsReady = ['wheelFL', 'wheelFR', 'wheelRL', 'wheelRR'].every((w) => G.isPartReady(w));
 
-  const gravityForce = -Math.sin(roadPitch) * 19.5;
-  let accelForce = 0;
-
-  if (G.ignition >= 2 && hasWheels) {
-    const gas = G.mode === 'drive' && G.input.gas ? 1 : 0;
-
-    if (G.gear === 'N') {
-      const targetRpm = 900 + gas * 5100;
-      G.rpm += (targetRpm - G.rpm) * Math.min(1, dt * 7);
-    } else if (ratio !== 0) {
-      const gearTop = maxSpeedByGear[G.gear] || 30;
-      const wheelRpm = 900 + (speedAbs / gearTop) * 5300;
-      G.rpm += (wheelRpm - G.rpm) * Math.min(1, dt * 8);
-      if (gas > 0) G.rpm = Math.max(G.rpm, 1350);
-
-      if (gas > 0) {
-        const dir = ratio > 0 ? 1 : -1;
-        const torqueCurve = 1.15 - 0.35 * (speedAbs / gearTop);
-        const drivePower = 13.8 * Math.min(2.4, Math.abs(ratio) * 0.72) * Math.max(0.45, torqueCurve);
-        accelForce = dir * drivePower;
-        G.fuel = Math.max(0, G.fuel - dt * (0.045 + (G.rpm / 6500) * 0.085));
-      } else {
-        accelForce = -G.speed * 0.14;
-      }
-    }
-  } else {
-    G.rpm += (0 - G.rpm) * Math.min(1, dt * 5);
-  }
-
-  const braking = G.mode === 'drive' && G.input.brake;
-  let brakeForce = 0;
-  if (braking) {
-    const brakeEff = G.brakeFluid > 15 ? 24.0 : 9.0;
-    if (Math.abs(G.speed) > 0.15) {
-      brakeForce = -Math.sign(G.speed) * brakeEff;
-    } else {
-      G.speed = 0;
-    }
-  }
-
-  const rollingDrag = -G.speed * 0.055 - G.speed * Math.abs(G.speed) * 0.0022;
-
-  if (hasWheels && !G.jackCorner) {
-    G.speed += (accelForce + gravityForce + brakeForce + rollingDrag) * dt;
-    if (!braking && Math.abs(G.speed) < 0.03 && accelForce === 0 && Math.abs(gravityForce) < 0.35) {
-      G.speed = 0;
-    }
-  } else {
-    G.speed = 0;
-  }
-
-  const prevX = car.position.x;
-  const prevZ = car.position.z;
-
-  if (Math.abs(G.speed) > 0.001) {
-    const wheelBase = 2.55;
-    const angularVel = (G.speed / wheelBase) * Math.tan(G.steerAngle);
-    car.rotation.y += angularVel * dt;
-
-    const moveX = Math.sin(car.rotation.y) * G.speed * dt;
-    const moveZ = Math.cos(car.rotation.y) * G.speed * dt;
-    car.position.x += moveX;
-    car.position.z += moveZ;
-
-    G.odometer += Math.hypot(moveX, moveZ) / 1000;
-  }
-
-  const cosY = Math.abs(Math.cos(car.rotation.y));
-  const sinY = Math.abs(Math.sin(car.rotation.y));
-  const halfLen = 2.26;
-  const halfWidth = 1.02;
-  const extX = halfWidth * cosY + halfLen * sinY;
-  const extZ = halfLen * cosY + halfWidth * sinY;
-
-  for (let i = 0; i < (G.colliders || []).length; i++) {
-    const b = G.colliders[i];
-    if (
-      car.position.x + extX > b.minX &&
-      car.position.x - extX < b.maxX &&
-      car.position.z + extZ > b.minZ &&
-      car.position.z - extZ < b.maxZ
-    ) {
-      car.position.x = prevX;
-      car.position.z = prevZ;
-      G.speed *= -0.25;
-      break;
-    }
-  }
-
-  if (G.isRefueling) {
-    const pump = G.heldPump;
-    const usingJerry = !pump && G.holdingItem === 'jerrycan';
-
-    if (!pump && !usingJerry) {
-      G.isRefueling = false;
-    } else if (!G.parts.fuelDoor.open || G.fuel >= 99.95) {
-      G.fuel = Math.min(100, G.fuel);
-      G.isRefueling = false;
-    } else if (pump) {
-      const litersPerSec = 2.4;
-      const dLiters = litersPerSec * dt;
-      const dCost = dLiters * pump.pricePerLiter;
-      const dFuelPct = (dLiters / 45) * 100;
-
-      if (G.money >= dCost && G.fuel < 100) {
-        G.money = Math.max(0, G.money - dCost);
-        G.fuel = Math.min(100, G.fuel + dFuelPct);
-        pump.litersDispensed += dLiters;
-        pump.totalCost += dCost;
+  if (G.isRefueling && G.parts.fuelDoor.open) {
+    if (G.heldPump) {
+      const pump = G.heldPump;
+      const flowLiters = 1.65 * dt;
+      const costStep = flowLiters * pump.pricePerLiter;
+      if ((G.fuel || 0) < 100 && (G.money || 0) >= costStep) {
+        const tankGain = (flowLiters / 45) * 100;
+        G.fuel = Math.min(100, (G.fuel || 0) + tankGain);
+        G.money = Math.max(0, (G.money || 0) - costStep);
+        pump.litersDispensed += flowLiters;
+        pump.totalCost += costStep;
         pump.updatePumpScreen(pump.litersDispensed, pump.totalCost, true);
       } else {
         G.isRefueling = false;
       }
-    } else if (usingJerry) {
-      if (G.jerrycanFuel > 0.1 && G.fuel < 100) {
-        const dPct = 8.0 * dt;
-        const actual = Math.min(dPct, G.jerrycanFuel, 100 - G.fuel);
-        G.jerrycanFuel -= actual;
-        G.fuel += actual;
+    } else if (G.holdingItem === 'jerrycan') {
+      if ((G.jerrycanFuel || 0) > 0 && (G.fuel || 0) < 100) {
+        const step = 12 * dt;
+        G.fuel = Math.min(100, (G.fuel || 0) + step);
+        G.jerrycanFuel = Math.max(0, (G.jerrycanFuel || 0) - step * 1.4);
       } else {
         G.isRefueling = false;
       }
     }
   }
-};
 
-
-window.GameSave = (function () {
-  const SAVE_KEY = 'barao76_save_v5';
-  const LEGACY_KEYS = ['barao76_save_v4', 'barao76_save_v3', 'vivendo_conquistando_save_v2', 'vivendo_conquistando_save_v1'];
-
-  function readRawSave() {
-    try {
-      const current = localStorage.getItem(SAVE_KEY);
-      if (current) return current;
-      for (let i = 0; i < LEGACY_KEYS.length; i++) {
-        const legacy = localStorage.getItem(LEGACY_KEYS[i]);
-        if (legacy) return legacy;
-      }
-    } catch (_) {}
-    return null;
+  if (G.ignition === 2 && !G.canEngineStart()) {
+    G.ignition = 1;
+    G.rpm = 0;
   }
 
-  function hasSave() {
-    return !!readRawSave();
+  const running = (G.ignition === 2) && G.canEngineStart();
+  const targetIdle = running ? 950 : 0;
+
+  if (running) {
+    const fuelRate = (0.015 + (G.rpm / 6500) * 0.065) * dt;
+    G.fuel = Math.max(0, (G.fuel || 0) - fuelRate);
+
+    if (G.engineOil > 0) {
+      G.engineOil = Math.max(0, G.engineOil - 0.004 * dt);
+    }
+
+    const heatRate = hasCooling ? 0.35 : 3.2;
+    const maxTemp = hasCooling ? 88 : 132;
+    G.engineTemp += (maxTemp - G.engineTemp) * Math.min(1, dt * 0.08 * heatRate);
+
+    if (G.engineTemp > 118) {
+      G.ignition = 0;
+      G.rpm = 0;
+    }
+
+    if (hasOil) {
+      G.oilPressure += ((1.6 + (G.rpm / 6500) * 2.4) - G.oilPressure) * Math.min(1, dt * 6);
+    } else {
+      G.oilPressure += (0.1 - G.oilPressure) * Math.min(1, dt * 6);
+      G.engineTemp += 4.5 * dt;
+    }
+  } else {
+    G.rpm += (0 - (G.rpm || 0)) * Math.min(1, dt * 5);
+    G.engineTemp += (28 - (G.engineTemp || 28)) * Math.min(1, dt * 0.05);
+    G.oilPressure += (0 - (G.oilPressure || 0)) * Math.min(1, dt * 4);
   }
 
-  function clearSave() {
-    try {
-      localStorage.removeItem(SAVE_KEY);
-      LEGACY_KEYS.forEach((k) => localStorage.removeItem(k));
-    } catch (_) {}
-  }
+  G.battery = G.assembly.battery ? (running ? 14.2 : 12.6) : 0;
 
-  function save() {
-    const G = window.Game;
-    if (!G || !G.carGroup) return;
+  if (G.mode !== 'drive') return;
 
-    try {
-      const boltStates = {};
-      if (G.bolts) {
-        G.bolts.forEach((b) => { boltStates[b.boltKey] = b.tightness; });
-      }
-      const loosePositions = {};
-      if (G.looseMeshes) {
-        Object.keys(G.looseMeshes).forEach((id) => {
-          if (id === 'engineBlock') return;
-          const m = G.looseMeshes[id];
-          if (m) loosePositions[id] = [m.position.x, m.position.y, m.position.z];
-        });
-      }
-      const bottlePositions = {};
-      if (G.fluidMeshes) {
-        Object.keys(G.fluidMeshes).forEach((id) => {
-          const m = G.fluidMeshes[id];
-          if (m) bottlePositions[id] = [m.position.x, m.position.y, m.position.z];
-        });
-      }
+  const gearRatios = { 'N': 0, '1': 3.5, '2': 2.1, '3': 1.4, '4': 1.0, 'R': -3.2 };
+  const ratio = gearRatios[G.gear] || 0;
+  const maxSpeedByGear = { 'N': 0, '1': 11, '2': 19, '3': 28, '4': 38, 'R': 10 };
+  const topSpeed = maxSpeedByGear[G.gear] || 0;
 
-      const data = {
-        money: G.money,
-        carColor: G.carColor,
-        fuel: G.fuel,
-        jerrycanFuel: G.jerrycanFuel,
-        coolant: G.coolant,
-        engineOil: G.engineOil,
-        oilBottleLevels: Object.assign({}, G.oilBottleLevels || {}),
-        oilChangeOdo: typeof G.oilChangeOdo === 'number' ? G.oilChangeOdo : null,
-        nextOilChangeKm: typeof G.nextOilChangeKm === 'number' ? G.nextOilChangeKm : null,
-        brakeFluid: G.brakeFluid,
-        engineTemp: G.engineTemp,
-        odometer: G.odometer,
-        mode: G.mode,
-        camMode: G.camMode,
-        ignition: G.ignition,
-        headlights: G.headlights,
-        gear: G.gear,
-        assembly: Object.assign({}, G.assembly),
-        bolts: boltStates,
-        loosePositions,
-        bottlePositions,
-        jackCorner: G.jackCorner,
-        jackLift: G.jackLift,
-        jackPos: G.jackMesh ? [G.jackMesh.position.x, G.jackMesh.position.y, G.jackMesh.position.z, G.jackMesh.rotation.y] : null,
-        hoistLift: G.hoistLift || 0,
-        hoistEngineAttached: !!G.hoistEngineAttached,
-        hoistPos: G.hoistMesh ? [G.hoistMesh.position.x, G.hoistMesh.position.y, G.hoistMesh.position.z, G.hoistMesh.rotation.y] : null,
-        toolboxOpen: !!G.toolboxOpen,
-        toolboxPos: G.toolboxMesh ? [G.toolboxMesh.position.x, G.toolboxMesh.position.y, G.toolboxMesh.position.z] : null,
-        holdingItem: G.holdingItem,
-        ratchetTighten: !!G.ratchetTighten,
-        player: {
-          x: G.player.x,
-          y: G.player.y,
-          z: G.player.z,
-          yaw: G.player.yaw,
-          pitch: G.player.pitch
-        },
-        car: {
-          x: G.carGroup.position.x,
-          y: G.carGroup.position.y,
-          z: G.carGroup.position.z,
-          rotY: G.carGroup.rotation.y
-        },
-        parts: {
-          doorL: !!(G.parts.doorL && G.parts.doorL.open),
-          doorR: !!(G.parts.doorR && G.parts.doorR.open),
-          hood: !!(G.parts.hood && G.parts.hood.open),
-          trunk: !!(G.parts.trunk && G.parts.trunk.open),
-          fuelDoor: !!(G.parts.fuelDoor && G.parts.fuelDoor.open),
-          doorLHinge: !!(G.parts.doorL && G.parts.doorL.hingeOpen),
-          doorRHinge: !!(G.parts.doorR && G.parts.doorR.hingeOpen),
-          hoodHinge: !!(G.parts.hood && G.parts.hood.hingeOpen),
-          trunkHinge: !!(G.parts.trunk && G.parts.trunk.hingeOpen)
-        }
-      };
-      localStorage.setItem(SAVE_KEY, JSON.stringify(data));
-    } catch (_) {}
-  }
+  const canMove = running && allWheelsReady && !G.jackCorner && isEngineAssembled;
 
-  function load() {
-    const G = window.Game;
-    if (!G || !G.carGroup) return false;
-
-    try {
-      const raw = readRawSave();
-      if (!raw) return false;
-      const data = JSON.parse(raw);
-
-      if (typeof data.money === 'number') G.money = data.money;
-      if (typeof data.carColor === 'number') G.carColor = data.carColor;
-      if (typeof data.fuel === 'number') G.fuel = data.fuel;
-      if (typeof data.jerrycanFuel === 'number') G.jerrycanFuel = data.jerrycanFuel;
-      if (typeof data.coolant === 'number') G.coolant = data.coolant;
-      if (typeof data.engineOil === 'number') G.engineOil = data.engineOil;
-      if (data.oilBottleLevels && typeof data.oilBottleLevels === 'object') {
-        G.oilBottleLevels = Object.assign({ oilBottle1: 100, oilBottle2: 100, oilBottle3: 100, oilBottle4: 100 }, data.oilBottleLevels);
-      }
-      if (typeof data.oilChangeOdo === 'number') G.oilChangeOdo = data.oilChangeOdo;
-      if (typeof data.nextOilChangeKm === 'number') G.nextOilChangeKm = data.nextOilChangeKm;
-      if (typeof data.brakeFluid === 'number') G.brakeFluid = data.brakeFluid;
-      if (typeof data.engineTemp === 'number') G.engineTemp = data.engineTemp;
-      if (typeof data.odometer === 'number') G.odometer = data.odometer;
-      if (data.mode === 'walk' || data.mode === 'drive') G.mode = data.mode;
-      if (typeof data.camMode === 'number') G.camMode = data.camMode;
-      if (typeof data.ignition === 'number') {
-        G.ignition = data.ignition;
-        G.rpm = G.ignition === 2 ? 1000 : 0;
-      }
-      if (typeof data.headlights === 'boolean') G.headlights = data.headlights;
-      if (typeof data.gear === 'string') G.gear = data.gear;
-      if (typeof data.ratchetTighten === 'boolean') G.ratchetTighten = data.ratchetTighten;
-
-      if (data.assembly && G.assembly) {
-        Object.keys(data.assembly).forEach((k) => { G.assembly[k] = !!data.assembly[k]; });
-      }
-      if (data.bolts && G.bolts) {
-        G.bolts.forEach((b) => {
-          if (typeof data.bolts[b.boltKey] === 'number') b.tightness = data.bolts[b.boltKey];
-        });
-      }
-      if (data.loosePositions && G.looseMeshes) {
-        Object.keys(data.loosePositions).forEach((id) => {
-          const p = data.loosePositions[id];
-          if (G.looseMeshes[id] && Array.isArray(p)) {
-            G.looseMeshes[id].position.set(p[0], p[1], p[2]);
-          }
-        });
-      }
-      if (data.bottlePositions && G.fluidMeshes) {
-        Object.keys(data.bottlePositions).forEach((id) => {
-          const p = data.bottlePositions[id];
-          if (G.fluidMeshes[id] && Array.isArray(p)) {
-            G.fluidMeshes[id].position.set(p[0], p[1], p[2]);
-          }
-        });
-      }
-
-      G.jackCorner = data.jackCorner || null;
-      G.jackLift = typeof data.jackLift === 'number' ? data.jackLift : 0;
-      if (data.jackPos && G.jackMesh) {
-        G.jackMesh.position.set(data.jackPos[0], data.jackPos[1], data.jackPos[2]);
-        G.jackMesh.rotation.y = data.jackPos[3] || 0;
-      }
-
-      G.hoistLift = typeof data.hoistLift === 'number' ? data.hoistLift : 0;
-      G.hoistEngineAttached = !!data.hoistEngineAttached;
-      if (data.hoistPos && G.hoistMesh) {
-        G.hoistMesh.position.set(data.hoistPos[0], data.hoistPos[1], data.hoistPos[2]);
-        G.hoistMesh.rotation.y = data.hoistPos[3] || 0;
-      }
-
-      G.toolboxOpen = !!data.toolboxOpen;
-      if (data.toolboxPos && G.toolboxMesh) {
-        G.toolboxMesh.position.set(data.toolboxPos[0], data.toolboxPos[1], data.toolboxPos[2]);
-      }
-      G.holdingItem = data.holdingItem || null;
-
-      if (data.player) {
-        G.player.x = data.player.x ?? G.player.x;
-        G.player.y = data.player.y ?? G.player.y;
-        G.player.z = data.player.z ?? G.player.z;
-        G.player.yaw = data.player.yaw ?? G.player.yaw;
-        G.player.pitch = data.player.pitch ?? G.player.pitch;
-      }
-
-      if (data.car) {
-        G.carGroup.position.set(
-          data.car.x ?? G.carGroup.position.x,
-          data.car.y ?? G.carGroup.position.y,
-          data.car.z ?? G.carGroup.position.z
-        );
-        G.carGroup.rotation.y = data.car.rotY ?? G.carGroup.rotation.y;
-      }
-
-      if (data.parts) {
-        ['doorL', 'doorR', 'hood', 'trunk', 'fuelDoor'].forEach((k) => {
-          if (G.parts[k] && typeof data.parts[k] === 'boolean') {
-            G.parts[k].open = data.parts[k];
-            G.parts[k].anim = data.parts[k] ? 1 : 0;
-          }
-        });
-        if (G.parts.doorL) G.parts.doorL.hingeOpen = !!data.parts.doorLHinge;
-        if (G.parts.doorR) G.parts.doorR.hingeOpen = !!data.parts.doorRHinge;
-        if (G.parts.hood) G.parts.hood.hingeOpen = !!data.parts.hoodHinge;
-        if (G.parts.trunk) G.parts.trunk.hingeOpen = !!data.parts.trunkHinge;
-      }
-
-      if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
-      if (G.updateOilSticker) G.updateOilSticker();
-      const moneyEl = document.getElementById('hud-money');
-      if (moneyEl) moneyEl.textContent = G.money;
-      save();
-      return true;
-    } catch (_) {
-      return false;
+  if (running) {
+    if (ratio === 0) {
+      const targetRpm = G.input.gas ? 6200 : targetIdle;
+      G.rpm += (targetRpm - G.rpm) * Math.min(1, dt * 7);
+    } else if (canMove) {
+      const wheelRpm = Math.abs(G.speed) * 145 * Math.abs(ratio);
+      const loadRpm = G.input.gas ? Math.max(wheelRpm, 1800) : Math.max(wheelRpm, targetIdle);
+      G.rpm += (Math.min(6500, loadRpm) - G.rpm) * Math.min(1, dt * 6);
+    } else {
+      const targetRpm = G.input.gas ? 4800 : targetIdle;
+      G.rpm += (targetRpm - G.rpm) * Math.min(1, dt * 6);
     }
   }
 
-  let autoSaveStarted = false;
-  function initAutoSave() {
-    if (autoSaveStarted) return;
-    autoSaveStarted = true;
-    document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState === 'hidden') save();
-    });
-    window.addEventListener('pagehide', save);
-    window.addEventListener('beforeunload', save);
-    document.addEventListener('pause', save, false);
-    setInterval(save, 5000);
+  if (canMove && ratio !== 0 && G.input.gas) {
+    const dir = ratio > 0 ? 1 : -1;
+    const accel = 9.5 * (Math.abs(ratio) / 2.2);
+    if (Math.abs(G.speed) < topSpeed) {
+      G.speed += dir * accel * dt;
+    }
+  } else {
+    G.speed *= Math.pow(0.55, dt);
   }
 
-  return { save, load, hasSave, clearSave, initAutoSave };
-})();
+  if (G.input.brake) {
+    const brakeForce = hasBrakes ? 22 : 6;
+    if (Math.abs(G.speed) < 0.35) G.speed = 0;
+    else G.speed -= Math.sign(G.speed) * brakeForce * dt;
+  }
+
+  if (Math.abs(G.speed) > 0.08 && allWheelsReady && !G.jackCorner) {
+    const turnDir = G.speed >= 0 ? 1 : -1;
+    const speedFactor = Math.min(1, Math.abs(G.speed) / 4.5);
+    car.rotation.y += (G.steerAngle || 0) * 2.15 * speedFactor * turnDir * dt;
+  }
+
+  const vx = Math.sin(car.rotation.y) * G.speed;
+  const vz = Math.cos(car.rotation.y) * G.speed;
+  const nx = car.position.x + vx * dt;
+  const nz = car.position.z + vz * dt;
+
+  let blocked = false;
+  for (let i = 0; i < (G.colliders || []).length; i++) {
+    const b = G.colliders[i];
+    if (nx + 1.0 > b.minX && nx - 1.0 < b.maxX && nz + 1.9 > b.minZ && nz - 1.9 < b.maxZ) {
+      blocked = true;
+      break;
+    }
+  }
+
+  if (!blocked) {
+    car.position.x = nx;
+    car.position.z = nz;
+    const distKm = (Math.abs(G.speed) * dt) / 1000;
+    G.odometer = (G.odometer || 0) + distKm;
+
+    if (typeof G.nextOilChangeKm === 'number' && !Number.isNaN(G.nextOilChangeKm) && distKm > 0) {
+      const prevOdo = G.odometer - distKm;
+      if (prevOdo < G.nextOilChangeKm && G.odometer >= G.nextOilChangeKm) {
+        if (typeof G.updateOilSticker === 'function') G.updateOilSticker();
+      }
+    }
+  } else {
+    G.speed = -G.speed * 0.25;
+  }
+
+  const gy = G.getSurfaceY ? G.getSurfaceY(car.position.x, car.position.z, car.position.y) : 0;
+  car.position.y = gy;
+};
