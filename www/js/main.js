@@ -187,7 +187,7 @@
     });
   }
 
-  // ==================== SELETOR DA CATRACA + DESTRAVA DE TOUCH ====================
+  // ==================== SELETOR DA CATRACA + BOTÃO VIRAR BLOCO ====================
   let ratchetBtn = document.getElementById('btn-ratchet-dir') || document.getElementById('ratchet-btn');
   if (!ratchetBtn) {
     ratchetBtn = document.createElement('button');
@@ -213,27 +213,76 @@
     document.body.appendChild(ratchetBtn);
   }
 
-  function updateRatchetSelectorUI() {
-    if (!ratchetBtn) return;
-    if (G.holdingItem === 'wrench' && G.mode === 'walk') {
-      ratchetBtn.style.display = 'block';
-      ratchetBtn.classList.remove('hidden');
-      const tighten = G.ratchetTighten !== false;
-      G.ratchetTighten = tighten;
-      ratchetBtn.textContent = tighten ? '🔧 Catraca: APERTAR (+)' : '🔧 Catraca: SOLTAR (-)';
-      ratchetBtn.style.borderColor = tighten ? '#4ade80' : '#f87171';
-      ratchetBtn.style.color = tighten ? '#4ade80' : '#f87171';
-    } else {
-      ratchetBtn.style.display = 'none';
+  let flipBlockBtn = document.getElementById('btn-flip-block');
+  if (!flipBlockBtn) {
+    flipBlockBtn = document.createElement('button');
+    flipBlockBtn.id = 'btn-flip-block';
+    flipBlockBtn.type = 'button';
+    Object.assign(flipBlockBtn.style, {
+      position: 'fixed',
+      bottom: '138px',
+      right: '18px',
+      zIndex: '46',
+      padding: '11px 18px',
+      borderRadius: '999px',
+      border: '2px solid #38bdf8',
+      background: 'rgba(15, 23, 42, 0.94)',
+      color: '#38bdf8',
+      fontWeight: '800',
+      fontSize: '14px',
+      boxShadow: '0 4px 14px rgba(0,0,0,0.45)',
+      display: 'none',
+      touchAction: 'manipulation'
+    });
+    document.body.appendChild(flipBlockBtn);
+  }
+
+  function updateHoldActionButtonsUI() {
+    if (ratchetBtn) {
+      if (G.holdingItem === 'wrench' && G.mode === 'walk') {
+        ratchetBtn.style.display = 'block';
+        ratchetBtn.classList.remove('hidden');
+        const tighten = G.ratchetTighten !== false;
+        G.ratchetTighten = tighten;
+        ratchetBtn.textContent = tighten ? '🔧 Catraca: APERTAR (+)' : '🔧 Catraca: SOLTAR (-)';
+        ratchetBtn.style.borderColor = tighten ? '#4ade80' : '#f87171';
+        ratchetBtn.style.color = tighten ? '#4ade80' : '#f87171';
+      } else {
+        ratchetBtn.style.display = 'none';
+      }
+    }
+
+    if (flipBlockBtn) {
+      if (G.holdingItem === 'block' && G.mode === 'walk' && !G.hoistEngineAttached) {
+        flipBlockBtn.style.display = 'block';
+        flipBlockBtn.classList.remove('hidden');
+        const flipped = !!G.blockFlipped;
+        flipBlockBtn.textContent = flipped ? '🔄 Virar (Ponta Cabeça)' : '🔄 Virar (Normal)';
+        flipBlockBtn.style.borderColor = flipped ? '#facc15' : '#38bdf8';
+        flipBlockBtn.style.color = flipped ? '#facc15' : '#38bdf8';
+      } else {
+        flipBlockBtn.style.display = 'none';
+      }
     }
   }
 
   ratchetBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     G.ratchetTighten = !(G.ratchetTighten !== false);
-    updateRatchetSelectorUI();
+    updateHoldActionButtonsUI();
     if (typeof G.playRatchetSound === 'function') {
       G.playRatchetSound(G.ratchetTighten);
+    }
+  });
+
+  flipBlockBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (G.holdingItem === 'block') {
+      G.blockFlipped = !G.blockFlipped;
+      updateHoldActionButtonsUI();
+      if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+        window.GameAudio.playClick(G.blockFlipped ? 620 : 480, 0.08);
+      }
     }
   });
 
@@ -640,11 +689,17 @@
         return;
       }
       if (hitData && hitData.action === 'ignition') {
-        G.ignition = ((G.ignition || 0) + 1) % 3;
+        const prevIgn = G.ignition || 0;
+        G.ignition = (prevIgn + 1) % 3;
         if (G.ignition === 2) {
-          G.rpm = Math.max(G.rpm || 0, 950);
           if (window.GameAudio && typeof window.GameAudio.playStarter === 'function') {
             window.GameAudio.playStarter();
+          }
+          if (typeof G.canEngineStart === 'function' && G.canEngineStart()) {
+            G.rpm = Math.max(G.rpm || 0, 950);
+          } else {
+            G.ignition = 1;
+            G.rpm = 0;
           }
         }
         syncCarHudButtons();
@@ -771,6 +826,13 @@
         return;
       }
 
+      if (u.partId === 'block' && G.blockFlipped) {
+        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+          window.GameAudio.playClick(220, 0.08);
+        }
+        return;
+      }
+
       const canPlace = u.partId.startsWith('wheel')
         ? (G.holdingItem && G.holdingItem.startsWith('wheel'))
         : (G.holdingItem === u.partId);
@@ -780,6 +842,10 @@
 
         if (placedId.startsWith('wheel') && heldWheelId && heldWheelId !== placedId && G.looseMeshes[placedId] && G.looseMeshes[heldWheelId]) {
           G.looseMeshes[heldWheelId].position.copy(G.looseMeshes[placedId].position);
+        }
+
+        if (placedId === 'block') {
+          G.blockFlipped = false;
         }
 
         G.assembly[placedId] = true;
@@ -809,7 +875,9 @@
         if (partId === 'hood') G.looseMeshes.hood.rotation.set(0, 0, 0);
         G.holdingItem = null;
       } else {
-        G.looseMeshes[partId].rotation.set(0, 0, 0);
+        if (partId !== 'block') {
+          G.looseMeshes[partId].rotation.set(0, 0, 0);
+        }
         G.holdingItem = partId;
       }
       if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
@@ -830,6 +898,7 @@
       const partId = u.partId;
       const anyTight = (G.bolts || []).some((b) => b.partId === partId && b.tightness > 0);
       if (!anyTight && G.assembly[partId]) {
+        if (partId === 'block') G.blockFlipped = false;
         G.assembly[partId] = false;
         G.holdingItem = partId;
         if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
@@ -935,7 +1004,6 @@
       const curEngineOil = G.engineOil || 0;
 
       if (bottleRem > 0 && curEngineOil < 100) {
-        // Cada frasco de 1L equivale a 25% da capacidade total (4L) do motor
         const maxFromBottle = bottleRem * 0.25;
         const needed = 100 - curEngineOil;
         const added = Math.min(25, maxFromBottle, needed);
@@ -947,7 +1015,6 @@
           window.GameAudio.playClick(G.engineOil >= 100 ? 840 : 560, 0.08);
         }
 
-        // Completou 100% do óleo: cola/atualiza etiqueta de +500 km no para-brisa!
         if (G.engineOil >= 100) {
           const curOdo = Number((G.odometer || 0).toFixed(1));
           G.oilChangeOdo = curOdo;
@@ -1250,9 +1317,14 @@
       if (G.mode === 'drive') {
         G.ignition = ((G.ignition || 0) + 1) % 3;
         if (G.ignition === 2) {
-          G.rpm = Math.max(G.rpm || 0, 950);
           if (window.GameAudio && typeof window.GameAudio.playStarter === 'function') {
             window.GameAudio.playStarter();
+          }
+          if (typeof G.canEngineStart === 'function' && G.canEngineStart()) {
+            G.rpm = Math.max(G.rpm || 0, 950);
+          } else {
+            G.ignition = 1;
+            G.rpm = 0;
           }
         }
         syncCarHudButtons();
@@ -1287,7 +1359,6 @@
       if (G.fluidMeshes.coolantBottle) {
         G.fluidMeshes.coolantBottle.position.set(benchX - 1.48, benchTopY + 0.11, benchZ + 0.24);
       }
-      // 4 frascos de 1L de óleo do motor lado a lado no tampo superior
       ['oilBottle1', 'oilBottle2', 'oilBottle3', 'oilBottle4'].forEach((oid, idx) => {
         if (G.fluidMeshes[oid]) {
           G.fluidMeshes[oid].position.set(benchX - 1.15 + idx * 0.20, benchTopY + 0.085, benchZ + 0.24);
@@ -1311,13 +1382,11 @@
       G.hoistMesh.rotation.set(0, 0, 0);
     }
 
-    // Radiador fica no tampo superior direito da bancada (bem livre e sem atravessar nada)
     if (G.looseMeshes && G.looseMeshes.radiator) {
       G.looseMeshes.radiator.rotation.set(0, 0, 0);
       G.looseMeshes.radiator.position.set(benchX + 1.35, benchTopY + 0.16, benchZ - 0.04);
     }
 
-    // Organiza APENAS as peças da prateleira inferior na borda interna
     if (G.looseMeshes) {
       const benchParts = [];
       Object.keys(G.looseMeshes).forEach((pid) => {
@@ -1374,6 +1443,7 @@
     G.jackLift = 0;
     G.hoistLift = 0;
     G.hoistEngineAttached = false;
+    G.blockFlipped = false;
     G.holdingItem = null;
     G.toolboxOpen = false;
     G.ignition = 0;
@@ -1518,6 +1588,7 @@
         if (G.bolts) {
           G.bolts.forEach((b) => { b.tightness = 3; });
         }
+        G.blockFlipped = false;
         if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
         placeGarageItemsOnBench();
         G.fuel = 100;
@@ -1615,7 +1686,7 @@
 
       updateHouseOpenables(dt);
       updateRefueling(dt);
-      updateRatchetSelectorUI();
+      updateHoldActionButtonsUI();
 
       const refX = G.mode === 'drive' && G.carGroup ? G.carGroup.position.x : (G.mode === 'moto' && G.motoGroup ? G.motoGroup.position.x : G.player.x);
       const regionName = refX <= -4250 ? 'Happy City' : (refX < -120 ? 'Serra Happy City' : 'Fazenda');
