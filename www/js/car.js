@@ -795,14 +795,17 @@ window.buildCar = function (scene) {
   sprung.add(fuelFillerHit);
   G.interactables.push(fuelFillerHit);
 
+  if (!G.parts) G.parts = {};
+  if (!G.parts.fuelDoor) G.parts.fuelDoor = { open: false };
+
   const fuelDoorPivot = new THREE.Group();
   fuelDoorPivot.position.set(0.865, 0.63, -1.62);
   sprung.add(fuelDoorPivot);
   const fuelFlap = makeBodyMesh(new THREE.BoxGeometry(0.018, 0.11, 0.12));
   fuelFlap.position.set(0, 0, -0.06);
   fuelDoorPivot.add(fuelFlap);
-  const fuelDoorHit = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.15, 0.16), new THREE.MeshBasicMaterial({ visible: false }));
-  fuelDoorHit.position.set(0.02, 0, -0.06);
+  const fuelDoorHit = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.16, 0.18), new THREE.MeshBasicMaterial({ visible: false }));
+  fuelDoorHit.position.set(0.03, 0, -0.06);
   fuelDoorHit.userData = { action: 'toggleFuelDoor', label: 'Abrir/Fechar Portinhola do Tanque' };
   fuelDoorPivot.add(fuelDoorHit);
   G.interactables.push(fuelDoorHit);
@@ -1208,7 +1211,7 @@ window.buildCar = function (scene) {
   shifterPivot.add(shifterKnob);
 
   // ==========================================
-  // ALAVANCA DE FREIO DE MÃO REALISTA (ENTRE OS BANCOS, VISÍVEL EM CIMA DA BASE)
+  // ALAVANCA DE FREIO DE MÃO REALISTA
   // ==========================================
   const hbBase = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.045, 0.32), darkMetal);
   hbBase.position.set(0.04, 0.342, -0.02);
@@ -1218,34 +1221,28 @@ window.buildCar = function (scene) {
   hbBoot.position.set(0.04, 0.368, -0.07);
   sprung.add(hbBoot);
 
-  // Pivô acima da base (Y = 0.39) para a alavanca nunca ficar enterrada no assoalho
   const handbrakePivot = new THREE.Group();
   handbrakePivot.position.set(0.04, 0.392, -0.12);
   sprung.add(handbrakePivot);
   G.handbrakePivot = handbrakePivot;
 
-  // Haste metálica cromada apontando para frente (+Z)
   const hbArm = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.016, 0.24, 12), chromeMat);
   hbArm.rotation.x = Math.PI / 2;
   hbArm.position.set(0, 0, 0.12);
   handbrakePivot.add(hbArm);
 
-  // Empunhadura emborrachada preta na ponta dianteira (+Z)
   const hbGrip = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.019, 0.115, 12), tireMat);
   hbGrip.rotation.x = Math.PI / 2;
   hbGrip.position.set(0, 0, 0.21);
   handbrakePivot.add(hbGrip);
 
-  // Botão cromado na ponta dianteira
   const hbReleaseBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.026, 10), chromeMat);
   hbReleaseBtn.rotation.x = Math.PI / 2;
   hbReleaseBtn.position.set(0, 0, 0.275);
   handbrakePivot.add(hbReleaseBtn);
 
-  // Puxado (travado) = -0.68 rad (levantado para cima) | Abaixado (solto) = 0.0 rad (rente à base)
   handbrakePivot.rotation.x = G.handbrake ? -0.68 : 0.0;
 
-  // Hitbox ampla na região do freio de mão
   const handbrakeHit = new THREE.Mesh(
     new THREE.BoxGeometry(0.24, 0.30, 0.44),
     new THREE.MeshBasicMaterial({ visible: false })
@@ -1722,6 +1719,8 @@ window.buildCar = function (scene) {
   // 4. PORTAS, CAPÔ E PORTA-MALAS
   // ==========================================
   function createDoorAssembly(sideSign, partId, boltKeys, boltLabels, loosePos) {
+    if (!G.parts[partId]) G.parts[partId] = { open: false, hingeOpen: false };
+
     const doorPivot = new THREE.Group();
     doorPivot.position.set(sideSign * 0.81, 0.36, 0.75);
     sprung.add(doorPivot);
@@ -1779,6 +1778,7 @@ window.buildCar = function (scene) {
   createDoorAssembly(1, 'doorL', ['doorL_b1', 'doorL_b2'], ['Dobradiça Sup. Porta Esq.', 'Dobradiça Inf. Porta Esq.'], [carX + 2.35, 0.03, carZ + 0.4]);
   createDoorAssembly(-1, 'doorR', ['doorR_b1', 'doorR_b2'], ['Dobradiça Sup. Porta Dir.', 'Dobradiça Inf. Porta Dir.'], [carX - 2.35, 0.03, carZ + 0.4]);
 
+  if (!G.parts.hood) G.parts.hood = { open: false, hingeOpen: false };
   const hoodPivot = new THREE.Group();
   hoodPivot.position.set(0, 0.74, 0.82);
   sprung.add(hoodPivot);
@@ -1797,6 +1797,7 @@ window.buildCar = function (scene) {
   G.mountedMeshes.hood = hoodPivot;
   registerRemovablePart('hood', 'Capô', [carX + 2.45, 0.025, carZ + 1.85], sprung, [0, 0.75, 1.44], [1.32, 0.12, 1.26]);
 
+  if (!G.parts.trunk) G.parts.trunk = { open: false, hingeOpen: false };
   const trunkPivot = new THREE.Group();
   trunkPivot.position.set(0, 0.74, -1.03);
   sprung.add(trunkPivot);
@@ -2266,7 +2267,6 @@ window.buildCar = function (scene) {
       G.ignitionKeyPivot.rotation.z += (targetKeyZ - G.ignitionKeyPivot.rotation.z) * Math.min(1, dt * 14);
     }
 
-    // Animação suave da alavanca do freio de mão: levantada (-0.68 rad) e abaixada (0.0 rad)
     if (G.handbrakePivot) {
       const targetHbX = G.handbrake ? -0.68 : 0.0;
       G.handbrakePivot.rotation.x += (targetHbX - G.handbrakePivot.rotation.x) * Math.min(1, dt * 14);
