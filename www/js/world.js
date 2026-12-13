@@ -100,6 +100,11 @@ window.buildWorld = function (scene) {
     const terrainY = G.getTerrainHeight ? G.getTerrainHeight(x, z) : 0;
     let bestY = terrainY;
 
+    // Elevação leve do asfalto da rodovia para coincidir exatamente com a malha visual
+    if (z >= -7.2 && z <= 7.2 && x <= 45 && x >= -4270) {
+      bestY = Math.max(bestY, terrainY + (Math.abs(z) <= 5.2 ? 0.03 : 0.015));
+    }
+
     const onBenchX = Math.abs(x - benchX) <= benchW / 2 - 0.05;
     const onBenchZ = Math.abs(z - benchZ) <= benchD / 2 - 0.05;
     if (onBenchX && onBenchZ) {
@@ -136,10 +141,10 @@ window.buildWorld = function (scene) {
     return bestY;
   };
 
-  // ==================== TERRENO E RODOVIA ONDULADA ====================
+  // ==================== TERRENO E RODOVIA ONDULADA (PASSO FINO DE 2M) ====================
   const roadStartX = 45;
   const roadEndX = -4650;
-  const stepX = 6;
+  const stepX = 2;
   const numSteps = Math.floor((roadStartX - roadEndX) / stepX);
 
   function buildRibbon(zLeft, zRight, yOffset, color, isRoadSurface) {
@@ -189,11 +194,11 @@ window.buildWorld = function (scene) {
   buildRibbon(-360, -7.2, -0.04, 0x4ade80, false);
   buildRibbon(7.2, 360, -0.04, 0x4ade80, false);
 
-  buildRibbon(-7.2, 7.2, 0.00, 0x475569, false);
-  buildRibbon(-5.2, 5.2, 0.015, 0x334155, true);
-  buildRibbon(-5.05, -4.85, 0.025, 0xf8fafc, false);
-  buildRibbon(4.85, 5.05, 0.025, 0xf8fafc, false);
-  buildRibbon(-0.14, 0.14, 0.025, 0xfacc15, false);
+  buildRibbon(-7.2, 7.2, 0.015, 0x475569, false);
+  buildRibbon(-5.2, 5.2, 0.03, 0x334155, true);
+  buildRibbon(-5.05, -4.85, 0.04, 0xf8fafc, false);
+  buildRibbon(4.85, 5.05, 0.04, 0xf8fafc, false);
+  buildRibbon(-0.14, 0.14, 0.04, 0xfacc15, false);
 
   // ==================== PROTEÇÃO CONTRA ÁRVORES DENTRO DE CONSTRUÇÕES / TERREIRO ====================
   function isBlockedForTree(x, z) {
@@ -657,7 +662,6 @@ window.buildWorld = function (scene) {
   const tileHighlight = 0xdc2626;
 
   addBox(shedW, 0.04, shedD, 0xe2e8f0, shedX, 0.02, shedZ, 0, 0, 0, false, true, false);
-  // Parede do fundo com colisão (collider = true)
   addBox(shedW, hBack, 0.28, wallColor, shedX, hBack / 2, shedZ - shedD / 2 + 0.14, 0, 0, 0, true, true, true);
 
   function buildSlopedSideWall(posX) {
@@ -677,7 +681,6 @@ window.buildWorld = function (scene) {
     mesh.receiveShadow = true;
     scene.add(mesh);
 
-    // Colisão das paredes laterais esquerda e direita da garagem
     G.colliders.push({
       minX: posX - 0.18,
       maxX: posX + 0.18,
