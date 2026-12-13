@@ -7,54 +7,66 @@ window.updateCarPhysics = function (dt) {
     G.tuning = { turboInstalled: false };
   }
 
-  const isWired = typeof G.isBatteryWired === 'function' ? G.isBatteryWired() : true;
-  const hasPower = (G.ignition || 0) >= 1 && !!G.assembly.battery && isWired;
+  // Verificação segura de aperto (evita erro antes do interaction.js carregar)
+  function checkPartTight(partId) {
+    if (typeof G.isPartTight === 'function') {
+      return G.isPartTight(partId);
+    }
+    if (!Array.isArray(G.bolts)) return false;
+    const partBolts = G.bolts.filter((b) => b.partId === partId);
+    if (partBolts.length === 0) return true;
+    return partBolts.every((b) => (b.tightness || 0) >= 3);
+  }
 
+  const isWired = typeof G.isBatteryWired === 'function' ? G.isBatteryWired() : true;
+  const hasPower = (G.ignition || 0) >= 1 && !!G.assembly && !!G.assembly.battery && isWired;
+
+  const a = G.assembly || {};
   const allWheelsOk =
-    G.assembly.wheelFL &&
-    G.assembly.wheelFR &&
-    G.assembly.wheelRL &&
-    G.assembly.wheelRR &&
-    G.isPartTight('wheelFL') &&
-    G.isPartTight('wheelFR') &&
-    G.isPartTight('wheelRL') &&
-    G.isPartTight('wheelRR');
+    a.wheelFL &&
+    a.wheelFR &&
+    a.wheelRL &&
+    a.wheelRR &&
+    checkPartTight('wheelFL') &&
+    checkPartTight('wheelFR') &&
+    checkPartTight('wheelRL') &&
+    checkPartTight('wheelRR');
 
   const jackBlocking = !!G.jackCorner && (G.jackLift || 0) > 0.1;
 
   G.canEngineStart = function () {
-    const a = G.assembly;
+    const asm = G.assembly || {};
     const batteryConnected = typeof G.isBatteryWired === 'function' ? G.isBatteryWired() : true;
     return !!(
-      a.block &&
-      a.crankshaft &&
-      a.piston1 &&
-      a.piston2 &&
-      a.piston3 &&
-      a.piston4 &&
-      a.oilPan &&
-      a.head &&
-      a.valveCover &&
-      a.alternator &&
-      a.belt &&
-      a.carburetor &&
-      a.starter &&
-      a.radiator &&
-      a.battery &&
+      asm.block &&
+      asm.crankshaft &&
+      asm.piston1 &&
+      asm.piston2 &&
+      asm.piston3 &&
+      asm.piston4 &&
+      asm.oilPan &&
+      asm.head &&
+      asm.valveCover &&
+      asm.alternator &&
+      asm.belt &&
+      asm.carburetor &&
+      asm.starter &&
+      asm.radiator &&
+      asm.battery &&
       batteryConnected &&
-      G.isPartTight('block') &&
-      G.isPartTight('crankshaft') &&
-      G.isPartTight('piston1') &&
-      G.isPartTight('piston2') &&
-      G.isPartTight('piston3') &&
-      G.isPartTight('piston4') &&
-      G.isPartTight('oilPan') &&
-      G.isPartTight('head') &&
-      G.isPartTight('valveCover') &&
-      G.isPartTight('alternator') &&
-      G.isPartTight('carburetor') &&
-      G.isPartTight('starter') &&
-      G.isPartTight('radiator') &&
+      checkPartTight('block') &&
+      checkPartTight('crankshaft') &&
+      checkPartTight('piston1') &&
+      checkPartTight('piston2') &&
+      checkPartTight('piston3') &&
+      checkPartTight('piston4') &&
+      checkPartTight('oilPan') &&
+      checkPartTight('head') &&
+      checkPartTight('valveCover') &&
+      checkPartTight('alternator') &&
+      checkPartTight('carburetor') &&
+      checkPartTight('starter') &&
+      checkPartTight('radiator') &&
       (G.fuel || 0) > 0.5 &&
       (G.engineOil || 0) > 8 &&
       (G.engineTemp || 28) < 118
@@ -62,21 +74,21 @@ window.updateCarPhysics = function (dt) {
   };
 
   G.getStartFailureReason = function () {
-    const a = G.assembly;
-    if (!a.battery) return 'Sem bateria instalada';
+    const asm = G.assembly || {};
+    if (!asm.battery) return 'Sem bateria instalada';
     if (typeof G.isBatteryWired === 'function' && !G.isBatteryWired()) return 'Polos da bateria soltos (aperte c/ Chave Catraca)';
-    if (!a.starter || !G.isPartTight('starter')) return 'Motor de partida ausente ou solto';
-    if (!a.block || !G.isPartTight('block')) return 'Bloco do motor ausente ou coxins soltos';
-    if (!a.crankshaft || !G.isPartTight('crankshaft')) return 'Virabrequim ausente ou mancais soltos';
-    if (!a.piston1 || !a.piston2 || !a.piston3 || !a.piston4) return 'Faltam pistões no bloco';
-    if (!G.isPartTight('piston1') || !G.isPartTight('piston2') || !G.isPartTight('piston3') || !G.isPartTight('piston4')) return 'Capas de biela dos pistões soltas';
-    if (!a.oilPan || !G.isPartTight('oilPan')) return 'Cárter ausente ou parafusos soltos';
-    if (!a.head || !G.isPartTight('head')) return 'Cabeçote ausente ou solto';
-    if (!a.valveCover || !G.isPartTight('valveCover')) return 'Tampa de válvulas ausente ou solta';
-    if (!a.carburetor || !G.isPartTight('carburetor')) return 'Carburador ausente ou solto';
-    if (!a.alternator || !G.isPartTight('alternator')) return 'Alternador ausente ou solto';
-    if (!a.belt) return 'Correia do alternador ausente';
-    if (!a.radiator || !G.isPartTight('radiator')) return 'Radiador ausente ou solto';
+    if (!asm.starter || !checkPartTight('starter')) return 'Motor de partida ausente ou solto';
+    if (!asm.block || !checkPartTight('block')) return 'Bloco do motor ausente ou coxins soltos';
+    if (!asm.crankshaft || !checkPartTight('crankshaft')) return 'Virabrequim ausente ou mancais soltos';
+    if (!asm.piston1 || !asm.piston2 || !asm.piston3 || !asm.piston4) return 'Faltam pistões no bloco';
+    if (!checkPartTight('piston1') || !checkPartTight('piston2') || !checkPartTight('piston3') || !checkPartTight('piston4')) return 'Capas de biela dos pistões soltas';
+    if (!asm.oilPan || !checkPartTight('oilPan')) return 'Cárter ausente ou parafusos soltos';
+    if (!asm.head || !checkPartTight('head')) return 'Cabeçote ausente ou solto';
+    if (!asm.valveCover || !checkPartTight('valveCover')) return 'Tampa de válvulas ausente ou solta';
+    if (!asm.carburetor || !checkPartTight('carburetor')) return 'Carburador ausente ou solto';
+    if (!asm.alternator || !checkPartTight('alternator')) return 'Alternador ausente ou solto';
+    if (!asm.belt) return 'Correia do alternador ausente';
+    if (!asm.radiator || !checkPartTight('radiator')) return 'Radiador ausente ou solto';
     if ((G.fuel || 0) <= 0.5) return 'Tanque de combustível vazio';
     if ((G.engineOil || 0) <= 8) return 'Sem óleo no motor (abasteça os 4 litros)';
     if ((G.engineTemp || 28) >= 118) return 'Motor superaquecido! Aguarde esfriar';
@@ -90,7 +102,6 @@ window.updateCarPhysics = function (dt) {
   const engineOn = (G.ignition || 0) === 2 && engineCanRun;
 
   // ==================== RELAÇÃO DE 5 MARCHAS + RÉ (STOCK ~160 KM/H) ====================
-  // Valores de maxSpeed em m/s (multiplicar por 3.6 para km/h)
   const gearSpecs = {
     '1': { dir:  1, maxSpeed: 10.6, driveAccel: 5.4,  ratio: 3.45 }, // ~38 km/h
     '2': { dir:  1, maxSpeed: 19.4, driveAccel: 4.3,  ratio: 2.05 }, // ~70 km/h
@@ -119,13 +130,12 @@ window.updateCarPhysics = function (dt) {
 
   if (engineOn && allWheelsOk && !jackBlocking && spec.dir !== 0 && gas > 0 && !handbrakeOn) {
     const turboPowerMult = hasTurbo ? 1.38 : 1.0;
-    const turboSpeedMult = hasTurbo ? 1.24 : 1.0; // ~198 km/h na 5ª com turbo
+    const turboSpeedMult = hasTurbo ? 1.24 : 1.0;
     const effectiveMaxSpeed = spec.maxSpeed * turboSpeedMult;
 
     const speedRatio = Math.min(1, Math.abs(G.speed) / effectiveMaxSpeed);
     const torqueCurve = Math.max(0.14, 1 - Math.pow(speedRatio, 1.85));
 
-    // Se o carro estiver embalado acima do limite da marcha reduzida, desacelera suavemente em vez de cortar seco
     if (Math.sign(G.speed) === spec.dir && Math.abs(G.speed) > effectiveMaxSpeed) {
       G.speed -= Math.sign(G.speed) * 2.2 * dt;
     } else {
@@ -135,7 +145,6 @@ window.updateCarPhysics = function (dt) {
       }
     }
   } else {
-    // Rolagem livre suave (inércia realista sem freada brusca ao tirar o pé do acelerador)
     const absSpd = Math.abs(G.speed);
     if (absSpd > 0.02) {
       const rollingResistance = 0.24 + absSpd * 0.012;
@@ -146,7 +155,6 @@ window.updateCarPhysics = function (dt) {
     }
   }
 
-  // Freio de mão puxado segura o carro parado e frena até 0
   if (handbrakeOn) {
     const hbPower = 20.0;
     if (Math.abs(G.speed) > 0.05) {
@@ -158,7 +166,7 @@ window.updateCarPhysics = function (dt) {
   }
 
   if (brake > 0) {
-    const brakeEff = G.assembly.brakeReservoir && G.isPartTight('brakeReservoir') && (G.brakeFluid || 0) > 10 ? 15.5 : 5.0;
+    const brakeEff = a.brakeReservoir && checkPartTight('brakeReservoir') && (G.brakeFluid || 0) > 10 ? 15.5 : 5.0;
     if (Math.abs(G.speed) > 0.06) {
       G.speed -= Math.sign(G.speed) * brakeEff * dt;
     } else {
@@ -178,7 +186,7 @@ window.updateCarPhysics = function (dt) {
     const maxRpm = hasTurbo ? 6800 : 6200;
     G.rpm += (Math.min(maxRpm, targetRpm) - G.rpm) * Math.min(1, dt * 8);
 
-    const hasCooling = G.assembly.radiator && G.isPartTight('radiator') && G.assembly.coolantTank && (G.coolant || 0) > 15;
+    const hasCooling = a.radiator && checkPartTight('radiator') && a.coolantTank && (G.coolant || 0) > 15;
     const targetTemp = hasCooling ? (84 + (G.rpm / maxRpm) * 14) : 124;
     G.engineTemp += (targetTemp - (G.engineTemp || 28)) * dt * (hasCooling ? 0.07 : 0.22);
 
@@ -233,7 +241,7 @@ window.updateCarPhysics = function (dt) {
     }
   }
 
-  // ==================== ALTURA DO SOLO (ESTABILIZADO SEM AFUNDAR NO ASFALTO) ====================
+  // ==================== ALTURA DO SOLO ====================
   const groundY = G.getCarGroundY
     ? G.getCarGroundY(car.position.x, car.position.z, car.position.y)
     : (G.getSurfaceY
