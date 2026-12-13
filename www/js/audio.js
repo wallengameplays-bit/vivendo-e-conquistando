@@ -47,6 +47,13 @@ window.GameAudio = (function () {
     return enabled;
   }
 
+  function setMuted(muted) {
+    enabled = !muted;
+    if (!enabled && engineGain && ctx) {
+      engineGain.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+    }
+  }
+
   function playClick(freq, duration) {
     if (!enabled) return;
     init();
@@ -63,6 +70,90 @@ window.GameAudio = (function () {
     g.connect(ctx.destination);
     osc.start(now);
     osc.stop(now + (duration || 0.08));
+  }
+
+  function playHandbrakeSound(isPulling) {
+    if (!enabled) return;
+    init();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    if (isPulling) {
+      // Som realista de catraca do freio de mão subindo ("tec-tec-tec-tec-trec!")
+      const teeth = 7;
+      for (let i = 0; i < teeth; i++) {
+        const t = now + i * 0.036;
+        const clickOsc = ctx.createOscillator();
+        const clickGain = ctx.createGain();
+        clickOsc.type = 'square';
+        const baseF = 1650 + i * 115;
+        clickOsc.frequency.setValueAtTime(baseF, t);
+        clickOsc.frequency.exponentialRampToValueAtTime(520, t + 0.022);
+
+        clickGain.gain.setValueAtTime(0.001, t);
+        clickGain.gain.linearRampToValueAtTime(0.15, t + 0.002);
+        clickGain.gain.exponentialRampToValueAtTime(0.001, t + 0.025);
+
+        clickOsc.connect(clickGain);
+        clickGain.connect(ctx.destination);
+        clickOsc.start(t);
+        clickOsc.stop(t + 0.028);
+
+        const bodyOsc = ctx.createOscillator();
+        const bodyGain = ctx.createGain();
+        bodyOsc.type = 'triangle';
+        bodyOsc.frequency.setValueAtTime(340 + i * 25, t);
+        bodyOsc.frequency.exponentialRampToValueAtTime(140, t + 0.028);
+
+        bodyGain.gain.setValueAtTime(0.11, t);
+        bodyGain.gain.exponentialRampToValueAtTime(0.001, t + 0.03);
+
+        bodyOsc.connect(bodyGain);
+        bodyGain.connect(ctx.destination);
+        bodyOsc.start(t);
+        bodyOsc.stop(t + 0.032);
+      }
+
+      // Trava final firme no topo do curso
+      const lockT = now + teeth * 0.036;
+      const lockOsc = ctx.createOscillator();
+      const lockGain = ctx.createGain();
+      lockOsc.type = 'sawtooth';
+      lockOsc.frequency.setValueAtTime(420, lockT);
+      lockOsc.frequency.exponentialRampToValueAtTime(110, lockT + 0.065);
+      lockGain.gain.setValueAtTime(0.18, lockT);
+      lockGain.gain.exponentialRampToValueAtTime(0.001, lockT + 0.07);
+      lockOsc.connect(lockGain);
+      lockGain.connect(ctx.destination);
+      lockOsc.start(lockT);
+      lockOsc.stop(lockT + 0.075);
+    } else {
+      // Som realista de apertar o botão da ponta e abaixar a alavanca
+      const btnOsc = ctx.createOscillator();
+      const btnGain = ctx.createGain();
+      btnOsc.type = 'triangle';
+      btnOsc.frequency.setValueAtTime(1950, now);
+      btnOsc.frequency.exponentialRampToValueAtTime(780, now + 0.035);
+      btnGain.gain.setValueAtTime(0.14, now);
+      btnGain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+      btnOsc.connect(btnGain);
+      btnGain.connect(ctx.destination);
+      btnOsc.start(now);
+      btnOsc.stop(now + 0.045);
+
+      const dropOsc = ctx.createOscillator();
+      const dropGain = ctx.createGain();
+      dropOsc.type = 'sawtooth';
+      dropOsc.frequency.setValueAtTime(260, now + 0.045);
+      dropOsc.frequency.exponentialRampToValueAtTime(85, now + 0.16);
+      dropGain.gain.setValueAtTime(0.001, now + 0.045);
+      dropGain.gain.linearRampToValueAtTime(0.16, now + 0.06);
+      dropGain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+      dropOsc.connect(dropGain);
+      dropGain.connect(ctx.destination);
+      dropOsc.start(now + 0.045);
+      dropOsc.stop(now + 0.18);
+    }
   }
 
   function playDoorSound(isOpen) {
@@ -137,7 +228,6 @@ window.GameAudio = (function () {
     if (!ctx) return;
     const now = ctx.currentTime;
 
-    // 1. Estalo metálico do solenoide / Bendix acoplando na cremalheira
     const clackOsc = ctx.createOscillator();
     const clackGain = ctx.createGain();
     clackOsc.type = 'square';
@@ -150,13 +240,11 @@ window.GameAudio = (function () {
     clackOsc.start(now);
     clackOsc.stop(now + 0.055);
 
-    // 2. Pulsos elétricos e de compressão do motor de partida girando ("tchi-tchi-tchi-tchi")
     const crankPulses = 5;
     const step = 0.135;
     for (let i = 0; i < crankPulses; i++) {
       const t = now + 0.04 + i * step;
 
-      // Engrenagem / zumbido elétrico do motor de arranque
       const gearOsc = ctx.createOscillator();
       const gearGain = ctx.createGain();
       gearOsc.type = 'sawtooth';
@@ -174,7 +262,6 @@ window.GameAudio = (function () {
       gearOsc.start(t);
       gearOsc.stop(t + 0.13);
 
-      // Peso de compressão dos cilindros girando
       const compOsc = ctx.createOscillator();
       const compGain = ctx.createGain();
       compOsc.type = 'triangle';
@@ -254,11 +341,20 @@ window.GameAudio = (function () {
   return {
     init,
     toggle,
+    setMuted,
     playClick,
+    playHandbrakeSound,
     playDoorSound,
     playWindowSound,
     playStarter,
     playMotoMount,
-    updateAmbient
+    updateAmbient,
+    updateEngineSound: function () {
+      const G = window.Game;
+      if (!G) return;
+      const px = G.mode === 'drive' && G.carGroup ? G.carGroup.position.x : (G.player ? G.player.x : 0);
+      const pz = G.mode === 'drive' && G.carGroup ? G.carGroup.position.z : (G.player ? G.player.z : 0);
+      updateAmbient(px, pz, G.mode === 'drive');
+    }
   };
 })();
