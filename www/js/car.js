@@ -1,4 +1,4 @@
-window.buildCar = function (scene) {
+Window.buildCar = function (scene) {
   const G = window.Game;
   G.interactables = G.interactables || [];
   G.bolts = [];
@@ -628,9 +628,9 @@ window.buildCar = function (scene) {
         g.add(hole);
       });
     } else if (partId === 'doorL' || partId === 'doorR') {
-      const door = makeBodyMesh(new THREE.BoxGeometry(0.88, 0.06, 0.32));
+      const door = makeBodyMesh(new THREE.BoxGeometry(0.84, 0.06, 0.32));
       g.add(door);
-      const glass = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.02, 0.36), glassMat);
+      const glass = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.02, 0.36), glassMat);
       glass.position.set(-0.06, 0.01, -0.32);
       g.add(glass);
     } else if (partId === 'hood') {
@@ -1632,15 +1632,16 @@ window.buildCar = function (scene) {
   // ==========================================
   function createDoorAssembly(sideSign, partId, boltKeys, boltLabels, loosePos) {
     const doorPivot = new THREE.Group();
-    doorPivot.position.set(sideSign * 0.81, 0.36, 0.84);
+    // Pivô alinhado exatamente atrás do para-lama dianteiro (z = 0.75) até a coluna B (z = -0.19)
+    doorPivot.position.set(sideSign * 0.81, 0.36, 0.75);
     sprung.add(doorPivot);
 
-    const doorPanel = makeBodyMesh(new THREE.BoxGeometry(0.06, 0.36, 1.04));
-    doorPanel.position.set(0, 0.21, -0.52);
+    const doorPanel = makeBodyMesh(new THREE.BoxGeometry(0.06, 0.36, 0.94));
+    doorPanel.position.set(0, 0.21, -0.47);
     doorPivot.add(doorPanel);
 
-    const doorTrim = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.30, 0.96), leatherMat);
-    doorTrim.position.set(-sideSign * 0.032, 0.21, -0.52);
+    const doorTrim = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.30, 0.86), leatherMat);
+    doorTrim.position.set(-sideSign * 0.032, 0.21, -0.47);
     doorPivot.add(doorTrim);
 
     const winFrame = new THREE.Group();
@@ -1654,33 +1655,36 @@ window.buildCar = function (scene) {
     winFrame.add(postF);
 
     const postR = makeBodyMesh(new THREE.BoxGeometry(0.035, 0.88, 0.045));
-    postR.position.set(0, 0.44, -1.02);
+    postR.position.set(0, 0.44, -0.92);
     winFrame.add(postR);
 
-    const topBar = makeBodyMesh(new THREE.BoxGeometry(0.035, 0.04, 0.72));
-    topBar.position.set(0, 0.88, -0.68);
+    const topBar = makeBodyMesh(new THREE.BoxGeometry(0.035, 0.04, 0.62));
+    topBar.position.set(0, 0.88, -0.63);
     winFrame.add(topBar);
 
-    winFrame.add(createSideGlass(-0.02, -1.01, -0.32, -1.01, 0.86));
+    winFrame.add(createSideGlass(-0.02, -0.91, -0.32, -0.91, 0.86));
 
     const handle = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.025, 0.11), chromeMat);
-    handle.position.set(sideSign * 0.04, 0.31, -0.88);
+    handle.position.set(sideSign * 0.04, 0.31, -0.78);
     doorPivot.add(handle);
 
-    const doorHit = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.40, 0.96), new THREE.MeshBasicMaterial({ visible: false }));
-    doorHit.position.set(0, 0.22, -0.52);
+    const doorHit = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.40, 0.88), new THREE.MeshBasicMaterial({ visible: false }));
+    doorHit.position.set(0, 0.22, -0.47);
     doorHit.userData = { action: partId, label: sideSign > 0 ? 'Abrir/Fechar Porta Esq.' : 'Abrir/Fechar Porta Dir.' };
     doorPivot.add(doorHit);
     G.interactables.push(doorHit);
 
     makeDetachHit(doorPivot, partId, sideSign > 0 ? 'Porta Esquerda' : 'Porta Direita', [0.12, 0.32, 0.36], [0, 0.21, -0.22]);
-    addBolt(doorPivot, partId, boltKeys[0], sideSign * 0.02, 0.31, -0.06, boltLabels[0], sideSign > 0 ? '+x' : '-x');
-    addBolt(doorPivot, partId, boltKeys[1], sideSign * 0.02, 0.10, -0.06, boltLabels[1], sideSign > 0 ? '+x' : '-x');
+
+    // Parafusos da dobradiça posicionados por DENTRO da porta (lado da cabine)
+    const innerBoltAxis = sideSign > 0 ? '-x' : '+x';
+    addBolt(doorPivot, partId, boltKeys[0], -sideSign * 0.032, 0.31, -0.05, boltLabels[0], innerBoltAxis);
+    addBolt(doorPivot, partId, boltKeys[1], -sideSign * 0.032, 0.10, -0.05, boltLabels[1], innerBoltAxis);
 
     G.parts[partId].pivot = doorPivot;
     G.mountedMeshes[partId] = doorPivot;
 
-    registerRemovablePart(partId, sideSign > 0 ? 'Porta Esquerda' : 'Porta Direita', loosePos, sprung, [sideSign * 0.81, 0.56, 0.32], [0.14, 0.44, 1.04]);
+    registerRemovablePart(partId, sideSign > 0 ? 'Porta Esquerda' : 'Porta Direita', loosePos, sprung, [sideSign * 0.81, 0.56, 0.28], [0.14, 0.44, 0.94]);
   }
 
   createDoorAssembly(1, 'doorL', ['doorL_b1', 'doorL_b2'], ['Dobradiça Sup. Porta Esq.', 'Dobradiça Inf. Porta Esq.'], [carX + 2.35, 0.03, carZ + 0.4]);
@@ -1935,7 +1939,6 @@ window.buildCar = function (scene) {
   };
 
   G.pumpHoist = function () {
-    const levels = [0, 0.5, 1.0];
     const cur = G.hoistLift || 0;
     const next = cur < 0.25 ? 0.5 : (cur < 0.75 ? 1.0 : 0);
     G.hoistLift = next;
