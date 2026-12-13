@@ -3,6 +3,9 @@ window.updateCarPhysics = function (dt) {
   const car = G.carGroup;
   if (!car) return;
 
+  // Limita o dt para evitar saltos bruscos se o celular der uma travada
+  dt = Math.min(dt || 0.016, 0.05);
+
   // ==================== PEÇA SOLTA SEGURADA NA MÃO DO JOGADOR ====================
   if (G.mode === 'walk' && G.holdingItem && G.looseMeshes && G.looseMeshes[G.holdingItem] && G.player) {
     if (!(G.holdingItem === 'block' && G.hoistEngineAttached)) {
@@ -99,10 +102,20 @@ window.updateCarPhysics = function (dt) {
   const ratio = gearRatios[G.gear] || 0;
   const hasWheels = G.assembly.wheelFL && G.assembly.wheelFR && G.assembly.wheelRL && G.assembly.wheelRR;
 
+  const getGroundY = function (gx, gz) {
+    if (typeof G.getSurfaceY === 'function') {
+      return G.getSurfaceY(gx, gz, car.position.y + 1.5);
+    }
+    if (typeof G.getTerrainHeight === 'function') {
+      return G.getTerrainHeight(gx, gz);
+    }
+    return 0;
+  };
+
   const fwdX = Math.sin(car.rotation.y);
   const fwdZ = Math.cos(car.rotation.y);
-  const hFront = G.getTerrainHeight ? G.getTerrainHeight(car.position.x + fwdX * 1.3, car.position.z + fwdZ * 1.3) : 0;
-  const hBack = G.getTerrainHeight ? G.getTerrainHeight(car.position.x - fwdX * 1.3, car.position.z - fwdZ * 1.3) : 0;
+  const hFront = getGroundY(car.position.x + fwdX * 1.3, car.position.z + fwdZ * 1.3);
+  const hBack = getGroundY(car.position.x - fwdX * 1.3, car.position.z - fwdZ * 1.3);
   const roadPitch = Math.atan2(hFront - hBack, 2.6);
 
   const gravityForce = -Math.sin(roadPitch) * 19.5;
@@ -194,6 +207,32 @@ window.updateCarPhysics = function (dt) {
       break;
     }
   }
+
+  // ==================== ADERÊNCIA AO SOLO E INCLINAÇÃO NA PISTA (IMPEDE AFUNDAR) ====================
+  const newFwdX = Math.sin(car.rotation.y);
+  const newFwdZ = Math.cos(car.rotation.y);
+  const newRightX = Math.cos(car.rotation.y);
+  const newRightZ = -Math.sin(car.rotation.y);
+
+  const yCenter = getGroundY(car.position.x, car.position.z);
+  const yFront = getGroundY(car.position.x + newFwdX * 1.3, car.position.z + newFwdZ * 1.3);
+  const yBack = getGroundY(car.position.x - newFwdX * 1.3, car.position.z - newFwdZ * 1.3);
+  const yLeft = getGroundY(car.position.x - newRightX * 0.85, car.position.z - newRightZ * 0.85);
+  const yRight = getGroundY(car.position.x + newRightX * 0.85, car.position.z + newRightZ * 0.85);
+
+  const groundAvg = Math.max(yCenter, (yFront + yBack + yLeft + yRight) * 0.25);
+  const wheelOffset = hasWheels ? 0.02 : -0.18;
+  const jackOffset = G.jackCorner ? (G.jackLift || 0) * 0.14 : 0;
+
+  car.position.y = groundAvg + wheelOffset + jackOffset;
+
+  // Inclina o chassi acompanhando subidas, descidas e desníveis laterais
+  car.rotation.order = 'YXZ';
+  const targetPitch = -Math.atan2(yFront - yBack, 2.6);
+  const targetRoll = Math.atan2(yLeft - yRight, 1.7);
+  const alignFactor = Math.min(1, dt * 16);
+  car.rotation.x += (targetPitch - car.rotation.x) * alignFactor;
+  car.rotation.z += (targetRoll - car.rotation.z) * alignFactor;
 
   // ==================== CONTAGEM CONTÍNUA DE ABASTECIMENTO ====================
   if (G.isRefueling) {
