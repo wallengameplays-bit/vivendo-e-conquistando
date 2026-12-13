@@ -426,7 +426,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     if (G.camMode === 0) {
       let insideHit = null;
       for (let i = 0; i < allHits.length; i++) {
-        if (allHits[i].distance > 2.2) break;
+        if (allHits[i].distance > 2.8) break;
         const obj = allHits[i].object;
         if (!obj.visible || (obj.userData && obj.userData.devLabel)) continue;
         const a = obj.userData && obj.userData.action;
@@ -666,7 +666,19 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     }
 
     if (G.parts[u.action]) {
-      hintEl.textContent = 'Toque: ' + u.label;
+      const pObj = G.parts[u.action];
+      const isOpen = (G.assembly && G.assembly[u.action]) ? pObj.open : pObj.hingeOpen;
+      if (u.action === 'doorL') {
+        hintEl.textContent = isOpen ? 'Toque: Fechar Porta Esq.' : 'Toque: Abrir Porta Esq.';
+      } else if (u.action === 'doorR') {
+        hintEl.textContent = isOpen ? 'Toque: Fechar Porta Dir.' : 'Toque: Abrir Porta Dir.';
+      } else if (u.action === 'hood') {
+        hintEl.textContent = isOpen ? 'Toque: Fechar Capô' : 'Toque: Abrir Capô';
+      } else if (u.action === 'trunk') {
+        hintEl.textContent = isOpen ? 'Toque: Fechar Porta-Malas' : 'Toque: Abrir Porta-Malas';
+      } else {
+        hintEl.textContent = 'Toque: ' + u.label;
+      }
       hintEl.classList.remove('hidden');
       return;
     }
