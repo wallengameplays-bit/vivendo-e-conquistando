@@ -34,14 +34,16 @@ window.updateCarPhysics = function (dt) {
     G.assembly.carburetor;
 
   const canRun =
-    hasEngineParts &&
-    G.assembly.radiator &&
-    G.assembly.coolantTank &&
-    G.assembly.battery &&
-    G.assembly.brakeReservoir &&
-    G.fuel > 0.5 &&
-    G.battery > 10.2 &&
-    G.coolant > 5;
+    typeof G.canEngineStart === 'function'
+      ? G.canEngineStart()
+      : (hasEngineParts &&
+         G.assembly.radiator &&
+         G.assembly.coolantTank &&
+         G.assembly.battery &&
+         G.assembly.brakeReservoir &&
+         G.fuel > 0.5 &&
+         (G.battery || 12.6) > 10.2 &&
+         G.coolant > 5);
 
   if (G.ignition >= 2 && !canRun) {
     G.ignition = 1;
@@ -51,7 +53,7 @@ window.updateCarPhysics = function (dt) {
   if (G.ignition >= 2) {
     const targetTemp = G.coolant > 35 ? 90 + (G.rpm / 6500) * 12 : 122;
     G.engineTemp += (targetTemp - G.engineTemp) * Math.min(1, dt * 0.25);
-    G.battery = Math.min(14.4, G.battery + dt * 0.08);
+    G.battery = Math.min(14.4, (G.battery || 12.6) + dt * 0.08);
     G.oilPressure = (G.engineOil / 100) * (1.2 + (G.rpm / 6500) * 3.4);
   } else {
     G.engineTemp += (28 - G.engineTemp) * Math.min(1, dt * 0.08);
