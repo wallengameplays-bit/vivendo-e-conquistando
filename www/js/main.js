@@ -3,6 +3,7 @@
   let renderer, raycaster;
   let lastTime = performance.now();
   let lastHudSync = 0;
+  let lastTapTime = 0;
 
   if (typeof G.money !== 'number') G.money = 500;
   if (typeof G.carColor !== 'number') G.carColor = 0x22c55e;
@@ -130,7 +131,7 @@
           touchState.lookLastX = t.clientX;
           touchState.lookLastY = t.clientY;
 
-          if (Math.hypot(t.clientX - touchState.lookStartX, t.clientY - touchState.lookStartY) > 10) {
+          if (Math.hypot(t.clientX - touchState.lookStartX, t.clientY - touchState.lookStartY) > 12) {
             touchState.lookMoved = true;
           }
 
@@ -162,14 +163,20 @@
     canvas.addEventListener('touchend', endLook, { passive: false });
     canvas.addEventListener('touchcancel', endLook, { passive: false });
 
+    // Mouse no PC (ignorado se houve toque recente, evitando clique fantasma no Android)
     canvas.addEventListener('click', () => {
       if (!G.started) return;
+      if (performance.now() - lastTapTime < 450) return;
       handleWorldTap();
     });
   }
 
   // ==================== INTERAÇÃO AO TOCAR NA MIRA ====================
   function handleWorldTap() {
+    const now = performance.now();
+    if (now - lastTapTime < 280) return;
+    lastTapTime = now;
+
     if (typeof G.handleCenterTap === 'function') {
       G.handleCenterTap();
       return;
@@ -178,20 +185,21 @@
     const t = G.currentTarget;
     if (!t) return;
 
+    // 1. Pegar ou devolver bico da bomba de combustível
     if (t.action === 'pumpNozzle' && t.pump) {
       if (G.heldPump && G.heldPump.id === t.pump.id) {
         G.isRefueling = false;
         G.heldPump.nozzleGroup.position.copy(G.heldPump.restPos);
         G.heldPump.nozzleGroup.rotation.set(0, 0, 0);
         G.heldPump.syncHose();
-        G.heldPump.updatePumpScreen(G.heldPump.litersDispensed, G.heldPump.totalCost, false);
+        G.heldPump.updatePumpScreen(G.heldPump.litersDispensed || 0, G.heldPump.totalCost || 0, false);
         G.heldPump = null;
       } else {
         if (G.heldPump) {
           G.heldPump.nozzleGroup.position.copy(G.heldPump.restPos);
           G.heldPump.nozzleGroup.rotation.set(0, 0, 0);
           G.heldPump.syncHose();
-          G.heldPump.updatePumpScreen(G.heldPump.litersDispensed, G.heldPump.totalCost, false);
+          G.heldPump.updatePumpScreen(G.heldPump.litersDispensed || 0, G.heldPump.totalCost || 0, false);
         }
         G.holdingItem = null;
         G.isRefueling = false;
@@ -203,6 +211,7 @@
       return;
     }
 
+    // 2. Abastecer no bocal do tanque do carro
     if (t.action === 'refuelCar') {
       if (!G.parts || !G.parts.fuelDoor || !G.parts.fuelDoor.open) return;
       if (G.heldPump) {
@@ -214,27 +223,166 @@
       return;
     }
 
+    // 3. Abrir/fechar portinhola do tanque, portas, capô e porta-malas
+    if (G.parts && G.parts[t.action]) {
+      const pObj = G.parts[t.action];
+      const isAttached = !G.assembly || G.assembly[t.action] !== false;
+      if (isAttached) {
+        pObj.open = !pObj.open;
+      } else {
+        pObj.hingeOpen = !pObj.hingeOpen;
+      }
+      if (typeof G.playDoorSound === 'function') G.playDoorSound(pObj.open);
+      return;
+    }
+
+    // 4. Portas e portões da casa/oficina
     if (t.action === 'toggleHouseOpenable' && t.openable) {
       t.openable.open = !t.openable.open;
       return;
     }
 
+    // 5. Maleta de ferramentas
     if (t.action === 'toolboxPickup' || t.action === 'openToolbox') {
       const modal = document.getElementById('toolbox-modal');
       if (modal) modal.classList.remove('hidden');
       return;
     }
 
+    // 6. Parafusos com Chave Catraca
+    if (t.action === 'bolt' && G.holdingItem === 'wrench') {
+      const tighten = G.ratchetTighten !== false;
+      if (tighten && t.tightness < 3) {
+        t.tightness++;
+        if (typeof G.playRatchetSound === 'function') G.playRatchetSound();
+      } else if (!tighten && t.tightness > 0) {
+        t.tightness--;
+        if (typeof G.playRatchetSound === 'function') G.playRatchetSound();
+      }
+      if (typeof G.syncAssemblyVisuals === 'function') G.syncAssemblyVisuals();
+      return;
+    }
+
+    // 7. Pegar e instalar peças ou fluidos
+    if (t.action === 'pickupPart' && t.partId) {
+      G.holdingItem = t.partId;
+      return;
+    }
+    if (t.action === 'pickupFluid' && t.fluidId) {
+      G.holdingItem = t.fluidId;
+      return;
+    }
+    if (t.action === 'installPart' && t.partId && G.holdingItem) {
+      const matches = t.partId.startsWith('wheel')
+        ? G.holdingItem.startsWith('wheel')
+        : (t.partId === G.holdingItem);
+      if (matches && G.assembly) {
+        G.assembly[t.partId] = true;
+        G.holdingItem = null;
+        if (typeof G.syncAssemblyVisuals === 'function') G.syncAssemblyVisuals();
+      }
+      return;
+    }
+    if (t.action === 'detachPart' && t.partId && G.assembly) {
+      const blockInCar = !!(G.assembly && G.assembly.block);
+      const anyTight = (G.bolts || []).some((b) => {
+        if (b.partId !== t.partId || b.tightness <= 0) return false;
+        const isBenchBolt = b.boltKey && b.boltKey.endsWith('_bench');
+        return blockInCar ? !isBenchBolt : isBenchBolt;
+      });
+      const reason = typeof G.getDetachBlockReason === 'function' ? G.getDetachBlockReason(t.partId) : null;
+      if (!anyTight && !reason) {
+        G.assembly[t.partId] = false;
+        G.holdingItem = t.partId;
+        if (typeof G.syncAssemblyVisuals === 'function') G.syncAssemblyVisuals();
+      }
+      return;
+    }
+
+    // 8. Fluidos (água, óleo, fluido de freio)
+    if (t.action === 'fillCoolant' && G.holdingItem === 'coolantBottle') {
+      const lvl = (G.fluidBottleLevels && typeof G.fluidBottleLevels.coolantBottle === 'number') ? G.fluidBottleLevels.coolantBottle : 100;
+      if (lvl > 0 && (G.coolant || 0) < 100) {
+        const add = Math.min(25, lvl, 100 - (G.coolant || 0));
+        G.coolant = Math.min(100, (G.coolant || 0) + add);
+        if (G.fluidBottleLevels) G.fluidBottleLevels.coolantBottle = Math.max(0, lvl - add);
+      }
+      return;
+    }
+    if (t.action === 'fillEngineOil' && G.holdingItem && G.holdingItem.startsWith('oilBottle')) {
+      const lvl = (G.oilBottleLevels && typeof G.oilBottleLevels[G.holdingItem] === 'number') ? G.oilBottleLevels[G.holdingItem] : 100;
+      if (lvl > 0 && (G.engineOil || 0) < 100) {
+        const add = Math.min(25, 100 - (G.engineOil || 0));
+        G.engineOil = Math.min(100, (G.engineOil || 0) + add);
+        if (G.oilBottleLevels) G.oilBottleLevels[G.holdingItem] = 0;
+        if (typeof G.updateOilSticker === 'function') G.updateOilSticker();
+      }
+      return;
+    }
+    if (t.action === 'fillBrakeFluid' && G.holdingItem === 'brakeBottle') {
+      const lvl = (G.fluidBottleLevels && typeof G.fluidBottleLevels.brakeBottle === 'number') ? G.fluidBottleLevels.brakeBottle : 100;
+      if (lvl > 0 && (G.brakeFluid || 0) < 100) {
+        const add = Math.min(25, lvl, 100 - (G.brakeFluid || 0));
+        G.brakeFluid = Math.min(100, (G.brakeFluid || 0) + add);
+        if (G.fluidBottleLevels) G.fluidBottleLevels.brakeBottle = Math.max(0, lvl - add);
+      }
+      return;
+    }
+
+    // 9. Macaco jacaré e girafa
+    if (t.action === 'jackBody') {
+      if (G.jackCorner) {
+        if ((G.jackLift || 0) <= 0.5) {
+          G.jackCorner = null;
+          G.jackDetachCooldown = performance.now() + 900;
+        }
+      } else {
+        G.holdingItem = 'jack';
+      }
+      return;
+    }
+    if (t.action === 'jackPump' && G.jackCorner) {
+      G.jackLift = (G.jackLift || 0) > 0.5 ? 0 : 1;
+      return;
+    }
+    if (t.action === 'hoistBody') {
+      G.holdingItem = 'hoist';
+      return;
+    }
+    if (t.action === 'hoistPump') {
+      G.hoistLift = (G.hoistLift || 0) > 0.5 ? 0 : 1;
+      return;
+    }
+    if (t.action === 'hoistHookEngine') {
+      G.hoistEngineAttached = !G.hoistEngineAttached;
+      return;
+    }
+
+    // 10. Entrar/sair dos veículos e controles internos
+    if (t.action === 'toggleHandbrake') {
+      G.handbrake = !G.handbrake;
+      return;
+    }
+    if (t.action === 'ignition') {
+      if (typeof G.cycleIgnition === 'function') {
+        G.cycleIgnition();
+      } else {
+        G.ignition = ((G.ignition || 0) + 1) % 3;
+      }
+      return;
+    }
+    if (t.action === 'headlights') {
+      G.headlights = !G.headlights;
+      return;
+    }
     if (t.action === 'exitCar' && typeof G.exitVehicle === 'function') {
       G.exitVehicle();
       return;
     }
-
     if (t.action === 'enterDriverSeat' && typeof G.enterCar === 'function') {
       G.enterCar();
       return;
     }
-
     if (t.action === 'titanMoto' && typeof G.enterMoto === 'function') {
       G.enterMoto();
     }
@@ -458,7 +606,7 @@
           G.heldPump.nozzleGroup.position.copy(G.heldPump.restPos);
           G.heldPump.nozzleGroup.rotation.set(0, 0, 0);
           G.heldPump.syncHose();
-          G.heldPump.updatePumpScreen(G.heldPump.litersDispensed, G.heldPump.totalCost, false);
+          G.heldPump.updatePumpScreen(G.heldPump.litersDispensed || 0, G.heldPump.totalCost || 0, false);
           G.heldPump = null;
         }
         G.holdingItem = null;
@@ -515,14 +663,6 @@
       closeToolbox.addEventListener('click', () => {
         const modal = document.getElementById('toolbox-modal');
         if (modal) modal.classList.add('hidden');
-      });
-    }
-
-    const aimHint = document.getElementById('aim-hint');
-    if (aimHint) {
-      aimHint.addEventListener('click', (e) => {
-        e.stopPropagation();
-        handleWorldTap();
       });
     }
   }
@@ -635,14 +775,14 @@
       if ((G.fuel || 0) >= 100) {
         G.fuel = 100;
         G.isRefueling = false;
-        pump.updatePumpScreen(pump.litersDispensed, pump.totalCost, false);
+        pump.updatePumpScreen(pump.litersDispensed || 0, pump.totalCost || 0, false);
         return;
       }
 
       if ((G.money || 0) <= 0.01) {
         G.money = 0;
         G.isRefueling = false;
-        pump.updatePumpScreen(pump.litersDispensed, pump.totalCost, false);
+        pump.updatePumpScreen(pump.litersDispensed || 0, pump.totalCost || 0, false);
         return;
       }
 
