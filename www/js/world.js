@@ -26,7 +26,7 @@ window.buildWorld = function (scene) {
   const houseW = 9.5;
   const houseD = 14.0;
   const verandaW = 3.2;
-  const wallH = 3.1;
+  const wallH = 3.75; // Paredes mais altas para destacar o telhado duas águas acima da varanda
   const wallT = 0.24;
   const floorY = 0.26;
 
@@ -639,7 +639,7 @@ window.buildWorld = function (scene) {
 
   addBox(2.2, wallH, wallT, creamWall, xL + 1.1, wyMid, zF, 0, 0, 0, true, true, true);
   addBox(1.2, 0.95, wallT, creamWall, xL + 2.8, floorY + 0.475, zF, 0, 0, 0, true, true, true);
-  addBox(1.2, 0.85, wallT, creamWall, xL + 2.8, floorY + wallH - 0.425, zF, 0, 0, 0, true, true, false);
+  addBox(1.2, wallH - 2.15, wallT, creamWall, xL + 2.8, floorY + 2.15 + (wallH - 2.15) / 2, zF, 0, 0, 0, true, true, false);
 
   const midWallW = doorStart - (xL + 3.4);
   addBox(midWallW, wallH, wallT, creamWall, (xL + 3.4) + midWallW / 2, wyMid, zF, 0, 0, 0, true, true, true);
@@ -650,7 +650,7 @@ window.buildWorld = function (scene) {
   addBox(rightGapW, wallH, wallT, creamWall, doorEnd + rightGapW / 2, wyMid, zF, 0, 0, 0, true, true, true);
 
   addBox(1.2, 0.95, wallT, creamWall, xL + 7.5, floorY + 0.475, zF, 0, 0, 0, true, true, true);
-  addBox(1.2, 0.85, wallT, creamWall, xL + 7.5, floorY + wallH - 0.425, zF, 0, 0, 0, true, true, false);
+  addBox(1.2, wallH - 2.15, wallT, creamWall, xL + 7.5, floorY + 2.15 + (wallH - 2.15) / 2, zF, 0, 0, 0, true, true, false);
 
   const farRightW = xR - (xL + 8.1);
   addBox(farRightW, wallH, wallT, creamWall, (xL + 8.1) + farRightW / 2, wyMid, zF, 0, 0, 0, true, true, true);
@@ -658,30 +658,30 @@ window.buildWorld = function (scene) {
   // Parede TRASEIRA (z = zB)
   addBox(2.2, wallH, wallT, creamWall, xL + 1.1, wyMid, zB, 0, 0, 0, true, true, true);
   addBox(1.2, 0.95, wallT, creamWall, xL + 2.8, floorY + 0.475, zB, 0, 0, 0, true, true, true);
-  addBox(1.2, 0.85, wallT, creamWall, xL + 2.8, floorY + wallH - 0.425, zB, 0, 0, 0, true, true, false);
+  addBox(1.2, wallH - 2.15, wallT, creamWall, xL + 2.8, floorY + 2.15 + (wallH - 2.15) / 2, zB, 0, 0, 0, true, true, false);
   addBox(1.1, wallH, wallT, creamWall, xL + 3.95, wyMid, zB, 0, 0, 0, true, true, true);
-  addBox(1.0, 0.90, wallT, creamWall, xL + 5.0, floorY + wallH - 0.45, zB, 0, 0, 0, true, true, false);
+  addBox(1.0, wallH - 2.10, wallT, creamWall, xL + 5.0, floorY + 2.10 + (wallH - 2.10) / 2, zB, 0, 0, 0, true, true, false);
   addBox(4.0, wallH, wallT, creamWall, xR - 2.0, wyMid, zB, 0, 0, 0, true, true, true);
 
   // Parede ESQUERDA (x = xL)
   addBox(wallT, wallH, 4.2, creamWall, xL, wyMid, zF - 2.1, 0, 0, 0, true, true, true);
   addBox(wallT, 0.95, 1.8, creamWall, xL, floorY + 0.475, zF - 5.1, 0, 0, 0, true, true, true);
-  addBox(wallT, 0.85, 1.8, creamWall, xL, floorY + wallH - 0.425, zF - 5.1, 0, 0, 0, true, true, false);
+  addBox(wallT, wallH - 2.15, 1.8, creamWall, xL, floorY + 2.15 + (wallH - 2.15) / 2, zF - 5.1, 0, 0, 0, true, true, false);
   addBox(wallT, wallH, 4.2, creamWall, xL, wyMid, zF - 8.1, 0, 0, 0, true, true, true);
   addBox(wallT, 0.95, 1.2, creamWall, xL, floorY + 0.475, zF - 10.8, 0, 0, 0, true, true, true);
-  addBox(wallT, 0.85, 1.2, creamWall, xL, floorY + wallH - 0.425, zF - 10.8, 0, 0, 0, true, true, false);
+  addBox(wallT, wallH - 2.15, 1.2, creamWall, xL, floorY + 2.15 + (wallH - 2.15) / 2, zF - 10.8, 0, 0, 0, true, true, false);
   addBox(wallT, wallH, 2.6, creamWall, xL, wyMid, zB + 1.3, 0, 0, 0, true, true, true);
 
   // Parede DIREITA (x = xR)
   addBox(wallT, wallH, 2.8, creamWall, xR, wyMid, zF - 1.4, 0, 0, 0, true, true, true);
   addBox(wallT, 0.95, 1.2, creamWall, xR, floorY + 0.475, zF - 3.4, 0, 0, 0, true, true, true);
-  addBox(wallT, 0.85, 1.2, creamWall, xR, floorY + wallH - 0.425, zF - 3.4, 0, 0, 0, true, true, false);
+  addBox(wallT, wallH - 2.15, 1.2, creamWall, xR, floorY + 2.15 + (wallH - 2.15) / 2, zF - 3.4, 0, 0, 0, true, true, false);
   addBox(wallT, wallH, 3.2, creamWall, xR, wyMid, zF - 5.6, 0, 0, 0, true, true, true);
   addBox(wallT, 0.95, 1.2, creamWall, xR, floorY + 0.475, zF - 7.8, 0, 0, 0, true, true, true);
-  addBox(wallT, 0.85, 1.2, creamWall, xR, floorY + wallH - 0.425, zF - 7.8, 0, 0, 0, true, true, false);
+  addBox(wallT, wallH - 2.15, 1.2, creamWall, xR, floorY + 2.15 + (wallH - 2.15) / 2, zF - 7.8, 0, 0, 0, true, true, false);
   addBox(wallT, wallH, 2.2, creamWall, xR, wyMid, zF - 9.5, 0, 0, 0, true, true, true);
   addBox(wallT, 0.95, 1.2, creamWall, xR, floorY + 0.475, zF - 11.2, 0, 0, 0, true, true, true);
-  addBox(wallT, 0.85, 1.2, creamWall, xR, floorY + wallH - 0.425, zF - 11.2, 0, 0, 0, true, true, false);
+  addBox(wallT, wallH - 2.15, 1.2, creamWall, xR, floorY + 2.15 + (wallH - 2.15) / 2, zF - 11.2, 0, 0, 0, true, true, false);
   addBox(wallT, wallH, 2.2, creamWall, xR, wyMid, zB + 1.1, 0, 0, 0, true, true, true);
 
   // ==================== DIVISÓRIAS INTERNAS (COM COLISÃO) ====================
@@ -832,7 +832,7 @@ window.buildWorld = function (scene) {
   addBox(0.65, 0.82, 0.45, ceramicWhite, xL + 1.6, floorY + 0.41, zB + 0.5, 0, 0, 0, false, false, true);
   addBox(0.45, 0.45, 0.62, ceramicWhite, xR - 0.5, floorY + 0.225, zF - 0.6, 0, 0, 0, false, false, true);
 
-  // ==================== TELHADO DETALHADO DA CASA E DA VARANDA (CAIMENTO PARA FORA) ====================
+  // ==================== TELHADO DETALHADO DA CASA E DA VARANDA ====================
   const houseDeckMat = new THREE.MeshLambertMaterial({ color: 0x78350f });
   const houseRafterMat = new THREE.MeshLambertMaterial({ color: 0x5c2809 });
   const houseTileMatA = new THREE.MeshLambertMaterial({ color: 0xb91c1c });
@@ -855,7 +855,6 @@ window.buildWorld = function (scene) {
 
     // Caibros de madeira visíveis por baixo
     const rafterStep = 1.12;
-    const halfSpan = spanAcross / 2;
     const rafterCount = Math.floor((spanAcross - 0.4) / rafterStep);
     const startRafterX = -((rafterCount * rafterStep) / 2);
     for (let r = 0; r <= rafterCount; r++) {
@@ -886,40 +885,44 @@ window.buildWorld = function (scene) {
     return panelGroup;
   }
 
-  // 1) Telhado principal de duas águas da casa (com telhas e caibros)
-  const ridgeY = floorY + wallH + 1.85;
-  const mainRun = houseW / 2 + 0.45;
-  const mainRise = 1.85;
+  // 1) Telhado principal de duas águas da casa (rotação corrigida com rotateX após girar em Y!)
+  const mainRise = 1.95;
+  const ridgeY = floorY + wallH + mainRise;
+  const mainRun = houseW / 2 + 0.55;
   const slopeLen = Math.hypot(mainRun, mainRise);
   const slopeAng = Math.atan2(mainRise, mainRun);
   const mainMidY = floorY + wallH + mainRise / 2;
+  const mainOffsetX = mainRun / 2;
 
-  // Água esquerda (desce para -X) e água direita (desce para +X)
-  const leftMainRoof = buildTiledRoofPanel(houseD + 0.8, slopeLen, houseX - mainRun / 2, mainMidY, houseZ, 0, 0);
-  leftMainRoof.rotation.set(0, Math.PI / 2, slopeAng);
+  // Água esquerda (aponta para -X e cai para fora)
+  const leftMainRoof = buildTiledRoofPanel(houseD + 0.9, slopeLen, houseX - mainOffsetX, mainMidY, houseZ, 0, 0);
+  leftMainRoof.rotation.set(0, -Math.PI / 2, 0);
+  leftMainRoof.rotateX(slopeAng);
 
-  const rightMainRoof = buildTiledRoofPanel(houseD + 0.8, slopeLen, houseX + mainRun / 2, mainMidY, houseZ, 0, 0);
-  rightMainRoof.rotation.set(0, -Math.PI / 2, -slopeAng);
+  // Água direita (aponta para +X e cai para fora)
+  const rightMainRoof = buildTiledRoofPanel(houseD + 0.9, slopeLen, houseX + mainOffsetX, mainMidY, houseZ, 0, 0);
+  rightMainRoof.rotation.set(0, Math.PI / 2, 0);
+  rightMainRoof.rotateX(slopeAng);
 
   // Cumeeira central reforçada
-  addBox(0.34, 0.24, houseD + 0.88, 0x991b1b, houseX, ridgeY + 0.08, houseZ, 0, 0, 0, true, true, false);
+  addBox(0.36, 0.24, houseD + 0.96, 0x991b1b, houseX, ridgeY + 0.08, houseZ, 0, 0, 0, true, true, false);
 
   // Oitões de alvenaria nas extremidades frontal e traseira
   [-houseD / 2, houseD / 2].forEach((gz) => {
     const gableShape = new THREE.Shape();
     gableShape.moveTo(-houseW / 2, 0);
     gableShape.lineTo(houseW / 2, 0);
-    gableShape.lineTo(0, 1.85);
+    gableShape.lineTo(0, mainRise);
     gableShape.closePath();
-    const gableGeo = new THREE.ExtrudeGeometry(gableShape, { depth: 0.22, bevelEnabled: false });
+    const gableGeo = new THREE.ExtrudeGeometry(gableShape, { depth: 0.24, bevelEnabled: false });
     const gableMesh = new THREE.Mesh(gableGeo, new THREE.MeshLambertMaterial({ color: creamWall }));
-    gableMesh.position.set(houseX, floorY + wallH, houseZ + gz - 0.11);
+    gableMesh.position.set(houseX, floorY + wallH, houseZ + gz - 0.12);
     scene.add(gableMesh);
   });
 
-  // 2) Telhado da varanda ao redor (CAIMENTO CORRIGIDO PARA FORA, saindo da parede até o beiral)
+  // 2) Telhado da varanda ao redor (mantido com caimento perfeito para fora)
   const vWallY = floorY + 3.22; // ponto alto encostado na parede da casa
-  const vDrop = 0.56;          // desnível para fora (beiral termina a ~2.66m acima do piso, apoiado nos pilares de 2.48m)
+  const vDrop = 0.56;          // desnível para fora até os pilares
   const vRun = verandaW + 0.55;  // projeção horizontal até o beiral externo
   const vSlopeLen = Math.hypot(vRun, vDrop);
   const vAng = Math.atan2(vDrop, vRun);
@@ -927,18 +930,18 @@ window.buildWorld = function (scene) {
   const vDistZ = houseD / 2 + vRun / 2 - 0.08;
   const vDistX = houseW / 2 + vRun / 2 - 0.08;
 
-  // Frente (+Z): positivo em rotation.x inclina a borda +Z para baixo (água escorre para fora!)
+  // Frente (+Z)
   buildTiledRoofPanel(totalW + 0.9, vSlopeLen, houseX, vMidY, houseZ + vDistZ, vAng, 0);
 
-  // Fundos (-Z): negativo em rotation.x inclina a borda -Z para baixo (água escorre para fora!)
+  // Fundos (-Z)
   buildTiledRoofPanel(totalW + 0.9, vSlopeLen, houseX, vMidY, houseZ - vDistZ, -vAng, 0);
 
-  // Lateral Esquerda (-X): gira +90° em Y e inclina para fora (-X)
+  // Lateral Esquerda (-X)
   const vLeftPanel = buildTiledRoofPanel(totalD + 0.9, vSlopeLen, houseX - vDistX, vMidY, houseZ, 0, 0);
   vLeftPanel.rotation.set(0, -Math.PI / 2, 0);
   vLeftPanel.rotateX(vAng);
 
-  // Lateral Direita (+X): gira -90° em Y e inclina para fora (+X)
+  // Lateral Direita (+X)
   const vRightPanel = buildTiledRoofPanel(totalD + 0.9, vSlopeLen, houseX + vDistX, vMidY, houseZ, 0, 0);
   vRightPanel.rotation.set(0, Math.PI / 2, 0);
   vRightPanel.rotateX(vAng);
