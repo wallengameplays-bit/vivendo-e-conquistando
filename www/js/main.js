@@ -625,8 +625,8 @@
       devMenuPopover.id = 'hud-dev-menu';
       Object.assign(devMenuPopover.style, {
         display: 'none',
-        marginTop = '6px',
-        padding = '6px',
+        marginTop: '6px',
+        padding: '6px',
         borderRadius: '10px',
         background: 'rgba(15, 23, 42, 0.96)',
         border: '1px solid rgba(56, 189, 248, 0.45)',
