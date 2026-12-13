@@ -681,7 +681,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       u.outline.visible = true;
       const modeTxt = (G.ratchetTighten !== false) ? 'APERTAR (+)' : 'FOLGAR (-)';
       if (u.partId === 'battery') {
-        const wireTip = u.tightness >= 2 ? ' • Fiação Conectada!' : ' • Aperte p/ conectar fiação';
+        const wireTip = u.tightness >= 1 ? ' • Fiação Conectada!' : ' • Aperte p/ conectar fiação';
         hintEl.textContent = `⚡ Catraca [${modeTxt}] • [${u.tightness}/3]: ${u.label}${wireTip}`;
       } else {
         hintEl.textContent = `🔧 Catraca [${modeTxt}] • Parafuso [${u.tightness}/3]: ${u.label}`;
