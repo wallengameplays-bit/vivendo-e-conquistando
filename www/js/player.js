@@ -150,10 +150,14 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       if (distPump > 9.5) {
         G.isRefueling = false;
         G.heldPump.nozzleGroup.position.copy(G.heldPump.restPos);
-        G.heldPump.rotation.set(0, 0, 0);
+        G.heldPump.nozzleGroup.rotation.set(0, 0, 0);
         G.heldPump.syncHose();
         G.heldPump.updatePumpScreen(G.heldPump.litersDispensed, G.heldPump.totalCost, false);
         G.heldPump = null;
+      } else if (G.isRefueling && G.refuelNeckWorldPos) {
+        G.heldPump.nozzleGroup.position.lerp(G.refuelNeckWorldPos, 1 - Math.exp(-18 * dt));
+        G.heldPump.nozzleGroup.rotation.y += ((car.rotation.y + Math.PI / 2) - G.heldPump.nozzleGroup.rotation.y) * (1 - Math.exp(-14 * dt));
+        G.heldPump.syncHose();
       } else {
         cam.updateMatrixWorld(true);
         const nPos = new THREE.Vector3(0.26, -0.22, -0.58).applyMatrix4(cam.matrixWorld);
@@ -312,7 +316,6 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
   if (G.mode === 'drive') {
     car.updateMatrixWorld(true);
     if (G.camMode === 0) {
-      // Posição dos olhos do motorista ligeiramente à frente do encosto (-0.14) para não atravessar o banco
       const headLocal = new THREE.Vector3(0.38, 1.15, -0.14);
       cam.position.copy(headLocal.applyMatrix4(car.matrixWorld));
       cam.up.set(0, 1, 0);
@@ -542,7 +545,6 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     if (!obj || !obj.userData || obj.userData.devLabel) continue;
     const act = obj.userData.action;
 
-    // Freio de mão só funciona quando o jogador estiver dentro do carro
     if (act === 'toggleHandbrake') continue;
 
     if (G.holdingItem === 'jack' && act === 'jackBody') continue;
@@ -615,18 +617,31 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     }
 
     if (u.action === 'refuelCar') {
+      const neckWorld = new THREE.Vector3();
+      found.getWorldPosition(neckWorld);
+      G.refuelNeckWorldPos = neckWorld;
+
       if (!G.parts.fuelDoor.open) {
         hintEl.textContent = 'Abra a portinhola do tanque primeiro';
         hintEl.classList.remove('hidden');
       } else if (G.heldPump) {
-        if (G.isRefueling) {
+        if ((G.fuel || 0) >= 99.9) {
+          G.isRefueling = false;
+          hintEl.textContent = `⛽ Tanque 100% Cheio! (${G.heldPump.litersDispensed.toFixed(1)}L • R$ ${G.heldPump.totalCost.toFixed(2)})`;
+        } else if (G.isRefueling) {
           hintEl.textContent = `⛽ Abastecendo ${G.heldPump.label}: ${G.heldPump.litersDispensed.toFixed(1)}L (R$ ${G.heldPump.totalCost.toFixed(2)}) • Tanque: ${Math.round(G.fuel)}% [Toque p/ Parar]`;
         } else {
           hintEl.textContent = `⛽ Toque no Bocal: Iniciar Abastecimento (${G.heldPump.label} • Tanque: ${Math.round(G.fuel)}%)`;
         }
         hintEl.classList.remove('hidden');
       } else if (G.holdingItem === 'jerrycan') {
-        if (G.isRefueling) {
+        if ((G.fuel || 0) >= 99.9) {
+          G.isRefueling = false;
+          hintEl.textContent = `⛽ Tanque 100% Cheio! (Galão: ${Math.round(G.jerrycanFuel)}%)`;
+        } else if ((G.jerrycanFuel || 0) <= 0.1) {
+          G.isRefueling = false;
+          hintEl.textContent = `⛽ Galão vazio! (Tanque: ${Math.round(G.fuel)}%)`;
+        } else if (G.isRefueling) {
           hintEl.textContent = `⛽ Enchendo Tanque: ${Math.round(G.fuel)}% (Galão: ${Math.round(G.jerrycanFuel)}%) [Toque p/ Parar]`;
         } else {
           hintEl.textContent = `⛽ Toque no Bocal: Despejar Galão (Tanque: ${Math.round(G.fuel)}% | Galão: ${Math.round(G.jerrycanFuel)}%)`;
