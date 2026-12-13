@@ -1,5 +1,5 @@
 window.Game = {
-  version: 'v0.4.2 Alpha',
+  version: 'v0.4.3 Alpha',
   money: 3000,
   fuelPricePerLiter: 6.45, // Preço médio da gasolina comum no Piauí (R$ 6,45/L)
 
@@ -13,6 +13,9 @@ window.Game = {
   engineTemp: 28,    // °C
   oilPressure: 0,    // BAR
   odometer: 0,       // km rodados
+
+  // Upgrades de performance (Loja de Autopeças)
+  turboInstalled: false, // false = motor original aspirado (~160 km/h) | true = kit turbina (~215 km/h)
 
   // Dinâmica da suspensão (molejo)
   suspPitch: 0,
