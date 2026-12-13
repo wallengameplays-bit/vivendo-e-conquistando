@@ -92,6 +92,83 @@
     }
   };
 
+  // ==================== PREPARAR ESTADO INICIAL (DESMONTADO vs MONTADO) ====================
+  G.setupNewGameCarState = function (assembled) {
+    const isAssembled = !!assembled;
+
+    if (G.assembly) {
+      Object.keys(G.assembly).forEach((pid) => {
+        G.assembly[pid] = isAssembled;
+      });
+    }
+
+    if (Array.isArray(G.bolts)) {
+      G.bolts.forEach((b) => {
+        b.tightness = isAssembled ? 3 : 0;
+      });
+    }
+
+    if (G.looseMeshes) {
+      Object.keys(G.looseMeshes).forEach((pid) => {
+        const lm = G.looseMeshes[pid];
+        if (lm && Array.isArray(lm.userData && lm.userData.defaultPos)) {
+          lm.position.set(
+            lm.userData.defaultPos[0],
+            lm.userData.defaultPos[1],
+            lm.userData.defaultPos[2]
+          );
+          lm.rotation.set(0, 0, 0);
+        }
+      });
+    }
+
+    G.holdingItem = null;
+    G.blockFlipped = false;
+    G.hoistEngineAttached = false;
+    G.jackCorner = null;
+    G.jackLift = 0;
+    G.ignition = 0;
+    G.rpm = 0;
+    G.speed = 0;
+    G.gear = 'N';
+    G.handbrake = true;
+    G.headlights = false;
+
+    if (isAssembled) {
+      G.fuel = 100;
+      G.engineOil = 100;
+      G.coolant = 100;
+      G.brakeFluid = 100;
+      G.battery = 12.6;
+      G.engineTemp = 28;
+    } else {
+      G.fuel = 20;
+      G.engineOil = 0;
+      G.coolant = 0;
+      G.brakeFluid = 0;
+      G.battery = 12.6;
+      G.engineTemp = 28;
+      G.oilBottleLevels = { oilBottle1: 100, oilBottle2: 100, oilBottle3: 100, oilBottle4: 100 };
+      G.fluidBottleLevels = { coolantBottle: 100, brakeBottle: 100 };
+    }
+
+    if (G.parts) {
+      ['doorL', 'doorR', 'hood', 'trunk', 'fuelDoor'].forEach((k) => {
+        if (G.parts[k]) {
+          G.parts[k].open = false;
+          G.parts[k].hingeOpen = false;
+        }
+      });
+    }
+
+    if (typeof G.syncAssemblyVisuals === 'function') {
+      G.syncAssemblyVisuals();
+    }
+    if (typeof G.updateCockpitGauges === 'function') {
+      G.updateCockpitGauges();
+    }
+  };
+
   // ==================== SUPERFÍCIE DA PRATELEIRA E TAMPO DA BANCADA ====================
   G.BENCH_BOUNDS = {
     minX: 10.75,
@@ -1578,14 +1655,25 @@
     const btnStart = document.getElementById('btn-start');
     const btnContinue = document.getElementById('btn-continue');
     const btnNewGame = document.getElementById('btn-new-game');
+    const btnStartAssembled = document.getElementById('btn-start-assembled')
+      || Array.from(document.querySelectorAll('#start-overlay button')).find((b) =>
+        /iniciar\s*montado/i.test(b.textContent || '')
+      );
     const saveSlotInfo = document.getElementById('save-slot-info');
 
-    const startGame = (loadSaved) => {
-      if (loadSaved && window.GameSave && typeof window.GameSave.load === 'function') {
-        window.GameSave.load();
-      } else if (!loadSaved && window.GameSave && typeof window.GameSave.clear === 'function') {
-        window.GameSave.clear();
+    // modeType: 'continue' | 'new' (desmontado) | 'assembled' (montado)
+    const startGame = (modeType) => {
+      if (modeType === 'continue') {
+        if (window.GameSave && typeof window.GameSave.load === 'function') {
+          window.GameSave.load();
+        }
+      } else {
+        if (window.GameSave && typeof window.GameSave.clear === 'function') {
+          window.GameSave.clear();
+        }
+        G.setupNewGameCarState(modeType === 'assembled');
       }
+
       G.started = true;
       if (startOverlay) startOverlay.classList.add('hidden');
       document.getElementById('hud-top')?.classList.remove('hidden');
@@ -1606,9 +1694,10 @@
       if (saveSlotInfo) saveSlotInfo.classList.remove('hidden');
     }
 
-    btnStart?.addEventListener('click', () => startGame(false));
-    btnContinue?.addEventListener('click', () => startGame(true));
-    btnNewGame?.addEventListener('click', () => startGame(false));
+    btnStart?.addEventListener('click', () => startGame('new'));
+    btnContinue?.addEventListener('click', () => startGame('continue'));
+    btnNewGame?.addEventListener('click', () => startGame('new'));
+    btnStartAssembled?.addEventListener('click', () => startGame('assembled'));
 
     const settingsModal = document.getElementById('settings-modal');
     document.getElementById('btn-settings')?.addEventListener('click', () => {
