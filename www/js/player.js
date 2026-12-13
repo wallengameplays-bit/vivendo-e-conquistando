@@ -308,11 +308,12 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     if (G.handWrenchMesh) G.handWrenchMesh.visible = false;
   }
 
-  // ==================== CÂMERAS DO CARRO ====================
+  // ==================== CÂMERAS DO CARRO (SINCRONIZADAS COM A FÍSICA) ====================
   if (G.mode === 'drive') {
     car.updateMatrixWorld(true);
     if (G.camMode === 0) {
-      const headLocal = new THREE.Vector3(0.38, 1.13, -0.25);
+      // Posição dos olhos do motorista ligeiramente à frente do encosto (-0.14) para não atravessar o banco
+      const headLocal = new THREE.Vector3(0.38, 1.15, -0.14);
       cam.position.copy(headLocal.applyMatrix4(car.matrixWorld));
       cam.up.set(0, 1, 0);
       cam.rotation.order = 'YXZ';
@@ -425,7 +426,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     if (G.camMode === 0) {
       let insideHit = null;
       for (let i = 0; i < allHits.length; i++) {
-        if (allHits[i].distance > 1.7) break;
+        if (allHits[i].distance > 2.2) break;
         const obj = allHits[i].object;
         if (!obj.visible || (obj.userData && obj.userData.devLabel)) continue;
         const a = obj.userData && obj.userData.action;
@@ -447,6 +448,12 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
             ? 'Girar Chave (Ligar Painel ACC)'
             : (ignState === 1 ? 'Dar Partida no Motor (ON)' : 'Desligar Chave e Painel (OFF)');
           hintEl.textContent = ignFeedback || ('Toque: ' + nextStep);
+        } else if (insideHit.userData.action === 'doorL') {
+          const isOpen = G.assembly.doorL ? G.parts.doorL.open : G.parts.doorL.hingeOpen;
+          hintEl.textContent = ignFeedback || (isOpen ? 'Toque: Fechar Porta Esq.' : 'Toque: Abrir Porta Esq.');
+        } else if (insideHit.userData.action === 'doorR') {
+          const isOpen = G.assembly.doorR ? G.parts.doorR.open : G.parts.doorR.hingeOpen;
+          hintEl.textContent = ignFeedback || (isOpen ? 'Toque: Fechar Porta Dir.' : 'Toque: Abrir Porta Dir.');
         } else {
           hintEl.textContent = ignFeedback || ('Toque: ' + insideHit.userData.label);
         }
