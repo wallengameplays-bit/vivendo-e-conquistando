@@ -123,6 +123,7 @@ window.GameSave = (function () {
           jerrycanFuel: G.jerrycanFuel,
           coolant: G.coolant,
           engineOil: G.engineOil,
+          battery: typeof G.battery === 'number' ? G.battery : 12.6,
           oilBottleLevels: Object.assign({}, G.oilBottleLevels || { oilBottle1: 100, oilBottle2: 100, oilBottle3: 100, oilBottle4: 100 }),
           oilChangeOdo: typeof G.oilChangeOdo === 'number' ? G.oilChangeOdo : null,
           nextOilChangeKm: typeof G.nextOilChangeKm === 'number' ? G.nextOilChangeKm : null,
@@ -261,6 +262,7 @@ window.GameSave = (function () {
         if (typeof f.jerrycanFuel === 'number') G.jerrycanFuel = f.jerrycanFuel;
         if (typeof f.coolant === 'number') G.coolant = f.coolant;
         if (typeof f.engineOil === 'number') G.engineOil = f.engineOil;
+        G.battery = typeof f.battery === 'number' ? f.battery : 12.6;
         if (f.oilBottleLevels && typeof f.oilBottleLevels === 'object') {
           G.oilBottleLevels = Object.assign({ oilBottle1: 100, oilBottle2: 100, oilBottle3: 100, oilBottle4: 100 }, f.oilBottleLevels);
         }
@@ -271,6 +273,8 @@ window.GameSave = (function () {
         if (typeof f.engineTemp === 'number') G.engineTemp = f.engineTemp;
         if (typeof f.ignition === 'number') G.ignition = f.ignition;
         if (typeof f.gear === 'string') G.gear = f.gear;
+      } else {
+        G.battery = 12.6;
       }
 
       G.holdingItem = null;
