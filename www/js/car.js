@@ -1,4 +1,4 @@
-Window.buildCar = function (scene) {
+window.buildCar = function (scene) {
   const G = window.Game;
   G.interactables = G.interactables || [];
   G.bolts = [];
@@ -1701,8 +1701,9 @@ Window.buildCar = function (scene) {
   hoodHit.userData = { action: 'hood', label: 'Abrir/Fechar Capô' };
   hoodPivot.add(hoodHit);
   G.interactables.push(hoodHit);
-  addBolt(hoodPivot, 'hood', 'hood_b1',  0.54, 0.022, 0.06, 'Dobradiça Esq. Capô', 'y');
-  addBolt(hoodPivot, 'hood', 'hood_b2', -0.54, 0.022, 0.06, 'Dobradiça Dir. Capô', 'y');
+  // Parafusos do capô por DENTRO (lado de baixo do capô)
+  addBolt(hoodPivot, 'hood', 'hood_b1',  0.54, -0.022, 0.06, 'Dobradiça Esq. Capô', '-y');
+  addBolt(hoodPivot, 'hood', 'hood_b2', -0.54, -0.022, 0.06, 'Dobradiça Dir. Capô', '-y');
   makeDetachHit(hoodPivot, 'hood', 'Capô', [0.82, 0.18, 0.72], [0, 0.06, 0.68]);
   G.parts.hood.pivot = hoodPivot;
   G.mountedMeshes.hood = hoodPivot;
@@ -1719,8 +1720,9 @@ Window.buildCar = function (scene) {
   trunkHit.userData = { action: 'trunk', label: 'Abrir/Fechar Porta-Malas' };
   trunkPivot.add(trunkHit);
   G.interactables.push(trunkHit);
-  addBolt(trunkPivot, 'trunk', 'trunk_b1',  0.54, 0.022, -0.06, 'Dobradiça Esq. Porta-Malas', 'y');
-  addBolt(trunkPivot, 'trunk', 'trunk_b2', -0.54, 0.022, -0.06, 'Dobradiça Dir. Porta-Malas', 'y');
+  // Parafusos da tampa do porta-malas por DENTRO (lado de baixo da tampa)
+  addBolt(trunkPivot, 'trunk', 'trunk_b1',  0.54, -0.022, -0.06, 'Dobradiça Esq. Porta-Malas', '-y');
+  addBolt(trunkPivot, 'trunk', 'trunk_b2', -0.54, -0.022, -0.06, 'Dobradiça Dir. Porta-Malas', '-y');
   makeDetachHit(trunkPivot, 'trunk', 'Porta-Malas', [0.84, 0.18, 0.56], [0, 0.06, -0.52]);
   G.parts.trunk.pivot = trunkPivot;
   G.mountedMeshes.trunk = trunkPivot;
