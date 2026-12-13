@@ -1781,14 +1781,22 @@
     }
   });
 
+  // Câmbio H-Shifter: funciona tanto com toque rápido no celular quanto clique no PC
   document.querySelectorAll('#h-shifter .gear-slot').forEach((slot) => {
-    slot.addEventListener('click', () => {
+    const selectGear = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
       const g = slot.dataset.gear;
-      if (g) {
+      if (g && G.gear !== g) {
         G.gear = g;
         syncCarHudButtons();
+        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+          window.GameAudio.playClick(520, 0.05);
+        }
       }
-    });
+    };
+    slot.addEventListener('touchstart', selectGear, { passive: false });
+    slot.addEventListener('click', selectGear);
   });
 
   // ==================== LOOP PRINCIPAL ====================
