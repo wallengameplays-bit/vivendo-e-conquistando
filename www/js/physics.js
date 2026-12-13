@@ -53,11 +53,12 @@ window.updateCarPhysics = function (dt) {
   }
 
   // ==================== TEMPERATURA, ÓLEO E BATERIA ====================
+  const maxRpm = G.turboInstalled ? 7200 : 6500;
   if (G.ignition >= 2) {
-    const targetTemp = G.coolant > 35 ? 90 + (G.rpm / 6500) * 12 : 122;
+    const targetTemp = G.coolant > 35 ? 90 + (Math.min(G.rpm, maxRpm) / maxRpm) * 14 : 122;
     G.engineTemp += (targetTemp - G.engineTemp) * Math.min(1, dt * 0.25);
     G.battery = Math.min(14.4, (G.battery || 12.6) + dt * 0.08);
-    G.oilPressure = (G.engineOil / 100) * (1.2 + (G.rpm / 6500) * 3.4);
+    G.oilPressure = (G.engineOil / 100) * (1.2 + (Math.min(G.rpm, maxRpm) / maxRpm) * 3.4);
   } else {
     G.engineTemp += (28 - G.engineTemp) * Math.min(1, dt * 0.08);
     G.oilPressure = 0;
@@ -65,7 +66,7 @@ window.updateCarPhysics = function (dt) {
 
   // ==================== DIREÇÃO PROGRESSIVA E MANSA EM ALTA VELOCIDADE ====================
   const speedAbs = Math.abs(G.speed || 0);
-  const speedRatio = Math.min(1, speedAbs / 34);
+  const speedRatio = Math.min(1, speedAbs / 44.5); // Baseado em ~160 km/h (44.4 m/s)
   const maxSteer = 0.44 * (1 - speedRatio * 0.62);
 
   let steerInput = 0;
@@ -78,25 +79,31 @@ window.updateCarPhysics = function (dt) {
   const targetSteer = steerInput * maxSteer;
   G.steerAngle += (targetSteer - G.steerAngle) * Math.min(1, dt * steerSpeed * 2.4);
 
-  // ==================== MARCHAS, TORQUE E INÉRCIA ====================
+  // ==================== CÂMBIO MANUAL REALISTA, TORQUE E INÉRCIA ====================
+  const hasTurbo = !!G.turboInstalled;
+  const turboMult = hasTurbo ? 1.34 : 1.0;
+
+  // Relação mecânica das 5 marchas + Ré do Barão 76
   const gearRatios = {
-    R: -3.4,
+    R: -3.55,
     N: 0,
-    1: 3.6,
-    2: 2.25,
-    3: 1.52,
-    4: 1.12,
+    1: 3.65,
+    2: 2.18,
+    3: 1.48,
+    4: 1.10,
     5: 0.86
   };
 
-  const maxSpeedByGear = {
-    R: 13,
-    N: 55,
-    1: 12.5,
-    2: 21.0,
-    3: 30.5,
-    4: 39.5,
-    5: 47.0
+  // Velocidades máximas reais por marcha em m/s (1 m/s = 3.6 km/h)
+  // Sem turbo: 1ª ~42 km/h | 2ª ~74 km/h | 3ª ~108 km/h | 4ª ~138 km/h | 5ª ~160 km/h (44.5 m/s)
+  const baseMaxSpeedByGear = {
+    R: 11.5, // ~41 km/h de ré
+    N: 60.0, // Livre em descida no ponto morto
+    1: 11.7, // ~42 km/h
+    2: 20.6, // ~74 km/h
+    3: 30.0, // ~108 km/h
+    4: 38.4, // ~138 km/h
+    5: 44.5  // ~160 km/h (velocidade final aspirado)
   };
 
   const ratio = gearRatios[G.gear] || 0;
@@ -118,39 +125,80 @@ window.updateCarPhysics = function (dt) {
   const hBack = getGroundY(car.position.x - fwdX * 1.3, car.position.z - fwdZ * 1.3);
   const roadPitch = Math.atan2(hFront - hBack, 2.6);
 
-  const gravityForce = -Math.sin(roadPitch) * 19.5;
+  // Gravidade real em subidas e descidas
+  const gravityForce = -Math.sin(roadPitch) * 14.5;
   let accelForce = 0;
 
   if (G.ignition >= 2 && hasWheels) {
     const gas = G.mode === 'drive' && G.input.gas ? 1 : 0;
 
     if (G.gear === 'N') {
-      const targetRpm = 900 + gas * 5100;
-      G.rpm += (targetRpm - G.rpm) * Math.min(1, dt * 7);
+      // Ponto morto: motor sobe giro livre, mas não traciona as rodas (carro embala solto)
+      const targetRpm = 900 + gas * (maxRpm - 900);
+      G.rpm += (targetRpm - G.rpm) * Math.min(1, dt * 8);
+      accelForce = 0;
     } else if (ratio !== 0) {
-      const gearTop = maxSpeedByGear[G.gear] || 30;
-      const wheelRpm = 900 + (speedAbs / gearTop) * 5300;
-      G.rpm += (wheelRpm - G.rpm) * Math.min(1, dt * 8);
-      if (gas > 0) G.rpm = Math.max(G.rpm, 1350);
+      const dir = ratio > 0 ? 1 : -1;
+      const gearTop = (baseMaxSpeedByGear[G.gear] || 30) * turboMult;
+
+      // Velocidade alinhada com o sentido da marcha engatada
+      const forwardSpeed = G.speed * dir;
+      const gearProgress = Math.max(0, forwardSpeed / gearTop);
+
+      // Cálculo de RPM preso mecanicamente à relação da marcha (corta no limite do motor)
+      const rawRpm = 900 + gearProgress * (maxRpm - 900);
+      const clampedWheelRpm = Math.min(maxRpm, Math.max(850, rawRpm));
+      G.rpm += (clampedWheelRpm - G.rpm) * Math.min(1, dt * 12);
 
       if (gas > 0) {
-        const dir = ratio > 0 ? 1 : -1;
-        const torqueCurve = 1.15 - 0.35 * (speedAbs / gearTop);
-        const drivePower = 13.8 * Math.min(2.4, Math.abs(ratio) * 0.72) * Math.max(0.45, torqueCurve);
-        accelForce = dir * drivePower;
-        G.fuel = Math.max(0, G.fuel - dt * (0.045 + (G.rpm / 6500) * 0.085));
+        G.rpm = Math.max(G.rpm, 1250);
+
+        if (forwardSpeed < gearTop) {
+          // Curva de torque realista: forte na saída, suaviza perto do corte de giro
+          const rpmNorm = Math.min(1, G.rpm / maxRpm);
+          const torqueCurve = 1.08 - 0.32 * Math.pow(rpmNorm, 1.6);
+
+          // Simula turbo enchendo acima de 3.200 RPM quando instalado
+          const boost = hasTurbo && G.rpm > 3200
+            ? 1.0 + 0.38 * Math.min(1, (G.rpm - 3200) / 2500)
+            : 1.0;
+
+          // Se tentar arrancar direto de 4ª ou 5ª parado, o carro sai bem mais fraco (realista)
+          const luggingPenalty = (Math.abs(G.gear) >= 3 && forwardSpeed < 6.0) ? 0.42 : 1.0;
+
+          const drivePower =
+            8.2 *
+            Math.min(2.35, Math.abs(ratio) * 0.68) *
+            Math.max(0.35, torqueCurve) *
+            boost *
+            luggingPenalty;
+
+          // Suaviza nos últimos 4% antes do corte de giro para não dar tranco
+          const limiterFade = Math.max(0, Math.min(1, (gearTop - forwardSpeed) / (gearTop * 0.04)));
+          accelForce = dir * drivePower * limiterFade;
+        } else {
+          // Corte de giro (Rev Limiter): impede o carro de passar da velocidade daquela marcha
+          const overSpeed = forwardSpeed - gearTop;
+          accelForce = -dir * Math.min(12.0, overSpeed * 8.5);
+          G.rpm = maxRpm - (Math.sin(performance.now() * 0.045) * 90);
+        }
+
+        G.fuel = Math.max(0, G.fuel - dt * (0.042 + (G.rpm / maxRpm) * 0.085));
       } else {
-        accelForce = -G.speed * 0.14;
+        // Pé fora do acelerador: freio motor leve e natural (mantém o embalo por muito mais tempo)
+        const engineBrakeCoeff = 0.022 + Math.abs(ratio) * 0.008;
+        accelForce = -G.speed * engineBrakeCoeff;
       }
     }
   } else {
     G.rpm += (0 - G.rpm) * Math.min(1, dt * 5);
   }
 
+  // ==================== FREIOS ====================
   const braking = G.mode === 'drive' && G.input.brake;
   let brakeForce = 0;
   if (braking) {
-    const brakeEff = G.brakeFluid > 15 ? 24.0 : 9.0;
+    const brakeEff = G.brakeFluid > 15 ? 22.0 : 8.5;
     if (Math.abs(G.speed) > 0.15) {
       brakeForce = -Math.sign(G.speed) * brakeEff;
     } else {
@@ -158,10 +206,14 @@ window.updateCarPhysics = function (dt) {
     }
   }
 
-  const rollingDrag = -G.speed * 0.055 - G.speed * Math.abs(G.speed) * 0.0022;
+  // ==================== RESISTÊNCIA DO AR E INÉRCIA DE ROLAGEM ====================
+  // Atrito bem suave para o carro deslizar na pista ao soltar o acelerador
+  const rollingResistance = -G.speed * 0.016;
+  const aeroDrag = -G.speed * Math.abs(G.speed) * 0.0014;
+  const totalDrag = rollingResistance + aeroDrag;
 
   if (hasWheels && !G.jackCorner) {
-    G.speed += (accelForce + gravityForce + brakeForce + rollingDrag) * dt;
+    G.speed += (accelForce + gravityForce + brakeForce + totalDrag) * dt;
     if (!braking && Math.abs(G.speed) < 0.03 && accelForce === 0 && Math.abs(gravityForce) < 0.35) {
       G.speed = 0;
     }
