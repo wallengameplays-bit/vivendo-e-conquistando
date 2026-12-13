@@ -286,7 +286,7 @@ window.buildWorld = function (scene) {
 
     scene.add(bumpGroup);
 
-    // 3. Helper genérico para placas losangulares amarelas ampliadas (1,25m x 1,25m)
+    // 3. Helper para placas losangulares amarelas ampliadas (1,25m x 1,25m)
     function createBumpSign(signX, signZ, rotY, mode) {
       const groundY = G.getTerrainHeight(signX, signZ);
       const signGroup = new THREE.Group();
@@ -330,24 +330,28 @@ window.buildWorld = function (scene) {
       ctx.fillStyle = '#0f172a';
 
       if (mode === 'arrowLeft') {
-        // Desenho do quebra-mola na parte superior + seta grande apontando para a pista (esquerda)
-        ctx.fillRect(-155, -16, 310, 22);
+        // Desenho do quebra-mola idêntico ao padrão A-18 com seta diagonal (↙) abaixo apontando para a lombada na pista
+        ctx.fillRect(-195, -24, 390, 32);
         ctx.beginPath();
-        ctx.arc(0, -16, 78, Math.PI, 0, false);
+        ctx.arc(0, -24, 96, Math.PI, 0, false);
         ctx.closePath();
         ctx.fill();
 
-        // Seta grossa apontando para a esquerda (em direção ao quebra-mola na pista)
+        // Seta inclinada apontando para baixo e para a esquerda (↙)
+        ctx.save();
+        ctx.translate(-12, 92);
+        ctx.rotate(-Math.PI / 6); // -30° aponta na diagonal para baixo e para a esquerda
         ctx.beginPath();
-        ctx.moveTo(-145, 76);  // ponta da seta à esquerda
-        ctx.lineTo(-55, 28);   // aba superior da ponta
-        ctx.lineTo(-55, 56);   // canto interno superior
-        ctx.lineTo(135, 56);   // haste superior direita
-        ctx.lineTo(135, 96);   // haste inferior direita
-        ctx.lineTo(-55, 96);   // canto interno inferior
-        ctx.lineTo(-55, 124);  // aba inferior da ponta
+        ctx.moveTo(-88, 0);    // ponta da seta
+        ctx.lineTo(-22, -40);  // aba superior
+        ctx.lineTo(-22, -16);  // canto interno superior
+        ctx.lineTo(78, -16);   // haste superior
+        ctx.lineTo(78, 16);    // haste inferior
+        ctx.lineTo(-22, 16);   // canto interno inferior
+        ctx.lineTo(-22, 40);   // aba inferior
         ctx.closePath();
         ctx.fill();
+        ctx.restore();
       } else {
         // Placa de advertência antecipada (100m antes)
         ctx.fillRect(-195, 16, 390, 28);
@@ -402,9 +406,9 @@ window.buildWorld = function (scene) {
     createBumpSign(bumpX + 100, -6.7, Math.PI / 2, '100m');   // Quem vai (Fazenda -> Happy City)
     createBumpSign(bumpX - 100, 6.7, -Math.PI / 2, '100m');   // Quem vem (Happy City -> Fazenda)
 
-    // B) Duas placas exatamente ao lado do quebra-mola com seta apontando para ele na pista
-    createBumpSign(bumpX, -6.7, Math.PI / 2, 'arrowLeft');    // Lado direito de quem vai (seta aponta para a pista à esquerda)
-    createBumpSign(bumpX, 6.7, -Math.PI / 2, 'arrowLeft');    // Lado direito de quem vem (seta aponta para a pista à esquerda)
+    // B) Duas placas exatamente ao lado do quebra-mola com seta diagonal (↙) apontando para ele na pista
+    createBumpSign(bumpX, -6.7, Math.PI / 2, 'arrowLeft');    // Lado direito de quem vai
+    createBumpSign(bumpX, 6.7, -Math.PI / 2, 'arrowLeft');    // Lado direito de quem vem
   }
 
   buildSpeedBumpAndSigns();
