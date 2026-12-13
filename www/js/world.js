@@ -832,15 +832,79 @@ window.buildWorld = function (scene) {
   addBox(0.65, 0.82, 0.45, ceramicWhite, xL + 1.6, floorY + 0.41, zB + 0.5, 0, 0, 0, false, false, true);
   addBox(0.45, 0.45, 0.62, ceramicWhite, xR - 0.5, floorY + 0.225, zF - 0.6, 0, 0, 0, false, false, true);
 
-  // ==================== TELHADO DA CASA ====================
+  // ==================== TELHADO DETALHADO DA CASA E DA VARANDA (CAIMENTO PARA FORA) ====================
+  const houseDeckMat = new THREE.MeshLambertMaterial({ color: 0x78350f });
+  const houseRafterMat = new THREE.MeshLambertMaterial({ color: 0x5c2809 });
+  const houseTileMatA = new THREE.MeshLambertMaterial({ color: 0xb91c1c });
+  const houseTileMatB = new THREE.MeshLambertMaterial({ color: 0xdc2626 });
+
+  // Helper que cria uma água de telhado completa com forro de madeira, caibros e telhas coloniais arredondadas
+  function buildTiledRoofPanel(spanAcross, slopeLength, posX, posY, posZ, rotX, rotZ) {
+    const panelGroup = new THREE.Group();
+    panelGroup.position.set(posX, posY, posZ);
+    panelGroup.rotation.set(rotX, 0, rotZ);
+
+    // Tabuado / forro de madeira
+    const deck = new THREE.Mesh(
+      new THREE.BoxGeometry(spanAcross, 0.12, slopeLength),
+      houseDeckMat
+    );
+    deck.castShadow = true;
+    deck.receiveShadow = true;
+    panelGroup.add(deck);
+
+    // Caibros de madeira visíveis por baixo
+    const rafterStep = 1.12;
+    const halfSpan = spanAcross / 2;
+    const rafterCount = Math.floor((spanAcross - 0.4) / rafterStep);
+    const startRafterX = -((rafterCount * rafterStep) / 2);
+    for (let r = 0; r <= rafterCount; r++) {
+      const rafter = new THREE.Mesh(
+        new THREE.BoxGeometry(0.13, 0.15, slopeLength - 0.08),
+        houseRafterMat
+      );
+      rafter.position.set(startRafterX + r * rafterStep, -0.09, 0);
+      panelGroup.add(rafter);
+    }
+
+    // Telhas coloniais arredondadas no estilo da garagem
+    const tileStep = 0.34;
+    const tileCols = Math.floor(spanAcross / tileStep);
+    const firstTileX = -((tileCols - 1) * tileStep) / 2;
+    const tGeo = new THREE.CylinderGeometry(0.16, 0.19, slopeLength, 8, 1, false, 0, Math.PI);
+    tGeo.rotateX(Math.PI / 2);
+
+    for (let c = 0; c < tileCols; c++) {
+      const tile = new THREE.Mesh(tGeo, c % 2 === 0 ? houseTileMatA : houseTileMatB);
+      tile.position.set(firstTileX + c * tileStep, 0.06, 0);
+      tile.castShadow = true;
+      tile.receiveShadow = true;
+      panelGroup.add(tile);
+    }
+
+    scene.add(panelGroup);
+    return panelGroup;
+  }
+
+  // 1) Telhado principal de duas águas da casa (com telhas e caibros)
   const ridgeY = floorY + wallH + 1.85;
-  const slopeLen = Math.hypot(houseW / 2 + 0.5, 1.85);
-  const slopeAng = Math.atan2(1.85, houseW / 2 + 0.5);
+  const mainRun = houseW / 2 + 0.45;
+  const mainRise = 1.85;
+  const slopeLen = Math.hypot(mainRun, mainRise);
+  const slopeAng = Math.atan2(mainRise, mainRun);
+  const mainMidY = floorY + wallH + mainRise / 2;
 
-  addBox(slopeLen, 0.14, houseD + 0.8, roofTerracotta, houseX - (houseW / 4 + 0.2), ridgeY - 0.85, houseZ, 0, 0, slopeAng, true, true, false);
-  addBox(slopeLen, 0.14, houseD + 0.8, roofTerracotta, houseX + (houseW / 4 + 0.2), ridgeY - 0.85, houseZ, 0, 0, -slopeAng, true, true, false);
-  addBox(0.22, 0.16, houseD + 0.85, roofCap, houseX, ridgeY + 0.04, houseZ, 0, 0, 0, true, true, false);
+  // Água esquerda (desce para -X) e água direita (desce para +X)
+  const leftMainRoof = buildTiledRoofPanel(houseD + 0.8, slopeLen, houseX - mainRun / 2, mainMidY, houseZ, 0, 0);
+  leftMainRoof.rotation.set(0, Math.PI / 2, slopeAng);
 
+  const rightMainRoof = buildTiledRoofPanel(houseD + 0.8, slopeLen, houseX + mainRun / 2, mainMidY, houseZ, 0, 0);
+  rightMainRoof.rotation.set(0, -Math.PI / 2, -slopeAng);
+
+  // Cumeeira central reforçada
+  addBox(0.34, 0.24, houseD + 0.88, 0x991b1b, houseX, ridgeY + 0.08, houseZ, 0, 0, 0, true, true, false);
+
+  // Oitões de alvenaria nas extremidades frontal e traseira
   [-houseD / 2, houseD / 2].forEach((gz) => {
     const gableShape = new THREE.Shape();
     gableShape.moveTo(-houseW / 2, 0);
@@ -853,19 +917,37 @@ window.buildWorld = function (scene) {
     scene.add(gableMesh);
   });
 
-  const vTopY = floorY + 3.12;
-  const vDrop = 1.15;
-  const vRun = verandaW + 0.55;
+  // 2) Telhado da varanda ao redor (CAIMENTO CORRIGIDO PARA FORA, saindo da parede até o beiral)
+  const vWallY = floorY + 3.22; // ponto alto encostado na parede da casa
+  const vDrop = 0.56;          // desnível para fora (beiral termina a ~2.66m acima do piso, apoiado nos pilares de 2.48m)
+  const vRun = verandaW + 0.55;  // projeção horizontal até o beiral externo
   const vSlopeLen = Math.hypot(vRun, vDrop);
   const vAng = Math.atan2(vDrop, vRun);
-  const vMidY = vTopY - vDrop / 2;
-  const vDistFromCenter = houseD / 2 + vRun / 2 - 0.15;
-  const vDistFromCenterX = houseW / 2 + vRun / 2 - 0.15;
+  const vMidY = vWallY - vDrop / 2;
+  const vDistZ = houseD / 2 + vRun / 2 - 0.08;
+  const vDistX = houseW / 2 + vRun / 2 - 0.08;
 
-  addBox(totalW + 0.8, 0.12, vSlopeLen, roofTerracotta, houseX, vMidY, houseZ + vDistFromCenter, -vAng, 0, 0, true, true, false);
-  addBox(totalW + 0.8, 0.12, vSlopeLen, roofTerracotta, houseX, vMidY, houseZ - vDistFromCenter, vAng, 0, 0, true, true, false);
-  addBox(vSlopeLen, 0.12, totalD + 0.8, roofTerracotta, houseX - vDistFromCenterX, vMidY, houseZ, 0, 0, -vAng, true, true, false);
-  addBox(vSlopeLen, 0.12, totalD + 0.8, roofTerracotta, houseX + vDistFromCenterX, vMidY, houseZ, 0, 0, vAng, true, true, false);
+  // Frente (+Z): positivo em rotation.x inclina a borda +Z para baixo (água escorre para fora!)
+  buildTiledRoofPanel(totalW + 0.9, vSlopeLen, houseX, vMidY, houseZ + vDistZ, vAng, 0);
+
+  // Fundos (-Z): negativo em rotation.x inclina a borda -Z para baixo (água escorre para fora!)
+  buildTiledRoofPanel(totalW + 0.9, vSlopeLen, houseX, vMidY, houseZ - vDistZ, -vAng, 0);
+
+  // Lateral Esquerda (-X): gira +90° em Y e inclina para fora (-X)
+  const vLeftPanel = buildTiledRoofPanel(totalD + 0.9, vSlopeLen, houseX - vDistX, vMidY, houseZ, 0, 0);
+  vLeftPanel.rotation.set(0, -Math.PI / 2, 0);
+  vLeftPanel.rotateX(vAng);
+
+  // Lateral Direita (+X): gira -90° em Y e inclina para fora (+X)
+  const vRightPanel = buildTiledRoofPanel(totalD + 0.9, vSlopeLen, houseX + vDistX, vMidY, houseZ, 0, 0);
+  vRightPanel.rotation.set(0, Math.PI / 2, 0);
+  vRightPanel.rotateX(vAng);
+
+  // Rufo / acabamento de madeira no encontro do telhado da varanda com as 4 paredes da casa
+  addBox(houseW + 0.24, 0.14, 0.16, 0x78350f, houseX, vWallY + 0.05, zF + 0.06, 0, 0, 0, true, false, false);
+  addBox(houseW + 0.24, 0.14, 0.16, 0x78350f, houseX, vWallY + 0.05, zB - 0.06, 0, 0, 0, true, false, false);
+  addBox(0.16, 0.14, houseD + 0.24, 0x78350f, xL - 0.06, vWallY + 0.05, houseZ, 0, 0, 0, true, false, false);
+  addBox(0.16, 0.14, houseD + 0.24, 0x78350f, xR + 0.06, vWallY + 0.05, houseZ, 0, 0, 0, true, false, false);
 
   // ==================== GALPÃO / GARAGEM (COM COLISÃO NAS PAREDES E PILARES!) ====================
   const wallColor = 0x4ade80;
@@ -1151,7 +1233,6 @@ window.buildWorld = function (scene) {
   G.colliders.push({ minX: motoX - 0.45, maxX: motoX + 0.45, minZ: motoZ - 0.85, maxZ: motoZ + 0.85 });
 
   // ==================== PORTAL E CIDADE HAPPY CITY (48m DE ALTITUDE) ====================
-  // Portal Arquitetônico de Happy City (X = -4270, Z = 0, orientado para a rodovia)
   function buildHappyCityPortal(px, py, pz) {
     const portalGroup = new THREE.Group();
     portalGroup.position.set(px, py, pz);
@@ -1180,16 +1261,13 @@ window.buildWorld = function (scene) {
     // Pilares esquerdo (-8.8) e direito (+8.8) nas margens da pista
     const lados = [-8.8, 8.8];
     lados.forEach((lx) => {
-      // Base de pedra e moldura
       pBox(2.6, 1.4, 2.6, matPedra, lx, 0.7, 0);
       pBox(2.2, 0.35, 2.2, matVerdeEscuro, lx, 1.55, 0);
 
-      // Coluna principal em alvenaria clara com frisos de madeira
       pBox(1.7, 6.2, 1.7, matConcreto, lx, 4.8, 0);
       pBox(1.82, 5.6, 0.35, matMadeira, lx, 4.8, 0);
       pBox(0.35, 5.6, 1.82, matMadeira, lx, 4.8, 0);
 
-      // Capitel e telhadinho piramidal no topo de cada pilar
       pBox(2.2, 0.4, 2.2, matVerdeEscuro, lx, 8.0, 0);
       pBox(2.4, 0.25, 2.4, matOuro, lx, 8.3, 0);
 
@@ -1199,7 +1277,6 @@ window.buildWorld = function (scene) {
       topoPilar.castShadow = true;
       portalGroup.add(topoPilar);
 
-      // Jardineira de madeira com arbustos na base interna
       const dirInterna = lx < 0 ? 1.85 : -1.85;
       pBox(1.2, 0.65, 2.2, matMadeira, lx + dirInterna, 0.32, 0);
       [-0.6, 0, 0.6].forEach((oz, idx) => {
@@ -1211,7 +1288,6 @@ window.buildWorld = function (scene) {
         portalGroup.add(arbusto);
       });
 
-      // Arandelas/luminárias frontais e traseiras nas colunas
       [-1.05, 1.05].forEach((fz) => {
         pBox(0.18, 0.18, 0.45, matVerdeEscuro, lx, 5.6, fz);
         const globo = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 10), matLuz);
@@ -1220,25 +1296,21 @@ window.buildWorld = function (scene) {
       });
     });
 
-    // Travessa superior, painel central e molduras douradas
     pBox(20.0, 0.5, 1.6, matMadeira, 0, 7.6, 0);
     pBox(19.4, 2.2, 1.35, matVerde, 0, 8.95, 0);
     pBox(19.7, 0.2, 1.5, matOuro, 0, 10.1, 0);
     pBox(19.7, 0.2, 1.5, matOuro, 0, 7.85, 0);
 
-    // Mãos-francesas (travas diagonais nos cantos)
     [-7.1, 7.1].forEach((bx) => {
       const rotZ = bx < 0 ? Math.PI / 4 : -Math.PI / 4;
       pBox(0.32, 2.2, 0.35, matMadeira, bx, 6.9, 0.45, 0, 0, rotZ);
       pBox(0.32, 2.2, 0.35, matMadeira, bx, 6.9, -0.45, 0, 0, rotZ);
     });
 
-    // Telhado colonial em duas águas sobre o portal
     pBox(20.8, 0.25, 1.8, matTelha, 0, 10.65, 0.72, 0.42, 0, 0);
     pBox(20.8, 0.25, 1.8, matTelha, 0, 10.65, -0.72, -0.42, 0, 0);
     pBox(21.0, 0.28, 0.42, matOuro, 0, 11.05, 0);
 
-    // Placa dupla-face (Entrada e Saída)
     function criarTexturaPlaca(subtitulo, titulo) {
       const canvas = document.createElement('canvas');
       canvas.width = 1024;
@@ -1291,7 +1363,6 @@ window.buildWorld = function (scene) {
 
     scene.add(portalGroup);
 
-    // Colisores das bases e jardineiras (como rotation.y = PI/2, local X vira -world Z)
     G.colliders.push({
       minX: px - 1.35,
       maxX: px + 1.35,
@@ -1309,19 +1380,14 @@ window.buildWorld = function (scene) {
   buildHappyCityPortal(-4270, cityY, 0);
 
   // ==================== POSTO BOM PREÇO (COLUNAS CILÍNDRICAS + LETREIRO 3D EM 3 FACES) ====================
-  // Piso do posto alinhado exatamente com a borda do acostamento (Z = -7.2 até Z = -29.2)
   addBox(34, 0.05, 22, 0xcbd5e1, stX, cityY + 0.02, -18.2, 0, 0, 0, false, true, false);
-  // Loja de conveniência / escritório
   addBox(12, 4.6, 8, 0xa3a368, stX - 7, cityY + 2.3, stZ - 6, 0, 0, 0, true, true, true);
   addBox(13, 0.5, 9, 0x15803d, stX - 7, cityY + 4.85, stZ - 6, 0, 0, 0, true, true, false);
 
-  // Cobertura principal do posto
   addBox(16, 0.9, 10, 0x14532d, stX + 4, cityY + 5.6, stZ + 2, 0, 0, 0, true, true, false);
   addBox(16.4, 0.8, 10.4, 0xeab308, stX + 4, cityY + 6.45, stZ + 2, 0, 0, 0, true, true, false);
-  // Faixa de acabamento dourado fino na base da marquise
   addBox(16.2, 0.12, 10.2, 0xfacc15, stX + 4, cityY + 5.14, stZ + 2, 0, 0, 0, false, false, false);
 
-  // Duas colunas cilíndricas robustas (raio 0.52m = 1.04m de diâmetro) com base e capitel
   const colPositions = [stX - 2, stX + 10];
   const colZ = stZ + 2;
   const colMat = new THREE.MeshLambertMaterial({ color: 0x475569 });
@@ -1332,7 +1398,6 @@ window.buildWorld = function (scene) {
     const colGroup = new THREE.Group();
     colGroup.position.set(cx, cityY + 0.045, colZ);
 
-    // Cilindro principal grosso
     const shaft = new THREE.Mesh(
       new THREE.CylinderGeometry(0.52, 0.54, 5.12, 28),
       colMat
@@ -1342,7 +1407,6 @@ window.buildWorld = function (scene) {
     shaft.receiveShadow = true;
     colGroup.add(shaft);
 
-    // Base cilíndrica reforçada no piso
     const baseRing = new THREE.Mesh(
       new THREE.CylinderGeometry(0.64, 0.68, 0.34, 28),
       colBaseMat
@@ -1351,7 +1415,6 @@ window.buildWorld = function (scene) {
     baseRing.castShadow = true;
     colGroup.add(baseRing);
 
-    // Anel decorativo dourado intermediário e superior
     const topBand = new THREE.Mesh(
       new THREE.CylinderGeometry(0.56, 0.56, 0.18, 28),
       colRingMat
@@ -1368,7 +1431,6 @@ window.buildWorld = function (scene) {
 
     scene.add(colGroup);
 
-    // Colisor ajustado ao novo diâmetro da coluna cilíndrica
     G.colliders.push({
       minX: cx - 0.58,
       maxX: cx + 0.58,
@@ -1377,7 +1439,6 @@ window.buildWorld = function (scene) {
     });
   });
 
-  // Gerador de Letreiro 3D em relevo ("POSTO BOM PREÇO") com matriz vetorial geométrica
   function build3DMarqueeSign(text, maxWidth, letterHeight, depth, mainColor, rimColor) {
     const GLYPHS = {
       'P': ['11110', '10001', '10001', '11110', '10000', '10000', '10000'],
@@ -1407,7 +1468,6 @@ window.buildWorld = function (scene) {
     const totalW = totalCols * cellSize;
     const totalH = rows * cellSize;
 
-    // Placa traseira escura em relevo para dar contraste máximo às letras 3D
     const backBoard = new THREE.Mesh(
       new THREE.BoxGeometry(totalW + cellSize * 2.2, totalH + cellSize * 1.8, depth * 0.45),
       new THREE.MeshLambertMaterial({ color: rimColor })
@@ -1433,12 +1493,10 @@ window.buildWorld = function (scene) {
             const px = startX + (cursorCol + c + 0.5) * cellSize;
             const py = startY - (r + 0.5) * cellSize;
 
-            // Camada de base/contorno 3D da letra
             const baseVoxel = new THREE.Mesh(baseGeo, sideShadowMat);
             baseVoxel.position.set(px, py, depth * 0.52);
             signGroup.add(baseVoxel);
 
-            // Face frontal em relevo 3D
             const voxel = new THREE.Mesh(pixelGeo, frontMat);
             voxel.position.set(px, py, depth * 0.78);
             voxel.castShadow = true;
@@ -1452,18 +1510,15 @@ window.buildWorld = function (scene) {
     return signGroup;
   }
 
-  // 1) Letreiro 3D Frontal (voltado para a pista, Z positivo)
   const frontSign3D = build3DMarqueeSign('POSTO BOM PREÇO', 14.2, 0.72, 0.22, 0xfef08a, 0x052e16);
   frontSign3D.position.set(stX + 4, cityY + 5.62, stZ + 2 + 5.01);
   scene.add(frontSign3D);
 
-  // 2) Letreiro 3D Lateral Leste (voltado para quem chega do Portal Happy City, X positivo)
   const eastSign3D = build3DMarqueeSign('POSTO BOM PREÇO', 9.2, 0.66, 0.22, 0xfef08a, 0x052e16);
   eastSign3D.position.set(stX + 4 + 8.01, cityY + 5.62, stZ + 2);
   eastSign3D.rotation.y = Math.PI / 2;
   scene.add(eastSign3D);
 
-  // 3) Letreiro 3D Lateral Oeste (voltado para quem vem do centro de Happy City, X negativo)
   const westSign3D = build3DMarqueeSign('POSTO BOM PREÇO', 9.2, 0.66, 0.22, 0xfef08a, 0x052e16);
   westSign3D.position.set(stX + 4 - 8.01, cityY + 5.62, stZ + 2);
   westSign3D.rotation.y = -Math.PI / 2;
