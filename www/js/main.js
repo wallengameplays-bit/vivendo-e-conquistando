@@ -171,39 +171,6 @@
     });
   }
 
-  // ==================== ANIMAÇÃO DAS PORTAS, CAPÔ, PORTA-MALAS E PORTINHOLA ====================
-  function animateCarParts(dt) {
-    if (!G.parts) return;
-    const speed = 1 - Math.exp(-10 * dt);
-
-    const configs = [
-      { key: 'doorL', axis: 'y', maxAngle: 1.12 },
-      { key: 'doorR', axis: 'y', maxAngle: -1.12 },
-      { key: 'hood', axis: 'x', maxAngle: 0.78 },
-      { key: 'trunk', axis: 'x', maxAngle: -0.82 },
-      { key: 'fuelDoor', axis: 'y', maxAngle: -1.25 }
-    ];
-
-    for (let i = 0; i < configs.length; i++) {
-      const cfg = configs[i];
-      const pObj = G.parts[cfg.key];
-      if (!pObj) continue;
-
-      const isAttached = !G.assembly || G.assembly[cfg.key] !== false;
-      const targetOpen = isAttached ? !!pObj.open : !!pObj.hingeOpen;
-      const targetVal = targetOpen ? 1 : 0;
-
-      if (typeof pObj.anim !== 'number') pObj.anim = targetVal;
-      pObj.anim += (targetVal - pObj.anim) * speed;
-      if (Math.abs(targetVal - pObj.anim) < 0.002) pObj.anim = targetVal;
-
-      const pivot = pObj.hinge || pObj.pivot || pObj.group || pObj.mesh;
-      if (pivot && pivot.rotation) {
-        pivot.rotation[cfg.axis] = pObj.anim * cfg.maxAngle;
-      }
-    }
-  }
-
   // ==================== INTERAÇÃO AO TOCAR NA MIRA ====================
   function handleWorldTap() {
     const now = performance.now();
@@ -256,7 +223,19 @@
       return;
     }
 
-    // 3. Abrir/fechar portinhola do tanque, portas, capô e porta-malas
+    // 3. Abrir/fechar portinhola do tanque (action: 'toggleFuelDoor')
+    if (t.action === 'toggleFuelDoor' || t.action === 'fuelDoor') {
+      if (G.parts && G.parts.fuelDoor) {
+        G.parts.fuelDoor.open = !G.parts.fuelDoor.open;
+        if (!G.parts.fuelDoor.open) {
+          G.isRefueling = false;
+        }
+        if (typeof G.playDoorSound === 'function') G.playDoorSound(G.parts.fuelDoor.open);
+      }
+      return;
+    }
+
+    // 4. Abrir/fechar portas, capô e porta-malas
     if (G.parts && G.parts[t.action]) {
       const pObj = G.parts[t.action];
       const isAttached = !G.assembly || G.assembly[t.action] !== false;
@@ -269,20 +248,35 @@
       return;
     }
 
-    // 4. Portas e portões da casa/oficina
+    // 5. Portas e portões da casa/oficina
     if (t.action === 'toggleHouseOpenable' && t.openable) {
       t.openable.open = !t.openable.open;
       return;
     }
 
-    // 5. Maleta de ferramentas
+    // 6. Maleta de ferramentas
     if (t.action === 'toolboxPickup' || t.action === 'openToolbox') {
       const modal = document.getElementById('toolbox-modal');
       if (modal) modal.classList.remove('hidden');
       return;
     }
+    if (t.action === 'toolboxToggleLid') {
+      G.toolboxOpen = !G.toolboxOpen;
+      if (typeof G.syncAssemblyVisuals === 'function') G.syncAssemblyVisuals();
+      return;
+    }
+    if (t.action === 'toolboxTakeWrench') {
+      G.holdingItem = 'wrench';
+      if (typeof G.syncAssemblyVisuals === 'function') G.syncAssemblyVisuals();
+      return;
+    }
+    if (t.action === 'toolboxReturnWrench') {
+      G.holdingItem = null;
+      if (typeof G.syncAssemblyVisuals === 'function') G.syncAssemblyVisuals();
+      return;
+    }
 
-    // 6. Parafusos com Chave Catraca
+    // 7. Parafusos com Chave Catraca
     if (t.action === 'bolt' && G.holdingItem === 'wrench') {
       const tighten = G.ratchetTighten !== false;
       if (tighten && t.tightness < 3) {
@@ -296,7 +290,7 @@
       return;
     }
 
-    // 7. Pegar e instalar peças ou fluidos
+    // 8. Pegar e instalar peças ou fluidos
     if (t.action === 'pickupPart' && t.partId) {
       G.holdingItem = t.partId;
       return;
@@ -332,7 +326,7 @@
       return;
     }
 
-    // 8. Fluidos (água, óleo, fluido de freio)
+    // 9. Fluidos (água, óleo, fluido de freio)
     if (t.action === 'fillCoolant' && G.holdingItem === 'coolantBottle') {
       const lvl = (G.fluidBottleLevels && typeof G.fluidBottleLevels.coolantBottle === 'number') ? G.fluidBottleLevels.coolantBottle : 100;
       if (lvl > 0 && (G.coolant || 0) < 100) {
@@ -362,7 +356,7 @@
       return;
     }
 
-    // 9. Macaco jacaré e girafa
+    // 10. Macaco jacaré e girafa
     if (t.action === 'jackBody') {
       if (G.jackCorner) {
         if ((G.jackLift || 0) <= 0.5) {
@@ -374,26 +368,36 @@
       }
       return;
     }
+    if (t.action === 'placeJack' && G.holdingItem === 'jack') {
+      G.jackCorner = t.corner;
+      G.jackLift = 0;
+      G.holdingItem = null;
+      if (typeof G.syncAssemblyVisuals === 'function') G.syncAssemblyVisuals();
+      return;
+    }
     if (t.action === 'jackPump' && G.jackCorner) {
       G.jackLift = (G.jackLift || 0) > 0.5 ? 0 : 1;
       return;
     }
     if (t.action === 'hoistBody') {
-      G.holdingItem = 'hoist';
+      G.holdingItem = G.holdingItem === 'hoist' ? null : 'hoist';
       return;
     }
     if (t.action === 'hoistPump') {
-      G.hoistLift = (G.hoistLift || 0) > 0.5 ? 0 : 1;
+      if (typeof G.pumpHoist === 'function') G.pumpHoist();
+      else G.hoistLift = (G.hoistLift || 0) > 0.5 ? 0 : 1;
       return;
     }
     if (t.action === 'hoistHookEngine') {
-      G.hoistEngineAttached = !G.hoistEngineAttached;
+      if (typeof G.toggleHoistEngine === 'function') G.toggleHoistEngine();
+      else G.hoistEngineAttached = !G.hoistEngineAttached;
       return;
     }
 
-    // 10. Entrar/sair dos veículos e controles internos
+    // 11. Entrar/sair dos veículos e controles internos
     if (t.action === 'toggleHandbrake') {
-      G.handbrake = !G.handbrake;
+      if (typeof G.toggleHandbrake === 'function') G.toggleHandbrake();
+      else G.handbrake = !G.handbrake;
       return;
     }
     if (t.action === 'ignition') {
@@ -820,12 +824,21 @@
     }
   }
 
-  // ==================== LOOP DE ABASTECIMENTO (BOMBA DO POSTO + GALÃO) ====================
+  // ==================== LOOP DE ABASTECIMENTO E ENCAIXE DO BICO NO BOCAL ====================
   function updateRefueling(dt) {
     if (!G.isRefueling) return;
 
     if (G.heldPump) {
       const pump = G.heldPump;
+
+      // Encaixa a ponta metálica do bico apontada para dentro do bocal do tanque do Barão 76
+      if (G.carGroup && pump.nozzleGroup) {
+        const fillerWorld = new THREE.Vector3(0.92, 0.63, -1.68).applyMatrix4(G.carGroup.matrixWorld);
+        pump.nozzleGroup.position.copy(fillerWorld);
+        pump.nozzleGroup.rotation.set(0, G.carGroup.rotation.y - Math.PI / 2, -0.35);
+        if (typeof pump.syncHose === 'function') pump.syncHose();
+      }
+
       const tankCapacityLiters = 45;
       const litersPerSec = 2.6;
 
@@ -969,7 +982,6 @@
       if (typeof window.updateCarPhysics === 'function') {
         window.updateCarPhysics(dt);
       }
-      animateCarParts(dt);
       if (typeof window.updatePlayerAndCamera === 'function') {
         window.updatePlayerAndCamera(dt, raycaster);
       }
