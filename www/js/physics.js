@@ -126,7 +126,7 @@ window.updateCarPhysics = function (dt) {
   // ==================== ACELERAÇÃO, FREIO DE PÉ E FREIO DE MÃO ====================
   const gas = G.mode === 'drive' && G.input.gas ? 1 : 0;
   const brake = G.mode === 'drive' && G.input.brake ? 1 : 0;
-  const handbrakeOn = !!G.handbrake;
+  const handbrakeOn = G.handbrake === true;
 
   if (engineOn && allWheelsOk && !jackBlocking && spec.dir !== 0 && gas > 0 && !handbrakeOn) {
     const turboPowerMult = hasTurbo ? 1.38 : 1.0;
