@@ -1382,7 +1382,7 @@ window.buildWorld = function (scene) {
 
   buildHappyCityPortal(-4270, cityY, 0);
 
-  // ==================== POSTO BOM PREÇO (COLUNAS CILÍNDRICAS + LETREIRO 3D EM 3 FACES) ====================
+  // ==================== POSTO BOM PREÇO (COLUNAS CILÍNDRICAS + LETREIRO 3D EM 3 FACES + TOTEM DUPLA FACE) ====================
   addBox(34, 0.05, 22, 0xcbd5e1, stX, cityY + 0.02, -18.2, 0, 0, 0, false, true, false);
   addBox(12, 4.6, 8, 0xa3a368, stX - 7, cityY + 2.3, stZ - 6, 0, 0, 0, true, true, true);
   addBox(13, 0.5, 9, 0x15803d, stX - 7, cityY + 4.85, stZ - 6, 0, 0, 0, true, true, false);
@@ -1441,6 +1441,201 @@ window.buildWorld = function (scene) {
       maxZ: colZ + 0.58
     });
   });
+
+  // TOTEM DUPLA FACE DO POSTO BOM PREÇO (no canteiro antes do pátio, sem invadir o acostamento Z = -7.2)
+  function buildGasStationTotem(tx, tz) {
+    const baseY = G.getTerrainHeight(tx, tz);
+    const totemGroup = new THREE.Group();
+    totemGroup.position.set(tx, baseY, tz);
+    // Face frontal voltada para +X (quem chega da fazenda) e traseira para -X (quem sai de Happy City)
+    totemGroup.rotation.y = Math.PI / 2;
+
+    const greenBodyMat = new THREE.MeshLambertMaterial({ color: 0x052e16 });
+    const greenTrimMat = new THREE.MeshLambertMaterial({ color: 0x15803d });
+    const goldTrimMat = new THREE.MeshLambertMaterial({ color: 0xeab308 });
+    const darkBaseMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+    const lightCapMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+
+    // Ilha / base de concreto chanfrada
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.34, 1.15), darkBaseMat);
+    plinth.position.y = 0.17;
+    plinth.castShadow = true;
+    plinth.receiveShadow = true;
+    totemGroup.add(plinth);
+
+    const plinthGold = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.10, 1.02), goldTrimMat);
+    plinthGold.position.y = 0.39;
+    totemGroup.add(plinthGold);
+
+    // Colunas estruturais laterais arredondadas
+    [-1.08, 1.08].forEach((lx) => {
+      const sidePillar = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.18, 0.21, 5.45, 16),
+        greenTrimMat
+      );
+      sidePillar.position.set(lx, 3.12, 0);
+      sidePillar.castShadow = true;
+      totemGroup.add(sidePillar);
+
+      const ringBottom = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.23, 0.23, 0.14, 16),
+        goldTrimMat
+      );
+      ringBottom.position.set(lx, 0.52, 0);
+      totemGroup.add(ringBottom);
+
+      const ringTop = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.23, 0.23, 0.14, 16),
+        goldTrimMat
+      );
+      ringTop.position.set(lx, 5.75, 0);
+      totemGroup.add(ringTop);
+    });
+
+    // Corpo central do totem (2.05m largura x 5.20m altura x 0.44m espessura)
+    const coreBody = new THREE.Mesh(new THREE.BoxGeometry(2.05, 5.20, 0.44), greenBodyMat);
+    coreBody.position.y = 3.05;
+    coreBody.castShadow = true;
+    coreBody.receiveShadow = true;
+    totemGroup.add(coreBody);
+
+    // Chapéu arquitetônico dourado e verde no topo
+    const capGold = new THREE.Mesh(new THREE.BoxGeometry(2.52, 0.26, 0.68), goldTrimMat);
+    capGold.position.y = 5.78;
+    capGold.castShadow = true;
+    totemGroup.add(capGold);
+
+    const capGreen = new THREE.Mesh(new THREE.BoxGeometry(2.26, 0.28, 0.56), greenTrimMat);
+    capGreen.position.y = 6.04;
+    capGreen.castShadow = true;
+    totemGroup.add(capGreen);
+
+    const crownStrip = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.10, 0.62), lightCapMat);
+    crownStrip.position.y = 5.62;
+    totemGroup.add(crownStrip);
+
+    // Textura em alta definição (512x1024) para ambas as faces
+    const cv = document.createElement('canvas');
+    cv.width = 512;
+    cv.height = 1024;
+    const ctx = cv.getContext('2d');
+
+    // Fundo verde escuro institucional
+    ctx.fillStyle = '#052e16';
+    ctx.fillRect(0, 0, 512, 1024);
+
+    // Moldura dupla dourada
+    ctx.strokeStyle = '#eab308';
+    ctx.lineWidth = 14;
+    ctx.strokeRect(16, 16, 480, 992);
+
+    ctx.lineWidth = 4;
+    ctx.strokeRect(30, 30, 452, 964);
+
+    // Cabeçalho "POSTO"
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(36, 36, 440, 290);
+
+    ctx.fillStyle = '#052e16';
+    ctx.font = '900 44px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('POSTO', 256, 92);
+
+    ctx.fillStyle = '#14532d';
+    ctx.fillRect(66, 132, 380, 165);
+
+    ctx.fillStyle = '#fef08a';
+    ctx.font = '900 74px sans-serif';
+    ctx.fillText('BOM', 256, 184);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 68px sans-serif';
+    ctx.fillText('PREÇO', 256, 254);
+
+    // Helper para desenhar cada visor digital de combustível
+    function drawFuelPriceBox(topY, fuelName, priceText, badgeColor, digitColor) {
+      // Cartão escuro estilo painel eletrônico LED
+      ctx.fillStyle = '#091526';
+      ctx.fillRect(44, topY, 424, 265);
+
+      ctx.strokeStyle = badgeColor;
+      ctx.lineWidth = 6;
+      ctx.strokeRect(44, topY, 424, 265);
+
+      // Tarja com nome do combustível
+      ctx.fillStyle = badgeColor;
+      ctx.fillRect(44, topY, 424, 68);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 38px sans-serif';
+      ctx.fillText(fuelName, 256, topY + 36);
+
+      // R$ e valor grande estilo display
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = 'bold 34px monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText('R$', 68, topY + 148);
+
+      ctx.fillStyle = digitColor;
+      ctx.font = '900 104px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(priceText, 276, topY + 165);
+
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = 'bold 24px sans-serif';
+      ctx.fillText('PREÇO POR LITRO', 256, topY + 236);
+    }
+
+    // Bloco 1: Gasolina (R$ 6,45)
+    drawFuelPriceBox(358, 'GASOLINA COMUM', '6,45', '#16a34a', '#4ade80');
+
+    // Bloco 2: Diesel S10 (R$ 6,15)
+    drawFuelPriceBox(650, 'DIESEL S10', '6,15', '#dc2626', '#facc15');
+
+    // Rodapé informativo
+    ctx.fillStyle = '#eab308';
+    ctx.fillRect(36, 938, 440, 50);
+    ctx.fillStyle = '#052e16';
+    ctx.font = '900 26px sans-serif';
+    ctx.fillText('ABERTO 24 HORAS • CONVENIÊNCIA', 256, 964);
+
+    const totemTex = new THREE.CanvasTexture(cv);
+    totemTex.needsUpdate = true;
+    const faceMat = new THREE.MeshBasicMaterial({ map: totemTex });
+
+    // Face 1 (+Z local -> aponta para +X na rodovia, quem vem da fazenda)
+    const frontFace = new THREE.Mesh(new THREE.PlaneGeometry(1.94, 5.06), faceMat);
+    frontFace.position.set(0, 3.05, 0.224);
+    totemGroup.add(frontFace);
+
+    // Face 2 (-Z local -> aponta para -X na rodovia, quem volta de Happy City)
+    const backFace = new THREE.Mesh(new THREE.PlaneGeometry(1.94, 5.06), faceMat);
+    backFace.position.set(0, 3.05, -0.224);
+    backFace.rotation.y = Math.PI;
+    totemGroup.add(backFace);
+
+    // Iluminação suave nas duas faces
+    const glowFront = new THREE.PointLight(0xfef08a, 0.8, 12);
+    glowFront.position.set(0, 4.2, 1.1);
+    totemGroup.add(glowFront);
+
+    const glowBack = new THREE.PointLight(0xfef08a, 0.8, 12);
+    glowBack.position.set(0, 4.2, -1.1);
+    totemGroup.add(glowBack);
+
+    scene.add(totemGroup);
+
+    // Colisor na base do totem (como está girado 90°, largura fica no eixo Z e espessura no eixo X)
+    G.colliders.push({
+      minX: tx - 0.65,
+      maxX: tx + 0.65,
+      minZ: tz - 1.38,
+      maxZ: tz + 1.38
+    });
+  }
+
+  // Posicionado no gramado antes do pátio de concreto (X = -4314, Z = -9.6), bem afastado do acostamento (Z = -7.2)
+  buildGasStationTotem(-4314.0, -9.6);
 
   function build3DMarqueeSign(text, maxWidth, letterHeight, depth, mainColor, rimColor) {
     const GLYPHS = {
