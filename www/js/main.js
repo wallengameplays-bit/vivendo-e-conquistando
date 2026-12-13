@@ -893,12 +893,13 @@
         const t0 = canvasTouches[0];
         const t1 = canvasTouches[1];
         const curDist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
-        const ratio = pinchStartDist / Math.max(10, curDist);
-        G.camDist = Math.max(2.1, Math.min(11.5, pinchStartCamDist * ratio));
+        const scale = pinchStartDist / Math.max(10, curDist);
+        G.camDist = Math.max(2.1, Math.min(9.5, pinchStartCamDist * scale));
         G.lastCamTouchTime = performance.now();
         return;
       }
 
+      if (lookTouchId === null) return;
       for (let i = 0; i < e.changedTouches.length; i++) {
         const t = e.changedTouches[i];
         if (t.identifier === lookTouchId) {
@@ -906,10 +907,9 @@
           const dy = t.clientY - lastLookY;
           lastLookX = t.clientX;
           lastLookY = t.clientY;
-          if (G.player) {
-            G.player.yaw -= dx * 0.0045;
-            G.player.pitch -= dy * 0.0040;
-          }
+          G.player.yaw -= dx * 0.0055;
+          G.player.pitch -= dy * 0.0045;
+          G.player.pitch = Math.max(-1.25, Math.min(1.25, G.player.pitch));
           G.lastCamTouchTime = performance.now();
           break;
         }
@@ -917,894 +917,651 @@
     }, { passive: false });
 
     canvas.addEventListener('touchend', (e) => {
-      if (e.targetTouches.length < 2) {
-        pinchStartDist = 0;
-      }
       for (let i = 0; i < e.changedTouches.length; i++) {
         const t = e.changedTouches[i];
         if (t.identifier === lookTouchId) {
-          lookTouchId = null;
-          G.isLookingCam = false;
-          const dx = Math.abs(t.clientX - tapStartX);
-          const dy = Math.abs(t.clientY - tapStartY);
           const dtTap = performance.now() - tapStartTime;
-          if (!wasPinching && dx < 22 && dy < 22 && dtTap < 420) {
-            triggerInteraction();
+          const distTap = Math.hypot(t.clientX - tapStartX, t.clientY - tapStartY);
+          resetLookTouch();
+          if (!wasPinching && dtTap < 340 && distTap < 22) {
+            handleCrosshairAction();
           }
           break;
         }
       }
-    }, { passive: true });
-
-    canvas.addEventListener('touchcancel', (e) => {
-      for (let i = 0; i < e.changedTouches.length; i++) {
-        if (e.changedTouches[i].identifier === lookTouchId) {
-          resetLookTouch();
-          break;
-        }
+      if (e.targetTouches.length === 0) {
+        wasPinching = false;
       }
-    }, { passive: true });
+    }, { passive: false });
 
-    window.addEventListener('blur', resetLookTouch);
+    canvas.addEventListener('touchcancel', resetLookTouch, { passive: false });
 
-    canvas.addEventListener('click', (e) => {
-      if (e.pointerType === 'mouse' || !('ontouchstart' in window)) {
-        triggerInteraction();
+    let mouseDown = false;
+    let mStartX = 0;
+    let mStartY = 0;
+    canvas.addEventListener('mousedown', (e) => {
+      mouseDown = true;
+      lastLookX = e.clientX;
+      lastLookY = e.clientY;
+      mStartX = e.clientX;
+      mStartY = e.clientY;
+      G.isLookingCam = true;
+      G.lastCamTouchTime = performance.now();
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!mouseDown) return;
+      const dx = e.clientX - lastLookX;
+      const dy = e.clientY - lastLookY;
+      lastLookX = e.clientX;
+      lastLookY = e.clientY;
+      G.player.yaw -= dx * 0.0045;
+      G.player.pitch -= dy * 0.0038;
+      G.player.pitch = Math.max(-1.25, Math.min(1.25, G.player.pitch));
+      G.lastCamTouchTime = performance.now();
+    });
+    window.addEventListener('mouseup', (e) => {
+      if (!mouseDown) return;
+      mouseDown = false;
+      G.isLookingCam = false;
+      if (Math.hypot(e.clientX - mStartX, e.clientY - mStartY) < 12) {
+        handleCrosshairAction();
       }
     });
+
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      G.camDist = Math.max(2.1, Math.min(9.5, (G.camDist || 4.6) + e.deltaY * 0.003));
+    }, { passive: false });
   }
 
-  // ==================== INTERAÇÃO REALISTA ====================
-  const raycaster = new THREE.Raycaster();
-  raycaster.far = 4.5;
-
-  function triggerInteraction() {
-    if (!G.started || G.mode === 'moto') return;
-
-    // ==================== MODO DIRIGINDO: INTERAÇÕES DE CABINE E SAÍDA ====================
-    if (G.mode === 'drive') {
-      const doorLeftOpen = G.parts && G.parts.doorL && (G.parts.doorL.open || !G.assembly.doorL);
-
-      // Se o alvo atual já está marcado como Sair do Carro (balão visível na tela)
-      if (G.currentTarget && G.currentTarget.action === 'exitCar') {
-        exitCarMode();
-        return;
-      }
-
-      raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
-      const driveHits = raycaster.intersectObjects(G.interactables || [], false);
-      let insideAction = null;
-
-      if ((G.camMode || 0) === 0) {
-        for (let i = 0; i < driveHits.length; i++) {
-          if (driveHits[i].distance > 1.7) break;
-          const obj = driveHits[i].object;
-          if (!obj || !obj.visible || (obj.userData && obj.userData.devLabel)) continue;
-          const a = obj.userData && obj.userData.action;
-          if (a === 'doorL' || a === 'doorR' || a === 'ignition' || a === 'headlights' || a === 'hood') {
-            insideAction = obj.userData;
-            break;
-          }
-        }
-      }
-
-      if (!insideAction && G.currentTarget) {
-        const a = G.currentTarget.action;
-        if (a === 'doorL' || a === 'doorR' || a === 'ignition' || a === 'headlights' || a === 'hood') {
-          insideAction = G.currentTarget;
-        }
-      }
-
-      if (insideAction) {
-        if (insideAction.action === 'doorL' || insideAction.action === 'doorR' || insideAction.action === 'hood') {
-          G.parts[insideAction.action].open = !G.parts[insideAction.action].open;
-          if (window.GameAudio && typeof window.GameAudio.playDoorSound === 'function') {
-            window.GameAudio.playDoorSound(G.parts[insideAction.action].open);
-          }
-          return;
-        }
-        if (insideAction.action === 'ignition') {
-          G.cycleIgnition();
-          return;
-        }
-        if (insideAction.action === 'headlights') {
-          G.headlights = !G.headlights;
-          syncCarHudButtons();
-          return;
-        }
-      }
-
-      const lookingOutLeft = Math.sin(G.player.yaw || 0) > 0.45;
-      if (doorLeftOpen && (lookingOutLeft || (G.camMode || 0) !== 0)) {
-        exitCarMode();
-      }
-      return;
-    }
-
-    raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
-    const hits = raycaster.intersectObjects(G.interactables || [], false);
-    let hitData = null;
-
-    if (hits.length > 0) {
-      let fallbackHit = null;
-      for (let i = 0; i < hits.length; i++) {
-        if (hits[i].distance > 3.2) break;
-        const obj = hits[i].object;
-        if (!obj || !obj.userData || obj.userData.devLabel) continue;
-        const act = obj.userData.action;
-
-        if (G.holdingItem === 'jack' && act === 'jackBody') continue;
-        if (G.holdingItem === 'hoist' && act === 'hoistBody') continue;
-        if (G.holdingItem === 'toolbox' && act === 'toolboxPickup') continue;
-        if (G.holdingItem && act === 'pickupPart' && obj.userData.partId === G.holdingItem) continue;
-        if (G.holdingItem && act === 'pickupFluid' && obj.userData.fluidId === G.holdingItem) continue;
-
-        let visibleChain = true;
-        obj.traverseAncestors((a) => { if (!a.visible) visibleChain = false; });
-        if (!obj.visible || !visibleChain) continue;
-
-        if (G.holdingItem === 'wrench' && act === 'bolt') {
-          hitData = obj.userData;
-          break;
-        }
-
-        if (act === 'hoistPump' || act === 'hoistHookEngine') {
-          hitData = obj.userData;
-          break;
-        }
-
-        if (G.holdingItem && act === 'installPart') {
-          const matchesHeld = obj.userData.partId.startsWith('wheel')
-            ? G.holdingItem.startsWith('wheel')
-            : (obj.userData.partId === G.holdingItem);
-          if (matchesHeld) {
-            hitData = obj.userData;
-            break;
-          }
-        }
-
-        if (!fallbackHit) fallbackHit = obj.userData;
-      }
-      if (!hitData) hitData = fallbackHit;
-    }
-
-    if (!hitData && G.currentTarget) {
-      hitData = G.currentTarget;
-    }
-
-    if (!hitData) {
-      if (G.holdingItem && G.mode === 'walk') {
-        if (G.holdingItem === 'hood' && G.looseMeshes && G.looseMeshes.hood) {
-          G.looseMeshes.hood.rotation.set(0, 0, 0);
-        }
-        G.holdingItem = null;
-        if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
-        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
-          window.GameAudio.playClick(340, 0.06);
-        }
-      }
-      return;
-    }
-
-    const u = hitData;
+  // ==================== AÇÃO CENTRAL DO CROSSHAIR ====================
+  function handleCrosshairAction() {
+    const u = G.currentTarget;
+    if (!u) return;
 
     if (u.action === 'toggleHouseOpenable' && u.openable) {
       u.openable.open = !u.openable.open;
       if (window.GameAudio) {
-        if (u.openable.kind === 'window' && typeof window.GameAudio.playWindowSound === 'function') {
+        if (u.openable.type === 'window' && typeof window.GameAudio.playWindowSound === 'function') {
           window.GameAudio.playWindowSound(u.openable.open);
         } else if (typeof window.GameAudio.playDoorSound === 'function') {
           window.GameAudio.playDoorSound(u.openable.open);
         } else if (typeof window.GameAudio.playClick === 'function') {
-          window.GameAudio.playClick(u.openable.open ? 680 : 520, 0.08);
+          window.GameAudio.playClick(u.openable.open ? 520 : 340, 0.08);
         }
       }
       return;
     }
 
-    if (u.action === 'titanMoto' && G.mode === 'walk' && !G.heldPump) {
+    if (u.action === 'mountMoto') {
       G.enterMoto();
       return;
     }
 
-    if (u.action === 'pumpNozzle' && u.pump && G.mode === 'walk') {
-      const p = u.pump;
-      if (G.heldPump === p) {
-        p.nozzleGroup.position.copy(p.restPos);
-        p.nozzleGroup.rotation.set(0, 0, 0);
-        p.syncHose();
-        p.updatePumpScreen(p.litersDispensed, p.totalCost, false);
-        G.heldPump = null;
-      } else {
-        if (G.heldPump) {
-          G.heldPump.nozzleGroup.position.copy(G.heldPump.restPos);
-          G.heldPump.syncHose();
-        }
-        p.litersDispensed = 0;
-        p.totalCost = 0;
-        p.updatePumpScreen(0, 0, true);
-        G.heldPump = p;
+    if (u.action === 'toggleHandbrake') {
+      if (G.mode === 'drive' && typeof G.toggleHandbrake === 'function') {
+        G.toggleHandbrake();
       }
       return;
     }
 
-    if (u.action === 'refuelCar' && G.mode === 'walk') {
+    if (u.action === 'ignition') {
+      if (typeof G.cycleIgnition === 'function') {
+        G.cycleIgnition();
+      }
+      return;
+    }
+
+    if (u.action === 'headlights') {
+      const hasBatt = G.assembly.battery && (typeof G.isBatteryWired !== 'function' || G.isBatteryWired());
+      if ((G.ignition || 0) >= 1 && hasBatt) {
+        G.headlights = !G.headlights;
+      } else {
+        G.headlights = false;
+      }
+      syncCarHudButtons();
+      if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+        window.GameAudio.playClick(G.headlights ? 660 : 400, 0.06);
+      }
+      return;
+    }
+
+    if (u.action === 'bolt' && G.holdingItem === 'wrench') {
+      const tighten = G.ratchetTighten !== false;
+      if (tighten) {
+        if (u.tightness < 3) {
+          u.tightness += 1;
+          if (typeof G.playRatchetSound === 'function') G.playRatchetSound(true);
+        }
+      } else {
+        if (u.tightness > 0) {
+          u.tightness -= 1;
+          if (typeof G.playRatchetSound === 'function') G.playRatchetSound(false);
+        }
+      }
+      if (G.syncBoltVisuals) G.syncBoltVisuals();
+      return;
+    }
+
+    if (u.action === 'toolboxToggleLid') {
+      G.toolboxOpen = !G.toolboxOpen;
+      if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+      if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+        window.GameAudio.playClick(G.toolboxOpen ? 560 : 380, 0.07);
+      }
+      return;
+    }
+    if (u.action === 'toolboxPickup') {
+      G.holdingItem = G.holdingItem === 'toolbox' ? null : 'toolbox';
+      if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+      updateHoldActionButtonsUI();
+      return;
+    }
+    if (u.action === 'toolboxTakeWrench') {
+      if (G.toolboxOpen && G.holdingItem !== 'wrench') {
+        G.holdingItem = 'wrench';
+        if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+        updateHoldActionButtonsUI();
+        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') window.GameAudio.playClick(680, 0.07);
+      }
+      return;
+    }
+    if (u.action === 'toolboxReturnWrench') {
+      if (G.toolboxOpen && G.holdingItem === 'wrench') {
+        G.holdingItem = null;
+        if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+        updateHoldActionButtonsUI();
+        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') window.GameAudio.playClick(420, 0.07);
+      }
+      return;
+    }
+
+    if (u.action === 'hoistBody') {
+      G.holdingItem = G.holdingItem === 'hoist' ? null : 'hoist';
+      if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+      updateHoldActionButtonsUI();
+      return;
+    }
+    if (u.action === 'hoistPump') {
+      if (typeof G.pumpHoist === 'function') G.pumpHoist();
+      return;
+    }
+    if (u.action === 'hoistHookEngine') {
+      if (typeof G.toggleHoistEngine === 'function') G.toggleHoistEngine();
+      updateHoldActionButtonsUI();
+      return;
+    }
+
+    if (u.action === 'jackBody') {
+      if (G.jackCorner) {
+        if ((G.jackLift || 0) <= 0.5) {
+          G.jackCorner = null;
+          G.jackLift = 0;
+          G.jackDetachCooldown = performance.now() + 1800;
+          G.holdingItem = 'jack';
+          if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+          updateHoldActionButtonsUI();
+          if (window.GameAudio && typeof window.GameAudio.playClick === 'function') window.GameAudio.playClick(440, 0.07);
+        }
+      } else {
+        G.holdingItem = G.holdingItem === 'jack' ? null : 'jack';
+        if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+        updateHoldActionButtonsUI();
+      }
+      return;
+    }
+    if (u.action === 'jackPump') {
+      if (G.jackCorner) {
+        G.jackLift = (G.jackLift || 0) > 0.5 ? 0 : 1.0;
+        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') window.GameAudio.playClick(G.jackLift > 0 ? 520 : 340, 0.08);
+      }
+      return;
+    }
+
+    if (u.action === 'placeJack' && G.holdingItem === 'jack') {
+      if (typeof G.onJackSnap === 'function') {
+        G.onJackSnap({ corner: u.corner, x: u.localX, z: u.localZ });
+      }
+      updateHoldActionButtonsUI();
+      return;
+    }
+
+    if (u.action === 'pickupPart' && u.partId) {
+      if (u.partId === 'block' && G.hoistEngineAttached) {
+        G.hoistEngineAttached = false;
+      }
+      G.holdingItem = u.partId;
+      if (u.partId === 'hood' && G.looseMeshes && G.looseMeshes.hood) {
+        G.looseMeshes.hood.rotation.set(0, 0, 0);
+      }
+      if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+      updateHoldActionButtonsUI();
+      if (window.GameAudio && typeof window.GameAudio.playClick === 'function') window.GameAudio.playClick(500, 0.06);
+      return;
+    }
+
+    if (u.action === 'installPart' && u.partId) {
+      const targetId = u.partId;
+
+      if (targetId === 'block' && G.blockFlipped) {
+        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') window.GameAudio.playClick(240, 0.08);
+        return;
+      }
+
+      if (targetId === 'belt' && (!G.assembly || !G.assembly.alternator || !G.assembly.crankshaft)) {
+        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') window.GameAudio.playClick(240, 0.08);
+        return;
+      }
+
+      if (targetId.startsWith('wheel')) {
+        if (typeof G.isWheelCornerLifted === 'function' && !G.isWheelCornerLifted(targetId)) {
+          if (window.GameAudio && typeof window.GameAudio.playClick === 'function') window.GameAudio.playClick(240, 0.08);
+          return;
+        }
+        if (G.holdingItem && G.holdingItem.startsWith('wheel')) {
+          const heldWheel = G.holdingItem;
+          G.assembly[targetId] = true;
+          if (heldWheel !== targetId && G.looseMeshes[heldWheel] && G.looseMeshes[targetId]) {
+            const pTarget = G.looseMeshes[targetId].position.clone();
+            G.looseMeshes[heldWheel].position.copy(pTarget);
+          }
+          G.holdingItem = null;
+          (G.bolts || []).forEach((b) => {
+            if (b.partId === targetId) b.tightness = 0;
+          });
+          if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+          updateHoldActionButtonsUI();
+          if (window.GameAudio && typeof window.GameAudio.playClick === 'function') window.GameAudio.playClick(620, 0.08);
+        }
+        return;
+      }
+
+      const canInstallBlockWithHoist = (targetId === 'block' && G.hoistEngineAttached);
+      if (G.holdingItem === targetId || canInstallBlockWithHoist) {
+        G.assembly[targetId] = true;
+        if (G.holdingItem === targetId) G.holdingItem = null;
+        if (targetId === 'block') G.hoistEngineAttached = false;
+
+        if (targetId === 'hood' && G.parts && G.parts.hood) {
+          G.parts.hood.open = false;
+          G.parts.hood.hingeOpen = false;
+        }
+        if (targetId === 'trunk' && G.parts && G.parts.trunk) {
+          G.parts.trunk.open = false;
+          G.parts.trunk.hingeOpen = false;
+        }
+        if (targetId === 'doorL' && G.parts && G.parts.doorL) {
+          G.parts.doorL.open = false;
+          G.parts.doorL.hingeOpen = false;
+        }
+        if (targetId === 'doorR' && G.parts && G.parts.doorR) {
+          G.parts.doorR.open = false;
+          G.parts.doorR.hingeOpen = false;
+        }
+
+        const blockInCar = !!G.assembly.block;
+        (G.bolts || []).forEach((b) => {
+          if (b.partId === targetId) {
+            const isBench = b.boltKey && b.boltKey.endsWith('_bench');
+            if ((blockInCar && !isBench) || (!blockInCar && isBench)) {
+              b.tightness = 0;
+            }
+          }
+        });
+        if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+        updateHoldActionButtonsUI();
+        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') window.GameAudio.playClick(620, 0.08);
+      }
+      return;
+    }
+
+    if (u.action === 'detachPart' && u.partId) {
+      const pid = u.partId;
+      const blockInCar = !!(G.assembly && G.assembly.block);
+      const anyTight = (G.bolts || []).some((b) => {
+        if (b.partId !== pid || b.tightness <= 0) return false;
+        const isBench = b.boltKey && b.boltKey.endsWith('_bench');
+        return blockInCar ? !isBench : isBench;
+      });
+      if (anyTight) {
+        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') window.GameAudio.playClick(240, 0.08);
+        return;
+      }
+
+      if (typeof G.getDetachBlockReason === 'function' && G.getDetachBlockReason(pid)) {
+        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') window.GameAudio.playClick(240, 0.08);
+        return;
+      }
+
+      if (pid.startsWith('wheel') && typeof G.isWheelCornerLifted === 'function' && !G.isWheelCornerLifted(pid)) {
+        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') window.GameAudio.playClick(240, 0.08);
+        return;
+      }
+
+      G.assembly[pid] = false;
+      G.holdingItem = pid;
+
+      if (pid === 'hood' && G.looseMeshes && G.looseMeshes.hood) {
+        G.looseMeshes.hood.rotation.set(0, 0, 0);
+      }
+
+      if (pid === 'block') {
+        G.blockFlipped = false;
+        if (G.looseMeshes.block && G.carGroup) {
+          const dropPt = new THREE.Vector3(0, 0.55, 1.45).applyMatrix4(G.carGroup.matrixWorld);
+          G.looseMeshes.block.position.copy(dropPt);
+        }
+      } else if (G.looseMeshes[pid]) {
+        G.looseMeshes[pid].position.set(
+          G.player.x - Math.sin(G.player.yaw) * 0.9,
+          G.player.y - 0.5,
+          G.player.z - Math.cos(G.player.yaw) * 0.9
+        );
+      }
+
+      if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+      updateHoldActionButtonsUI();
+      if (window.GameAudio && typeof window.GameAudio.playClick === 'function') window.GameAudio.playClick(460, 0.07);
+      return;
+    }
+
+    if (G.parts && G.parts[u.action]) {
+      const partObj = G.parts[u.action];
+      if ((u.action === 'doorL' || u.action === 'doorR' || u.action === 'hood' || u.action === 'trunk') && !G.assembly[u.action]) {
+        partObj.hingeOpen = !partObj.hingeOpen;
+      } else {
+        partObj.open = !partObj.open;
+      }
+      if (window.GameAudio) {
+        if ((u.action === 'doorL' || u.action === 'doorR') && typeof window.GameAudio.playDoorSound === 'function') {
+          window.GameAudio.playDoorSound(partObj.open);
+        } else if (typeof window.GameAudio.playClick === 'function') {
+          window.GameAudio.playClick(partObj.open ? 520 : 360, 0.07);
+        }
+      }
+      return;
+    }
+
+    if (u.action === 'toggleFuelDoor') {
+      G.parts.fuelDoor.open = !G.parts.fuelDoor.open;
+      if (window.GameAudio && typeof window.GameAudio.playClick === 'function') window.GameAudio.playClick(540, 0.06);
+      return;
+    }
+
+    if (u.action === 'pickupFluid' && u.fluidId) {
+      G.holdingItem = u.fluidId;
+      updateHoldActionButtonsUI();
+      if (window.GameAudio && typeof window.GameAudio.playClick === 'function') window.GameAudio.playClick(520, 0.06);
+      return;
+    }
+
+    if (u.action === 'pumpNozzle' && u.pump) {
+      if (G.heldPump && G.heldPump.id === u.pump.id) {
+        G.isRefueling = false;
+        u.pump.nozzleGroup.position.copy(u.pump.restPos);
+        u.pump.nozzleGroup.rotation.set(0, 0, 0);
+        u.pump.syncHose();
+        u.pump.updatePumpScreen(u.pump.litersDispensed, u.pump.totalCost, false);
+        G.heldPump = null;
+      } else {
+        G.holdingItem = null;
+        G.heldPump = u.pump;
+        u.pump.litersDispensed = 0;
+        u.pump.totalCost = 0;
+        u.pump.updatePumpScreen(0, 0, true);
+      }
+      updateHoldActionButtonsUI();
+      if (window.GameAudio && typeof window.GameAudio.playClick === 'function') window.GameAudio.playClick(580, 0.07);
+      return;
+    }
+
+    if (u.action === 'refuelCar') {
       if (G.parts.fuelDoor.open && (G.heldPump || G.holdingItem === 'jerrycan')) {
         G.isRefueling = !G.isRefueling;
       }
       return;
     }
 
-    if (u.action === 'toggleDoorLHinge' && G.parts.doorL) {
-      G.parts.doorL.hingeOpen = !G.parts.doorL.hingeOpen;
-      if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
-      return;
-    }
-    if (u.action === 'toggleDoorRHinge' && G.parts.doorR) {
-      G.parts.doorR.hingeOpen = !G.parts.doorR.hingeOpen;
-      if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
-      return;
-    }
-    if (u.action === 'toggleHoodHinge' && G.parts.hood) {
-      G.parts.hood.hingeOpen = !G.parts.hood.hingeOpen;
-      if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
-      return;
-    }
-    if (u.action === 'toggleTrunkHinge' && G.parts.trunk) {
-      G.parts.trunk.hingeOpen = !G.parts.trunk.hingeOpen;
-      if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
-      return;
-    }
-
-    // GIRAFA HIDRÁULICA (GUINCHO DE MOTOR)
-    if (u.action === 'hoistBody' && G.mode === 'walk') {
-      G.holdingItem = (G.holdingItem === 'hoist') ? null : 'hoist';
-      if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
-        window.GameAudio.playClick(G.holdingItem === 'hoist' ? 540 : 380, 0.08);
-      }
-      return;
-    }
-    if (u.action === 'hoistHookEngine' && typeof G.toggleHoistEngine === 'function') {
-      G.toggleHoistEngine();
-      return;
-    }
-    if (u.action === 'hoistPump' && typeof G.pumpHoist === 'function') {
-      G.pumpHoist();
-      return;
-    }
-
-    // ENCAIXAR PEÇA
-    if (u.action === 'installPart' && u.partId && G.assembly) {
-      if (u.partId.startsWith('wheel') && !G.isWheelCornerLifted(u.partId)) {
-        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
-          window.GameAudio.playClick(220, 0.08);
-        }
-        return;
-      }
-
-      if (u.partId === 'block' && G.blockFlipped) {
-        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
-          window.GameAudio.playClick(220, 0.08);
-        }
-        return;
-      }
-
-      if (u.partId === 'belt' && (!G.assembly.alternator || !G.assembly.crankshaft)) {
-        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
-          window.GameAudio.playClick(220, 0.08);
-        }
-        return;
-      }
-
-      const canPlace = u.partId.startsWith('wheel')
-        ? (G.holdingItem && G.holdingItem.startsWith('wheel'))
-        : (G.holdingItem === u.partId || (u.partId === 'block' && !!G.hoistEngineAttached));
-      if (canPlace) {
-        const placedId = u.partId;
-        const heldWheelId = G.holdingItem;
-
-        if (placedId.startsWith('wheel') && heldWheelId && heldWheelId !== placedId && G.looseMeshes[placedId] && G.looseMeshes[heldWheelId]) {
-          G.looseMeshes[heldWheelId].position.copy(G.looseMeshes[placedId].position);
-        }
-
-        if (placedId === 'block') {
-          G.blockFlipped = false;
-          G.hoistEngineAttached = false;
-        }
-
-        G.assembly[placedId] = true;
-        G.holdingItem = null;
-
-        if (G.parts && G.parts[placedId]) {
-          G.parts[placedId].hingeOpen = false;
-          G.parts[placedId].open = true;
-        }
-
-        if (G.bolts) {
-          G.bolts.forEach((b) => {
-            if (b.partId === placedId) b.tightness = 0;
-          });
-        }
-        if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
-        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
-          window.GameAudio.playClick(740, 0.09);
+    if (u.action === 'fillCoolant') {
+      if (G.holdingItem === 'coolantBottle') {
+        G.fluidBottleLevels = G.fluidBottleLevels || { coolantBottle: 100, brakeBottle: 100 };
+        const curLvl = typeof G.fluidBottleLevels.coolantBottle === 'number' ? G.fluidBottleLevels.coolantBottle : 100;
+        if (curLvl > 0 && (G.coolant || 0) < 100) {
+          const needed = 100 - (G.coolant || 0);
+          const transfer = Math.min(curLvl, needed);
+          G.coolant = Math.min(100, (G.coolant || 0) + transfer);
+          G.fluidBottleLevels.coolantBottle = Math.max(0, Math.round(curLvl - transfer));
+          if (window.GameAudio && typeof window.GameAudio.playClick === 'function') window.GameAudio.playClick(600, 0.08);
+        } else if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+          window.GameAudio.playClick(240, 0.06);
         }
       }
       return;
     }
 
-    if (u.action === 'pickupPart' && u.partId && G.looseMeshes && G.looseMeshes[u.partId] && G.mode === 'walk') {
-      const partId = u.partId;
-      if (G.holdingItem === partId) {
-        if (partId === 'hood') G.looseMeshes.hood.rotation.set(0, 0, 0);
-        G.holdingItem = null;
-      } else {
-        if (partId === 'belt') {
-          G.looseMeshes.belt.rotation.set(Math.PI / 2, 0, 0);
-        } else if (partId !== 'block') {
-          G.looseMeshes[partId].rotation.set(0, 0, 0);
-        }
-        G.holdingItem = partId;
-      }
-      if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
-      if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
-        window.GameAudio.playClick(560, 0.07);
-      }
-      return;
-    }
+    if (u.action === 'fillEngineOil') {
+      if (G.holdingItem && G.holdingItem.startsWith('oilBottle')) {
+        G.oilBottleLevels = G.oilBottleLevels || { oilBottle1: 100, oilBottle2: 100, oilBottle3: 100, oilBottle4: 100 };
+        const bottleId = u.fluidId || G.holdingItem;
+        const curLvl = typeof G.oilBottleLevels[bottleId] === 'number' ? G.oilBottleLevels[bottleId] : 100;
+        const curOil = G.engineOil || 0;
 
-    if (u.action === 'detachPart' && u.partId && G.assembly && G.mode === 'walk') {
-      if (u.partId.startsWith('wheel') && !G.isWheelCornerLifted(u.partId)) {
-        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
-          window.GameAudio.playClick(220, 0.08);
-        }
-        return;
-      }
+        if (curLvl > 0 && curOil < 100) {
+          const canAdd = Math.min(25, 100 - curOil);
+          G.engineOil = Math.min(100, curOil + canAdd);
+          G.oilBottleLevels[bottleId] = 0;
 
-      const partId = u.partId;
-      const blockInCar = !!(G.assembly && G.assembly.block);
-      const anyTight = (G.bolts || []).some((b) => {
-        if (b.partId !== partId || b.tightness <= 0) return false;
-        const isBenchBolt = b.boltKey && b.boltKey.endsWith('_bench');
-        return blockInCar ? !isBenchBolt : isBenchBolt;
-      });
-      const reason = typeof G.getDetachBlockReason === 'function' ? G.getDetachBlockReason(partId) : null;
-
-      if (!anyTight && !reason && G.assembly[partId]) {
-        if (partId === 'block') G.blockFlipped = false;
-        if (partId === 'belt' && G.looseMeshes && G.looseMeshes.belt) {
-          G.looseMeshes.belt.rotation.set(Math.PI / 2, 0, 0);
-        }
-        G.assembly[partId] = false;
-        G.holdingItem = partId;
-        if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
-        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
-          window.GameAudio.playClick(460, 0.08);
-        }
-      } else {
-        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
-          window.GameAudio.playClick(220, 0.08);
-        }
-      }
-      return;
-    }
-
-    // MALETA DE FERRAMENTAS
-    if (u.action === 'toolboxToggleLid') {
-      G.toolboxOpen = !G.toolboxOpen;
-      if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
-      if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
-        window.GameAudio.playClick(G.toolboxOpen ? 640 : 480, 0.07);
-      }
-      return;
-    }
-    if (u.action === 'toolboxPickup' && G.mode === 'walk') {
-      G.holdingItem = (G.holdingItem === 'toolbox') ? null : 'toolbox';
-      if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
-      if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
-        window.GameAudio.playClick(560, 0.07);
-      }
-      return;
-    }
-    if (u.action === 'toolboxTakeWrench') {
-      G.holdingItem = 'wrench';
-      if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
-      return;
-    }
-    if (u.action === 'toolboxReturnWrench' && G.holdingItem === 'wrench') {
-      G.holdingItem = null;
-      if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
-      return;
-    }
-    if (u.action === 'bolt' && G.holdingItem === 'wrench') {
-      const tighten = G.ratchetTighten !== false;
-      const nextVal = tighten
-        ? Math.min(3, (u.tightness || 0) + 1)
-        : Math.max(0, (u.tightness || 0) - 1);
-
-      u.tightness = nextVal;
-      const baseKey = String(u.boltKey || '').replace(/_bench$/, '');
-      if (G.bolts) {
-        G.bolts.forEach((b) => {
-          const bBase = String(b.boltKey || '').replace(/_bench$/, '');
-          if (bBase === baseKey) {
-            b.tightness = nextVal;
+          if (G.engineOil >= 100) {
+            const curKm = G.odometer || 0;
+            G.oilChangeOdo = curKm;
+            G.nextOilChangeKm = Math.round((curKm + 500) * 10) / 10;
+            if (typeof G.updateOilSticker === 'function') {
+              G.updateOilSticker();
+            }
           }
-        });
-      }
-
-      if (G.syncBoltVisuals) G.syncBoltVisuals();
-      if (typeof G.playRatchetSound === 'function') {
-        G.playRatchetSound(tighten);
-      }
-      return;
-    }
-
-    // MACACO JACARÉ
-    if (u.action === 'jackBody') {
-      if (!G.jackCorner) {
-        G.holdingItem = (G.holdingItem === 'jack') ? null : 'jack';
-        if (G.holdingItem === 'jack') {
-          G.jackDetachCooldown = performance.now() + 1800;
-        }
-      } else if ((G.jackLift || 0) <= 0.5) {
-        G.jackCorner = null;
-        G.holdingItem = 'jack';
-        G.jackDetachCooldown = performance.now() + 2200;
-        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
-          window.GameAudio.playClick(420, 0.08);
-        }
-      }
-      if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
-      return;
-    }
-    if (u.action === 'placeJack' && G.holdingItem === 'jack' && u.corner) {
-      if (typeof G.onJackSnap === 'function') {
-        G.onJackSnap({ corner: u.corner, x: u.localX, z: u.localZ });
-      } else {
-        G.jackCorner = u.corner;
-        G.jackLift = 0;
-        G.holdingItem = null;
-        if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
-      }
-      return;
-    }
-    if (u.action === 'jackPump' && G.jackCorner) {
-      G.jackLift = (G.jackLift || 0) > 0.5 ? 0 : 1;
-      if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
-        window.GameAudio.playClick(G.jackLift > 0.5 ? 520 : 320, 0.09);
-      }
-      return;
-    }
-
-    // FLUIDOS (ÓLEO, ADITIVO RADIADOR E FLUIDO DE FREIO COM PORCENTAGEM E VAZIO)
-    if (u.action === 'pickupFluid' && u.fluidId) {
-      G.holdingItem = (G.holdingItem === u.fluidId) ? null : u.fluidId;
-      return;
-    }
-    if (u.action === 'fillCoolant' && G.holdingItem === 'coolantBottle') {
-      G.fluidBottleLevels = G.fluidBottleLevels || { coolantBottle: 100, brakeBottle: 100 };
-      const bottleRem = typeof G.fluidBottleLevels.coolantBottle === 'number' ? G.fluidBottleLevels.coolantBottle : 100;
-      const curCoolant = G.coolant || 0;
-
-      if (bottleRem > 0 && curCoolant < 100) {
-        const needed = 100 - curCoolant;
-        const added = Math.min(25, bottleRem, needed);
-        G.coolant = Math.min(100, Math.round((curCoolant + added) * 10) / 10);
-        G.fluidBottleLevels.coolantBottle = Math.max(0, Math.round(bottleRem - added));
-        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
-          window.GameAudio.playClick(G.coolant >= 100 ? 840 : 580, 0.08);
-        }
-      }
-      return;
-    }
-    if (u.action === 'fillEngineOil' && G.holdingItem && G.holdingItem.startsWith('oilBottle')) {
-      const bottleId = G.holdingItem;
-      G.oilBottleLevels = G.oilBottleLevels || { oilBottle1: 100, oilBottle2: 100, oilBottle3: 100, oilBottle4: 100 };
-      const bottleRem = typeof G.oilBottleLevels[bottleId] === 'number' ? G.oilBottleLevels[bottleId] : 100;
-      const curOil = G.engineOil || 0;
-
-      if (bottleRem > 0 && curOil < 100) {
-        const oilRoom = 100 - curOil;
-        const maxPourFromBottle = bottleRem * 0.25;
-        const addedOil = Math.min(25, maxPourFromBottle, oilRoom);
-        const bottleUsedPct = Math.round(addedOil * 4);
-
-        G.engineOil = Math.min(100, Math.round((curOil + addedOil) * 10) / 10);
-        G.oilBottleLevels[bottleId] = Math.max(0, bottleRem - bottleUsedPct);
-
-        if (G.engineOil >= 100) {
-          const curOdo = Math.round((G.odometer || 0) * 10) / 10;
-          G.oilChangeOdo = curOdo;
-          G.nextOilChangeKm = Math.round((curOdo + 500) * 10) / 10;
-          if (typeof G.updateOilSticker === 'function') G.updateOilSticker();
-        }
-        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
-          window.GameAudio.playClick(G.engineOil >= 100 ? 860 : 620, 0.08);
-        }
-      }
-      return;
-    }
-    if (u.action === 'fillBrakeFluid' && G.holdingItem === 'brakeBottle') {
-      G.fluidBottleLevels = G.fluidBottleLevels || { coolantBottle: 100, brakeBottle: 100 };
-      const bottleRem = typeof G.fluidBottleLevels.brakeBottle === 'number' ? G.fluidBottleLevels.brakeBottle : 100;
-      const curBrake = G.brakeFluid || 0;
-
-      if (bottleRem > 0 && curBrake < 100) {
-        const needed = 100 - curBrake;
-        const added = Math.min(25, bottleRem, needed);
-        G.brakeFluid = Math.min(100, Math.round((curBrake + added) * 10) / 10);
-        G.fluidBottleLevels.brakeBottle = Math.max(0, Math.round(bottleRem - added));
-        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
-          window.GameAudio.playClick(G.brakeFluid >= 100 ? 840 : 580, 0.08);
+          if (window.GameAudio && typeof window.GameAudio.playClick === 'function') window.GameAudio.playClick(620, 0.09);
+        } else {
+          if (window.GameAudio && typeof window.GameAudio.playClick === 'function') window.GameAudio.playClick(240, 0.06);
         }
       }
       return;
     }
 
-    // PORTAS, CAPÔ, PORTA-MALAS E ENTRADA NO CARRO
-    if (u.action === 'toggleFuelDoor') {
-      G.parts.fuelDoor.open = !G.parts.fuelDoor.open;
-      return;
-    }
-    if (u.action === 'doorL' || u.action === 'doorR' || u.action === 'hood' || u.action === 'trunk') {
-      G.parts[u.action].open = !G.parts[u.action].open;
-      if (window.GameAudio && typeof window.GameAudio.playDoorSound === 'function') {
-        window.GameAudio.playDoorSound(G.parts[u.action].open);
+    if (u.action === 'fillBrakeFluid') {
+      if (G.holdingItem === 'brakeBottle') {
+        G.fluidBottleLevels = G.fluidBottleLevels || { coolantBottle: 100, brakeBottle: 100 };
+        const curLvl = typeof G.fluidBottleLevels.brakeBottle === 'number' ? G.fluidBottleLevels.brakeBottle : 100;
+        if (curLvl > 0 && (G.brakeFluid || 0) < 100) {
+          const needed = 100 - (G.brakeFluid || 0);
+          const transfer = Math.min(curLvl, needed);
+          G.brakeFluid = Math.min(100, (G.brakeFluid || 0) + transfer);
+          G.fluidBottleLevels.brakeBottle = Math.max(0, Math.round(curLvl - transfer));
+          if (window.GameAudio && typeof window.GameAudio.playClick === 'function') window.GameAudio.playClick(600, 0.08);
+        } else if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+          window.GameAudio.playClick(240, 0.06);
+        }
       }
       return;
     }
-    if (u.action === 'enterDriverSeat' && G.mode === 'walk' && !G.heldPump) {
+
+    if (u.action === 'enterDriverSeat') {
       const canEnter = (G.parts && G.parts.doorL && G.parts.doorL.open) || (G.assembly && !G.assembly.doorL);
       if (canEnter) {
-        enterCarMode();
+        G.mode = 'drive';
+        G.currentVehicleName = 'BARÃO 76';
+        G.holdingItem = null;
+        G.camMode = 0;
+        G.player.yaw = 0;
+        G.player.pitch = 0;
+        document.getElementById('walk-controls')?.classList.add('hidden');
+        document.getElementById('drive-controls')?.classList.remove('hidden');
+        document.getElementById('btn-ignition')?.classList.remove('hidden');
+        document.getElementById('btn-cam')?.classList.remove('hidden');
+        document.getElementById('btn-lights')?.classList.remove('hidden');
+        syncCarHudButtons();
+        updateHoldActionButtonsUI();
+        updateDrivingControlsUI();
+        updateTopLocationHUD();
+        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') window.GameAudio.playClick(480, 0.08);
       }
+      return;
     }
-  }
 
-  function enterCarMode() {
-    G.mode = 'drive';
-    G.currentVehicleName = 'BARÃO 76';
-    G.holdingItem = null;
-    G.camMode = 0;
-    G.player.yaw = 0;
-    G.player.pitch = 0;
-    document.getElementById('walk-controls')?.classList.add('hidden');
-    document.getElementById('drive-controls')?.classList.remove('hidden');
-    document.getElementById('btn-ignition')?.classList.remove('hidden');
-    document.getElementById('btn-lights')?.classList.remove('hidden');
-    document.getElementById('btn-cam')?.classList.remove('hidden');
-    syncCarHudButtons();
-    updateDrivingControlsUI();
-    updateTopLocationHUD();
+    if (u.action === 'exitCar') {
+      exitCarMode();
+    }
   }
 
   function exitCarMode() {
     G.mode = 'walk';
     G.currentVehicleName = null;
-    G.currentTarget = null;
     G.input.gas = false;
     G.input.brake = false;
     G.input.left = false;
     G.input.right = false;
-    if (G.carGroup && G.player) {
+    if (G.carGroup) {
       G.carGroup.updateMatrixWorld(true);
-      const exitPos = new THREE.Vector3(1.55, 0, 0.1).applyMatrix4(G.carGroup.matrixWorld);
-      G.player.x = exitPos.x;
-      G.player.z = exitPos.z;
-      G.player.y = (G.getSurfaceY ? G.getSurfaceY(exitPos.x, exitPos.z) : 0) + 1.62;
-    }
-    const hintEl = document.getElementById('aim-hint');
-    if (hintEl) {
-      hintEl.classList.add('hidden');
-      hintEl.style.pointerEvents = 'none';
+      const exitPt = new THREE.Vector3(1.65, 0, -0.25).applyMatrix4(G.carGroup.matrixWorld);
+      G.player.x = exitPt.x;
+      G.player.z = exitPt.z;
+      G.player.y = (G.getSurfaceY ? G.getSurfaceY(exitPt.x, exitPt.z) : 0) + 1.62;
     }
     document.getElementById('walk-controls')?.classList.remove('hidden');
     document.getElementById('drive-controls')?.classList.add('hidden');
     document.getElementById('car-telemetry')?.classList.add('hidden');
-    document.getElementById('btn-ignition')?.classList.add('hidden');
-    document.getElementById('btn-lights')?.classList.add('hidden');
-    document.getElementById('btn-cam')?.classList.add('hidden');
-    if (btnGrau) btnGrau.classList.add('hidden');
+    updateHoldActionButtonsUI();
+    updateDrivingControlsUI();
     updateTopLocationHUD();
   }
 
-  // ==================== MENUS INICIAIS, SAVE/CONTINUAR E BOTÃO SAIR ====================
-  window.initMenusAndSave = function (syncHudFn) {
-    const startScreen = document.getElementById('start-screen');
-    const hud = document.getElementById('hud');
-    const btnContinue = document.getElementById('btn-continue');
-    const btnNewGame = document.getElementById('btn-new-game');
-    const btnQuickStart = document.getElementById('btn-quick-start');
-    const btnExitApp = document.getElementById('btn-exit-app');
-    const btnMenu = document.getElementById('btn-menu');
-    const btnZoom = document.getElementById('btn-zoom');
-    const btnSound = document.getElementById('btn-sound');
-
-    function refreshContinueButton() {
-      if (!btnContinue) return;
-      if (window.GameSave && typeof window.GameSave.hasSave === 'function' && window.GameSave.hasSave()) {
-        btnContinue.classList.remove('hidden');
-      } else {
-        btnContinue.classList.add('hidden');
-      }
-    }
-
-    function openGameplayUI() {
-      G.started = true;
-      if (startScreen) startScreen.classList.add('hidden');
-      if (hud) hud.classList.remove('hidden');
-
-      if (G.mode === 'drive') {
-        G.currentVehicleName = 'BARÃO 76';
-        document.getElementById('walk-controls')?.classList.add('hidden');
-        document.getElementById('drive-controls')?.classList.remove('hidden');
-        document.getElementById('btn-ignition')?.classList.remove('hidden');
-        document.getElementById('btn-lights')?.classList.remove('hidden');
-        document.getElementById('btn-cam')?.classList.remove('hidden');
-      } else if (G.mode === 'moto') {
-        G.currentVehicleName = 'MOTOCA 99';
-        document.getElementById('walk-controls')?.classList.add('hidden');
-        document.getElementById('drive-controls')?.classList.remove('hidden');
-        document.getElementById('btn-ignition')?.classList.add('hidden');
-        document.getElementById('btn-lights')?.classList.remove('hidden');
-        document.getElementById('btn-cam')?.classList.remove('hidden');
-      } else {
-        G.mode = 'walk';
-        G.currentVehicleName = null;
-        document.getElementById('walk-controls')?.classList.remove('hidden');
-        document.getElementById('drive-controls')?.classList.add('hidden');
-        document.getElementById('btn-ignition')?.classList.add('hidden');
-        document.getElementById('btn-lights')?.classList.add('hidden');
-        document.getElementById('btn-cam')?.classList.add('hidden');
-      }
-
-      if (typeof syncHudFn === 'function') syncHudFn();
-      updateDrivingControlsUI();
-      updateTopLocationHUD();
-
-      if (window.GameSave && typeof window.GameSave.initAutoSave === 'function') {
-        window.GameSave.initAutoSave();
-      }
-    }
-
-    // Seleção de cor do Barão 76 na tela inicial
-    document.querySelectorAll('#color-swatches .swatch').forEach((sw) => {
-      sw.addEventListener('click', () => {
-        document.querySelectorAll('#color-swatches .swatch').forEach((s) => s.classList.remove('active'));
-        sw.classList.add('active');
-        const hex = Number(sw.dataset.color);
-        if (!Number.isNaN(hex) && typeof G.setCarColor === 'function') {
-          G.setCarColor(hex);
-        }
-        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
-          window.GameAudio.playClick(620, 0.06);
-        }
-      });
-    });
-
-    // ▶ Continuar
-    if (btnContinue) {
-      btnContinue.addEventListener('click', () => {
-        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
-          window.GameAudio.playClick(720, 0.08);
-        }
-        if (window.GameSave && typeof window.GameSave.load === 'function') {
-          window.GameSave.load();
-        }
-        openGameplayUI();
-      });
-    }
-
-    // ✨ Novo Jogo (carro desmontado na garagem)
-    if (btnNewGame) {
-      btnNewGame.addEventListener('click', () => {
-        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
-          window.GameAudio.playClick(660, 0.08);
-        }
-        const activeSwatch = document.querySelector('#color-swatches .swatch.active');
-        const chosenColor = activeSwatch ? Number(activeSwatch.dataset.color) : 0x22c55e;
-        if (typeof G.resetCarState === 'function') {
-          G.resetCarState(false, chosenColor);
-        } else if (typeof G.setCarColor === 'function') {
-          G.setCarColor(chosenColor);
-        }
-        G.mode = 'walk';
-        openGameplayUI();
-        if (window.GameSave && typeof window.GameSave.save === 'function') {
-          window.GameSave.save();
-        }
-      });
-    }
-
-    // 🚗 Iniciar Montado (carro pronto para andar)
-    if (btnQuickStart) {
-      btnQuickStart.addEventListener('click', () => {
-        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
-          window.GameAudio.playClick(760, 0.08);
-        }
-        const activeSwatch = document.querySelector('#color-swatches .swatch.active');
-        const chosenColor = activeSwatch ? Number(activeSwatch.dataset.color) : 0x22c55e;
-        if (typeof G.resetCarState === 'function') {
-          G.resetCarState(true, chosenColor);
-        } else {
-          if (typeof G.setCarColor === 'function') G.setCarColor(chosenColor);
-          if (G.assembly) {
-            Object.keys(G.assembly).forEach((k) => { G.assembly[k] = true; });
-          }
-          if (G.bolts) {
-            G.bolts.forEach((b) => { b.tightness = 3; });
-          }
-          G.fuel = 85;
-          G.coolant = 100;
-          G.engineOil = 100;
-          G.brakeFluid = 100;
-          if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
-          if (G.syncBoltVisuals) G.syncBoltVisuals();
-        }
-        G.mode = 'walk';
-        openGameplayUI();
-        if (window.GameSave && typeof window.GameSave.save === 'function') {
-          window.GameSave.save();
-        }
-      });
-    }
-
-    // Sair da tela inicial (fecha o app Android / Capacitor / Cordova / Aba)
-    if (btnExitApp) {
-      btnExitApp.addEventListener('click', () => {
-        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
-          window.GameAudio.playClick(320, 0.08);
-        }
-        try {
-          if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App && typeof window.Capacitor.Plugins.App.exitApp === 'function') {
-            window.Capacitor.Plugins.App.exitApp();
-            return;
-          }
-          if (navigator.app && typeof navigator.app.exitApp === 'function') {
-            navigator.app.exitApp();
-            return;
-          }
-          window.close();
-        } catch (err) {}
-      });
-    }
-
-    // Sair dentro do jogo (salva progresso e volta ao menu principal)
-    if (btnMenu) {
-      btnMenu.addEventListener('click', () => {
-        if (window.GameSave && typeof window.GameSave.save === 'function') {
-          window.GameSave.save();
-        }
-        G.started = false;
-        G.input.gas = false;
-        G.input.brake = false;
-        G.input.left = false;
-        G.input.right = false;
-        G.input.wheelie = false;
-        G.input.joyX = 0;
-        G.input.joyY = 0;
-
-        if (hud) hud.classList.add('hidden');
-        if (startScreen) startScreen.classList.remove('hidden');
-        refreshContinueButton();
-
-        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
-          window.GameAudio.playClick(380, 0.08);
-        }
-      });
-    }
-
-    // 🔍 Zoom
-    if (btnZoom) {
-      btnZoom.addEventListener('click', () => {
-        G.zoomed = !G.zoomed;
-        camera.fov = G.zoomed ? 34 : 62;
-        camera.updateProjectionMatrix();
-        btnZoom.textContent = G.zoomed ? '🔍 1x' : '🔍 Zoom';
-      });
-    }
-
-    // 🔊 Som
-    if (btnSound) {
-      btnSound.addEventListener('click', () => {
-        G.soundMuted = !G.soundMuted;
-        if (window.GameAudio && typeof window.GameAudio.setMuted === 'function') {
-          window.GameAudio.setMuted(G.soundMuted);
-        }
-        btnSound.textContent = G.soundMuted ? '🔇' : '🔊';
-      });
-    }
-
-    refreshContinueButton();
-  };
-
-  // ==================== BOTÕES DE CONDUÇÃO E CÂMERA ====================
-  function bindHoldButton(id, inputKey) {
-    const el = document.getElementById(id);
-    if (!el) return;
-    const setDown = (e) => {
-      e.preventDefault();
-      G.input[inputKey] = true;
-      el.classList.add('pressed');
+  // ==================== BOTÕES DE CONDUÇÃO ====================
+  function bindDrivingButtons() {
+    const holdBtn = (id, key) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const down = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        G.input[key] = true;
+        el.classList.add('pressed');
+      };
+      const up = (e) => {
+        if (e) e.stopPropagation();
+        G.input[key] = false;
+        el.classList.remove('pressed');
+      };
+      el.addEventListener('touchstart', down, { passive: false });
+      el.addEventListener('touchend', up, { passive: false });
+      el.addEventListener('touchcancel', up, { passive: false });
+      el.addEventListener('mousedown', down);
+      el.addEventListener('mouseup', up);
+      el.addEventListener('mouseleave', up);
     };
-    const setUp = (e) => {
-      e.preventDefault();
-      G.input[inputKey] = false;
-      el.classList.remove('pressed');
-    };
-    el.addEventListener('touchstart', setDown, { passive: false });
-    el.addEventListener('touchend', setUp, { passive: false });
-    el.addEventListener('touchcancel', setUp, { passive: false });
-    el.addEventListener('mousedown', setDown);
-    el.addEventListener('mouseup', setUp);
-    el.addEventListener('mouseleave', setUp);
-  }
 
-  bindHoldButton('btn-gas', 'gas');
-  bindHoldButton('btn-brake', 'brake');
-  bindHoldButton('btn-left', 'left');
-  bindHoldButton('btn-right', 'right');
-  bindHoldButton('btn-grau', 'wheelie');
+    holdBtn('btn-gas', 'gas');
+    holdBtn('btn-brake', 'brake');
+    holdBtn('btn-left', 'left');
+    holdBtn('btn-right', 'right');
+    holdBtn('btn-grau', 'wheelie');
 
-  document.getElementById('btn-cam')?.addEventListener('click', () => {
-    if (G.mode === 'moto') {
-      G.motoCamMode = (G.motoCamMode === 'first') ? 'third' : 'first';
-      const btnCam = document.getElementById('btn-cam');
-      if (btnCam) btnCam.textContent = G.motoCamMode === 'first' ? '📷 3ª Pessoa' : '📷 1ª Pessoa';
-      updateSmartTelemetryVisibility();
-      return;
-    }
-    if (G.mode === 'drive') {
-      const totalCams = (G.camNames && G.camNames.length) || 5;
-      G.camMode = ((G.camMode || 0) + 1) % totalCams;
-      G.player.yaw = 0;
-      G.player.pitch = 0;
-      syncCarHudButtons();
-    }
-  });
-
-  document.getElementById('btn-lights')?.addEventListener('click', () => {
-    if (G.mode === 'moto') {
-      G.exitMoto();
-      return;
-    }
-    if (G.mode === 'drive') {
-      G.headlights = !G.headlights;
-      syncCarHudButtons();
-    }
-  });
-
-  document.getElementById('btn-ignition')?.addEventListener('click', () => {
-    if (G.mode === 'drive') {
-      G.cycleIgnition();
-    }
-  });
-
-  // Câmbio H-Shifter: funciona tanto com toque rápido no celular quanto clique no PC
-  document.querySelectorAll('#h-shifter .gear-slot').forEach((slot) => {
-    const selectGear = (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      const g = slot.dataset.gear;
-      if (g && G.gear !== g) {
+    document.querySelectorAll('#h-shifter .gear-slot').forEach((slot) => {
+      const selectGear = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const g = slot.dataset.gear;
+        if (!g) return;
         G.gear = g;
         syncCarHudButtons();
         if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
-          window.GameAudio.playClick(520, 0.05);
+          window.GameAudio.playClick(480, 0.06);
         }
-      }
-    };
-    slot.addEventListener('touchstart', selectGear, { passive: false });
-    slot.addEventListener('click', selectGear);
-  });
+      };
+      slot.addEventListener('touchstart', selectGear, { passive: false });
+      slot.addEventListener('click', selectGear);
+    });
+
+    const btnIgn = document.getElementById('btn-ignition');
+    if (btnIgn) {
+      btnIgn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (G.mode === 'drive' && typeof G.cycleIgnition === 'function') {
+          G.cycleIgnition();
+        }
+      });
+    }
+
+    const btnCam = document.getElementById('btn-cam');
+    if (btnCam) {
+      btnCam.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (G.mode === 'moto') {
+          G.motoCamMode = G.motoCamMode === 'third' ? 'first' : 'third';
+          btnCam.textContent = G.motoCamMode === 'first' ? '📷 3ª Pessoa' : '📷 1ª Pessoa';
+          updateSmartTelemetryVisibility();
+        } else if (G.mode === 'drive') {
+          const totalCams = (G.camNames && G.camNames.length) ? G.camNames.length : 5;
+          G.camMode = ((G.camMode || 0) + 1) % totalCams;
+          G.player.yaw = 0;
+          G.player.pitch = 0;
+          syncCarHudButtons();
+        }
+        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+          window.GameAudio.playClick(540, 0.06);
+        }
+      });
+    }
+
+    const btnLights = document.getElementById('btn-lights');
+    if (btnLights) {
+      btnLights.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (G.mode === 'moto') {
+          G.exitMoto();
+        } else if (G.mode === 'drive') {
+          const hasBatt = G.assembly.battery && (typeof G.isBatteryWired !== 'function' || G.isBatteryWired());
+          if ((G.ignition || 0) >= 1 && hasBatt) {
+            G.headlights = !G.headlights;
+          } else {
+            G.headlights = false;
+          }
+          syncCarHudButtons();
+          if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+            window.GameAudio.playClick(G.headlights ? 660 : 400, 0.06);
+          }
+        }
+      });
+    }
+  }
 
   // ==================== LOOP PRINCIPAL ====================
-  initTouchControls();
-  initTopLeftHudMenu();
+  const raycaster = new THREE.Raycaster();
+  let lastTime = performance.now();
 
-  if (typeof window.initMenusAndSave === 'function') {
-    window.initMenusAndSave(syncCarHudButtons);
+  function animate(now) {
+    requestAnimationFrame(animate);
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    if (G.started) {
+      if (typeof window.updatePlayerAndCamera === 'function') window.updatePlayerAndCamera(dt, raycaster);
+      if (typeof window.updateCarPhysics === 'function') window.updateCarPhysics(dt);
+      if (typeof window.updateMotoPhysics === 'function') window.updateMotoPhysics(dt);
+      if (typeof G.updateCarVisuals === 'function') G.updateCarVisuals(dt);
+      updateHouseOpenables(dt);
+      updateRefueling(dt);
+      updateDrivingControlsUI();
+      updateHoldActionButtonsUI();
+      updateTopLocationHUD();
+      updateCarTelemetryHUD();
+      if (window.GameAudio && typeof window.GameAudio.updateEngineSound === 'function') {
+        window.GameAudio.updateEngineSound();
+      }
+      if (window.GameSave && typeof window.GameSave.tick === 'function') {
+        window.GameSave.tick(dt);
+      }
+    }
+
+    renderer.render(scene, camera);
   }
 
   window.addEventListener('resize', () => {
@@ -1813,36 +1570,140 @@
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
 
-  let lastTime = performance.now();
-  function animate(now) {
-    requestAnimationFrame(animate);
-    const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
-    lastTime = now;
+  // ==================== MENU INICIAL, SALVAMENTO E CONFIGURAÇÕES ====================
+  function setupMenus() {
+    initTopLeftHudMenu();
 
-    if (G.started) {
-      if (typeof window.updateCarPhysics === 'function') window.updateCarPhysics(dt);
-      if (typeof window.updateMotoPhysics === 'function') window.updateMotoPhysics(dt);
-      if (typeof window.updatePlayerAndCamera === 'function') window.updatePlayerAndCamera(dt, raycaster);
-      if (typeof G.updateCarVisuals === 'function') G.updateCarVisuals(dt);
-      if (typeof window.updateWorldVisuals === 'function') window.updateWorldVisuals(dt);
-      if (window.GameAudio && typeof window.GameAudio.updateEngineSound === 'function') {
-        window.GameAudio.updateEngineSound();
+    const startOverlay = document.getElementById('start-overlay');
+    const btnStart = document.getElementById('btn-start');
+    const btnContinue = document.getElementById('btn-continue');
+    const btnNewGame = document.getElementById('btn-new-game');
+    const saveSlotInfo = document.getElementById('save-slot-info');
+
+    const startGame = (loadSaved) => {
+      if (loadSaved && window.GameSave && typeof window.GameSave.load === 'function') {
+        window.GameSave.load();
+      } else if (!loadSaved && window.GameSave && typeof window.GameSave.clear === 'function') {
+        window.GameSave.clear();
       }
-
-      updateHouseOpenables(dt);
-      updateRefueling(dt);
-      updateDrivingControlsUI();
+      G.started = true;
+      if (startOverlay) startOverlay.classList.add('hidden');
+      document.getElementById('hud-top')?.classList.remove('hidden');
+      document.getElementById('crosshair')?.classList.remove('hidden');
+      document.getElementById('walk-controls')?.classList.remove('hidden');
+      if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+      if (typeof G.updateOilSticker === 'function') G.updateOilSticker();
+      syncCarHudButtons();
       updateHoldActionButtonsUI();
-      updateCarTelemetryHUD();
       updateTopLocationHUD();
-    } else {
-      const t = now * 0.00018;
-      camera.position.set(5.2 + Math.cos(t) * 14.5, 4.8, -40.8 + Math.sin(t) * 14.5);
-      camera.lookAt(5.2, 1.1, -40.8);
+      if (window.GameAudio && typeof window.GameAudio.init === 'function') window.GameAudio.init();
+    };
+
+    if (window.GameSave && typeof window.GameSave.hasSave === 'function' && window.GameSave.hasSave()) {
+      btnStart?.classList.add('hidden');
+      btnContinue?.classList.remove('hidden');
+      btnNewGame?.classList.remove('hidden');
+      if (saveSlotInfo) saveSlotInfo.classList.remove('hidden');
     }
 
-    renderer.render(scene, camera);
+    btnStart?.addEventListener('click', () => startGame(false));
+    btnContinue?.addEventListener('click', () => startGame(true));
+    btnNewGame?.addEventListener('click', () => startGame(false));
+
+    const settingsModal = document.getElementById('settings-modal');
+    document.getElementById('btn-settings')?.addEventListener('click', () => {
+      settingsModal?.classList.remove('hidden');
+    });
+    document.getElementById('btn-close-settings')?.addEventListener('click', () => {
+      settingsModal?.classList.add('hidden');
+    });
+
+    const soundToggle = document.getElementById('btn-toggle-sound');
+    soundToggle?.addEventListener('click', () => {
+      G.muted = !G.muted;
+      soundToggle.textContent = G.muted ? '🔇 Som Desligado' : '🔊 Som Ligado';
+      if (window.GameAudio && typeof window.GameAudio.setMuted === 'function') {
+        window.GameAudio.setMuted(G.muted);
+      }
+    });
+
+    const colorPaletteEl = document.getElementById('color-palette');
+    if (colorPaletteEl) {
+      const paintTargetBar = document.createElement('div');
+      Object.assign(paintTargetBar.style, {
+        display: 'flex',
+        gap: '6px',
+        marginBottom: '10px',
+        width: '100%'
+      });
+
+      const btnPaintBody = document.createElement('button');
+      btnPaintBody.type = 'button';
+      btnPaintBody.textContent = '🚗 Pintar Carro';
+
+      const btnPaintValve = document.createElement('button');
+      btnPaintValve.type = 'button';
+      btnPaintValve.textContent = '⚙️ Pintar Tampa de Válvulas';
+
+      let paintTarget = 'body';
+
+      const styleTargetBtns = () => {
+        [
+          { btn: btnPaintBody, key: 'body' },
+          { btn: btnPaintValve, key: 'valve' }
+        ].forEach(({ btn, key }) => {
+          const active = paintTarget === key;
+          Object.assign(btn.style, {
+            flex: '1',
+            padding: '8px 6px',
+            borderRadius: '8px',
+            fontSize: '12px',
+            fontWeight: '700',
+            border: active ? '2px solid #38bdf8' : '1px solid #475569',
+            background: active ? '#0f2942' : '#1e293b',
+            color: active ? '#38bdf8' : '#cbd5e1',
+            cursor: 'pointer'
+          });
+        });
+      };
+
+      btnPaintBody.addEventListener('click', (e) => {
+        e.stopPropagation();
+        paintTarget = 'body';
+        styleTargetBtns();
+      });
+
+      btnPaintValve.addEventListener('click', (e) => {
+        e.stopPropagation();
+        paintTarget = 'valve';
+        styleTargetBtns();
+      });
+
+      paintTargetBar.appendChild(btnPaintBody);
+      paintTargetBar.appendChild(btnPaintValve);
+      colorPaletteEl.parentNode.insertBefore(paintTargetBar, colorPaletteEl);
+      styleTargetBtns();
+
+      document.querySelectorAll('#color-palette .color-swatch').forEach((sw) => {
+        sw.addEventListener('click', () => {
+          document.querySelectorAll('#color-palette .color-swatch').forEach((s) => s.classList.remove('active'));
+          sw.classList.add('active');
+          const hex = parseInt(sw.dataset.color, 16);
+          if (!Number.isNaN(hex)) {
+            if (paintTarget === 'valve') {
+              G.valveCoverCustomPainted = true;
+              G.setValveCoverColor(hex);
+            } else {
+              G.setCarColor(hex);
+            }
+          }
+        });
+      });
+    }
   }
 
+  initTouchControls();
+  bindDrivingButtons();
+  setupMenus();
   requestAnimationFrame(animate);
 })();
