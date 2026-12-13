@@ -2250,7 +2250,7 @@ window.buildCar = function (scene) {
       : (G.parts.trunk.hingeOpen ? 0.95 : 0);
     trunkPivot.rotation.x += (openTrunk - trunkPivot.rotation.x) * Math.min(1, dt * 7);
 
-    fuelDoorPivot.rotation.y += ((G.parts.fuelDoor.open ? 1.15 : 0) - fuelDoorPivot.rotation.y) * Math.min(1, dt * 9);
+    fuelDoorPivot.rotation.y += ((G.parts.fuelDoor.open ? -1.15 : 0) - fuelDoorPivot.rotation.y) * Math.min(1, dt * 9);
 
     if (G.tbLidPivot) {
       G.tbLidPivot.rotation.x += ((G.toolboxOpen ? -1.85 : 0) - G.tbLidPivot.rotation.x) * Math.min(1, dt * 10);
