@@ -1443,9 +1443,222 @@
     document.getElementById('walk-controls')?.classList.remove('hidden');
     document.getElementById('drive-controls')?.classList.add('hidden');
     document.getElementById('car-telemetry')?.classList.add('hidden');
+    document.getElementById('btn-ignition')?.classList.add('hidden');
+    document.getElementById('btn-lights')?.classList.add('hidden');
+    document.getElementById('btn-cam')?.classList.add('hidden');
     if (btnGrau) btnGrau.classList.add('hidden');
     updateTopLocationHUD();
   }
+
+  // ==================== MENUS INICIAIS, SAVE/CONTINUAR E BOTÃO SAIR ====================
+  window.initMenusAndSave = function (syncHudFn) {
+    const startScreen = document.getElementById('start-screen');
+    const hud = document.getElementById('hud');
+    const btnContinue = document.getElementById('btn-continue');
+    const btnNewGame = document.getElementById('btn-new-game');
+    const btnQuickStart = document.getElementById('btn-quick-start');
+    const btnExitApp = document.getElementById('btn-exit-app');
+    const btnMenu = document.getElementById('btn-menu');
+    const btnZoom = document.getElementById('btn-zoom');
+    const btnSound = document.getElementById('btn-sound');
+
+    function refreshContinueButton() {
+      if (!btnContinue) return;
+      if (window.GameSave && typeof window.GameSave.hasSave === 'function' && window.GameSave.hasSave()) {
+        btnContinue.classList.remove('hidden');
+      } else {
+        btnContinue.classList.add('hidden');
+      }
+    }
+
+    function openGameplayUI() {
+      G.started = true;
+      if (startScreen) startScreen.classList.add('hidden');
+      if (hud) hud.classList.remove('hidden');
+
+      if (G.mode === 'drive') {
+        G.currentVehicleName = 'BARÃO 76';
+        document.getElementById('walk-controls')?.classList.add('hidden');
+        document.getElementById('drive-controls')?.classList.remove('hidden');
+        document.getElementById('btn-ignition')?.classList.remove('hidden');
+        document.getElementById('btn-lights')?.classList.remove('hidden');
+        document.getElementById('btn-cam')?.classList.remove('hidden');
+      } else if (G.mode === 'moto') {
+        G.currentVehicleName = 'MOTOCA 99';
+        document.getElementById('walk-controls')?.classList.add('hidden');
+        document.getElementById('drive-controls')?.classList.remove('hidden');
+        document.getElementById('btn-ignition')?.classList.add('hidden');
+        document.getElementById('btn-lights')?.classList.remove('hidden');
+        document.getElementById('btn-cam')?.classList.remove('hidden');
+      } else {
+        G.mode = 'walk';
+        G.currentVehicleName = null;
+        document.getElementById('walk-controls')?.classList.remove('hidden');
+        document.getElementById('drive-controls')?.classList.add('hidden');
+        document.getElementById('btn-ignition')?.classList.add('hidden');
+        document.getElementById('btn-lights')?.classList.add('hidden');
+        document.getElementById('btn-cam')?.classList.add('hidden');
+      }
+
+      if (typeof syncHudFn === 'function') syncHudFn();
+      updateDrivingControlsUI();
+      updateTopLocationHUD();
+
+      if (window.GameSave && typeof window.GameSave.initAutoSave === 'function') {
+        window.GameSave.initAutoSave();
+      }
+    }
+
+    // Seleção de cor do Barão 76 na tela inicial
+    document.querySelectorAll('#color-swatches .swatch').forEach((sw) => {
+      sw.addEventListener('click', () => {
+        document.querySelectorAll('#color-swatches .swatch').forEach((s) => s.classList.remove('active'));
+        sw.classList.add('active');
+        const hex = Number(sw.dataset.color);
+        if (!Number.isNaN(hex) && typeof G.setCarColor === 'function') {
+          G.setCarColor(hex);
+        }
+        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+          window.GameAudio.playClick(620, 0.06);
+        }
+      });
+    });
+
+    // ▶ Continuar
+    if (btnContinue) {
+      btnContinue.addEventListener('click', () => {
+        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+          window.GameAudio.playClick(720, 0.08);
+        }
+        if (window.GameSave && typeof window.GameSave.load === 'function') {
+          window.GameSave.load();
+        }
+        openGameplayUI();
+      });
+    }
+
+    // ✨ Novo Jogo (carro desmontado na garagem)
+    if (btnNewGame) {
+      btnNewGame.addEventListener('click', () => {
+        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+          window.GameAudio.playClick(660, 0.08);
+        }
+        const activeSwatch = document.querySelector('#color-swatches .swatch.active');
+        const chosenColor = activeSwatch ? Number(activeSwatch.dataset.color) : 0x22c55e;
+        if (typeof G.resetCarState === 'function') {
+          G.resetCarState(false, chosenColor);
+        } else if (typeof G.setCarColor === 'function') {
+          G.setCarColor(chosenColor);
+        }
+        G.mode = 'walk';
+        openGameplayUI();
+        if (window.GameSave && typeof window.GameSave.save === 'function') {
+          window.GameSave.save();
+        }
+      });
+    }
+
+    // 🚗 Iniciar Montado (carro pronto para andar)
+    if (btnQuickStart) {
+      btnQuickStart.addEventListener('click', () => {
+        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+          window.GameAudio.playClick(760, 0.08);
+        }
+        const activeSwatch = document.querySelector('#color-swatches .swatch.active');
+        const chosenColor = activeSwatch ? Number(activeSwatch.dataset.color) : 0x22c55e;
+        if (typeof G.resetCarState === 'function') {
+          G.resetCarState(true, chosenColor);
+        } else {
+          if (typeof G.setCarColor === 'function') G.setCarColor(chosenColor);
+          if (G.assembly) {
+            Object.keys(G.assembly).forEach((k) => { G.assembly[k] = true; });
+          }
+          if (G.bolts) {
+            G.bolts.forEach((b) => { b.tightness = 3; });
+          }
+          G.fuel = 85;
+          G.coolant = 100;
+          G.engineOil = 100;
+          G.brakeFluid = 100;
+          if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+          if (G.syncBoltVisuals) G.syncBoltVisuals();
+        }
+        G.mode = 'walk';
+        openGameplayUI();
+        if (window.GameSave && typeof window.GameSave.save === 'function') {
+          window.GameSave.save();
+        }
+      });
+    }
+
+    // Sair da tela inicial (fecha o app Android / Capacitor / Cordova / Aba)
+    if (btnExitApp) {
+      btnExitApp.addEventListener('click', () => {
+        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+          window.GameAudio.playClick(320, 0.08);
+        }
+        try {
+          if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App && typeof window.Capacitor.Plugins.App.exitApp === 'function') {
+            window.Capacitor.Plugins.App.exitApp();
+            return;
+          }
+          if (navigator.app && typeof navigator.app.exitApp === 'function') {
+            navigator.app.exitApp();
+            return;
+          }
+          window.close();
+        } catch (err) {}
+      });
+    }
+
+    // Sair dentro do jogo (salva progresso e volta ao menu principal)
+    if (btnMenu) {
+      btnMenu.addEventListener('click', () => {
+        if (window.GameSave && typeof window.GameSave.save === 'function') {
+          window.GameSave.save();
+        }
+        G.started = false;
+        G.input.gas = false;
+        G.input.brake = false;
+        G.input.left = false;
+        G.input.right = false;
+        G.input.wheelie = false;
+        G.input.joyX = 0;
+        G.input.joyY = 0;
+
+        if (hud) hud.classList.add('hidden');
+        if (startScreen) startScreen.classList.remove('hidden');
+        refreshContinueButton();
+
+        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+          window.GameAudio.playClick(380, 0.08);
+        }
+      });
+    }
+
+    // 🔍 Zoom
+    if (btnZoom) {
+      btnZoom.addEventListener('click', () => {
+        G.zoomed = !G.zoomed;
+        camera.fov = G.zoomed ? 34 : 62;
+        camera.updateProjectionMatrix();
+        btnZoom.textContent = G.zoomed ? '🔍 1x' : '🔍 Zoom';
+      });
+    }
+
+    // 🔊 Som
+    if (btnSound) {
+      btnSound.addEventListener('click', () => {
+        G.soundMuted = !G.soundMuted;
+        if (window.GameAudio && typeof window.GameAudio.setMuted === 'function') {
+          window.GameAudio.setMuted(G.soundMuted);
+        }
+        btnSound.textContent = G.soundMuted ? '🔇' : '🔊';
+      });
+    }
+
+    refreshContinueButton();
+  };
 
   // ==================== BOTÕES DE CONDUÇÃO E CÂMERA ====================
   function bindHoldButton(id, inputKey) {
