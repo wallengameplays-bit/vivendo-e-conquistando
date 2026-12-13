@@ -4,6 +4,7 @@
   let lastTime = performance.now();
   let lastHudSync = 0;
   let lastTapTime = 0;
+  let menuOrbitAngle = 0.65;
 
   if (typeof G.money !== 'number') G.money = 500;
   if (typeof G.carColor !== 'number') G.carColor = 0x22c55e;
@@ -163,12 +164,44 @@
     canvas.addEventListener('touchend', endLook, { passive: false });
     canvas.addEventListener('touchcancel', endLook, { passive: false });
 
-    // Mouse no PC (ignorado se houve toque recente, evitando clique fantasma no Android)
     canvas.addEventListener('click', () => {
       if (!G.started) return;
       if (performance.now() - lastTapTime < 450) return;
       handleWorldTap();
     });
+  }
+
+  // ==================== ANIMAÇÃO DAS PORTAS, CAPÔ, PORTA-MALAS E PORTINHOLA ====================
+  function animateCarParts(dt) {
+    if (!G.parts) return;
+    const speed = 1 - Math.exp(-10 * dt);
+
+    const configs = [
+      { key: 'doorL', axis: 'y', maxAngle: 1.12 },
+      { key: 'doorR', axis: 'y', maxAngle: -1.12 },
+      { key: 'hood', axis: 'x', maxAngle: 0.78 },
+      { key: 'trunk', axis: 'x', maxAngle: -0.82 },
+      { key: 'fuelDoor', axis: 'y', maxAngle: -1.25 }
+    ];
+
+    for (let i = 0; i < configs.length; i++) {
+      const cfg = configs[i];
+      const pObj = G.parts[cfg.key];
+      if (!pObj) continue;
+
+      const isAttached = !G.assembly || G.assembly[cfg.key] !== false;
+      const targetOpen = isAttached ? !!pObj.open : !!pObj.hingeOpen;
+      const targetVal = targetOpen ? 1 : 0;
+
+      if (typeof pObj.anim !== 'number') pObj.anim = targetVal;
+      pObj.anim += (targetVal - pObj.anim) * speed;
+      if (Math.abs(targetVal - pObj.anim) < 0.002) pObj.anim = targetVal;
+
+      const pivot = pObj.hinge || pObj.pivot || pObj.group || pObj.mesh;
+      if (pivot && pivot.rotation) {
+        pivot.rotation[cfg.axis] = pObj.anim * cfg.maxAngle;
+      }
+    }
   }
 
   // ==================== INTERAÇÃO AO TOCAR NA MIRA ====================
@@ -385,6 +418,30 @@
     }
     if (t.action === 'titanMoto' && typeof G.enterMoto === 'function') {
       G.enterMoto();
+    }
+  }
+
+  // ==================== CÂMERA DE VITRINE DO BARÃO 76 NO MENU INICIAL ====================
+  function updateStartMenuCamera(dt) {
+    if (!G.camera || !G.carGroup) return;
+    menuOrbitAngle += dt * 0.28;
+    const cx = G.carGroup.position.x;
+    const cy = G.carGroup.position.y;
+    const cz = G.carGroup.position.z;
+    const radius = 5.4;
+
+    G.camera.position.set(
+      cx + Math.sin(menuOrbitAngle) * radius,
+      cy + 1.85,
+      cz + Math.cos(menuOrbitAngle) * radius
+    );
+    G.camera.up.set(0, 1, 0);
+    G.camera.lookAt(cx, cy + 0.72, cz);
+
+    if (G.sunLight) {
+      G.sunLight.position.set(cx + 45, 85, cz + 35);
+      G.sunLight.target.position.set(cx, cy, cz);
+      G.sunLight.target.updateMatrixWorld();
     }
   }
 
@@ -912,6 +969,7 @@
       if (typeof window.updateCarPhysics === 'function') {
         window.updateCarPhysics(dt);
       }
+      animateCarParts(dt);
       if (typeof window.updatePlayerAndCamera === 'function') {
         window.updatePlayerAndCamera(dt, raycaster);
       }
@@ -920,6 +978,8 @@
         G.updateEngineAudio(dt);
       }
       syncHUD(now);
+    } else {
+      updateStartMenuCamera(dt);
     }
 
     if (renderer && G.scene && G.camera) {
