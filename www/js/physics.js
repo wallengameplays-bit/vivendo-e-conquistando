@@ -7,7 +7,6 @@ window.updateCarPhysics = function (dt) {
     G.tuning = { turboInstalled: false };
   }
 
-  // Verificação segura de aperto (evita erro antes do interaction.js carregar)
   function checkPartTight(partId) {
     if (typeof G.isPartTight === 'function') {
       return G.isPartTight(partId);
@@ -256,5 +255,9 @@ window.updateCarPhysics = function (dt) {
       if (w.isFront) w.steerPivot.rotation.y = G.steerAngle;
       w.spinGroup.rotation.x += (G.speed / 0.26) * dt;
     });
+  }
+
+  if (typeof G.updateCarVisuals === 'function') {
+    G.updateCarVisuals(dt);
   }
 };
