@@ -942,28 +942,162 @@ window.buildWorld = function (scene) {
   addBox(360, 0.12, 360, 0x4ade80, -4450, cityY - 0.04, 0, 0, 0, 0, false, true, false);
   addBox(340, 0.05, 16, 0x334155, -4450, cityY + 0.015, 0, 0, 0, 0, false, true, false);
 
-  addBox(1.4, 7.2, 1.4, 0x9a3412, -4270, cityY + 3.6, -8.5, 0, 0, 0, true, true, true);
-  addBox(1.4, 7.2, 1.4, 0x9a3412, -4270, cityY + 3.6, 8.5, 0, 0, 0, true, true, true);
-  addBox(2.2, 2.2, 19.5, 0x15803d, -4270, cityY + 7.4, 0, 0, 0, 0, true, true, false);
+  // Portal Arquitetônico de Happy City (X = -4270, Z = 0, orientado para a rodovia)
+  function buildHappyCityPortal(px, py, pz) {
+    const portalGroup = new THREE.Group();
+    portalGroup.position.set(px, py, pz);
+    portalGroup.rotation.y = Math.PI / 2;
 
-  const signCv = document.createElement('canvas');
-  signCv.width = 512;
-  signCv.height = 128;
-  const sCtx = signCv.getContext('2d');
-  sCtx.fillStyle = '#14532d';
-  sCtx.fillRect(0, 0, 512, 128);
-  sCtx.strokeStyle = '#facc15';
-  sCtx.lineWidth = 8;
-  sCtx.strokeRect(6, 6, 500, 116);
-  sCtx.fillStyle = '#facc15';
-  sCtx.font = 'bold 54px sans-serif';
-  sCtx.textAlign = 'center';
-  sCtx.fillText('HAPPY CITY', 256, 82);
-  const signMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(signCv) });
-  const signPlane = new THREE.Mesh(new THREE.PlaneGeometry(14, 1.8), signMat);
-  signPlane.position.set(-4268.8, cityY + 7.4, 0);
-  signPlane.rotation.y = Math.PI / 2;
-  scene.add(signPlane);
+    const matConcreto = new THREE.MeshLambertMaterial({ color: 0xd9d4c7 });
+    const matPedra = new THREE.MeshLambertMaterial({ color: 0x6e7378 });
+    const matMadeira = new THREE.MeshLambertMaterial({ color: 0x7a3e1d });
+    const matVerde = new THREE.MeshLambertMaterial({ color: 0x16803c });
+    const matVerdeEscuro = new THREE.MeshLambertMaterial({ color: 0x0b4f24 });
+    const matOuro = new THREE.MeshLambertMaterial({ color: 0xf2c94c });
+    const matTelha = new THREE.MeshLambertMaterial({ color: 0xb84325 });
+    const matFoliagem = new THREE.MeshLambertMaterial({ color: 0x27ae60 });
+    const matLuz = new THREE.MeshBasicMaterial({ color: 0xfff3b0 });
+
+    function pBox(w, h, d, mat, lx, ly, lz, rx = 0, ry = 0, rz = 0) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      mesh.position.set(lx, ly, lz);
+      mesh.rotation.set(rx, ry, rz);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      portalGroup.add(mesh);
+      return mesh;
+    }
+
+    // Pilares esquerdo (-8.8) e direito (+8.8) nas margens da pista
+    const lados = [-8.8, 8.8];
+    lados.forEach((lx) => {
+      // Base de pedra e moldura
+      pBox(2.6, 1.4, 2.6, matPedra, lx, 0.7, 0);
+      pBox(2.2, 0.35, 2.2, matVerdeEscuro, lx, 1.55, 0);
+
+      // Coluna principal em alvenaria clara com frisos de madeira
+      pBox(1.7, 6.2, 1.7, matConcreto, lx, 4.8, 0);
+      pBox(1.82, 5.6, 0.35, matMadeira, lx, 4.8, 0);
+      pBox(0.35, 5.6, 1.82, matMadeira, lx, 4.8, 0);
+
+      // Capitel e telhadinho piramidal no topo de cada pilar
+      pBox(2.2, 0.4, 2.2, matVerdeEscuro, lx, 8.0, 0);
+      pBox(2.4, 0.25, 2.4, matOuro, lx, 8.3, 0);
+
+      const topoPilar = new THREE.Mesh(new THREE.ConeGeometry(1.9, 1.3, 4), matTelha);
+      topoPilar.position.set(lx, 9.05, 0);
+      topoPilar.rotation.y = Math.PI / 4;
+      topoPilar.castShadow = true;
+      portalGroup.add(topoPilar);
+
+      // Jardineira de madeira com arbustos na base interna
+      const dirInterna = lx < 0 ? 1.85 : -1.85;
+      pBox(1.2, 0.65, 2.2, matMadeira, lx + dirInterna, 0.32, 0);
+      [-0.6, 0, 0.6].forEach((oz, idx) => {
+        const arbusto = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(idx === 1 ? 0.55 : 0.45, 0),
+          matFoliagem
+        );
+        arbusto.position.set(lx + dirInterna, 0.85, oz);
+        portalGroup.add(arbusto);
+      });
+
+      // Arandelas/luminárias frontais e traseiras nas colunas
+      [-1.05, 1.05].forEach((fz) => {
+        pBox(0.18, 0.18, 0.45, matVerdeEscuro, lx, 5.6, fz);
+        const globo = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 10), matLuz);
+        globo.position.set(lx, 5.85, fz + (fz > 0 ? 0.12 : -0.12));
+        portalGroup.add(globo);
+      });
+    });
+
+    // Travessa superior, painel central e molduras douradas
+    pBox(20.0, 0.5, 1.6, matMadeira, 0, 7.6, 0);
+    pBox(19.4, 2.2, 1.35, matVerde, 0, 8.95, 0);
+    pBox(19.7, 0.2, 1.5, matOuro, 0, 10.1, 0);
+    pBox(19.7, 0.2, 1.5, matOuro, 0, 7.85, 0);
+
+    // Mãos-francesas (travas diagonais nos cantos)
+    [-7.1, 7.1].forEach((bx) => {
+      const rotZ = bx < 0 ? Math.PI / 4 : -Math.PI / 4;
+      pBox(0.32, 2.2, 0.35, matMadeira, bx, 6.9, 0.45, 0, 0, rotZ);
+      pBox(0.32, 2.2, 0.35, matMadeira, bx, 6.9, -0.45, 0, 0, rotZ);
+    });
+
+    // Telhado colonial em duas águas sobre o portal
+    pBox(20.8, 0.25, 1.8, matTelha, 0, 10.65, 0.72, 0.42, 0, 0);
+    pBox(20.8, 0.25, 1.8, matTelha, 0, 10.65, -0.72, -0.42, 0, 0);
+    pBox(21.0, 0.28, 0.42, matOuro, 0, 11.05, 0);
+
+    // Placa dupla-face (Entrada e Saída)
+    function criarTexturaPlaca(subtitulo, titulo) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1024;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#0b4f24';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.strokeStyle = '#f2c94c';
+      ctx.lineWidth = 12;
+      ctx.strokeRect(18, 18, canvas.width - 36, canvas.height - 36);
+
+      ctx.lineWidth = 4;
+      ctx.strokeRect(34, 34, canvas.width - 68, canvas.height - 68);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 34px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(subtitulo, canvas.width / 2, 78);
+
+      ctx.fillStyle = '#f2c94c';
+      ctx.font = '900 88px sans-serif';
+      ctx.fillText(titulo, canvas.width / 2, 162);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.needsUpdate = true;
+      return new THREE.MeshBasicMaterial({ map: tex });
+    }
+
+    const placaEntrada = new THREE.Mesh(
+      new THREE.PlaneGeometry(14.0, 1.75),
+      criarTexturaPlaca('BEM-VINDO A', 'HAPPY CITY')
+    );
+    placaEntrada.position.set(0, 8.95, 0.71);
+    portalGroup.add(placaEntrada);
+
+    const placaSaida = new THREE.Mesh(
+      new THREE.PlaneGeometry(14.0, 1.75),
+      criarTexturaPlaca('OBRIGADO PELA VISITA • VOLTE SEMPRE', 'HAPPY CITY')
+    );
+    placaSaida.position.set(0, 8.95, -0.71);
+    placaSaida.rotation.y = Math.PI;
+    portalGroup.add(placaSaida);
+
+    const luzPortal = new THREE.PointLight(0xffeaa7, 1.2, 28);
+    luzPortal.position.set(0, 7.2, 0);
+    portalGroup.add(luzPortal);
+
+    scene.add(portalGroup);
+
+    // Colisores das bases e jardineiras (como rotation.y = PI/2, local X vira -world Z)
+    G.colliders.push({
+      minX: px - 1.35,
+      maxX: px + 1.35,
+      minZ: pz - 10.1,
+      maxZ: pz - 6.35
+    });
+    G.colliders.push({
+      minX: px - 1.35,
+      maxX: px + 1.35,
+      minZ: pz + 6.35,
+      maxZ: pz + 10.1
+    });
+  }
+
+  buildHappyCityPortal(-4270, cityY, 0);
 
   // ==================== POSTO HAPPY CITY + BOMBAS DETALHADAS ====================
   addBox(34, 0.08, 22, 0xcbd5e1, stX, cityY + 0.03, stZ, 0, 0, 0, false, true, false);
