@@ -1308,15 +1308,166 @@ window.buildWorld = function (scene) {
 
   buildHappyCityPortal(-4270, cityY, 0);
 
-  // ==================== POSTO HAPPY CITY + BOMBAS DETALHADAS ====================
+  // ==================== POSTO BOM PREÇO (COLUNAS CILÍNDRICAS + LETREIRO 3D EM 3 FACES) ====================
   // Piso do posto alinhado exatamente com a borda do acostamento (Z = -7.2 até Z = -29.2)
   addBox(34, 0.05, 22, 0xcbd5e1, stX, cityY + 0.02, -18.2, 0, 0, 0, false, true, false);
+  // Loja de conveniência / escritório
   addBox(12, 4.6, 8, 0xa3a368, stX - 7, cityY + 2.3, stZ - 6, 0, 0, 0, true, true, true);
   addBox(13, 0.5, 9, 0x15803d, stX - 7, cityY + 4.85, stZ - 6, 0, 0, 0, true, true, false);
+
+  // Cobertura principal do posto
   addBox(16, 0.9, 10, 0x14532d, stX + 4, cityY + 5.6, stZ + 2, 0, 0, 0, true, true, false);
   addBox(16.4, 0.8, 10.4, 0xeab308, stX + 4, cityY + 6.45, stZ + 2, 0, 0, 0, true, true, false);
-  addBox(0.7, 5.6, 0.7, 0x475569, stX - 2, cityY + 2.8, stZ + 2, 0, 0, 0, true, true, true);
-  addBox(0.7, 5.6, 0.7, 0x475569, stX + 10, cityY + 2.8, stZ + 2, 0, 0, 0, true, true, true);
+  // Faixa de acabamento dourado fino na base da marquise
+  addBox(16.2, 0.12, 10.2, 0xfacc15, stX + 4, cityY + 5.14, stZ + 2, 0, 0, 0, false, false, false);
+
+  // Duas colunas cilíndricas robustas (raio 0.52m = 1.04m de diâmetro) com base e capitel
+  const colPositions = [stX - 2, stX + 10];
+  const colZ = stZ + 2;
+  const colMat = new THREE.MeshLambertMaterial({ color: 0x475569 });
+  const colRingMat = new THREE.MeshLambertMaterial({ color: 0xeab308 });
+  const colBaseMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
+
+  colPositions.forEach((cx) => {
+    const colGroup = new THREE.Group();
+    colGroup.position.set(cx, cityY + 0.045, colZ);
+
+    // Cilindro principal grosso
+    const shaft = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.52, 0.54, 5.12, 28),
+      colMat
+    );
+    shaft.position.y = 2.56;
+    shaft.castShadow = true;
+    shaft.receiveShadow = true;
+    colGroup.add(shaft);
+
+    // Base cilíndrica reforçada no piso
+    const baseRing = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.64, 0.68, 0.34, 28),
+      colBaseMat
+    );
+    baseRing.position.y = 0.17;
+    baseRing.castShadow = true;
+    colGroup.add(baseRing);
+
+    // Anel decorativo dourado intermediário e superior
+    const topBand = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.56, 0.56, 0.18, 28),
+      colRingMat
+    );
+    topBand.position.y = 4.98;
+    colGroup.add(topBand);
+
+    const midBand = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.55, 0.55, 0.12, 28),
+      colRingMat
+    );
+    midBand.position.y = 0.38;
+    colGroup.add(midBand);
+
+    scene.add(colGroup);
+
+    // Colisor ajustado ao novo diâmetro da coluna cilíndrica
+    G.colliders.push({
+      minX: cx - 0.58,
+      maxX: cx + 0.58,
+      minZ: colZ - 0.58,
+      maxZ: colZ + 0.58
+    });
+  });
+
+  // Gerador de Letreiro 3D em relevo ("POSTO BOM PREÇO") com matriz vetorial geométrica
+  function build3DMarqueeSign(text, maxWidth, letterHeight, depth, mainColor, rimColor) {
+    const GLYPHS = {
+      'P': ['11110', '10001', '10001', '11110', '10000', '10000', '10000'],
+      'O': ['01110', '10001', '10001', '10001', '10001', '10001', '01110'],
+      'S': ['01111', '10000', '10000', '01110', '00001', '00001', '11110'],
+      'T': ['11111', '00100', '00100', '00100', '00100', '00100', '00100'],
+      'B': ['11110', '10001', '10001', '11110', '10001', '10001', '11110'],
+      'M': ['10001', '11011', '10101', '10001', '10001', '10001', '10001'],
+      'R': ['11110', '10001', '10001', '11110', '10100', '10010', '10001'],
+      'E': ['11111', '10000', '10000', '11110', '10000', '10000', '11111'],
+      'Ç': ['01110', '10001', '10000', '10000', '10001', '01110', '00100'],
+      ' ': ['000', '000', '000', '000', '000', '000', '000']
+    };
+
+    const signGroup = new THREE.Group();
+    const chars = text.toUpperCase().split('');
+    const rows = 7;
+
+    let totalCols = 0;
+    chars.forEach((ch, idx) => {
+      const g = GLYPHS[ch] || GLYPHS[' '];
+      totalCols += g[0].length;
+      if (idx < chars.length - 1) totalCols += 1;
+    });
+
+    const cellSize = Math.min(letterHeight / rows, maxWidth / totalCols);
+    const totalW = totalCols * cellSize;
+    const totalH = rows * cellSize;
+
+    // Placa traseira escura em relevo para dar contraste máximo às letras 3D
+    const backBoard = new THREE.Mesh(
+      new THREE.BoxGeometry(totalW + cellSize * 2.2, totalH + cellSize * 1.8, depth * 0.45),
+      new THREE.MeshLambertMaterial({ color: rimColor })
+    );
+    backBoard.position.z = depth * 0.225;
+    signGroup.add(backBoard);
+
+    const frontMat = new THREE.MeshLambertMaterial({ color: mainColor });
+    const sideShadowMat = new THREE.MeshLambertMaterial({ color: 0xb45309 });
+    const pixelGeo = new THREE.BoxGeometry(cellSize * 1.02, cellSize * 1.02, depth);
+    const baseGeo = new THREE.BoxGeometry(cellSize * 1.08, cellSize * 1.08, depth * 0.65);
+
+    let cursorCol = 0;
+    const startX = -totalW / 2;
+    const startY = totalH / 2;
+
+    chars.forEach((ch) => {
+      const g = GLYPHS[ch] || GLYPHS[' '];
+      const colsCount = g[0].length;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < colsCount; c++) {
+          if (g[r][c] === '1') {
+            const px = startX + (cursorCol + c + 0.5) * cellSize;
+            const py = startY - (r + 0.5) * cellSize;
+
+            // Camada de base/contorno 3D da letra
+            const baseVoxel = new THREE.Mesh(baseGeo, sideShadowMat);
+            baseVoxel.position.set(px, py, depth * 0.52);
+            signGroup.add(baseVoxel);
+
+            // Face frontal em relevo 3D
+            const voxel = new THREE.Mesh(pixelGeo, frontMat);
+            voxel.position.set(px, py, depth * 0.78);
+            voxel.castShadow = true;
+            signGroup.add(voxel);
+          }
+        }
+      }
+      cursorCol += colsCount + 1;
+    });
+
+    return signGroup;
+  }
+
+  // 1) Letreiro 3D Frontal (voltado para a pista, Z positivo)
+  const frontSign3D = build3DMarqueeSign('POSTO BOM PREÇO', 14.2, 0.72, 0.22, 0xfef08a, 0x052e16);
+  frontSign3D.position.set(stX + 4, cityY + 5.62, stZ + 2 + 5.01);
+  scene.add(frontSign3D);
+
+  // 2) Letreiro 3D Lateral Leste (voltado para quem chega do Portal Happy City, X positivo)
+  const eastSign3D = build3DMarqueeSign('POSTO BOM PREÇO', 9.2, 0.66, 0.22, 0xfef08a, 0x052e16);
+  eastSign3D.position.set(stX + 4 + 8.01, cityY + 5.62, stZ + 2);
+  eastSign3D.rotation.y = Math.PI / 2;
+  scene.add(eastSign3D);
+
+  // 3) Letreiro 3D Lateral Oeste (voltado para quem vem do centro de Happy City, X negativo)
+  const westSign3D = build3DMarqueeSign('POSTO BOM PREÇO', 9.2, 0.66, 0.22, 0xfef08a, 0x052e16);
+  westSign3D.position.set(stX + 4 - 8.01, cityY + 5.62, stZ + 2);
+  westSign3D.rotation.y = -Math.PI / 2;
+  scene.add(westSign3D);
 
   function createFuelPump(id, label, pricePerLiter, accentColor, px, pz) {
     const pg = new THREE.Group();
