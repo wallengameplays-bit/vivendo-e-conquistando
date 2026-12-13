@@ -424,10 +424,27 @@
     }
   });
 
-  ['action-prompt', 'interact-prompt', 'target-label', 'hud-prompt', 'crosshair', 'action-banner', 'aim-hint'].forEach((id) => {
+  ['action-prompt', 'interact-prompt', 'target-label', 'hud-prompt', 'crosshair', 'action-banner'].forEach((id) => {
     const el = document.getElementById(id);
     if (el) el.style.pointerEvents = 'none';
   });
+
+  const aimHintEl = document.getElementById('aim-hint');
+  if (aimHintEl) {
+    aimHintEl.addEventListener('touchstart', (e) => {
+      if (G.mode === 'drive' && G.currentTarget && G.currentTarget.action === 'exitCar') {
+        e.preventDefault();
+        e.stopPropagation();
+        exitCarMode();
+      }
+    }, { passive: false });
+    aimHintEl.addEventListener('click', (e) => {
+      if (G.mode === 'drive' && G.currentTarget && G.currentTarget.action === 'exitCar') {
+        e.stopPropagation();
+        exitCarMode();
+      }
+    });
+  }
 
   // ==================== PAINEL SUPERIOR ESQUERDO + MENU "..." + GPS DESENVOLVEDOR ====================
   G.devGpsEnabled = localStorage.getItem('barao76_dev_gps') !== 'false';
@@ -944,6 +961,66 @@
   function triggerInteraction() {
     if (!G.started || G.mode === 'moto') return;
 
+    // ==================== MODO DIRIGINDO: INTERAÇÕES DE CABINE E SAÍDA ====================
+    if (G.mode === 'drive') {
+      const doorLeftOpen = G.parts && G.parts.doorL && (G.parts.doorL.open || !G.assembly.doorL);
+
+      // Se o alvo atual já está marcado como Sair do Carro (balão visível na tela)
+      if (G.currentTarget && G.currentTarget.action === 'exitCar') {
+        exitCarMode();
+        return;
+      }
+
+      raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+      const driveHits = raycaster.intersectObjects(G.interactables || [], false);
+      let insideAction = null;
+
+      if ((G.camMode || 0) === 0) {
+        for (let i = 0; i < driveHits.length; i++) {
+          if (driveHits[i].distance > 1.7) break;
+          const obj = driveHits[i].object;
+          if (!obj || !obj.visible || (obj.userData && obj.userData.devLabel)) continue;
+          const a = obj.userData && obj.userData.action;
+          if (a === 'doorL' || a === 'doorR' || a === 'ignition' || a === 'headlights' || a === 'hood') {
+            insideAction = obj.userData;
+            break;
+          }
+        }
+      }
+
+      if (!insideAction && G.currentTarget) {
+        const a = G.currentTarget.action;
+        if (a === 'doorL' || a === 'doorR' || a === 'ignition' || a === 'headlights' || a === 'hood') {
+          insideAction = G.currentTarget;
+        }
+      }
+
+      if (insideAction) {
+        if (insideAction.action === 'doorL' || insideAction.action === 'doorR' || insideAction.action === 'hood') {
+          G.parts[insideAction.action].open = !G.parts[insideAction.action].open;
+          if (window.GameAudio && typeof window.GameAudio.playDoorSound === 'function') {
+            window.GameAudio.playDoorSound(G.parts[insideAction.action].open);
+          }
+          return;
+        }
+        if (insideAction.action === 'ignition') {
+          G.cycleIgnition();
+          return;
+        }
+        if (insideAction.action === 'headlights') {
+          G.headlights = !G.headlights;
+          syncCarHudButtons();
+          return;
+        }
+      }
+
+      const lookingOutLeft = Math.sin(G.player.yaw || 0) > 0.45;
+      if (doorLeftOpen && (lookingOutLeft || (G.camMode || 0) !== 0)) {
+        exitCarMode();
+      }
+      return;
+    }
+
     raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
     const hits = raycaster.intersectObjects(G.interactables || [], false);
     let hitData = null;
@@ -993,30 +1070,6 @@
 
     if (!hitData && G.currentTarget) {
       hitData = G.currentTarget;
-    }
-
-    if (G.mode === 'drive') {
-      const doorLeftOpen = G.parts && G.parts.doorL && (G.parts.doorL.open || !G.assembly.doorL);
-      if (hitData && (hitData.action === 'doorL' || hitData.action === 'doorR' || hitData.action === 'hood' || hitData.action === 'trunk')) {
-        G.parts[hitData.action].open = !G.parts[hitData.action].open;
-        if (window.GameAudio && typeof window.GameAudio.playDoorSound === 'function') {
-          window.GameAudio.playDoorSound(G.parts[hitData.action].open);
-        }
-        return;
-      }
-      if (hitData && hitData.action === 'ignition') {
-        G.cycleIgnition();
-        return;
-      }
-      if (hitData && hitData.action === 'headlights') {
-        G.headlights = !G.headlights;
-        syncCarHudButtons();
-        return;
-      }
-      if (doorLeftOpen && !hitData && (G.player.yaw > 0.55 || (G.camMode || 0) !== 0)) {
-        exitCarMode();
-        return;
-      }
     }
 
     if (!hitData) {
@@ -1429,6 +1482,7 @@
   function exitCarMode() {
     G.mode = 'walk';
     G.currentVehicleName = null;
+    G.currentTarget = null;
     G.input.gas = false;
     G.input.brake = false;
     G.input.left = false;
@@ -1439,6 +1493,11 @@
       G.player.x = exitPos.x;
       G.player.z = exitPos.z;
       G.player.y = (G.getSurfaceY ? G.getSurfaceY(exitPos.x, exitPos.z) : 0) + 1.62;
+    }
+    const hintEl = document.getElementById('aim-hint');
+    if (hintEl) {
+      hintEl.classList.add('hidden');
+      hintEl.style.pointerEvents = 'none';
     }
     document.getElementById('walk-controls')?.classList.remove('hidden');
     document.getElementById('drive-controls')?.classList.add('hidden');
