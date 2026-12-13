@@ -403,6 +403,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       if (allHits[h].distance > 45) break;
       const o = allHits[h].object;
       if (o.userData && (o.userData.devLabel || o.userData.label)) {
+        if (G.mode === 'drive' && o.userData.action === 'installPart') continue;
         devHit = allHits[h];
         break;
       }
@@ -453,6 +454,16 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       if (doorOpenOrMissing && lookingOutLeft) {
         G.currentTarget = { action: 'exitCar', label: 'Sair do Carro' };
         hintEl.textContent = 'Toque: Sair do Carro';
+        hintEl.style.pointerEvents = 'auto';
+        hintEl.classList.remove('hidden');
+        return;
+      }
+    } else {
+      const doorOpenOrMissing = !G.assembly.doorL || G.parts.doorL.open;
+      if (doorOpenOrMissing) {
+        G.currentTarget = { action: 'exitCar', label: 'Sair do Carro' };
+        hintEl.textContent = 'Toque: Sair do Carro';
+        hintEl.style.pointerEvents = 'auto';
         hintEl.classList.remove('hidden');
         return;
       }
