@@ -251,7 +251,6 @@ window.buildWorld = function (scene) {
     stCtx.fillStyle = '#334155';
     stCtx.fillRect(0, 0, stripeCv.width, stripeCv.height);
 
-    // Faixas diagonais amarelas de sinalização horizontal
     stCtx.fillStyle = '#facc15';
     for (let sx = -128; sx < stripeCv.width + 128; sx += 44) {
       stCtx.beginPath();
@@ -287,69 +286,71 @@ window.buildWorld = function (scene) {
 
     scene.add(bumpGroup);
 
-    // 3. Placa de trânsito A-18 (Lombada à frente) a 100m antes e 100m depois
+    // 3. Placa de trânsito A-18 ampliada e alinhada horizontalmente a 100m antes e 100m depois
     function createBumpWarningSign(signX, signZ, rotY) {
       const groundY = G.getTerrainHeight(signX, signZ);
       const signGroup = new THREE.Group();
       signGroup.position.set(signX, groundY, signZ);
       signGroup.rotation.y = rotY;
 
-      // Poste metálico galvanizado
+      // Poste metálico galvanizado mais alto para placa ampliada
       const postMat = new THREE.MeshLambertMaterial({ color: 0x94a3b8 });
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 2.7, 10), postMat);
-      post.position.y = 1.35;
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.085, 3.25, 10), postMat);
+      post.position.y = 1.625;
       post.castShadow = true;
       signGroup.add(post);
 
       // Base de concreto no pé do poste
       const footing = new THREE.Mesh(
-        new THREE.BoxGeometry(0.32, 0.18, 0.32),
+        new THREE.BoxGeometry(0.42, 0.22, 0.42),
         new THREE.MeshLambertMaterial({ color: 0x64748b })
       );
-      footing.position.y = 0.09;
+      footing.position.y = 0.11;
       signGroup.add(footing);
 
-      // Textura da placa losangular amarela com ícone de quebra-mola
+      // Textura em alta resolução (512x512) com desenho grande e na orientação horizontal correta
       const cv = document.createElement('canvas');
-      cv.width = 256;
-      cv.height = 256;
+      cv.width = 512;
+      cv.height = 512;
       const ctx = cv.getContext('2d');
 
       ctx.fillStyle = '#facc15';
-      ctx.fillRect(0, 0, 256, 256);
+      ctx.fillRect(0, 0, 512, 512);
 
-      // Borda preta interna
+      // Borda preta interna reforçada
       ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 14;
-      ctx.strokeRect(14, 14, 228, 228);
+      ctx.lineWidth = 26;
+      ctx.strokeRect(24, 24, 464, 464);
 
-      // Rotaciona o contexto -45° para o desenho ficar reto na vertical quando a placa girar 45°
+      // Compensa a rotação +45° do losango (+Math.PI / 4 no canvas 2D mantém a linha reta na horizontal)
       ctx.save();
-      ctx.translate(128, 128);
-      ctx.rotate(-Math.PI / 4);
+      ctx.translate(256, 256);
+      ctx.rotate(Math.PI / 4);
 
-      // Desenho do quebra-mola (pista + lombada preta)
+      // Base do asfalto + lombada grande bem visível de longe
       ctx.fillStyle = '#0f172a';
-      ctx.fillRect(-78, 18, 156, 14);
+      ctx.fillRect(-195, 16, 390, 28);
       ctx.beginPath();
-      ctx.arc(0, 18, 36, Math.PI, 0, false);
+      ctx.arc(0, 16, 98, Math.PI, 0, false);
       ctx.closePath();
       ctx.fill();
 
-      // Texto "100m" abaixo da lombada
-      ctx.font = 'bold 28px sans-serif';
+      // Texto "100m" grande abaixo da lombada
+      ctx.font = '900 58px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('100m', 0, 62);
+      ctx.textBaseline = 'top';
+      ctx.fillText('100m', 0, 58);
       ctx.restore();
 
       const signTex = new THREE.CanvasTexture(cv);
+      const plateSize = 1.25; // Placa ampliada (1,25m x 1,25m) para ótima leitura de longe
       const plateGroup = new THREE.Group();
-      plateGroup.position.set(0, 2.35, 0.06);
+      plateGroup.position.set(0, 2.75, 0.08);
       plateGroup.rotation.z = Math.PI / 4; // losango de advertência
 
       // Chapa metálica traseira
       const plateBack = new THREE.Mesh(
-        new THREE.BoxGeometry(0.76, 0.76, 0.03),
+        new THREE.BoxGeometry(plateSize + 0.04, plateSize + 0.04, 0.04),
         new THREE.MeshLambertMaterial({ color: 0x334155 })
       );
       plateBack.castShadow = true;
@@ -357,10 +358,10 @@ window.buildWorld = function (scene) {
 
       // Face frontal sinalizada
       const plateFront = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.74, 0.74),
+        new THREE.PlaneGeometry(plateSize, plateSize),
         new THREE.MeshBasicMaterial({ map: signTex })
       );
-      plateFront.position.z = 0.018;
+      plateFront.position.z = 0.022;
       plateGroup.add(plateFront);
 
       signGroup.add(plateGroup);
@@ -368,18 +369,18 @@ window.buildWorld = function (scene) {
 
       // Colisor fino no poste
       G.colliders.push({
-        minX: signX - 0.18,
-        maxX: signX + 0.18,
-        minZ: signZ - 0.18,
-        maxZ: signZ + 0.18
+        minX: signX - 0.2,
+        maxX: signX + 0.2,
+        minZ: signZ - 0.2,
+        maxZ: signZ + 0.2
       });
     }
 
-    // Placa 100m antes para quem vai (Fazenda -> Happy City, na direita da pista Z = -6.4)
-    createBumpWarningSign(bumpX + 100, -6.4, Math.PI / 2);
+    // Placa 100m antes para quem vai (Fazenda -> Happy City, na direita da pista Z = -6.7)
+    createBumpWarningSign(bumpX + 100, -6.7, Math.PI / 2);
 
-    // Placa 100m depois para quem vem (Happy City -> Fazenda, na direita da pista Z = +6.4)
-    createBumpWarningSign(bumpX - 100, 6.4, -Math.PI / 2);
+    // Placa 100m depois para quem vem (Happy City -> Fazenda, na direita da pista Z = +6.7)
+    createBumpWarningSign(bumpX - 100, 6.7, -Math.PI / 2);
   }
 
   buildSpeedBumpAndSigns();
