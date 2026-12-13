@@ -35,6 +35,11 @@ window.buildWorld = function (scene) {
   const stX = -4340;
   const stZ = -18;
 
+  // Coordenadas do Quebra-mola na entrada de Happy City (posição exata do player)
+  const bumpX = -4242.5;
+  const bumpHalfLen = 0.85; // 1.70m de comprimento na pista
+  const bumpHeight = 0.16;  // 16cm de altura física
+
   function addBox(w, h, d, color, x, y, z, rx, ry, rz, cast, receive, collider) {
     const geo = new THREE.BoxGeometry(w, h, d);
     const mat = new THREE.MeshLambertMaterial({ color });
@@ -103,6 +108,14 @@ window.buildWorld = function (scene) {
     // Elevação leve do asfalto da rodovia para coincidir exatamente com a malha visual
     if (z >= -7.2 && z <= 7.2 && x <= 45 && x >= -4270) {
       bestY = Math.max(bestY, terrainY + (Math.abs(z) <= 5.2 ? 0.03 : 0.015));
+    }
+
+    // Elevação física suave ao passar sobre o quebra-mola (X = -4242.5)
+    if (Math.abs(z) <= 5.2 && Math.abs(x - bumpX) <= bumpHalfLen) {
+      const roadBaseY = terrainY + 0.03;
+      const norm = (x - bumpX) / bumpHalfLen; // -1 a +1
+      const profile = Math.cos(norm * (Math.PI / 2)); // curva suave de lombada
+      bestY = Math.max(bestY, roadBaseY + bumpHeight * Math.max(0, profile));
     }
 
     const onBenchX = Math.abs(x - benchX) <= benchW / 2 - 0.05;
@@ -199,6 +212,177 @@ window.buildWorld = function (scene) {
   buildRibbon(-5.05, -4.85, 0.04, 0xf8fafc, false);
   buildRibbon(4.85, 5.05, 0.04, 0xf8fafc, false);
   buildRibbon(-0.14, 0.14, 0.04, 0xfacc15, false);
+
+  // ==================== QUEBRA-MOLA + PLACAS DE AVISO A 100M ====================
+  function buildSpeedBumpAndSigns() {
+    const roadBaseY = G.getTerrainHeight(bumpX, 0) + 0.03;
+    const roadWidth = 10.3;
+
+    // 1. Corpo arredondado do quebra-mola na cor do asfalto
+    const bumpGroup = new THREE.Group();
+    bumpGroup.position.set(bumpX, roadBaseY, 0);
+
+    const bumpGeo = new THREE.CylinderGeometry(
+      bumpHalfLen,
+      bumpHalfLen,
+      roadWidth,
+      20,
+      1,
+      false,
+      0,
+      Math.PI
+    );
+    bumpGeo.rotateZ(Math.PI / 2);
+    bumpGeo.rotateY(Math.PI / 2);
+    bumpGeo.scale(1, bumpHeight / bumpHalfLen, 1);
+
+    const bumpMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
+    const bumpMesh = new THREE.Mesh(bumpGeo, bumpMat);
+    bumpMesh.receiveShadow = true;
+    bumpMesh.castShadow = true;
+    bumpGroup.add(bumpMesh);
+
+    // 2. Faixas amarelas sobre o quebra-mola (textura procedural curvada sobre a lombada)
+    const stripeCv = document.createElement('canvas');
+    stripeCv.width = 512;
+    stripeCv.height = 128;
+    const stCtx = stripeCv.getContext('2d');
+
+    stCtx.fillStyle = '#334155';
+    stCtx.fillRect(0, 0, stripeCv.width, stripeCv.height);
+
+    // Faixas diagonais amarelas de sinalização horizontal
+    stCtx.fillStyle = '#facc15';
+    for (let sx = -128; sx < stripeCv.width + 128; sx += 44) {
+      stCtx.beginPath();
+      stCtx.moveTo(sx, 0);
+      stCtx.lineTo(sx + 22, 0);
+      stCtx.lineTo(sx + 54, stripeCv.height);
+      stCtx.lineTo(sx + 32, stripeCv.height);
+      stCtx.closePath();
+      stCtx.fill();
+    }
+
+    const stripeTex = new THREE.CanvasTexture(stripeCv);
+    const stripeGeo = new THREE.CylinderGeometry(
+      bumpHalfLen + 0.006,
+      bumpHalfLen + 0.006,
+      roadWidth - 0.12,
+      20,
+      1,
+      true,
+      0,
+      Math.PI
+    );
+    stripeGeo.rotateZ(Math.PI / 2);
+    stripeGeo.rotateY(Math.PI / 2);
+    stripeGeo.scale(1, bumpHeight / bumpHalfLen, 1);
+
+    const stripeMat = new THREE.MeshLambertMaterial({
+      map: stripeTex,
+      side: THREE.DoubleSide
+    });
+    const stripeMesh = new THREE.Mesh(stripeGeo, stripeMat);
+    bumpGroup.add(stripeMesh);
+
+    scene.add(bumpGroup);
+
+    // 3. Placa de trânsito A-18 (Lombada à frente) a 100m antes e 100m depois
+    function createBumpWarningSign(signX, signZ, rotY) {
+      const groundY = G.getTerrainHeight(signX, signZ);
+      const signGroup = new THREE.Group();
+      signGroup.position.set(signX, groundY, signZ);
+      signGroup.rotation.y = rotY;
+
+      // Poste metálico galvanizado
+      const postMat = new THREE.MeshLambertMaterial({ color: 0x94a3b8 });
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 2.7, 10), postMat);
+      post.position.y = 1.35;
+      post.castShadow = true;
+      signGroup.add(post);
+
+      // Base de concreto no pé do poste
+      const footing = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 0.18, 0.32),
+        new THREE.MeshLambertMaterial({ color: 0x64748b })
+      );
+      footing.position.y = 0.09;
+      signGroup.add(footing);
+
+      // Textura da placa losangular amarela com ícone de quebra-mola
+      const cv = document.createElement('canvas');
+      cv.width = 256;
+      cv.height = 256;
+      const ctx = cv.getContext('2d');
+
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(0, 0, 256, 256);
+
+      // Borda preta interna
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 14;
+      ctx.strokeRect(14, 14, 228, 228);
+
+      // Rotaciona o contexto -45° para o desenho ficar reto na vertical quando a placa girar 45°
+      ctx.save();
+      ctx.translate(128, 128);
+      ctx.rotate(-Math.PI / 4);
+
+      // Desenho do quebra-mola (pista + lombada preta)
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-78, 18, 156, 14);
+      ctx.beginPath();
+      ctx.arc(0, 18, 36, Math.PI, 0, false);
+      ctx.closePath();
+      ctx.fill();
+
+      // Texto "100m" abaixo da lombada
+      ctx.font = 'bold 28px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('100m', 0, 62);
+      ctx.restore();
+
+      const signTex = new THREE.CanvasTexture(cv);
+      const plateGroup = new THREE.Group();
+      plateGroup.position.set(0, 2.35, 0.06);
+      plateGroup.rotation.z = Math.PI / 4; // losango de advertência
+
+      // Chapa metálica traseira
+      const plateBack = new THREE.Mesh(
+        new THREE.BoxGeometry(0.76, 0.76, 0.03),
+        new THREE.MeshLambertMaterial({ color: 0x334155 })
+      );
+      plateBack.castShadow = true;
+      plateGroup.add(plateBack);
+
+      // Face frontal sinalizada
+      const plateFront = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.74, 0.74),
+        new THREE.MeshBasicMaterial({ map: signTex })
+      );
+      plateFront.position.z = 0.018;
+      plateGroup.add(plateFront);
+
+      signGroup.add(plateGroup);
+      scene.add(signGroup);
+
+      // Colisor fino no poste
+      G.colliders.push({
+        minX: signX - 0.18,
+        maxX: signX + 0.18,
+        minZ: signZ - 0.18,
+        maxZ: signZ + 0.18
+      });
+    }
+
+    // Placa 100m antes para quem vai (Fazenda -> Happy City, na direita da pista Z = -6.4)
+    createBumpWarningSign(bumpX + 100, -6.4, Math.PI / 2);
+
+    // Placa 100m depois para quem vem (Happy City -> Fazenda, na direita da pista Z = +6.4)
+    createBumpWarningSign(bumpX - 100, 6.4, -Math.PI / 2);
+  }
+
+  buildSpeedBumpAndSigns();
 
   // ==================== PROTEÇÃO CONTRA ÁRVORES DENTRO DE CONSTRUÇÕES / TERREIRO ====================
   function isBlockedForTree(x, z) {
