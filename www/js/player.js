@@ -429,14 +429,19 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
         const obj = allHits[i].object;
         if (!obj.visible || (obj.userData && obj.userData.devLabel)) continue;
         const a = obj.userData && obj.userData.action;
-        if (a === 'doorL' || a === 'doorR' || a === 'ignition' || a === 'headlights' || a === 'hood') {
+        if (a === 'toggleHandbrake' || a === 'doorL' || a === 'doorR' || a === 'ignition' || a === 'headlights' || a === 'hood') {
           insideHit = obj;
           break;
         }
       }
       if (insideHit) {
         G.currentTarget = insideHit.userData;
-        if (insideHit.userData.action === 'ignition') {
+        if (insideHit.userData.action === 'toggleHandbrake') {
+          const hbLabel = G.handbrake
+            ? 'Toque: Abaixar Freio de Mão'
+            : 'Toque: Puxar Freio de Mão';
+          hintEl.textContent = ignFeedback || hbLabel;
+        } else if (insideHit.userData.action === 'ignition') {
           const ignState = G.ignition || 0;
           const nextStep = ignState === 0
             ? 'Girar Chave (Ligar Painel ACC)'
@@ -471,6 +476,12 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
 
     if (ignFeedback) {
       hintEl.textContent = ignFeedback;
+      hintEl.classList.remove('hidden');
+      return;
+    }
+
+    if (G.handbrake && G.input && G.input.gas && G.gear !== 'N' && (G.ignition || 0) >= 2) {
+      hintEl.textContent = '⚠️ Freio de mão puxado! Mire na alavanca central e abaixe.';
       hintEl.classList.remove('hidden');
       return;
     }
@@ -523,6 +534,9 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     const obj = allHits[i].object;
     if (!obj || !obj.userData || obj.userData.devLabel) continue;
     const act = obj.userData.action;
+
+    // Freio de mão só funciona quando o jogador estiver dentro do carro
+    if (act === 'toggleHandbrake') continue;
 
     if (G.holdingItem === 'jack' && act === 'jackBody') continue;
     if (G.holdingItem === 'hoist' && act === 'hoistBody') continue;
@@ -661,7 +675,6 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       return;
     }
 
-    // EXIBIÇÃO DE PORCENTAGEM E [Vazio] NOS FRASCOS (ÓLEO, RADIADOR E FREIO)
     if (u.action === 'pickupFluid' && u.fluidId) {
       if (u.fluidId.startsWith('oilBottle')) {
         const lvl = (G.oilBottleLevels && typeof G.oilBottleLevels[u.fluidId] === 'number')
