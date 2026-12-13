@@ -213,7 +213,7 @@ window.buildWorld = function (scene) {
   buildRibbon(4.85, 5.05, 0.04, 0xf8fafc, false);
   buildRibbon(-0.14, 0.14, 0.04, 0xfacc15, false);
 
-  // ==================== QUEBRA-MOLA + PLACAS DE AVISO A 100M ====================
+  // ==================== QUEBRA-MOLA + PLACAS DE AVISO (100M) E LOCALIZAÇÃO (AO LADO) ====================
   function buildSpeedBumpAndSigns() {
     const roadBaseY = G.getTerrainHeight(bumpX, 0) + 0.03;
     const roadWidth = 10.3;
@@ -286,14 +286,14 @@ window.buildWorld = function (scene) {
 
     scene.add(bumpGroup);
 
-    // 3. Placa de trânsito A-18 ampliada e alinhada horizontalmente a 100m antes e 100m depois
-    function createBumpWarningSign(signX, signZ, rotY) {
+    // 3. Helper genérico para placas losangulares amarelas ampliadas (1,25m x 1,25m)
+    function createBumpSign(signX, signZ, rotY, mode) {
       const groundY = G.getTerrainHeight(signX, signZ);
       const signGroup = new THREE.Group();
       signGroup.position.set(signX, groundY, signZ);
       signGroup.rotation.y = rotY;
 
-      // Poste metálico galvanizado mais alto para placa ampliada
+      // Poste metálico galvanizado
       const postMat = new THREE.MeshLambertMaterial({ color: 0x94a3b8 });
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.085, 3.25, 10), postMat);
       post.position.y = 1.625;
@@ -308,7 +308,7 @@ window.buildWorld = function (scene) {
       footing.position.y = 0.11;
       signGroup.add(footing);
 
-      // Textura em alta resolução (512x512) com desenho grande e na orientação horizontal correta
+      // Textura em alta resolução (512x512)
       const cv = document.createElement('canvas');
       cv.width = 512;
       cv.height = 512;
@@ -322,28 +322,50 @@ window.buildWorld = function (scene) {
       ctx.lineWidth = 26;
       ctx.strokeRect(24, 24, 464, 464);
 
-      // Compensa a rotação +45° do losango (+Math.PI / 4 no canvas 2D mantém a linha reta na horizontal)
+      // Compensa a rotação +45° do losango
       ctx.save();
       ctx.translate(256, 256);
       ctx.rotate(Math.PI / 4);
 
-      // Base do asfalto + lombada grande bem visível de longe
       ctx.fillStyle = '#0f172a';
-      ctx.fillRect(-195, 16, 390, 28);
-      ctx.beginPath();
-      ctx.arc(0, 16, 98, Math.PI, 0, false);
-      ctx.closePath();
-      ctx.fill();
 
-      // Texto "100m" grande abaixo da lombada
-      ctx.font = '900 58px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'top';
-      ctx.fillText('100m', 0, 58);
+      if (mode === 'arrowLeft') {
+        // Desenho do quebra-mola na parte superior + seta grande apontando para a pista (esquerda)
+        ctx.fillRect(-155, -16, 310, 22);
+        ctx.beginPath();
+        ctx.arc(0, -16, 78, Math.PI, 0, false);
+        ctx.closePath();
+        ctx.fill();
+
+        // Seta grossa apontando para a esquerda (em direção ao quebra-mola na pista)
+        ctx.beginPath();
+        ctx.moveTo(-145, 76);  // ponta da seta à esquerda
+        ctx.lineTo(-55, 28);   // aba superior da ponta
+        ctx.lineTo(-55, 56);   // canto interno superior
+        ctx.lineTo(135, 56);   // haste superior direita
+        ctx.lineTo(135, 96);   // haste inferior direita
+        ctx.lineTo(-55, 96);   // canto interno inferior
+        ctx.lineTo(-55, 124);  // aba inferior da ponta
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        // Placa de advertência antecipada (100m antes)
+        ctx.fillRect(-195, 16, 390, 28);
+        ctx.beginPath();
+        ctx.arc(0, 16, 98, Math.PI, 0, false);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.font = '900 58px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillText('100m', 0, 58);
+      }
+
       ctx.restore();
 
       const signTex = new THREE.CanvasTexture(cv);
-      const plateSize = 1.25; // Placa ampliada (1,25m x 1,25m) para ótima leitura de longe
+      const plateSize = 1.25;
       const plateGroup = new THREE.Group();
       plateGroup.position.set(0, 2.75, 0.08);
       plateGroup.rotation.z = Math.PI / 4; // losango de advertência
@@ -376,11 +398,13 @@ window.buildWorld = function (scene) {
       });
     }
 
-    // Placa 100m antes para quem vai (Fazenda -> Happy City, na direita da pista Z = -6.7)
-    createBumpWarningSign(bumpX + 100, -6.7, Math.PI / 2);
+    // A) Duas placas de aviso antecipado a 100m
+    createBumpSign(bumpX + 100, -6.7, Math.PI / 2, '100m');   // Quem vai (Fazenda -> Happy City)
+    createBumpSign(bumpX - 100, 6.7, -Math.PI / 2, '100m');   // Quem vem (Happy City -> Fazenda)
 
-    // Placa 100m depois para quem vem (Happy City -> Fazenda, na direita da pista Z = +6.7)
-    createBumpWarningSign(bumpX - 100, 6.7, -Math.PI / 2);
+    // B) Duas placas exatamente ao lado do quebra-mola com seta apontando para ele na pista
+    createBumpSign(bumpX, -6.7, Math.PI / 2, 'arrowLeft');    // Lado direito de quem vai (seta aponta para a pista à esquerda)
+    createBumpSign(bumpX, 6.7, -Math.PI / 2, 'arrowLeft');    // Lado direito de quem vem (seta aponta para a pista à esquerda)
   }
 
   buildSpeedBumpAndSigns();
