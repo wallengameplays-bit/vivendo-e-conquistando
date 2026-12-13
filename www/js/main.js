@@ -68,11 +68,10 @@
   G.setCarColor = function (hex) {
     G.carColor = hex;
     if (G.carGroup) {
-      const targetHex = hex;
       G.carGroup.traverse((obj) => {
         if (!obj.isMesh || !obj.material || !obj.material.color) return;
         if (obj.userData && obj.userData.isBodyPaint) {
-          obj.material.color.setHex(targetHex);
+          obj.material.color.setHex(hex);
         }
       });
     }
@@ -148,6 +147,7 @@
     G.gear = 'N';
     G.handbrake = true;
     G.headlights = false;
+    G.money = typeof G.money === 'number' ? G.money : 500;
 
     if (isAssembled) {
       G.fuel = 100;
@@ -705,12 +705,12 @@
       }
     }
 
-    const moneyVal = typeof G.money === 'number' ? G.money : 3000;
+    const moneyVal = typeof G.money === 'number' ? G.money : 500;
     const formattedMoney = moneyVal.toLocaleString('pt-BR', {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2
     });
-    locEl.textContent = `Dinheiro: R$ ${formattedMoney}`;
+    locEl.textContent = `Fazenda • R$ ${formattedMoney}`;
 
     const gpsBox = document.getElementById('dev-gps-hud');
     if (gpsBox) {
@@ -1550,48 +1550,76 @@
     });
   }
 
-  // ==================== MENUS: CORES, NOVO JOGO, SALVAR, CONTINUAR E SAIR ====================
-  let selectedNewGameColor = G.carColor || 0x16a34a;
-  let selectedNewGameAssembled = false;
+  const btnZoom = document.getElementById('btn-zoom');
+  if (btnZoom) {
+    btnZoom.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (camera.fov > 48) {
+        camera.fov = 38;
+        btnZoom.textContent = '🔍 1.6x';
+      } else {
+        camera.fov = 62;
+        btnZoom.textContent = '🔍 Zoom';
+      }
+      camera.updateProjectionMatrix();
+    });
+  }
+
+  const btnSound = document.getElementById('btn-sound');
+  if (btnSound) {
+    btnSound.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (window.GameAudio && typeof window.GameAudio.toggleMute === 'function') {
+        const muted = window.GameAudio.toggleMute();
+        btnSound.textContent = muted ? '🔇' : '🔊';
+      } else {
+        G.muted = !G.muted;
+        btnSound.textContent = G.muted ? '🔇' : '🔊';
+      }
+    });
+  }
+
+  // Modal da maleta de ferramentas (caso seja aberto)
+  const toolboxModal = document.getElementById('toolbox-modal');
+  document.getElementById('pick-wrench')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    G.holdingItem = 'wrench';
+    if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+    updateHoldActionButtonsUI();
+    toolboxModal?.classList.add('hidden');
+  });
+  document.getElementById('pick-toolbox-carry')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    G.holdingItem = 'toolbox';
+    if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+    updateHoldActionButtonsUI();
+    toolboxModal?.classList.add('hidden');
+  });
+  document.getElementById('close-toolbox')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toolboxModal?.classList.add('hidden');
+  });
+
+  // ==================== MENUS: CORES, CONTINUAR, NOVO JOGO, INICIAR MONTADO E SAIR ====================
+  let selectedNewGameColor = G.carColor || 0x22c55e;
 
   document.querySelectorAll('#color-swatches .swatch').forEach((sw) => {
     sw.addEventListener('click', (e) => {
       e.stopPropagation();
-      document.querySelectorAll('#color-swatches .swatch').forEach((s) => s.classList.remove('selected'));
-      sw.classList.add('selected');
-      const hexStr = sw.dataset.color || '#16a34a';
-      selectedNewGameColor = parseInt(hexStr.replace('#', '0x'), 16);
+      document.querySelectorAll('#color-swatches .swatch').forEach((s) => s.classList.remove('active', 'selected'));
+      sw.classList.add('active');
+      const hexStr = sw.dataset.color || '0x22c55e';
+      selectedNewGameColor = parseInt(hexStr.replace(/^#|0x/i, ''), 16);
       G.setCarColor(selectedNewGameColor);
     });
   });
 
-  const btnModeDisassembled = document.getElementById('btn-mode-disassembled');
-  const btnModeAssembled = document.getElementById('btn-mode-assembled');
-
-  function updateNewGameModeButtons() {
-    if (btnModeDisassembled) {
-      btnModeDisassembled.classList.toggle('active', !selectedNewGameAssembled);
-    }
-    if (btnModeAssembled) {
-      btnModeAssembled.classList.toggle('active', selectedNewGameAssembled);
-    }
+  function refreshContinueButton() {
+    const contBtn = document.getElementById('btn-continue');
+    if (!contBtn) return;
+    const hasSaved = window.GameSave && typeof window.GameSave.hasSave === 'function' && window.GameSave.hasSave();
+    contBtn.classList.toggle('hidden', !hasSaved);
   }
-
-  if (btnModeDisassembled) {
-    btnModeDisassembled.addEventListener('click', (e) => {
-      e.stopPropagation();
-      selectedNewGameAssembled = false;
-      updateNewGameModeButtons();
-    });
-  }
-  if (btnModeAssembled) {
-    btnModeAssembled.addEventListener('click', (e) => {
-      e.stopPropagation();
-      selectedNewGameAssembled = true;
-      updateNewGameModeButtons();
-    });
-  }
-  updateNewGameModeButtons();
 
   function hideStartOverlayAndShowGameHud() {
     const startScreen = document.getElementById('start-screen');
@@ -1604,14 +1632,17 @@
     document.getElementById('crosshair')?.classList.remove('hidden');
     initTopLeftHudMenu();
     applyModeUIState();
+    if (window.GameSave && typeof window.GameSave.initAutoSave === 'function') {
+      window.GameSave.initAutoSave();
+    }
   }
 
   function showStartOverlayAndHideGameHud() {
     const startScreen = document.getElementById('start-screen');
     if (startScreen) {
       startScreen.classList.remove('hidden');
-      startScreen.style.display = '';
-      startScreen.style.pointerEvents = '';
+      startScreen.style.display = 'flex';
+      startScreen.style.pointerEvents = 'auto';
     }
     document.getElementById('hud')?.classList.add('hidden');
     document.getElementById('crosshair')?.classList.add('hidden');
@@ -1625,22 +1656,10 @@
     if (ratchetBtn) ratchetBtn.classList.add('hidden');
     if (dropBtn) dropBtn.classList.add('hidden');
     if (flipBlockBtn) flipBlockBtn.style.display = 'none';
+    refreshContinueButton();
   }
 
-  const btnStart = document.getElementById('btn-start');
-  if (btnStart) {
-    btnStart.addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (window.GameAudio && typeof window.GameAudio.init === 'function') {
-        window.GameAudio.init();
-      }
-      G.started = true;
-      G.setCarColor(selectedNewGameColor);
-      G.setupNewGameCarState(selectedNewGameAssembled);
-      hideStartOverlayAndShowGameHud();
-    });
-  }
-
+  // Botão "▶ Continuar"
   const btnContinue = document.getElementById('btn-continue');
   if (btnContinue) {
     btnContinue.addEventListener('click', (e) => {
@@ -1648,35 +1667,78 @@
       if (window.GameAudio && typeof window.GameAudio.init === 'function') {
         window.GameAudio.init();
       }
-      if (typeof window.loadGame === 'function') {
-        window.loadGame();
+      if (window.GameSave && typeof window.GameSave.load === 'function') {
+        window.GameSave.load();
       }
       G.started = true;
       hideStartOverlayAndShowGameHud();
     });
   }
 
-  const btnSave = document.getElementById('btn-save');
-  if (btnSave) {
-    btnSave.addEventListener('click', (e) => {
+  // Botão "✨ Novo Jogo" (Desmontado)
+  const btnNewGame = document.getElementById('btn-new-game');
+  if (btnNewGame) {
+    btnNewGame.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (typeof window.saveGame === 'function') {
-        window.saveGame();
-        const oldTxt = btnSave.textContent;
-        btnSave.textContent = '✅ Salvo!';
-        setTimeout(() => {
-          btnSave.textContent = oldTxt || '💾 Salvar';
-        }, 1200);
+      if (window.GameAudio && typeof window.GameAudio.init === 'function') {
+        window.GameAudio.init();
       }
+      G.started = true;
+      G.money = 500;
+      G.setCarColor(selectedNewGameColor);
+      G.setupNewGameCarState(false);
+      if (window.GameSave && typeof window.GameSave.save === 'function') {
+        window.GameSave.save();
+      }
+      hideStartOverlayAndShowGameHud();
     });
   }
 
-  const btnExit = document.getElementById('btn-exit');
-  if (btnExit) {
-    btnExit.addEventListener('click', (e) => {
+  // Botão "🚗 Iniciar Montado"
+  const btnQuickStart = document.getElementById('btn-quick-start');
+  if (btnQuickStart) {
+    btnQuickStart.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (typeof window.saveGame === 'function') {
-        window.saveGame();
+      if (window.GameAudio && typeof window.GameAudio.init === 'function') {
+        window.GameAudio.init();
+      }
+      G.started = true;
+      G.money = 500;
+      G.setCarColor(selectedNewGameColor);
+      G.setupNewGameCarState(true);
+      if (window.GameSave && typeof window.GameSave.save === 'function') {
+        window.GameSave.save();
+      }
+      hideStartOverlayAndShowGameHud();
+    });
+  }
+
+  // Botão "Sair" da TELA INICIAL (Fecha o app Android)
+  const btnExitApp = document.getElementById('btn-exit-app');
+  if (btnExitApp) {
+    btnExitApp.addEventListener('click', (e) => {
+      e.stopPropagation();
+      try {
+        if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
+          window.Capacitor.Plugins.App.exitApp();
+          return;
+        }
+        if (navigator.app && typeof navigator.app.exitApp === 'function') {
+          navigator.app.exitApp();
+          return;
+        }
+      } catch (err) {}
+      window.close();
+    });
+  }
+
+  // Botão "Sair" de DENTRO DO JOGO (Salva e volta para o menu inicial)
+  const btnMenu = document.getElementById('btn-menu');
+  if (btnMenu) {
+    btnMenu.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (window.GameSave && typeof window.GameSave.save === 'function') {
+        window.GameSave.save();
       }
       G.started = false;
       G.isRefueling = false;
@@ -1692,21 +1754,11 @@
         G.motoGroup.rotation.x = 0;
       }
 
-      if (typeof window.hasSavedGame === 'function') {
-        const contBtn = document.getElementById('btn-continue');
-        if (contBtn) {
-          contBtn.classList.toggle('hidden', !window.hasSavedGame());
-        }
-      }
-
       showStartOverlayAndHideGameHud();
     });
   }
 
-  if (typeof window.hasSavedGame === 'function' && btnContinue) {
-    btnContinue.classList.toggle('hidden', !window.hasSavedGame());
-  }
-
+  refreshContinueButton();
   initTouchControls();
 
   window.addEventListener('resize', () => {
@@ -1738,7 +1790,7 @@
         window.updateMotoPhysics(dt);
       }
 
-      // 2. Depois atualiza o jogador, a câmera (já na posição exata do carro neste frame) e o raycast
+      // 2. Depois atualiza o jogador, a câmera e o raycast
       if (typeof window.updatePlayerAndCamera === 'function') {
         window.updatePlayerAndCamera(dt, raycaster);
       }
