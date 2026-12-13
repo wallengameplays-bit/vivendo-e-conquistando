@@ -3,323 +3,233 @@ window.updateCarPhysics = function (dt) {
   const car = G.carGroup;
   if (!car) return;
 
-  // Limita o dt para evitar saltos bruscos se o celular der uma travada
-  dt = Math.min(dt || 0.016, 0.05);
+  const isWired = typeof G.isBatteryWired === 'function' ? G.isBatteryWired() : true;
+  const hasPower = (G.ignition || 0) >= 1 && !!G.assembly.battery && isWired;
 
-  // ==================== PEÇA SOLTA SEGURADA NA MÃO DO JOGADOR ====================
-  if (G.mode === 'walk' && G.holdingItem && G.looseMeshes && G.looseMeshes[G.holdingItem] && G.player) {
-    if (!(G.holdingItem === 'block' && G.hoistEngineAttached)) {
-      const heldMesh = G.looseMeshes[G.holdingItem];
-      const frontX = G.player.x - Math.sin(G.player.yaw) * 0.92;
-      const frontZ = G.player.z - Math.cos(G.player.yaw) * 0.92;
-      const targetY = G.player.y - 0.44;
-      const factor = 1 - Math.exp(-18 * dt);
+  const allWheelsOk =
+    G.assembly.wheelFL &&
+    G.assembly.wheelFR &&
+    G.assembly.wheelRL &&
+    G.assembly.wheelRR &&
+    G.isPartTight('wheelFL') &&
+    G.isPartTight('wheelFR') &&
+    G.isPartTight('wheelRL') &&
+    G.isPartTight('wheelRR');
 
-      heldMesh.position.x += (frontX - heldMesh.position.x) * factor;
-      heldMesh.position.y += (targetY - heldMesh.position.y) * factor;
-      heldMesh.position.z += (frontZ - heldMesh.position.z) * factor;
-      heldMesh.rotation.y += (G.player.yaw - heldMesh.rotation.y) * factor;
-    }
+  const jackBlocking = !!G.jackCorner && (G.jackLift || 0) > 0.1;
+
+  G.canEngineStart = function () {
+    const a = G.assembly;
+    const batteryConnected = typeof G.isBatteryWired === 'function' ? G.isBatteryWired() : true;
+    return !!(
+      a.block &&
+      a.crankshaft &&
+      a.piston1 &&
+      a.piston2 &&
+      a.piston3 &&
+      a.piston4 &&
+      a.oilPan &&
+      a.head &&
+      a.valveCover &&
+      a.alternator &&
+      a.belt &&
+      a.carburetor &&
+      a.starter &&
+      a.radiator &&
+      a.battery &&
+      batteryConnected &&
+      G.isPartTight('block') &&
+      G.isPartTight('crankshaft') &&
+      G.isPartTight('piston1') &&
+      G.isPartTight('piston2') &&
+      G.isPartTight('piston3') &&
+      G.isPartTight('piston4') &&
+      G.isPartTight('oilPan') &&
+      G.isPartTight('head') &&
+      G.isPartTight('valveCover') &&
+      G.isPartTight('alternator') &&
+      G.isPartTight('carburetor') &&
+      G.isPartTight('starter') &&
+      G.isPartTight('radiator') &&
+      (G.fuel || 0) > 0.5 &&
+      (G.engineOil || 0) > 8 &&
+      (G.engineTemp || 28) < 118
+    );
+  };
+
+  G.getStartFailureReason = function () {
+    const a = G.assembly;
+    if (!a.battery) return 'Sem bateria instalada';
+    if (typeof G.isBatteryWired === 'function' && !G.isBatteryWired()) return 'Polos da bateria soltos (aperte c/ Chave Catraca)';
+    if (!a.starter || !G.isPartTight('starter')) return 'Motor de partida ausente ou solto';
+    if (!a.block || !G.isPartTight('block')) return 'Bloco do motor ausente ou coxins soltos';
+    if (!a.crankshaft || !G.isPartTight('crankshaft')) return 'Virabrequim ausente ou mancais soltos';
+    if (!a.piston1 || !a.piston2 || !a.piston3 || !a.piston4) return 'Faltam pistões no bloco';
+    if (!G.isPartTight('piston1') || !G.isPartTight('piston2') || !G.isPartTight('piston3') || !G.isPartTight('piston4')) return 'Capas de biela dos pistões soltas';
+    if (!a.oilPan || !G.isPartTight('oilPan')) return 'Cárter ausente ou parafusos soltos';
+    if (!a.head || !G.isPartTight('head')) return 'Cabeçote ausente ou solto';
+    if (!a.valveCover || !G.isPartTight('valveCover')) return 'Tampa de válvulas ausente ou solta';
+    if (!a.carburetor || !G.isPartTight('carburetor')) return 'Carburador ausente ou solto';
+    if (!a.alternator || !G.isPartTight('alternator')) return 'Alternador ausente ou solto';
+    if (!a.belt) return 'Correia do alternador ausente';
+    if (!a.radiator || !G.isPartTight('radiator')) return 'Radiador ausente ou solto';
+    if ((G.fuel || 0) <= 0.5) return 'Tanque de combustível vazio';
+    if ((G.engineOil || 0) <= 8) return 'Sem óleo no motor (abasteça os 4 litros)';
+    if ((G.engineTemp || 28) >= 118) return 'Motor superaquecido! Aguarde esfriar';
+    return 'Falha na partida';
+  };
+
+  const engineCanRun = G.canEngineStart();
+  if ((G.ignition || 0) === 2 && !engineCanRun) {
+    G.ignition = hasPower ? 1 : 0;
   }
+  const engineOn = (G.ignition || 0) === 2 && engineCanRun;
 
-  // ==================== VERIFICAÇÃO COMPLETA DO MOTOR E PERIFÉRICOS ====================
-  const hasEngineParts =
-    G.assembly.block &&
-    G.assembly.crankshaft &&
-    G.assembly.piston1 &&
-    G.assembly.piston2 &&
-    G.assembly.piston3 &&
-    G.assembly.piston4 &&
-    G.assembly.oilPan &&
-    G.assembly.head &&
-    G.assembly.valveCover &&
-    G.assembly.alternator &&
-    G.assembly.carburetor;
+  // ==================== RELAÇÃO DE 5 MARCHAS + RÉ (STOCK ~160 KM/H) ====================
+  const gearSpecs = {
+    '1': { dir:  1, maxSpeed: 10.6, driveAccel: 5.4,  ratio: 3.45 }, // ~38 km/h
+    '2': { dir:  1, maxSpeed: 19.4, driveAccel: 4.3,  ratio: 2.05 }, // ~70 km/h
+    '3': { dir:  1, maxSpeed: 29.2, driveAccel: 3.3,  ratio: 1.42 }, // ~105 km/h
+    '4': { dir:  1, maxSpeed: 38.3, driveAccel: 2.5,  ratio: 1.06 }, // ~138 km/h
+    '5': { dir:  1, maxSpeed: 44.5, driveAccel: 1.9,  ratio: 0.86 }, // ~160 km/h
+    'R': { dir: -1, maxSpeed: 10.0, driveAccel: 4.5,  ratio: 3.20 }, // ~36 km/h
+    'N': { dir:  0, maxSpeed: 0,    driveAccel: 0,    ratio: 0 }
+  };
+  const spec = gearSpecs[G.gear] || gearSpecs['N'];
 
-  const canRun =
-    typeof G.canEngineStart === 'function'
-      ? G.canEngineStart()
-      : (hasEngineParts &&
-         G.assembly.radiator &&
-         G.assembly.coolantTank &&
-         G.assembly.battery &&
-         G.assembly.brakeReservoir &&
-         G.fuel > 0.5 &&
-         (G.battery || 12.6) > 10.2 &&
-         G.coolant > 5);
-
-  if (G.ignition >= 2 && !canRun) {
-    G.ignition = 1;
-  }
-
-  // ==================== TEMPERATURA, ÓLEO E BATERIA ====================
-  const maxRpm = G.turboInstalled ? 7200 : 6500;
-  if (G.ignition >= 2) {
-    const targetTemp = G.coolant > 35 ? 90 + (Math.min(G.rpm, maxRpm) / maxRpm) * 14 : 122;
-    G.engineTemp += (targetTemp - G.engineTemp) * Math.min(1, dt * 0.25);
-    G.battery = Math.min(14.4, (G.battery || 12.6) + dt * 0.08);
-    G.oilPressure = (G.engineOil / 100) * (1.2 + (Math.min(G.rpm, maxRpm) / maxRpm) * 3.4);
+  // ==================== DIREÇÃO ====================
+  const steerInput = (G.input.left ? 1 : 0) - (G.input.right ? 1 : 0);
+  const maxSteer = 0.54;
+  if (steerInput !== 0) {
+    G.steerAngle += (steerInput * maxSteer - G.steerAngle) * Math.min(1, dt * 6.5);
   } else {
-    G.engineTemp += (28 - G.engineTemp) * Math.min(1, dt * 0.08);
-    G.oilPressure = 0;
+    G.steerAngle += (0 - G.steerAngle) * Math.min(1, dt * 5.0);
   }
 
-  // ==================== DIREÇÃO PROGRESSIVA E MANSA EM ALTA VELOCIDADE ====================
-  const speedAbs = Math.abs(G.speed || 0);
-  const speedRatio = Math.min(1, speedAbs / 44.5); // Baseado em ~160 km/h (44.4 m/s)
-  const maxSteer = 0.44 * (1 - speedRatio * 0.62);
+  // ==================== ACELERAÇÃO, FREIO DE PÉ E FREIO DE MÃO ====================
+  const gas = G.mode === 'drive' && G.input.gas ? 1 : 0;
+  const brake = G.mode === 'drive' && G.input.brake ? 1 : 0;
+  const handbrakeOn = !!G.handbrake;
 
-  let steerInput = 0;
-  if (G.mode === 'drive') {
-    if (G.input.left) steerInput += 1;
-    if (G.input.right) steerInput -= 1;
-  }
+  if (engineOn && allWheelsOk && !jackBlocking && spec.dir !== 0 && gas > 0 && !handbrakeOn) {
+    const speedRatio = Math.min(1, Math.abs(G.speed) / spec.maxSpeed);
+    const torqueCurve = Math.max(0.14, 1 - Math.pow(speedRatio, 1.85));
+    const turboBoost = (G.tuning && G.tuning.turboInstalled) ? 1.38 : 1.0;
+    const effectiveMaxSpeed = (G.tuning && G.tuning.turboInstalled) ? spec.maxSpeed * 1.24 : spec.maxSpeed;
 
-  const steerSpeed = steerInput !== 0 ? (1.35 - speedRatio * 0.45) : 2.8;
-  const targetSteer = steerInput * maxSteer;
-  G.steerAngle += (targetSteer - G.steerAngle) * Math.min(1, dt * steerSpeed * 2.4);
-
-  // ==================== CÂMBIO MANUAL REALISTA, TORQUE E INÉRCIA ====================
-  const hasTurbo = !!G.turboInstalled;
-  const turboMult = hasTurbo ? 1.34 : 1.0;
-
-  // Relação mecânica das 5 marchas + Ré do Barão 76
-  const gearRatios = {
-    R: -3.55,
-    N: 0,
-    1: 3.65,
-    2: 2.18,
-    3: 1.48,
-    4: 1.10,
-    5: 0.86
-  };
-
-  // Velocidades máximas reais por marcha em m/s (1 m/s = 3.6 km/h)
-  // Sem turbo: 1ª ~42 km/h | 2ª ~74 km/h | 3ª ~108 km/h | 4ª ~138 km/h | 5ª ~160 km/h (44.5 m/s)
-  const baseMaxSpeedByGear = {
-    R: 11.5, // ~41 km/h de ré
-    N: 60.0, // Livre em descida no ponto morto
-    1: 11.7, // ~42 km/h
-    2: 20.6, // ~74 km/h
-    3: 30.0, // ~108 km/h
-    4: 38.4, // ~138 km/h
-    5: 44.5  // ~160 km/h (velocidade final aspirado)
-  };
-
-  const ratio = gearRatios[G.gear] || 0;
-  const hasWheels = G.assembly.wheelFL && G.assembly.wheelFR && G.assembly.wheelRL && G.assembly.wheelRR;
-
-  const getGroundY = function (gx, gz) {
-    if (typeof G.getSurfaceY === 'function') {
-      return G.getSurfaceY(gx, gz, car.position.y + 1.5);
-    }
-    if (typeof G.getTerrainHeight === 'function') {
-      return G.getTerrainHeight(gx, gz);
-    }
-    return 0;
-  };
-
-  const fwdX = Math.sin(car.rotation.y);
-  const fwdZ = Math.cos(car.rotation.y);
-  const hFront = getGroundY(car.position.x + fwdX * 1.3, car.position.z + fwdZ * 1.3);
-  const hBack = getGroundY(car.position.x - fwdX * 1.3, car.position.z - fwdZ * 1.3);
-  const roadPitch = Math.atan2(hFront - hBack, 2.6);
-
-  // Gravidade real em subidas e descidas
-  const gravityForce = -Math.sin(roadPitch) * 14.5;
-  let accelForce = 0;
-
-  if (G.ignition >= 2 && hasWheels) {
-    const gas = G.mode === 'drive' && G.input.gas ? 1 : 0;
-
-    if (G.gear === 'N') {
-      // Ponto morto: motor sobe giro livre, mas não traciona as rodas (carro embala solto)
-      const targetRpm = 900 + gas * (maxRpm - 900);
-      G.rpm += (targetRpm - G.rpm) * Math.min(1, dt * 8);
-      accelForce = 0;
-    } else if (ratio !== 0) {
-      const dir = ratio > 0 ? 1 : -1;
-      const gearTop = (baseMaxSpeedByGear[G.gear] || 30) * turboMult;
-
-      // Velocidade alinhada com o sentido da marcha engatada
-      const forwardSpeed = G.speed * dir;
-      const gearProgress = Math.max(0, forwardSpeed / gearTop);
-
-      // Cálculo de RPM preso mecanicamente à relação da marcha (corta no limite do motor)
-      const rawRpm = 900 + gearProgress * (maxRpm - 900);
-      const clampedWheelRpm = Math.min(maxRpm, Math.max(850, rawRpm));
-      G.rpm += (clampedWheelRpm - G.rpm) * Math.min(1, dt * 12);
-
-      if (gas > 0) {
-        G.rpm = Math.max(G.rpm, 1250);
-
-        if (forwardSpeed < gearTop) {
-          // Curva de torque realista: forte na saída, suaviza perto do corte de giro
-          const rpmNorm = Math.min(1, G.rpm / maxRpm);
-          const torqueCurve = 1.08 - 0.32 * Math.pow(rpmNorm, 1.6);
-
-          // Simula turbo enchendo acima de 3.200 RPM quando instalado
-          const boost = hasTurbo && G.rpm > 3200
-            ? 1.0 + 0.38 * Math.min(1, (G.rpm - 3200) / 2500)
-            : 1.0;
-
-          // Se tentar arrancar direto de 4ª ou 5ª parado, o carro sai bem mais fraco (realista)
-          const luggingPenalty = (Math.abs(G.gear) >= 3 && forwardSpeed < 6.0) ? 0.42 : 1.0;
-
-          const drivePower =
-            8.2 *
-            Math.min(2.35, Math.abs(ratio) * 0.68) *
-            Math.max(0.35, torqueCurve) *
-            boost *
-            luggingPenalty;
-
-          // Suaviza nos últimos 4% antes do corte de giro para não dar tranco
-          const limiterFade = Math.max(0, Math.min(1, (gearTop - forwardSpeed) / (gearTop * 0.04)));
-          accelForce = dir * drivePower * limiterFade;
-        } else {
-          // Corte de giro (Rev Limiter): impede o carro de passar da velocidade daquela marcha
-          const overSpeed = forwardSpeed - gearTop;
-          accelForce = -dir * Math.min(12.0, overSpeed * 8.5);
-          G.rpm = maxRpm - (Math.sin(performance.now() * 0.045) * 90);
-        }
-
-        G.fuel = Math.max(0, G.fuel - dt * (0.042 + (G.rpm / maxRpm) * 0.085));
-      } else {
-        // Pé fora do acelerador: freio motor leve e natural (mantém o embalo por muito mais tempo)
-        const engineBrakeCoeff = 0.022 + Math.abs(ratio) * 0.008;
-        accelForce = -G.speed * engineBrakeCoeff;
-      }
+    G.speed += spec.dir * spec.driveAccel * torqueCurve * turboBoost * dt;
+    if (Math.abs(G.speed) > effectiveMaxSpeed) {
+      G.speed = Math.sign(G.speed) * effectiveMaxSpeed;
     }
   } else {
-    G.rpm += (0 - G.rpm) * Math.min(1, dt * 5);
-  }
-
-  // ==================== FREIOS ====================
-  const braking = G.mode === 'drive' && G.input.brake;
-  let brakeForce = 0;
-  if (braking) {
-    const brakeEff = G.brakeFluid > 15 ? 22.0 : 8.5;
-    if (Math.abs(G.speed) > 0.15) {
-      brakeForce = -Math.sign(G.speed) * brakeEff;
+    // Rolagem livre realista sem freio motor abrupto ao tirar o pé do acelerador
+    const coastDrag = Math.abs(G.speed) > 12 ? 0.52 : 0.34;
+    if (Math.abs(G.speed) > 0.02) {
+      G.speed -= Math.sign(G.speed) * coastDrag * dt;
     } else {
       G.speed = 0;
     }
   }
 
-  // ==================== RESISTÊNCIA DO AR E INÉRCIA DE ROLAGEM ====================
-  // Atrito bem suave para o carro deslizar na pista ao soltar o acelerador
-  const rollingResistance = -G.speed * 0.016;
-  const aeroDrag = -G.speed * Math.abs(G.speed) * 0.0014;
-  const totalDrag = rollingResistance + aeroDrag;
-
-  if (hasWheels && !G.jackCorner) {
-    G.speed += (accelForce + gravityForce + brakeForce + totalDrag) * dt;
-    if (!braking && Math.abs(G.speed) < 0.03 && accelForce === 0 && Math.abs(gravityForce) < 0.35) {
+  // Freio de mão puxado segura o carro parado e frena até 0
+  if (handbrakeOn) {
+    const hbPower = 20.0;
+    if (Math.abs(G.speed) > 0.05) {
+      G.speed -= Math.sign(G.speed) * hbPower * dt;
+      if (Math.abs(G.speed) < 0.12) G.speed = 0;
+    } else {
       G.speed = 0;
     }
-  } else {
-    G.speed = 0;
   }
 
-  // ==================== MOVIMENTO E COLISÃO COM DIMENSÃO REAL DO CARRO ====================
+  if (brake > 0) {
+    const brakeEff = G.assembly.brakeReservoir && G.isPartTight('brakeReservoir') && (G.brakeFluid || 0) > 10 ? 15.5 : 5.0;
+    if (Math.abs(G.speed) > 0.06) {
+      G.speed -= Math.sign(G.speed) * brakeEff * dt;
+    } else {
+      G.speed = 0;
+    }
+  }
+
+  // ==================== RPM, TEMPERATURA E FLUIDOS ====================
+  if (engineOn) {
+    let targetRpm = 920;
+    if (spec.dir === 0 || handbrakeOn) {
+      targetRpm = 920 + gas * 4300;
+    } else {
+      const wheelRpm = Math.abs(G.speed) * 145 * spec.ratio;
+      targetRpm = Math.max(920, wheelRpm + gas * 650);
+    }
+    G.rpm += (Math.min(6200, targetRpm) - G.rpm) * Math.min(1, dt * 8);
+
+    const hasCooling = G.assembly.radiator && G.isPartTight('radiator') && G.assembly.coolantTank && (G.coolant || 0) > 15;
+    const targetTemp = hasCooling ? (84 + (G.rpm / 6200) * 14) : 124;
+    G.engineTemp += (targetTemp - (G.engineTemp || 28)) * dt * (hasCooling ? 0.07 : 0.22);
+
+    G.oilPressure = Math.max(0.4, ((G.engineOil || 0) / 100) * (1.3 + (G.rpm / 6200) * 3.1));
+    G.battery = Math.min(14.4, (G.battery || 12.6) + dt * 0.08);
+    G.fuel = Math.max(0, (G.fuel || 0) - (0.008 + (G.rpm / 6200) * 0.022) * dt);
+
+    const prevKmTenths = Math.floor((G.odometer || 0) * 10);
+    G.odometer = (G.odometer || 0) + (Math.abs(G.speed) * dt) / 1000;
+    const newKmTenths = Math.floor((G.odometer || 0) * 10);
+    if (newKmTenths > prevKmTenths && typeof G.updateOilSticker === 'function') {
+      G.updateOilSticker();
+    }
+
+    const oilWearRate = typeof G.nextOilChangeKm === 'number' && (G.odometer || 0) > G.nextOilChangeKm ? 0.012 : 0.004;
+    G.engineOil = Math.max(0, (G.engineOil || 0) - oilWearRate * dt);
+  } else {
+    G.rpm += (0 - (G.rpm || 0)) * Math.min(1, dt * 10);
+    G.engineTemp += (28 - (G.engineTemp || 28)) * dt * 0.03;
+    G.oilPressure = 0;
+    if (hasPower && G.headlights) {
+      G.battery = Math.max(10.5, (G.battery || 12.6) - dt * 0.03);
+    }
+  }
+
+  // ==================== MOVIMENTO E COLISÃO DO CARRO ====================
   const prevX = car.position.x;
   const prevZ = car.position.z;
 
   if (Math.abs(G.speed) > 0.001) {
-    const wheelBase = 2.55;
-    const angularVel = (G.speed / wheelBase) * Math.tan(G.steerAngle);
-    car.rotation.y += angularVel * dt;
+    const turnFactor = Math.min(1, Math.abs(G.speed) / 3.2);
+    const dirSign = G.speed >= 0 ? 1 : -1;
+    car.rotation.y += G.steerAngle * 1.48 * turnFactor * dirSign * dt;
 
-    const moveX = Math.sin(car.rotation.y) * G.speed * dt;
-    const moveZ = Math.cos(car.rotation.y) * G.speed * dt;
-    car.position.x += moveX;
-    car.position.z += moveZ;
-
-    G.odometer += Math.hypot(moveX, moveZ) / 1000;
+    car.position.x += Math.sin(car.rotation.y) * G.speed * dt;
+    car.position.z += Math.cos(car.rotation.y) * G.speed * dt;
   }
 
-  const cosY = Math.abs(Math.cos(car.rotation.y));
-  const sinY = Math.abs(Math.sin(car.rotation.y));
-  const halfLen = 2.26;
-  const halfWidth = 1.02;
-  const extX = halfWidth * cosY + halfLen * sinY;
-  const extZ = halfLen * cosY + halfWidth * sinY;
-
-  for (let i = 0; i < (G.colliders || []).length; i++) {
-    const b = G.colliders[i];
-    if (
-      car.position.x + extX > b.minX &&
-      car.position.x - extX < b.maxX &&
-      car.position.z + extZ > b.minZ &&
-      car.position.z - extZ < b.maxZ
-    ) {
-      car.position.x = prevX;
-      car.position.z = prevZ;
-      G.speed *= -0.25;
-      break;
+  if (G.colliders && G.colliders.length > 0) {
+    const cx = car.position.x;
+    const cz = car.position.z;
+    const r = 1.28;
+    for (let i = 0; i < G.colliders.length; i++) {
+      const b = G.colliders[i];
+      if (cx + r > b.minX && cx - r < b.maxX && cz + r > b.minZ && cz - r < b.maxZ) {
+        car.position.x = prevX;
+        car.position.z = prevZ;
+        G.speed = -G.speed * 0.25;
+        break;
+      }
     }
   }
 
-  // ==================== ADERÊNCIA AO SOLO E INCLINAÇÃO NA PISTA (IMPEDE AFUNDAR) ====================
-  const newFwdX = Math.sin(car.rotation.y);
-  const newFwdZ = Math.cos(car.rotation.y);
-  const newRightX = Math.cos(car.rotation.y);
-  const newRightZ = -Math.sin(car.rotation.y);
+  // ==================== ALTURA DO SOLO (ESTABILIZADO SEM AFUNDAR NO ASFALTO) ====================
+  const groundY = G.getCarGroundY
+    ? G.getCarGroundY(car.position.x, car.position.z, car.position.y)
+    : (G.getSurfaceY
+        ? G.getSurfaceY(car.position.x, car.position.z, car.position.y)
+        : (G.getTerrainHeight ? G.getTerrainHeight(car.position.x, car.position.z) : 0));
 
-  const yCenter = getGroundY(car.position.x, car.position.z);
-  const yFront = getGroundY(car.position.x + newFwdX * 1.3, car.position.z + newFwdZ * 1.3);
-  const yBack = getGroundY(car.position.x - newFwdX * 1.3, car.position.z - newFwdZ * 1.3);
-  const yLeft = getGroundY(car.position.x - newRightX * 0.85, car.position.z - newRightZ * 0.85);
-  const yRight = getGroundY(car.position.x + newRightX * 0.85, car.position.z + newRightZ * 0.85);
+  const safeGroundY = Number.isFinite(groundY) ? groundY : (car.position.y || 0);
+  car.position.y += (safeGroundY - car.position.y) * Math.min(1, dt * 18);
 
-  const groundAvg = Math.max(yCenter, (yFront + yBack + yLeft + yRight) * 0.25);
-  const wheelOffset = hasWheels ? 0.02 : -0.18;
-  const jackOffset = G.jackCorner ? (G.jackLift || 0) * 0.14 : 0;
-
-  car.position.y = groundAvg + wheelOffset + jackOffset;
-
-  // Inclina o chassi acompanhando subidas, descidas e desníveis laterais
-  car.rotation.order = 'YXZ';
-  const targetPitch = -Math.atan2(yFront - yBack, 2.6);
-  const targetRoll = Math.atan2(yLeft - yRight, 1.7);
-  const alignFactor = Math.min(1, dt * 16);
-  car.rotation.x += (targetPitch - car.rotation.x) * alignFactor;
-  car.rotation.z += (targetRoll - car.rotation.z) * alignFactor;
-
-  // ==================== CONTAGEM CONTÍNUA DE ABASTECIMENTO ====================
-  if (G.isRefueling) {
-    const pump = G.heldPump;
-    const usingJerry = !pump && G.holdingItem === 'jerrycan';
-
-    if (!pump && !usingJerry) {
-      G.isRefueling = false;
-    } else if (!G.parts.fuelDoor.open || G.fuel >= 99.95) {
-      G.fuel = Math.min(100, G.fuel);
-      G.isRefueling = false;
-    } else if (pump) {
-      const litersPerSec = 2.4;
-      const dLiters = litersPerSec * dt;
-      const dCost = dLiters * pump.pricePerLiter;
-      const dFuelPct = (dLiters / 45) * 100;
-
-      if (G.money >= dCost && G.fuel < 100) {
-        G.money = Math.max(0, G.money - dCost);
-        G.fuel = Math.min(100, G.fuel + dFuelPct);
-        pump.litersDispensed += dLiters;
-        pump.totalCost += dCost;
-        pump.updatePumpScreen(pump.litersDispensed, pump.totalCost, true);
-      } else {
-        G.isRefueling = false;
-      }
-    } else if (usingJerry) {
-      if (G.jerrycanFuel > 0.1 && G.fuel < 100) {
-        const dPct = 8.0 * dt;
-        const actual = Math.min(dPct, G.jerrycanFuel, 100 - G.fuel);
-        G.jerrycanFuel -= actual;
-        G.fuel += actual;
-      } else {
-        G.isRefueling = false;
-      }
-    }
+  if (G.carWheels) {
+    G.carWheels.forEach((w) => {
+      if (w.isFront) w.steerPivot.rotation.y = G.steerAngle;
+      w.spinGroup.rotation.x += (G.speed / 0.26) * dt;
+    });
   }
 };
