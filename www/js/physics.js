@@ -3,6 +3,10 @@ window.updateCarPhysics = function (dt) {
   const car = G.carGroup;
   if (!car) return;
 
+  if (!G.tuning) {
+    G.tuning = { turboInstalled: false };
+  }
+
   const isWired = typeof G.isBatteryWired === 'function' ? G.isBatteryWired() : true;
   const hasPower = (G.ignition || 0) >= 1 && !!G.assembly.battery && isWired;
 
@@ -86,16 +90,18 @@ window.updateCarPhysics = function (dt) {
   const engineOn = (G.ignition || 0) === 2 && engineCanRun;
 
   // ==================== RELAÇÃO DE 5 MARCHAS + RÉ (STOCK ~160 KM/H) ====================
+  // Valores de maxSpeed em m/s (multiplicar por 3.6 para km/h)
   const gearSpecs = {
     '1': { dir:  1, maxSpeed: 10.6, driveAccel: 5.4,  ratio: 3.45 }, // ~38 km/h
     '2': { dir:  1, maxSpeed: 19.4, driveAccel: 4.3,  ratio: 2.05 }, // ~70 km/h
     '3': { dir:  1, maxSpeed: 29.2, driveAccel: 3.3,  ratio: 1.42 }, // ~105 km/h
     '4': { dir:  1, maxSpeed: 38.3, driveAccel: 2.5,  ratio: 1.06 }, // ~138 km/h
-    '5': { dir:  1, maxSpeed: 44.5, driveAccel: 1.9,  ratio: 0.86 }, // ~160 km/h
+    '5': { dir:  1, maxSpeed: 44.5, driveAccel: 1.9,  ratio: 0.86 }, // ~160 km/h (Stock)
     'R': { dir: -1, maxSpeed: 10.0, driveAccel: 4.5,  ratio: 3.20 }, // ~36 km/h
     'N': { dir:  0, maxSpeed: 0,    driveAccel: 0,    ratio: 0 }
   };
   const spec = gearSpecs[G.gear] || gearSpecs['N'];
+  const hasTurbo = !!(G.tuning && G.tuning.turboInstalled);
 
   // ==================== DIREÇÃO ====================
   const steerInput = (G.input.left ? 1 : 0) - (G.input.right ? 1 : 0);
@@ -112,20 +118,29 @@ window.updateCarPhysics = function (dt) {
   const handbrakeOn = !!G.handbrake;
 
   if (engineOn && allWheelsOk && !jackBlocking && spec.dir !== 0 && gas > 0 && !handbrakeOn) {
-    const speedRatio = Math.min(1, Math.abs(G.speed) / spec.maxSpeed);
-    const torqueCurve = Math.max(0.14, 1 - Math.pow(speedRatio, 1.85));
-    const turboBoost = (G.tuning && G.tuning.turboInstalled) ? 1.38 : 1.0;
-    const effectiveMaxSpeed = (G.tuning && G.tuning.turboInstalled) ? spec.maxSpeed * 1.24 : spec.maxSpeed;
+    const turboPowerMult = hasTurbo ? 1.38 : 1.0;
+    const turboSpeedMult = hasTurbo ? 1.24 : 1.0; // ~198 km/h na 5ª com turbo
+    const effectiveMaxSpeed = spec.maxSpeed * turboSpeedMult;
 
-    G.speed += spec.dir * spec.driveAccel * torqueCurve * turboBoost * dt;
-    if (Math.abs(G.speed) > effectiveMaxSpeed) {
-      G.speed = Math.sign(G.speed) * effectiveMaxSpeed;
+    const speedRatio = Math.min(1, Math.abs(G.speed) / effectiveMaxSpeed);
+    const torqueCurve = Math.max(0.14, 1 - Math.pow(speedRatio, 1.85));
+
+    // Se o carro estiver embalado acima do limite da marcha reduzida, desacelera suavemente em vez de cortar seco
+    if (Math.sign(G.speed) === spec.dir && Math.abs(G.speed) > effectiveMaxSpeed) {
+      G.speed -= Math.sign(G.speed) * 2.2 * dt;
+    } else {
+      G.speed += spec.dir * spec.driveAccel * torqueCurve * turboPowerMult * dt;
+      if (Math.sign(G.speed) === spec.dir && Math.abs(G.speed) > effectiveMaxSpeed) {
+        G.speed = spec.dir * effectiveMaxSpeed;
+      }
     }
   } else {
-    // Rolagem livre realista sem freio motor abrupto ao tirar o pé do acelerador
-    const coastDrag = Math.abs(G.speed) > 12 ? 0.52 : 0.34;
-    if (Math.abs(G.speed) > 0.02) {
-      G.speed -= Math.sign(G.speed) * coastDrag * dt;
+    // Rolagem livre suave (inércia realista sem freada brusca ao tirar o pé do acelerador)
+    const absSpd = Math.abs(G.speed);
+    if (absSpd > 0.02) {
+      const rollingResistance = 0.24 + absSpd * 0.012;
+      G.speed -= Math.sign(G.speed) * rollingResistance * dt;
+      if (Math.abs(G.speed) < 0.02) G.speed = 0;
     } else {
       G.speed = 0;
     }
@@ -155,20 +170,22 @@ window.updateCarPhysics = function (dt) {
   if (engineOn) {
     let targetRpm = 920;
     if (spec.dir === 0 || handbrakeOn) {
-      targetRpm = 920 + gas * 4300;
+      targetRpm = 920 + gas * (hasTurbo ? 4800 : 4300);
     } else {
       const wheelRpm = Math.abs(G.speed) * 145 * spec.ratio;
-      targetRpm = Math.max(920, wheelRpm + gas * 650);
+      targetRpm = Math.max(920, wheelRpm + gas * (hasTurbo ? 820 : 650));
     }
-    G.rpm += (Math.min(6200, targetRpm) - G.rpm) * Math.min(1, dt * 8);
+    const maxRpm = hasTurbo ? 6800 : 6200;
+    G.rpm += (Math.min(maxRpm, targetRpm) - G.rpm) * Math.min(1, dt * 8);
 
     const hasCooling = G.assembly.radiator && G.isPartTight('radiator') && G.assembly.coolantTank && (G.coolant || 0) > 15;
-    const targetTemp = hasCooling ? (84 + (G.rpm / 6200) * 14) : 124;
+    const targetTemp = hasCooling ? (84 + (G.rpm / maxRpm) * 14) : 124;
     G.engineTemp += (targetTemp - (G.engineTemp || 28)) * dt * (hasCooling ? 0.07 : 0.22);
 
-    G.oilPressure = Math.max(0.4, ((G.engineOil || 0) / 100) * (1.3 + (G.rpm / 6200) * 3.1));
+    G.oilPressure = Math.max(0.4, ((G.engineOil || 0) / 100) * (1.3 + (G.rpm / maxRpm) * 3.1));
     G.battery = Math.min(14.4, (G.battery || 12.6) + dt * 0.08);
-    G.fuel = Math.max(0, (G.fuel || 0) - (0.008 + (G.rpm / 6200) * 0.022) * dt);
+    const fuelRate = hasTurbo ? 0.028 : 0.022;
+    G.fuel = Math.max(0, (G.fuel || 0) - (0.008 + (G.rpm / maxRpm) * fuelRate) * dt);
 
     const prevKmTenths = Math.floor((G.odometer || 0) * 10);
     G.odometer = (G.odometer || 0) + (Math.abs(G.speed) * dt) / 1000;
