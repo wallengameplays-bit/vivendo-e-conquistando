@@ -105,14 +105,14 @@ window.buildWorld = function (scene) {
     const terrainY = G.getTerrainHeight ? G.getTerrainHeight(x, z) : 0;
     let bestY = terrainY;
 
-    // Elevação leve do asfalto da rodovia para coincidir exatamente com a malha visual
-    if (z >= -7.2 && z <= 7.2 && x <= 45 && x >= -4270) {
-      bestY = Math.max(bestY, terrainY + (Math.abs(z) <= 5.2 ? 0.03 : 0.015));
+    // Elevação leve do asfalto da rodovia e da avenida principal de Happy City
+    if (z >= -7.2 && z <= 7.2 && x <= 45 && x >= -4650) {
+      bestY = Math.max(bestY, terrainY + (Math.abs(z) <= 5.2 ? 0.055 : 0.04));
     }
 
     // Elevação física suave ao passar sobre o quebra-mola (X = -4242.5)
     if (Math.abs(z) <= 5.2 && Math.abs(x - bumpX) <= bumpHalfLen) {
-      const roadBaseY = terrainY + 0.03;
+      const roadBaseY = terrainY + 0.055;
       const norm = (x - bumpX) / bumpHalfLen; // -1 a +1
       const profile = Math.cos(norm * (Math.PI / 2)); // curva suave de lombada
       bestY = Math.max(bestY, roadBaseY + bumpHeight * Math.max(0, profile));
@@ -143,12 +143,9 @@ window.buildWorld = function (scene) {
       bestY = Math.max(bestY, floorY);
     }
 
-    // Piso elevado de concreto do Posto Happy City (evita afundar pneus)
-    if (x >= stX - 17.2 && x <= stX + 17.2 && z >= stZ - 11.2 && z <= stZ + 11.2) {
-      bestY = Math.max(bestY, cityY + 0.075);
-    } else if (x <= -4270 && x >= -4630 && z >= -180 && z <= 180) {
-      // Asfalto e calçamento de Happy City
-      bestY = Math.max(bestY, cityY + 0.04);
+    // Piso de concreto do Posto Happy City (alinhado exatamente à borda do acostamento em Z = -7.2)
+    if (x >= stX - 17.0 && x <= stX + 17.0 && z >= -29.2 && z <= -7.2) {
+      bestY = Math.max(bestY, cityY + 0.045);
     }
 
     return bestY;
@@ -204,18 +201,20 @@ window.buildWorld = function (scene) {
     return mesh;
   }
 
-  buildRibbon(-360, -7.2, -0.04, 0x4ade80, false);
-  buildRibbon(7.2, 360, -0.04, 0x4ade80, false);
+  // Gramado lateral contínuo (sempre abaixo do nível do acostamento e do terreno da cidade)
+  buildRibbon(-360, -7.2, -0.02, 0x4ade80, false);
+  buildRibbon(7.2, 360, -0.02, 0x4ade80, false);
 
-  buildRibbon(-7.2, 7.2, 0.015, 0x475569, false);
-  buildRibbon(-5.2, 5.2, 0.03, 0x334155, true);
-  buildRibbon(-5.05, -4.85, 0.04, 0xf8fafc, false);
-  buildRibbon(4.85, 5.05, 0.04, 0xf8fafc, false);
-  buildRibbon(-0.14, 0.14, 0.04, 0xfacc15, false);
+  // Acostamento, pista asfaltada e sinalização horizontal contínuos da Fazenda até Happy City
+  buildRibbon(-7.2, 7.2, 0.04, 0x475569, false);
+  buildRibbon(-5.2, 5.2, 0.055, 0x334155, true);
+  buildRibbon(-5.05, -4.85, 0.07, 0xf8fafc, false);
+  buildRibbon(4.85, 5.05, 0.07, 0xf8fafc, false);
+  buildRibbon(-0.14, 0.14, 0.07, 0xfacc15, false);
 
   // ==================== QUEBRA-MOLA + PLACAS DE AVISO (100M) E LOCALIZAÇÃO (AO LADO) ====================
   function buildSpeedBumpAndSigns() {
-    const roadBaseY = G.getTerrainHeight(bumpX, 0) + 0.03;
+    const roadBaseY = G.getTerrainHeight(bumpX, 0) + 0.055;
     const roadWidth = 10.3;
 
     // 1. Corpo arredondado do quebra-mola na cor do asfalto
@@ -340,15 +339,15 @@ window.buildWorld = function (scene) {
         // Seta inclinada apontando para baixo e para a esquerda (↙)
         ctx.save();
         ctx.translate(-12, 92);
-        ctx.rotate(-Math.PI / 6); // -30° aponta na diagonal para baixo e para a esquerda
+        ctx.rotate(-Math.PI / 6);
         ctx.beginPath();
-        ctx.moveTo(-88, 0);    // ponta da seta
-        ctx.lineTo(-22, -40);  // aba superior
-        ctx.lineTo(-22, -16);  // canto interno superior
-        ctx.lineTo(78, -16);   // haste superior
-        ctx.lineTo(78, 16);    // haste inferior
-        ctx.lineTo(-22, 16);   // canto interno inferior
-        ctx.lineTo(-22, 40);   // aba inferior
+        ctx.moveTo(-88, 0);
+        ctx.lineTo(-22, -40);
+        ctx.lineTo(-22, -16);
+        ctx.lineTo(78, -16);
+        ctx.lineTo(78, 16);
+        ctx.lineTo(-22, 16);
+        ctx.lineTo(-22, 40);
         ctx.closePath();
         ctx.fill();
         ctx.restore();
@@ -1152,9 +1151,6 @@ window.buildWorld = function (scene) {
   G.colliders.push({ minX: motoX - 0.45, maxX: motoX + 0.45, minZ: motoZ - 0.85, maxZ: motoZ + 0.85 });
 
   // ==================== PORTAL E CIDADE HAPPY CITY (48m DE ALTITUDE) ====================
-  addBox(360, 0.12, 360, 0x4ade80, -4450, cityY - 0.04, 0, 0, 0, 0, false, true, false);
-  addBox(340, 0.05, 16, 0x334155, -4450, cityY + 0.015, 0, 0, 0, 0, false, true, false);
-
   // Portal Arquitetônico de Happy City (X = -4270, Z = 0, orientado para a rodovia)
   function buildHappyCityPortal(px, py, pz) {
     const portalGroup = new THREE.Group();
@@ -1313,7 +1309,8 @@ window.buildWorld = function (scene) {
   buildHappyCityPortal(-4270, cityY, 0);
 
   // ==================== POSTO HAPPY CITY + BOMBAS DETALHADAS ====================
-  addBox(34, 0.08, 22, 0xcbd5e1, stX, cityY + 0.03, stZ, 0, 0, 0, false, true, false);
+  // Piso do posto alinhado exatamente com a borda do acostamento (Z = -7.2 até Z = -29.2)
+  addBox(34, 0.05, 22, 0xcbd5e1, stX, cityY + 0.02, -18.2, 0, 0, 0, false, true, false);
   addBox(12, 4.6, 8, 0xa3a368, stX - 7, cityY + 2.3, stZ - 6, 0, 0, 0, true, true, true);
   addBox(13, 0.5, 9, 0x15803d, stX - 7, cityY + 4.85, stZ - 6, 0, 0, 0, true, true, false);
   addBox(16, 0.9, 10, 0x14532d, stX + 4, cityY + 5.6, stZ + 2, 0, 0, 0, true, true, false);
@@ -1323,7 +1320,7 @@ window.buildWorld = function (scene) {
 
   function createFuelPump(id, label, pricePerLiter, accentColor, px, pz) {
     const pg = new THREE.Group();
-    pg.position.set(px, cityY + 0.075, pz);
+    pg.position.set(px, cityY + 0.045, pz);
     pg.id = id;
     pg.label = label;
     pg.pricePerLiter = pricePerLiter;
@@ -1426,7 +1423,7 @@ window.buildWorld = function (scene) {
     spout.rotation.x = 0.88;
     nozzleGroup.add(spout);
 
-    pg.restPos = new THREE.Vector3(px + 0.64, cityY + 1.25, pz);
+    pg.restPos = new THREE.Vector3(px + 0.64, cityY + 1.22, pz);
     nozzleGroup.position.copy(pg.restPos);
     scene.add(nozzleGroup);
     pg.nozzleGroup = nozzleGroup;
@@ -1439,7 +1436,7 @@ window.buildWorld = function (scene) {
     pg.hoseMesh = hoseMesh;
 
     pg.syncHose = function () {
-      const anchor = new THREE.Vector3(px + 0.56, cityY + 0.62, pz);
+      const anchor = new THREE.Vector3(px + 0.56, cityY + 0.59, pz);
       const tip = nozzleGroup.position.clone();
       const mid = anchor.clone().add(tip).multiplyScalar(0.5);
       hoseMesh.position.copy(mid);
