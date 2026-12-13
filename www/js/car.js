@@ -1242,8 +1242,8 @@ window.buildCar = function (scene) {
   hbReleaseBtn.position.set(0, 0, 0.275);
   handbrakePivot.add(hbReleaseBtn);
 
-  // Puxado (travado) = +0.68 rad (inclinado para cima) | Abaixado (solto) = 0.0 rad (rente à base, bem visível)
-  handbrakePivot.rotation.x = G.handbrake ? 0.68 : 0.0;
+  // Puxado (travado) = -0.68 rad (levantado para cima) | Abaixado (solto) = 0.0 rad (rente à base)
+  handbrakePivot.rotation.x = G.handbrake ? -0.68 : 0.0;
 
   // Hitbox ampla na região do freio de mão
   const handbrakeHit = new THREE.Mesh(
@@ -2266,9 +2266,9 @@ window.buildCar = function (scene) {
       G.ignitionKeyPivot.rotation.z += (targetKeyZ - G.ignitionKeyPivot.rotation.z) * Math.min(1, dt * 14);
     }
 
-    // Animação suave da alavanca do freio de mão: levantada (+0.68 rad) e abaixada (0.0 rad)
+    // Animação suave da alavanca do freio de mão: levantada (-0.68 rad) e abaixada (0.0 rad)
     if (G.handbrakePivot) {
-      const targetHbX = G.handbrake ? 0.68 : 0.0;
+      const targetHbX = G.handbrake ? -0.68 : 0.0;
       G.handbrakePivot.rotation.x += (targetHbX - G.handbrakePivot.rotation.x) * Math.min(1, dt * 14);
     }
 
