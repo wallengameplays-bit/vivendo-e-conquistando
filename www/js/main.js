@@ -1095,7 +1095,12 @@
   }
 
   // ==================== AÇÃO CENTRAL DO CROSSHAIR ====================
+  let lastCrosshairActionTime = 0;
   function handleCrosshairAction() {
+    const nowAction = performance.now();
+    if (nowAction - lastCrosshairActionTime < 220) return;
+    lastCrosshairActionTime = nowAction;
+
     const u = G.currentTarget;
     if (!u) return;
 
