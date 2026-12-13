@@ -473,53 +473,37 @@ window.buildCar = function (scene) {
     return g;
   }
 
-  // RADIADOR COM SUPORTE LATERAL DE AÇO PRESO DIRETO NA LATARIA VERDE DO COFRE
-  // (Sem parafusos no topo do radiador — apenas a tampa cromada — e sem encostar na borda superior)
-  function createRadiatorMesh(includeCarBrackets) {
+  function createRadiatorMesh() {
     const g = new THREE.Group();
-    const core = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.25, 0.048), darkMetal);
+    const core = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.26, 0.048), darkMetal);
     g.add(core);
     for (let i = -5; i <= 5; i++) {
       const fin = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.008, 0.054), castIron);
-      fin.position.y = i * 0.021;
+      fin.position.y = i * 0.022;
       g.add(fin);
     }
-    const topTank = new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.034, 0.072), darkMetal);
-    topTank.position.y = 0.138;
+    const topTank = new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.036, 0.072), darkMetal);
+    topTank.position.y = 0.145;
     g.add(topTank);
-    const botTank = new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.034, 0.072), darkMetal);
-    botTank.position.y = -0.138;
+    const botTank = new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.036, 0.072), darkMetal);
+    botTank.position.y = -0.145;
     g.add(botTank);
-
-    // Tampa do radiador no topo (único item na parte superior)
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.018, 12), chromeMat);
-    cap.position.set(-0.18, 0.164, 0);
+    cap.position.set(-0.18, 0.172, 0);
     g.add(cap);
 
-    // Colunas laterais do radiador
     [-1, 1].forEach((side) => {
-      const sidePillar = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.27, 0.054), castIron);
-      sidePillar.position.set(side * 0.305, 0, 0);
+      const sidePillar = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.28, 0.048), castIron);
+      sidePillar.position.set(side * 0.305, 0, 0.006);
       g.add(sidePillar);
 
-      if (includeCarBrackets) {
-        // Braço de ferro que sai da lateral do radiador até a parede interna da carroceria verde (x = ±0.64)
-        const armSpan = 0.325;
-        const armCenterX = side * (0.315 + armSpan / 2);
-        const sideBracketArm = new THREE.Mesh(new THREE.BoxGeometry(armSpan, 0.18, 0.018), castIron);
-        sideBracketArm.position.set(armCenterX, -0.015, 0);
-        g.add(sideBracketArm);
+      const topLug = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.044, 0.022), castIron);
+      topLug.position.set(side * 0.332, 0.105, 0.026);
+      g.add(topLug);
 
-        // Chapa de encosto vertical encostada na lataria verde interna (abaixo da borda superior do para-lama)
-        const wallPlate = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.21, 0.088), castIron);
-        wallPlate.position.set(side * 0.648, -0.015, 0);
-        g.add(wallPlate);
-      } else {
-        // Abas compactas quando a peça está solta na bancada
-        const looseEar = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.18, 0.016), castIron);
-        looseEar.position.set(side * 0.334, -0.01, 0);
-        g.add(looseEar);
-      }
+      const botLug = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.044, 0.022), castIron);
+      botLug.position.set(side * 0.332, -0.105, 0.026);
+      g.add(botLug);
     });
 
     return g;
@@ -622,7 +606,7 @@ window.buildCar = function (scene) {
     }
     if (partId === 'starter') return createStarterMesh();
     if (partId === 'carburetor') return createCarburetorMesh();
-    if (partId === 'radiator') return createRadiatorMesh(false);
+    if (partId === 'radiator') return createRadiatorMesh();
     if (partId === 'battery') {
       const bat = createBatteryMesh();
       const pPlus = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.015, 0.026, 10), new THREE.MeshLambertMaterial({ color: 0xef4444 }));
@@ -1460,33 +1444,30 @@ window.buildCar = function (scene) {
   );
 
   // ==========================================
-  // RADIADOR (PARAFUSADO NAS LATERAIS INTERNAS DA CARROCERIA VERDE)
+  // PEÇAS INSTALADAS À PARTE NO COFRE DO CARRO
   // ==========================================
-  const radGroup = createRadiatorMesh(true);
+  const radGroup = createRadiatorMesh();
   radGroup.position.set(0, 0.48, 1.84);
 
   const hoseRadToHead = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.36, 8), darkMetal);
   hoseRadToHead.rotation.x = Math.PI / 2;
-  hoseRadToHead.position.set(0.14, 0.135, -0.18);
+  hoseRadToHead.position.set(0.14, 0.14, -0.18);
   radGroup.add(hoseRadToHead);
 
   const hoseRadBottom = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.34, 8), darkMetal);
   hoseRadBottom.rotation.x = Math.PI / 2;
-  hoseRadBottom.position.set(-0.14, -0.125, -0.17);
+  hoseRadBottom.position.set(-0.14, -0.13, -0.17);
   radGroup.add(hoseRadBottom);
 
   engineBay.add(radGroup);
   G.mountedMeshes.radiator = radGroup;
 
-  registerRemovablePart('radiator', 'Radiador', [benchX - 0.90, benchTopY + 0.16, benchZ], engineBay, [0, 0.48, 1.84], [0.64, 0.32, 0.12]);
-
-  // 2 parafusos em cada lateral entrando na lataria verde interna (x = ±0.640)
-  addBolt(radGroup, 'radiator', 'rad_b1', -0.640,  0.042, 0, 'Parafuso Sup. Suporte Lateral Esq. Radiador', '+x');
-  addBolt(radGroup, 'radiator', 'rad_b2', -0.640, -0.072, 0, 'Parafuso Inf. Suporte Lateral Esq. Radiador', '+x');
-  addBolt(radGroup, 'radiator', 'rad_b3',  0.640,  0.042, 0, 'Parafuso Sup. Suporte Lateral Dir. Radiador', '-x');
-  addBolt(radGroup, 'radiator', 'rad_b4',  0.640, -0.072, 0, 'Parafuso Inf. Suporte Lateral Dir. Radiador', '-x');
-
-  makeDetachHit(radGroup, 'radiator', 'Radiador', [0.58, 0.30, 0.12], [0, 0, 0]);
+  registerRemovablePart('radiator', 'Radiador', [benchX - 0.90, benchTopY + 0.16, benchZ], engineBay, [0, 0.48, 1.84], [0.64, 0.34, 0.12]);
+  addBolt(radGroup, 'radiator', 'rad_b1', -0.332,  0.105, 0.036, 'Parafuso Superior Esq. Suporte Radiador', '+z');
+  addBolt(radGroup, 'radiator', 'rad_b2', -0.332, -0.105, 0.036, 'Parafuso Inferior Esq. Suporte Radiador', '+z');
+  addBolt(radGroup, 'radiator', 'rad_b3',  0.332,  0.105, 0.036, 'Parafuso Superior Dir. Suporte Radiador', '+z');
+  addBolt(radGroup, 'radiator', 'rad_b4',  0.332, -0.105, 0.036, 'Parafuso Inferior Dir. Suporte Radiador', '+z');
+  makeDetachHit(radGroup, 'radiator', 'Radiador', [0.58, 0.32, 0.12], [0, 0, 0]);
 
   // RESERVATÓRIO DE EXPANSÃO DE ÁGUA / ADITIVO
   const tankGroup = new THREE.Group();
@@ -1529,7 +1510,7 @@ window.buildCar = function (scene) {
 
   registerRemovablePart('battery', 'Bateria', [benchX + 0.25, benchTopY + 0.09, benchZ], engineBay, [0.50, 0.54, 1.50], [0.26, 0.19, 0.19]);
 
-  // Terminais/abraçadeiras nos polos (+ vermelho e - chumbo) já aparecem encaixados na bateria
+  // Abraçadeiras visíveis nos polos (+ vermelho e - chumbo) ao encaixar a bateria
   const plusClamp = new THREE.Group();
   plusClamp.position.set(-0.085, 0.104, -0.042);
   batGroup.add(plusClamp);
@@ -1560,13 +1541,12 @@ window.buildCar = function (scene) {
     return new THREE.Mesh(new THREE.TubeGeometry(curve, 24, radius || 0.007, 8, false), mat);
   }
 
-  // Chicote elétrico completo do cofre (aparece ao apertar um terminal da bateria)
+  // Chicote elétrico do cofre (aparece ao apertar os polos da bateria)
   const wiringGroup = new THREE.Group();
   wiringGroup.visible = false;
   engineBay.add(wiringGroup);
   G.engineWiringGroup = wiringGroup;
 
-  // Cabo positivo (+) para o motor de partida
   wiringGroup.add(makeWireTube([
     [0.415, 0.644, 1.458],
     [0.415, 0.645, 1.32],
@@ -1574,7 +1554,6 @@ window.buildCar = function (scene) {
     [0.22,  0.535, 1.24]
   ], wireRedMat, 0.0085));
 
-  // Chicote positivo (+) passando pelo cofre até o alternador
   wiringGroup.add(makeWireTube([
     [0.415, 0.644, 1.458],
     [0.36,  0.65,  1.15],
@@ -1584,21 +1563,18 @@ window.buildCar = function (scene) {
     [-0.22, 0.50,  1.46]
   ], wireRedMat, 0.0075));
 
-  // Alimentação positiva (+) para o chicote da parede corta-fogo / painel
   wiringGroup.add(makeWireTube([
     [0.415, 0.644, 1.458],
     [0.36,  0.66,  1.05],
     [0.24,  0.67,  0.82]
   ], wireRedMat, 0.007));
 
-  // Cabo negativo (-) terra na carroceria
   wiringGroup.add(makeWireTube([
     [0.585, 0.644, 1.458],
     [0.64,  0.64,  1.458],
     [0.72,  0.52,  1.46]
   ], wireBlackMat, 0.0085));
 
-  // Cabo negativo (-) terra no bloco do motor
   wiringGroup.add(makeWireTube([
     [0.585, 0.644, 1.458],
     [0.52,  0.60,  1.32],
@@ -1606,14 +1582,12 @@ window.buildCar = function (scene) {
     [0.20,  0.45,  1.34]
   ], wireBlackMat, 0.0075));
 
-  // Chicote de ignição / bobina (amarelo) no motor
   wiringGroup.add(makeWireTube([
     [0.24,  0.66,  0.82],
     [0.18,  0.66,  1.02],
     [0.20,  0.65,  1.28]
   ], wireYellowMat, 0.0055));
 
-  // Fio sinal (azul) do painel até o alternador
   wiringGroup.add(makeWireTube([
     [0.24,  0.66,  0.82],
     [0.05,  0.67,  0.86],
@@ -1621,7 +1595,6 @@ window.buildCar = function (scene) {
     [-0.22, 0.54,  1.42]
   ], wireBlueMat, 0.0055));
 
-  // Chicote dianteiro dos faróis (direito e esquerdo)
   wiringGroup.add(makeWireTube([
     [0.415, 0.644, 1.458],
     [0.56,  0.62,  1.72],
@@ -1962,6 +1935,7 @@ window.buildCar = function (scene) {
   };
 
   G.pumpHoist = function () {
+    const levels = [0, 0.5, 1.0];
     const cur = G.hoistLift || 0;
     const next = cur < 0.25 ? 0.5 : (cur < 0.75 ? 1.0 : 0);
     G.hoistLift = next;
@@ -2104,7 +2078,7 @@ window.buildCar = function (scene) {
       }
 
       if (b.partId === 'battery') {
-        visible = !!G.assembly.battery;
+        visible = !!G.assembly.battery && b.tightness >= 1;
       }
 
       b.screwGroup.parent.visible = visible;
@@ -2112,12 +2086,12 @@ window.buildCar = function (scene) {
       b.screwGroup.rotation.y = b.tightness * 1.1;
     });
 
+    const wired = typeof G.isBatteryWired === 'function' ? G.isBatteryWired() : false;
     const batPlaced = !!(G.assembly && G.assembly.battery);
-    const anyTerminalTight = batPlaced && ((batBoltPlus.tightness >= 1) || (batBoltMinus.tightness >= 1));
-    plusClamp.visible = batPlaced;
-    minusClamp.visible = batPlaced;
+    plusClamp.visible = batPlaced && (batBoltPlus.tightness >= 1);
+    minusClamp.visible = batPlaced && (batBoltMinus.tightness >= 1);
     if (wiringGroup) {
-      wiringGroup.visible = anyTerminalTight;
+      wiringGroup.visible = wired;
     }
   };
 
