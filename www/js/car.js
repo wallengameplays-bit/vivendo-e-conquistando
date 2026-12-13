@@ -1208,53 +1208,54 @@ window.buildCar = function (scene) {
   shifterPivot.add(shifterKnob);
 
   // ==========================================
-  // ALAVANCA DE FREIO DE MÃO REALISTA (ENTRE OS BANCOS)
+  // ALAVANCA DE FREIO DE MÃO REALISTA (ENTRE OS BANCOS, APONTANDO PARA FRENTE +Z)
   // ==========================================
-  const hbBase = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.045, 0.28), darkMetal);
-  hbBase.position.set(0.05, 0.34, -0.02);
+  const hbBase = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.045, 0.30), darkMetal);
+  hbBase.position.set(0.04, 0.34, -0.02);
   sprung.add(hbBase);
 
-  const hbBoot = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.06, 0.12), tireMat);
-  hbBoot.position.set(0.05, 0.37, -0.01);
+  const hbBoot = new THREE.Mesh(new THREE.BoxGeometry(0.050, 0.055, 0.13), tireMat);
+  hbBoot.position.set(0.04, 0.37, -0.06);
   sprung.add(hbBoot);
 
+  // Pivô atrás (-0.11): alavanca aponta para frente (+Z) no túnel central
   const handbrakePivot = new THREE.Group();
-  handbrakePivot.position.set(0.05, 0.37, 0.03);
+  handbrakePivot.position.set(0.04, 0.37, -0.11);
   sprung.add(handbrakePivot);
   G.handbrakePivot = handbrakePivot;
 
-  // Haste metálica inclinada para trás (-Z)
+  // Haste metálica apontando para frente (+Z)
   const hbArm = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.014, 0.22, 10), chromeMat);
-  hbArm.rotation.x = -Math.PI / 2 + 0.12;
-  hbArm.position.set(0, 0.014, -0.105);
+  hbArm.rotation.x = Math.PI / 2;
+  hbArm.position.set(0, 0.014, 0.11);
   handbrakePivot.add(hbArm);
 
-  // Empunhadura emborrachada preta na ponta
+  // Empunhadura emborrachada preta na ponta dianteira (+Z)
   const hbGrip = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.016, 0.105, 12), tireMat);
-  hbGrip.rotation.x = -Math.PI / 2 + 0.12;
-  hbGrip.position.set(0, 0.024, -0.185);
+  hbGrip.rotation.x = Math.PI / 2;
+  hbGrip.position.set(0, 0.014, 0.19);
   handbrakePivot.add(hbGrip);
 
-  // Botão cromado de destravamento na ponta da empunhadura
+  // Botão cromado na ponta dianteira
   const hbReleaseBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.024, 10), chromeMat);
-  hbReleaseBtn.rotation.x = -Math.PI / 2 + 0.12;
-  hbReleaseBtn.position.set(0, 0.031, -0.242);
+  hbReleaseBtn.rotation.x = Math.PI / 2;
+  hbReleaseBtn.position.set(0, 0.014, 0.248);
   handbrakePivot.add(hbReleaseBtn);
 
-  // Ângulo inicial visual do freio de mão (negativo em X = ponta traseira levanta para cima)
-  handbrakePivot.rotation.x = G.handbrake ? -0.62 : 0.0;
+  // Abaixado (solto) = 0.0 rad (horizontal para frente) | Puxado (travado) = +0.72 rad (levantado para cima)
+  handbrakePivot.rotation.x = G.handbrake ? 0.72 : 0.0;
 
-  // Área de mira do crosshair em cima da alavanca do freio de mão
+  // Hitbox fixa na base do freio de mão (não foge do clique quando a alavanca sobe ou desce)
   const handbrakeHit = new THREE.Mesh(
-    new THREE.BoxGeometry(0.14, 0.18, 0.34),
+    new THREE.BoxGeometry(0.22, 0.28, 0.42),
     new THREE.MeshBasicMaterial({ visible: false })
   );
-  handbrakeHit.position.set(0, 0.04, -0.13);
+  handbrakeHit.position.set(0.04, 0.45, 0.02);
   handbrakeHit.userData = {
     action: 'toggleHandbrake',
     label: 'Freio de Mão'
   };
-  handbrakePivot.add(handbrakeHit);
+  sprung.add(handbrakeHit);
   G.interactables.push(handbrakeHit);
 
   G.toggleHandbrake = function () {
@@ -1753,8 +1754,8 @@ window.buildCar = function (scene) {
     handle.position.set(sideSign * 0.04, 0.31, -0.78);
     doorPivot.add(handle);
 
-    const doorHit = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.40, 0.88), new THREE.MeshBasicMaterial({ visible: false }));
-    doorHit.position.set(0, 0.22, -0.47);
+    const doorHit = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.48, 0.92), new THREE.MeshBasicMaterial({ visible: false }));
+    doorHit.position.set(0, 0.24, -0.47);
     doorHit.userData = { action: partId, label: sideSign > 0 ? 'Abrir/Fechar Porta Esq.' : 'Abrir/Fechar Porta Dir.' };
     doorPivot.add(doorHit);
     G.interactables.push(doorHit);
@@ -2261,9 +2262,9 @@ window.buildCar = function (scene) {
       G.ignitionKeyPivot.rotation.z += (targetKeyZ - G.ignitionKeyPivot.rotation.z) * Math.min(1, dt * 14);
     }
 
-    // Animação suave da alavanca do freio de mão levantando (-0.62 rad) e abaixando (0 rad)
+    // Animação suave da alavanca do freio de mão: levantada (+0.72 rad) e abaixada (0.0 rad)
     if (G.handbrakePivot) {
-      const targetHbX = G.handbrake ? -0.62 : 0.0;
+      const targetHbX = G.handbrake ? 0.72 : 0.0;
       G.handbrakePivot.rotation.x += (targetHbX - G.handbrakePivot.rotation.x) * Math.min(1, dt * 14);
     }
 
