@@ -8,6 +8,10 @@ window.buildCar = function (scene) {
   G.jackSpots = {};
   G.fluidMeshes = {};
 
+  if (typeof G.handbrake !== 'boolean') {
+    G.handbrake = true;
+  }
+
   const dz = -28;
   const carX = 5.2;
   const carZ = -12.8 + dz; // -40.8
@@ -1086,6 +1090,14 @@ window.buildCar = function (scene) {
       speedoCtx.fillStyle = '#facc15';
       speedoCtx.font = 'bold 38px monospace';
       speedoCtx.fillText(G.gear || 'N', 210, 62);
+
+      if (G.handbrake) {
+        speedoCtx.fillStyle = '#dc2626';
+        speedoCtx.fillRect(184, 82, 52, 24);
+        speedoCtx.fillStyle = '#ffffff';
+        speedoCtx.font = 'bold 14px sans-serif';
+        speedoCtx.fillText('(P)', 210, 99);
+      }
     }
     speedoTex.needsUpdate = true;
 
@@ -1172,12 +1184,77 @@ window.buildCar = function (scene) {
   lightBtnMesh.add(lightHitbox);
   G.interactables.push(lightHitbox);
 
+  // Alavanca de câmbio no assoalho central
   const shifterPivot = new THREE.Group();
   shifterPivot.position.set(0, 0.33, 0.26);
   sprung.add(shifterPivot);
   const shifterStick = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.017, 0.25, 8), chromeMat);
   shifterStick.position.y = 0.125;
   shifterPivot.add(shifterStick);
+  const shifterKnob = new THREE.Mesh(new THREE.SphereGeometry(0.025, 10, 10), darkMetal);
+  shifterKnob.position.y = 0.255;
+  shifterPivot.add(shifterKnob);
+
+  // ==========================================
+  // ALAVANCA DE FREIO DE MÃO REALISTA (ENTRE OS BANCOS)
+  // ==========================================
+  const hbBase = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.045, 0.28), darkMetal);
+  hbBase.position.set(0.05, 0.34, -0.02);
+  sprung.add(hbBase);
+
+  const hbBoot = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.06, 0.12), tireMat);
+  hbBoot.position.set(0.05, 0.37, -0.01);
+  sprung.add(hbBoot);
+
+  const handbrakePivot = new THREE.Group();
+  handbrakePivot.position.set(0.05, 0.37, 0.03);
+  sprung.add(handbrakePivot);
+  G.handbrakePivot = handbrakePivot;
+
+  // Haste metálica inclinada para trás (-Z)
+  const hbArm = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.014, 0.22, 10), chromeMat);
+  hbArm.rotation.x = -Math.PI / 2 + 0.12;
+  hbArm.position.set(0, 0.014, -0.105);
+  handbrakePivot.add(hbArm);
+
+  // Empunhadura emborrachada preta na ponta
+  const hbGrip = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.016, 0.105, 12), tireMat);
+  hbGrip.rotation.x = -Math.PI / 2 + 0.12;
+  hbGrip.position.set(0, 0.024, -0.185);
+  handbrakePivot.add(hbGrip);
+
+  // Botão cromado de destravamento na ponta da empunhadura
+  const hbReleaseBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.024, 10), chromeMat);
+  hbReleaseBtn.rotation.x = -Math.PI / 2 + 0.12;
+  hbReleaseBtn.position.set(0, 0.031, -0.242);
+  handbrakePivot.add(hbReleaseBtn);
+
+  // Ângulo inicial visual do freio de mão (negativo em X = ponta traseira levanta para cima)
+  handbrakePivot.rotation.x = G.handbrake ? -0.62 : 0.0;
+
+  // Área de mira do crosshair em cima da alavanca do freio de mão
+  const handbrakeHit = new THREE.Mesh(
+    new THREE.BoxGeometry(0.14, 0.18, 0.34),
+    new THREE.MeshBasicMaterial({ visible: false })
+  );
+  handbrakeHit.position.set(0, 0.04, -0.13);
+  handbrakeHit.userData = {
+    action: 'toggleHandbrake',
+    label: 'Freio de Mão'
+  };
+  handbrakePivot.add(handbrakeHit);
+  G.interactables.push(handbrakeHit);
+
+  G.toggleHandbrake = function () {
+    if (G.mode !== 'drive') return;
+    G.handbrake = !G.handbrake;
+    if (window.GameAudio && typeof window.GameAudio.playHandbrakeSound === 'function') {
+      window.GameAudio.playHandbrakeSound(G.handbrake);
+    }
+    if (typeof G.updateCockpitGauges === 'function') {
+      G.updateCockpitGauges();
+    }
+  };
 
   // ==========================================
   // 3. MOTOR COMPLETO E PEÇAS DO COFRE
@@ -1510,7 +1587,6 @@ window.buildCar = function (scene) {
 
   registerRemovablePart('battery', 'Bateria', [benchX + 0.25, benchTopY + 0.09, benchZ], engineBay, [0.50, 0.54, 1.50], [0.26, 0.19, 0.19]);
 
-  // Abraçadeiras visíveis nos polos (+ vermelho e - chumbo) ao encaixar a bateria
   const plusClamp = new THREE.Group();
   plusClamp.position.set(-0.085, 0.104, -0.042);
   batGroup.add(plusClamp);
@@ -1529,7 +1605,6 @@ window.buildCar = function (scene) {
   minusEar.position.z = -0.016;
   minusClamp.add(minusEar);
 
-  // Porcas dos terminais + e - (somente nos polos, sem parafuso no meio da bateria)
   const batBoltPlus = addBolt(batGroup, 'battery', 'bat_b1', -0.085, 0.114, -0.042, 'Terminal Positivo (+) da Bateria', 'y', 0xef4444);
   const batBoltMinus = addBolt(batGroup, 'battery', 'bat_b2',  0.085, 0.114, -0.042, 'Terminal Negativo (-) da Bateria', 'y', 0x94a3b8);
 
@@ -1541,7 +1616,6 @@ window.buildCar = function (scene) {
     return new THREE.Mesh(new THREE.TubeGeometry(curve, 24, radius || 0.007, 8, false), mat);
   }
 
-  // Chicote elétrico do cofre (aparece ao apertar os polos da bateria)
   const wiringGroup = new THREE.Group();
   wiringGroup.visible = false;
   engineBay.add(wiringGroup);
@@ -1632,7 +1706,6 @@ window.buildCar = function (scene) {
   // ==========================================
   function createDoorAssembly(sideSign, partId, boltKeys, boltLabels, loosePos) {
     const doorPivot = new THREE.Group();
-    // Pivô alinhado exatamente atrás do para-lama dianteiro (z = 0.75) até a coluna B (z = -0.19)
     doorPivot.position.set(sideSign * 0.81, 0.36, 0.75);
     sprung.add(doorPivot);
 
@@ -1676,7 +1749,6 @@ window.buildCar = function (scene) {
 
     makeDetachHit(doorPivot, partId, sideSign > 0 ? 'Porta Esquerda' : 'Porta Direita', [0.12, 0.32, 0.36], [0, 0.21, -0.22]);
 
-    // Parafusos da dobradiça posicionados por DENTRO da porta (lado da cabine)
     const innerBoltAxis = sideSign > 0 ? '-x' : '+x';
     addBolt(doorPivot, partId, boltKeys[0], -sideSign * 0.032, 0.31, -0.05, boltLabels[0], innerBoltAxis);
     addBolt(doorPivot, partId, boltKeys[1], -sideSign * 0.032, 0.10, -0.05, boltLabels[1], innerBoltAxis);
@@ -1701,7 +1773,6 @@ window.buildCar = function (scene) {
   hoodHit.userData = { action: 'hood', label: 'Abrir/Fechar Capô' };
   hoodPivot.add(hoodHit);
   G.interactables.push(hoodHit);
-  // Parafusos do capô por DENTRO (lado de baixo do capô)
   addBolt(hoodPivot, 'hood', 'hood_b1',  0.54, -0.022, 0.06, 'Dobradiça Esq. Capô', '-y');
   addBolt(hoodPivot, 'hood', 'hood_b2', -0.54, -0.022, 0.06, 'Dobradiça Dir. Capô', '-y');
   makeDetachHit(hoodPivot, 'hood', 'Capô', [0.82, 0.18, 0.72], [0, 0.06, 0.68]);
@@ -1720,7 +1791,6 @@ window.buildCar = function (scene) {
   trunkHit.userData = { action: 'trunk', label: 'Abrir/Fechar Porta-Malas' };
   trunkPivot.add(trunkHit);
   G.interactables.push(trunkHit);
-  // Parafusos da tampa do porta-malas por DENTRO (lado de baixo da tampa)
   addBolt(trunkPivot, 'trunk', 'trunk_b1',  0.54, -0.022, -0.06, 'Dobradiça Esq. Porta-Malas', '-y');
   addBolt(trunkPivot, 'trunk', 'trunk_b2', -0.54, -0.022, -0.06, 'Dobradiça Dir. Porta-Malas', '-y');
   makeDetachHit(trunkPivot, 'trunk', 'Porta-Malas', [0.84, 0.18, 0.56], [0, 0.06, -0.52]);
@@ -2174,10 +2244,15 @@ window.buildCar = function (scene) {
       G.hoistBoomPivot.rotation.x += (targetBoom - G.hoistBoomPivot.rotation.x) * Math.min(1, dt * 6);
     }
 
-    // Rotação da chave no cilindro de ignição conforme o estágio (0 = OFF, 1 = ACC, 2 = ON)
     if (G.ignitionKeyPivot) {
       const targetKeyZ = -(G.ignition || 0) * 0.55;
       G.ignitionKeyPivot.rotation.z += (targetKeyZ - G.ignitionKeyPivot.rotation.z) * Math.min(1, dt * 14);
+    }
+
+    // Animação suave da alavanca do freio de mão levantando (-0.62 rad) e abaixando (0 rad)
+    if (G.handbrakePivot) {
+      const targetHbX = G.handbrake ? -0.62 : 0.0;
+      G.handbrakePivot.rotation.x += (targetHbX - G.handbrakePivot.rotation.x) * Math.min(1, dt * 14);
     }
 
     const lift = G.jackLift || 0;
@@ -2216,7 +2291,7 @@ window.buildCar = function (scene) {
     const lightsOn = G.headlights && (G.ignition || 0) >= 1 && hasBatt;
     headBeam.intensity = lightsOn ? 2.4 : 0;
     headlightMeshes.forEach((m) => m.color.setHex(lightsOn ? 0xfef08a : 0x94a3b8));
-    tailLights.forEach((m) => m.color.setHex(G.input.brake ? 0xff1e1e : (lightsOn ? 0xdc2626 : 0x7f1d1d)));
+    tailLights.forEach((m) => m.color.setHex((G.input.brake || G.handbrake) ? 0xff1e1e : (lightsOn ? 0xdc2626 : 0x7f1d1d)));
 
     if (G.steeringWheelMesh) {
       G.steeringWheelMesh.rotation.z = -(G.steerAngle || 0) * 7.5;
