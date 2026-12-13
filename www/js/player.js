@@ -6,6 +6,80 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
 
   G.player.pitch = Math.max(-1.25, Math.min(1.25, G.player.pitch || 0));
 
+  // ==================== ENTRAR E SAIR DO BARÃO 76 / MOTOCA 99 ====================
+  if (typeof G.enterCar !== 'function') {
+    G.enterCar = function () {
+      if (!car) return;
+      G.mode = 'drive';
+      G.activeVehicle = 'car';
+      G.camMode = 0;
+      G.player.yaw = 0;
+      G.player.pitch = 0;
+      G.isRefueling = false;
+      if (G.heldPump) {
+        G.heldPump.nozzleGroup.position.copy(G.heldPump.restPos);
+        G.heldPump.nozzleGroup.rotation.set(0, 0, 0);
+        if (typeof G.heldPump.syncHose === 'function') G.heldPump.syncHose();
+        G.heldPump.updatePumpScreen(G.heldPump.litersDispensed || 0, G.heldPump.totalCost || 0, false);
+        G.heldPump = null;
+      }
+      if (G.holdingItem && G.holdingItem !== 'wrench') {
+        G.holdingItem = null;
+      }
+      if (typeof G.syncAssemblyVisuals === 'function') G.syncAssemblyVisuals();
+    };
+  }
+
+  if (typeof G.enterMoto !== 'function') {
+    G.enterMoto = function () {
+      G.mode = 'drive';
+      G.activeVehicle = 'moto';
+      G.camMode = 4;
+      G.player.yaw = 0;
+      G.player.pitch = 0;
+      G.isRefueling = false;
+    };
+  }
+
+  if (typeof G.exitVehicle !== 'function') {
+    G.exitVehicle = function () {
+      if (!car) return;
+      car.updateMatrixWorld(true);
+      const exitCandidates = [
+        [1.55, -0.10],
+        [1.85, -0.35],
+        [-1.55, -0.10],
+        [0, -2.65]
+      ];
+      let chosen = null;
+      for (let i = 0; i < exitCandidates.length; i++) {
+        const pt = new THREE.Vector3(exitCandidates[i][0], 0, exitCandidates[i][1]).applyMatrix4(car.matrixWorld);
+        if (!hitsWorldCollider(pt.x, pt.z, 0.30)) {
+          chosen = pt;
+          break;
+        }
+      }
+      if (!chosen) {
+        chosen = new THREE.Vector3(1.65, 0, -0.15).applyMatrix4(car.matrixWorld);
+      }
+
+      G.mode = 'walk';
+      G.activeVehicle = null;
+      G.input.gas = false;
+      G.input.brake = false;
+      G.input.left = false;
+      G.input.right = false;
+      G.player.x = chosen.x;
+      G.player.z = chosen.z;
+      const groundY = G.getSurfaceY
+        ? G.getSurfaceY(chosen.x, chosen.z, car.position.y)
+        : (G.getTerrainHeight ? G.getTerrainHeight(chosen.x, chosen.z) : 0);
+      G.player.y = (Number.isFinite(groundY) ? groundY : car.position.y) + 1.62;
+      G.player.yaw = car.rotation.y + Math.PI / 2;
+      G.player.pitch = -0.05;
+    };
+  }
+
   G.getDetachBlockReason = function (partId) {
     const a = G.assembly || {};
     if (partId === 'alternator') {
@@ -155,14 +229,15 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
         G.heldPump.updatePumpScreen(G.heldPump.litersDispensed, G.heldPump.totalCost, false);
         G.heldPump = null;
       } else if (G.isRefueling && G.refuelNeckWorldPos) {
-        G.heldPump.nozzleGroup.position.lerp(G.refuelNeckWorldPos, 1 - Math.exp(-18 * dt));
-        G.heldPump.nozzleGroup.rotation.y += ((car.rotation.y + Math.PI / 2) - G.heldPump.nozzleGroup.rotation.y) * (1 - Math.exp(-14 * dt));
+        const targetFiller = new THREE.Vector3(0.92, 0.63, -1.68).applyMatrix4(car.matrixWorld);
+        G.heldPump.nozzleGroup.position.lerp(targetFiller, 1 - Math.exp(-18 * dt));
+        G.heldPump.nozzleGroup.rotation.set(0, car.rotation.y - Math.PI / 2, -0.35);
         G.heldPump.syncHose();
       } else {
         cam.updateMatrixWorld(true);
         const nPos = new THREE.Vector3(0.26, -0.22, -0.58).applyMatrix4(cam.matrixWorld);
         G.heldPump.nozzleGroup.position.lerp(nPos, 1 - Math.exp(-16 * dt));
-        G.heldPump.nozzleGroup.rotation.y += (G.player.yaw - G.heldPump.nozzleGroup.rotation.y) * (1 - Math.exp(-14 * dt));
+        G.heldPump.nozzleGroup.rotation.set(0, G.player.yaw, 0);
         G.heldPump.syncHose();
       }
     }
