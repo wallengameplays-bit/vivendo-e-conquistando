@@ -8,6 +8,12 @@ window.buildCar = function (scene) {
   G.jackSpots = {};
   G.fluidMeshes = {};
 
+  if (!G.tuning) {
+    G.tuning = { turboInstalled: false };
+  } else if (typeof G.tuning.turboInstalled !== 'boolean') {
+    G.tuning.turboInstalled = false;
+  }
+
   if (typeof G.handbrake !== 'boolean') {
     G.handbrake = true;
   }
@@ -1097,6 +1103,12 @@ window.buildCar = function (scene) {
         speedoCtx.fillStyle = '#ffffff';
         speedoCtx.font = 'bold 14px sans-serif';
         speedoCtx.fillText('(P)', 210, 99);
+      } else if (G.tuning && G.tuning.turboInstalled) {
+        speedoCtx.fillStyle = '#0284c7';
+        speedoCtx.fillRect(184, 82, 52, 24);
+        speedoCtx.fillStyle = '#ffffff';
+        speedoCtx.font = 'bold 12px sans-serif';
+        speedoCtx.fillText('TRB', 210, 98);
       }
     }
     speedoTex.needsUpdate = true;
