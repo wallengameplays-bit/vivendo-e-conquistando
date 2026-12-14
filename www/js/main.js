@@ -607,6 +607,7 @@
     G.motoFuel = 100;
     G.motoOdometer = 0;
     G.motoWheelie = 0;
+    G.motoWheelieAngle = 0;
     G.motoWheelieHold = 0;
     G.motoSpeed = 0;
 
@@ -727,9 +728,7 @@
     if (btnExitMoto) {
       btnExitMoto.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (window.GameMoto && typeof window.GameMoto.exitMoto === 'function') {
-          window.GameMoto.exitMoto();
-        } else if (typeof G.exitVehicle === 'function') {
+        if (typeof G.exitVehicle === 'function') {
           G.exitVehicle();
         }
       });
@@ -950,7 +949,7 @@
 
     const telemBar = document.getElementById('car-telemetry');
     if (telemBar) {
-      const showTelem = isDriving && (G.camMode !== 0 || isMoto);
+      const showTelem = isDriving && G.camMode !== 0;
       telemBar.classList.toggle('hidden', !showTelem);
       if (showTelem) {
         if (isMoto && window.GameMoto && typeof window.GameMoto.syncTelemetry === 'function') {
