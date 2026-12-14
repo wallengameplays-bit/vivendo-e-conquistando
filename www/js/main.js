@@ -194,7 +194,6 @@
 
     const cur = G.ignition || 0;
     if (cur === 0) {
-      // Estágio 1: ACC (Liga elétrica/painel se houver bateria conectada)
       const hasBatt = !!(G.assembly && G.assembly.battery && (typeof G.isBatteryWired !== 'function' || G.isBatteryWired()));
       if (!hasBatt) {
         ignitionFeedbackMsg = '⚠️ Sem energia! Verifique a bateria e aperte os polos.';
@@ -208,7 +207,6 @@
     }
 
     if (cur === 1) {
-      // Estágio 2: Dar partida no motor (ON)
       const hasBatt = !!(G.assembly && G.assembly.battery && (typeof G.isBatteryWired !== 'function' || G.isBatteryWired()));
       const hasStarter = !!(G.assembly && G.assembly.starter);
       if (hasBatt && hasStarter && window.GameAudio && typeof window.GameAudio.playStarter === 'function') {
@@ -230,7 +228,6 @@
       return;
     }
 
-    // Estágio 0: Desligar chave (OFF)
     G.ignition = 0;
     ignitionFeedbackMsg = null;
     if (window.GameAudio) window.GameAudio.playClick(340, 0.08);
@@ -302,7 +299,7 @@
       return;
     }
 
-    // 4. Abrir/fechar portas, capô e porta-malas
+    // 4. Abrir/fechar portas, capô e porta-malas do carro
     if (G.parts && G.parts[t.action]) {
       const pObj = G.parts[t.action];
       const isAttached = !G.assembly || G.assembly[t.action] !== false;
@@ -317,7 +314,7 @@
       return;
     }
 
-    // 5. Portas e portões da casa/oficina
+    // 5. Portas e janelas da casa
     if (t.action === 'toggleHouseOpenable' && t.openable) {
       t.openable.open = !t.openable.open;
       if (window.GameAudio && typeof window.GameAudio.playDoorSound === 'function') {
@@ -405,7 +402,7 @@
       return;
     }
 
-    // 9. Fluidos (água, óleo, fluido de freio)
+    // 9. Fluidos
     if (t.action === 'fillCoolant' && G.holdingItem === 'coolantBottle') {
       const lvl = (G.fluidBottleLevels && typeof G.fluidBottleLevels.coolantBottle === 'number') ? G.fluidBottleLevels.coolantBottle : 100;
       if (lvl > 0 && (G.coolant || 0) < 100) {
@@ -502,6 +499,28 @@
     }
     if (t.action === 'titanMoto' && typeof G.enterMoto === 'function') {
       G.enterMoto();
+    }
+  }
+
+  // ==================== ANIMAÇÃO DAS PORTAS E JANELAS DA CASA ====================
+  function updateHouseOpenables(dt) {
+    const list = G.houseOpenables;
+    if (!list || list.length === 0) return;
+    const speed = 1 - Math.exp(-9 * dt);
+    for (let i = 0; i < list.length; i++) {
+      const entry = list[i];
+      if (!entry || !entry.pivot) continue;
+      const target = entry.open ? 1 : 0;
+      if (Math.abs(entry.anim - target) > 0.0005) {
+        entry.anim += (target - entry.anim) * speed;
+      } else {
+        entry.anim = target;
+      }
+      entry.pivot.rotation.y = (entry.baseRotY || 0) + (entry.openRotY || 0) * entry.anim;
+      entry.pivot.rotation.x = (entry.baseRotX || 0) + (entry.openRotX || 0) * entry.anim;
+      if (typeof entry.extraUpdater === 'function') {
+        entry.extraUpdater(entry.anim);
+      }
     }
   }
 
@@ -1071,6 +1090,7 @@
       if (typeof window.updatePlayerAndCamera === 'function') {
         window.updatePlayerAndCamera(dt, raycaster);
       }
+      updateHouseOpenables(dt);
       updateRefueling(dt);
       if (window.GameAudio && typeof window.GameAudio.updateEngineSound === 'function') {
         window.GameAudio.updateEngineSound();
