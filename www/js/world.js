@@ -493,7 +493,8 @@ window.buildWorld = function (scene) {
   const innerWall = 0xf4ede0;
   const woodDark = 0x6b3e26;
   const woodMid = 0x8b5a2b;
-  const glassColor = 0x93c5fd;
+  const modernFrameColor = 0x1e293b; // Esquadria moderna escura para as janelas de correr
+  const glassColor = 0xbae6fd;
 
   const totalW = houseW + verandaW * 2; // 16.0m
   const totalD = houseD + verandaW * 2; // 20.9m
@@ -508,10 +509,10 @@ window.buildWorld = function (scene) {
   const zB = houseZ - houseD / 2;
   const wyMid = floorY + wallH / 2;
 
-  // Porta principal pivotante (1.35m de largura) deslocada mais à direita na sala
-  const frontDoorX = xL + 2.40;
+  // Porta principal pivotante (1.35m) posicionada mais à direita na fachada da sala
+  const frontDoorX = xL + 3.00;
   const frontDoorW = 1.35;
-  const stepsCenterX = frontDoorX + frontDoorW / 2; // xL + 3.075
+  const stepsCenterX = frontDoorX + frontDoorW / 2; // xL + 3.675
 
   // Degraus e passarela alinhados e rentes com as duas colunas centrais da varanda
   addBox(2.25, 0.13, 0.45, 0xcbd5e1, stepsCenterX, 0.065, houseZ + totalD / 2 + 0.22, 0, 0, 0, true, true, false);
@@ -520,31 +521,26 @@ window.buildWorld = function (scene) {
     addBox(1.15, 0.04, 0.85, 0xcbd5e1, stepsCenterX, 0.02, houseZ + totalD / 2 + 1.0 + p * 1.25, 0, 0, 0, false, true, false);
   }
 
-  // Pilares de madeira SOMENTE NO PERÍMETRO EXTERNO DA VARANDA (zero pilares dentro da casa!)
+  // Pilares de madeira SOMENTE NO PERÍMETRO EXTERNO DA VARANDA
   const minPX = houseX - totalW / 2 + 0.2;
   const maxPX = houseX + totalW / 2 - 0.2;
   const minPZ = houseZ - totalD / 2 + 0.2;
   const maxPZ = houseZ + totalD / 2 - 0.2;
 
-  // Colunas centrais da frente enquadrando perfeitamente os degraus (deixando vão livre de ~2.70m)
   const frontColLeftX = stepsCenterX - 1.48;
   const frontColRightX = stepsCenterX + 1.48;
 
   const perimeterPosts = [
-    // Frente (Z = maxPZ)
     [minPX, maxPZ],
     [frontColLeftX, maxPZ],
     [frontColRightX, maxPZ],
     [maxPX, maxPZ],
-    // Fundos (Z = minPZ)
     [minPX, minPZ],
     [houseX - 2.6, minPZ],
     [houseX + 2.6, minPZ],
     [maxPX, minPZ],
-    // Lateral Esquerda (X = minPX)
     [minPX, houseZ - 3.4],
     [minPX, houseZ + 3.4],
-    // Lateral Direita (X = maxPX)
     [maxPX, houseZ - 3.4],
     [maxPX, houseZ + 3.4]
   ];
@@ -554,7 +550,7 @@ window.buildWorld = function (scene) {
     addBox(0.22, postH, 0.22, woodDark, px, floorY + postH / 2, pz, 0, 0, 0, true, true, true);
   });
 
-  // Vigas e guarda-corpo da varanda (abertura exatamente entre frontColLeftX e frontColRightX)
+  // Vigas e guarda-corpo da varanda
   const frontPostZ = maxPZ;
   const beamY = floorY + 2.28;
   const leftRailLen = Math.max(0.5, frontColLeftX - minPX);
@@ -584,52 +580,60 @@ window.buildWorld = function (scene) {
     addBox(0.05, 0.82, 0.05, woodMid, maxPX, railY, houseZ + s * 1.02, 0, 0, 0, false, false, false);
   }
 
-  // ==================== PAREDES EXTERNAS ====================
-  // 1. PAREDE FRONTAL (zF): Janela Sala (1x1) | Porta Pivotante (1.35x2.15) | Janela Suíte (1x1)
-  // Trecho esquerdo até janela da sala: xL até xL+0.70 (0.70m)
-  addBox(0.70, wallH, wallT, creamWall, xL + 0.35, wyMid, zF, 0, 0, 0, true, true, true);
-  // Vão Janela Sala (1.00m x 1.00m): xL+0.70 até xL+1.70
-  addBox(1.00, 1.05, wallT, creamWall, xL + 1.20, floorY + 0.525, zF, 0, 0, 0, true, true, true);
-  addBox(1.00, wallH - 2.05, wallT, creamWall, xL + 1.20, floorY + 2.05 + (wallH - 2.05) / 2, zF, 0, 0, 0, true, true, false);
-  // Parede entre janela da sala e porta pivotante: xL+1.70 até xL+2.40 (0.70m)
-  addBox(0.70, wallH, wallT, creamWall, xL + 2.05, wyMid, zF, 0, 0, 0, true, true, true);
-  // Verga acima da porta pivotante (xL+2.40 até xL+3.75)
-  addBox(frontDoorW + 0.06, wallH - 2.15, wallT, creamWall, frontDoorX + frontDoorW / 2, floorY + 2.15 + (wallH - 2.15) / 2, zF, 0, 0, 0, true, true, false);
-  // Parede entre porta pivotante e janela da suíte: xL+3.75 até xL+6.45 (2.70m)
-  addBox(2.70, wallH, wallT, creamWall, xL + 5.10, wyMid, zF, 0, 0, 0, true, true, true);
-  // Vão Janela Suíte Frontal (1.00m x 1.00m): xL+6.45 até xL+7.45
-  addBox(1.00, 1.05, wallT, creamWall, xL + 6.95, floorY + 0.525, zF, 0, 0, 0, true, true, true);
-  addBox(1.00, wallH - 2.05, wallT, creamWall, xL + 6.95, floorY + 2.05 + (wallH - 2.05) / 2, zF, 0, 0, 0, true, true, false);
-  // Trecho direito até xR: xL+7.45 até xL+9.60 (2.15m)
-  addBox(2.15, wallH, wallT, creamWall, xL + 8.525, wyMid, zF, 0, 0, 0, true, true, true);
+  // ==================== PAREDES EXTERNAS (COM JANELAS LARGAS DE 1.45m) ====================
+  const winW = 1.45; // Janelas modernas mais largas (1.45m x 1.00m)
 
-  // 2. PAREDE DOS FUNDOS (zB): Banheiro Social (Vitrô 40x40) | Cozinha (Porta 0.85x2.10 + Janela 1x1)
+  // 1. PAREDE FRONTAL (zF): Janela Sala (1.45x1) | Porta Pivotante (1.35x2.15) | Janela Suíte (1.45x1)
+  // Trecho esquerdo até janela da sala: xL até xL+0.35 (0.35m)
+  addBox(0.35, wallH, wallT, creamWall, xL + 0.175, wyMid, zF, 0, 0, 0, true, true, true);
+  // Vão Janela Sala (1.45m x 1.00m): xL+0.35 até xL+1.80
+  addBox(winW, 1.05, wallT, creamWall, xL + 0.35 + winW / 2, floorY + 0.525, zF, 0, 0, 0, true, true, true);
+  addBox(winW, wallH - 2.05, wallT, creamWall, xL + 0.35 + winW / 2, floorY + 2.05 + (wallH - 2.05) / 2, zF, 0, 0, 0, true, true, false);
+  // Parede entre janela da sala e porta pivotante (onde encosta o rack/TV): xL+1.80 até xL+3.00 (1.20m)
+  addBox(1.20, wallH, wallT, creamWall, xL + 2.40, wyMid, zF, 0, 0, 0, true, true, true);
+  // Verga acima da porta pivotante (xL+3.00 até xL+4.35)
+  addBox(frontDoorW + 0.06, wallH - 2.15, wallT, creamWall, frontDoorX + frontDoorW / 2, floorY + 2.15 + (wallH - 2.15) / 2, zF, 0, 0, 0, true, true, false);
+  // Parede entre porta pivotante e janela da suíte: xL+4.35 até xL+6.25 (1.90m)
+  addBox(1.90, wallH, wallT, creamWall, xL + 5.30, wyMid, zF, 0, 0, 0, true, true, true);
+  // Vão Janela Suíte Frontal (1.45m x 1.00m): xL+6.25 até xL+7.70
+  addBox(winW, 1.05, wallT, creamWall, xL + 6.25 + winW / 2, floorY + 0.525, zF, 0, 0, 0, true, true, true);
+  addBox(winW, wallH - 2.05, wallT, creamWall, xL + 6.25 + winW / 2, floorY + 2.05 + (wallH - 2.05) / 2, zF, 0, 0, 0, true, true, false);
+  // Trecho direito até xR: xL+7.70 até xL+9.60 (1.90m)
+  addBox(1.90, wallH, wallT, creamWall, xL + 8.65, wyMid, zF, 0, 0, 0, true, true, true);
+
+  // 2. PAREDE DOS FUNDOS (zB): Banheiro Social (Vitrô) | Cozinha (Porta 0.85x2.10 + Janela 1.45x1)
   addBox(0.40, wallH, wallT, creamWall, xL + 0.20, wyMid, zB, 0, 0, 0, true, true, true);
   addBox(0.45, 1.75, wallT, creamWall, xL + 0.625, floorY + 0.875, zB, 0, 0, 0, true, true, true);
   addBox(0.45, wallH - 2.20, wallT, creamWall, xL + 0.625, floorY + 2.20 + (wallH - 2.20) / 2, zB, 0, 0, 0, true, true, false);
   addBox(1.30, wallH, wallT, creamWall, xL + 1.50, wyMid, zB, 0, 0, 0, true, true, true);
   addBox(0.90, wallH - 2.15, wallT, creamWall, xL + 2.575, floorY + 2.15 + (wallH - 2.15) / 2, zB, 0, 0, 0, true, true, false);
-  addBox(2.20, wallH, wallT, creamWall, xL + 4.10, wyMid, zB, 0, 0, 0, true, true, true);
-  addBox(1.00, 1.05, wallT, creamWall, xL + 5.70, floorY + 0.525, zB, 0, 0, 0, true, true, true);
-  addBox(1.00, wallH - 2.05, wallT, creamWall, xL + 5.70, floorY + 2.05 + (wallH - 2.05) / 2, zB, 0, 0, 0, true, true, false);
-  addBox(3.40, wallH, wallT, creamWall, xL + 7.90, wyMid, zB, 0, 0, 0, true, true, true);
+  // Parede entre porta da cozinha (xL+3.00) e janela da cozinha (xL+5.00): 2.00m
+  addBox(2.00, wallH, wallT, creamWall, xL + 4.00, wyMid, zB, 0, 0, 0, true, true, true);
+  // Vão Janela Cozinha (1.45m x 1.00m): xL+5.00 até xL+6.45
+  addBox(winW, 1.05, wallT, creamWall, xL + 5.00 + winW / 2, floorY + 0.525, zB, 0, 0, 0, true, true, true);
+  addBox(winW, wallH - 2.05, wallT, creamWall, xL + 5.00 + winW / 2, floorY + 2.05 + (wallH - 2.05) / 2, zB, 0, 0, 0, true, true, false);
+  // Trecho direito até xR: xL+6.45 até xL+9.60 (3.15m)
+  addBox(3.15, wallH, wallT, creamWall, xL + 8.025, wyMid, zB, 0, 0, 0, true, true, true);
 
-  // 3. PAREDE LATERAL ESQUERDA (xL): Sala Estar/Jantar com Janela 1x1
-  addBox(wallT, wallH, 5.60, creamWall, xL, wyMid, zF - 2.80, 0, 0, 0, true, true, true);
-  addBox(wallT, 1.05, 1.00, creamWall, xL, floorY + 0.525, zF - 6.10, 0, 0, 0, true, true, true);
-  addBox(wallT, wallH - 2.05, 1.00, creamWall, xL, floorY + 2.05 + (wallH - 2.05) / 2, zF - 6.10, 0, 0, 0, true, true, false);
-  addBox(wallT, wallH, 7.90, creamWall, xL, wyMid, zF - 10.55, 0, 0, 0, true, true, true);
+  // 3. PAREDE LATERAL ESQUERDA (xL): Sala Estar/Jantar com Janela 1.45x1
+  addBox(wallT, wallH, 5.35, creamWall, xL, wyMid, zF - 2.675, 0, 0, 0, true, true, true);
+  // Vão Janela Sala de Jantar (1.45m): zF-5.35 até zF-6.80
+  addBox(wallT, 1.05, winW, creamWall, xL, floorY + 0.525, zF - 5.35 - winW / 2, 0, 0, 0, true, true, true);
+  addBox(wallT, wallH - 2.05, winW, creamWall, xL, floorY + 2.05 + (wallH - 2.05) / 2, zF - 5.35 - winW / 2, 0, 0, 0, true, true, false);
+  addBox(wallT, wallH, 7.70, creamWall, xL, wyMid, zF - 10.65, 0, 0, 0, true, true, true);
 
-  // 4. PAREDE LATERAL DIREITA (xR): Suíte + Banheiro Suíte + Quarto Visitas (com Janela 1x1) + Cozinha
-  addBox(wallT, wallH, 7.80, creamWall, xR, wyMid, zF - 3.90, 0, 0, 0, true, true, true);
-  addBox(wallT, 1.05, 1.00, creamWall, xR, floorY + 0.525, zF - 8.30, 0, 0, 0, true, true, true);
-  addBox(wallT, wallH - 2.05, 1.00, creamWall, xR, floorY + 2.05 + (wallH - 2.05) / 2, zR_winZ = zF - 8.30, 0, 0, 0, true, true, false);
-  addBox(wallT, wallH, 5.70, creamWall, xR, wyMid, zF - 11.65, 0, 0, 0, true, true, true);
+  // 4. PAREDE LATERAL DIREITA (xR): Suíte + Banheiro Suíte + Quarto Visitas (Janela 1.45x1) + Cozinha
+  addBox(wallT, wallH, 7.60, creamWall, xR, wyMid, zF - 3.80, 0, 0, 0, true, true, true);
+  // Vão Janela Quarto de Visitas (1.45m): zF-7.60 até zF-9.05
+  addBox(wallT, 1.05, winW, creamWall, xR, floorY + 0.525, zF - 7.60 - winW / 2, 0, 0, 0, true, true, true);
+  addBox(wallT, wallH - 2.05, winW, creamWall, xR, floorY + 2.05 + (wallH - 2.05) / 2, zF - 7.60 - winW / 2, 0, 0, 0, true, true, false);
+  addBox(wallT, wallH, 5.45, creamWall, xR, wyMid, zF - 11.775, 0, 0, 0, true, true, true);
 
-  // ==================== DIVISÓRIAS INTERNAS LIMPAS E ALINHADAS ====================
-  const xHallL = xL + 3.90;      // Parede direita da sala (reta e alinhada depois da porta pivotante!)
-  const xRightRooms = xR - 4.10; // Parede esquerda da Suíte e Quarto de Visitas (hall fica com 1.60m de largura)
-  const zKitchenWall = zB + 4.00;
+  // ==================== DIVISÓRIAS INTERNAS (CONFORME SUAS MARCAÇÕES NO VÍDEO) ====================
+  const xRightRooms = xR - 4.10; // Parede esquerda dos quartos (X = -9.50)
+  const zKitchenWall = zB + 4.00; // Parede divisória da cozinha (Z = -44.45)
+  const zSuiteFrontWall = zF - 4.20; // Parede do fundo da Suíte / frente do Hall (Z = -38.15)
+  const zQVisFrontWall = zF - 6.20;  // Parede da frente do Quarto de Visitas / fundo do Hall (Z = -40.15)
 
   // --- A. BANHEIRO SOCIAL (1.20m x 4.00m no fundo esquerdo) ---
   addBox(0.16, wallH, 4.00, innerWall, xL + 1.20, wyMid, zB + 2.00, 0, 0, 0, true, false, true);
@@ -637,54 +641,67 @@ window.buildWorld = function (scene) {
   addBox(0.75, wallH - 2.10, 0.16, innerWall, xL + 0.625, floorY + 2.10 + (wallH - 2.10) / 2, zKitchenWall, 0, 0, 0, true, false, false);
   addBox(0.25, wallH, 0.16, innerWall, xL + 1.125, wyMid, zKitchenWall, 0, 0, 0, true, false, true);
 
-  // --- B. PAREDE DIVISÓRIA DA COZINHA (com vão livre de 1.00m) ---
-  addBox(0.90, wallH, 0.16, innerWall, xL + 1.65, wyMid, zKitchenWall, 0, 0, 0, true, false, true);
-  // VÃO LIVRE DE 1.00m: xL+2.10 até xL+3.10
-  addBox(6.50, wallH, 0.16, innerWall, xL + 6.35, wyMid, zKitchenWall, 0, 0, 0, true, false, true);
+  // --- B. PAREDE DIVISÓRIA DA COZINHA (vão amplo + verga superior acima da altura da porta!) ---
+  // Trecho curto à esquerda (ao lado da porta do banheiro social): xL+1.20 até xL+1.70 (0.50m)
+  addBox(0.50, wallH, 0.16, innerWall, xL + 1.45, wyMid, zKitchenWall, 0, 0, 0, true, false, true);
+  // PASSAGEM AMPLA PARA A COZINHA: xL+1.70 até xL+3.35 (1.65m de largura, começando no pontinho que você marcou!)
+  // Verga fechando da altura da porta (2.10m) até o teto (3.75m) acima da passagem!
+  addBox(1.65, wallH - 2.10, 0.16, innerWall, xL + 2.525, floorY + 2.10 + (wallH - 2.10) / 2, zKitchenWall, 0, 0, 0, true, false, false);
+  // Parede continua da passagem até a lateral direita: xL+3.35 até xR (6.25m)
+  addBox(6.25, wallH, 0.16, innerWall, xL + 6.475, wyMid, zKitchenWall, 0, 0, 0, true, false, true);
 
-  // --- C. PAREDE RETA DA SALA (separando sala de estar do hall interno, aberta embaixo para o hall) ---
-  // Começa em zF (logo à direita da porta pivotante) e vai reta até zF - 5.20, deixando passagem ampla de acesso ao hall
-  addBox(0.16, wallH, 5.20, innerWall, xHallL, wyMid, zF - 2.60, 0, 0, 0, true, false, true);
+  // --- C. SALA DE ESTAR / JANTAR INTEGRADA ---
+  // Parede da TV removida! Ambiente aberto da porta pivotante até a sala de jantar e o hall de entrada.
 
-  // --- D. QUARTO SUÍTE (4.10m x 4.20m) — Porta aberta direto para o Hall ---
-  addBox(0.16, wallH, 2.75, innerWall, xRightRooms, wyMid, zF - 1.375, 0, 0, 0, true, false, true);
-  // Vão Porta da Suíte (0.85m x 2.10m): zF-2.75 até zF-3.60
-  addBox(0.16, wallH - 2.10, 0.85, innerWall, xRightRooms, floorY + 2.10 + (wallH - 2.10) / 2, zF - 3.175, 0, 0, 0, true, false, false);
-  addBox(0.16, wallH, 0.60, innerWall, xRightRooms, wyMid, zF - 3.90, 0, 0, 0, true, false, true);
+  // --- D. QUARTO SUÍTE (4.10m x 4.20m) — Parede lateral fechada + Porta na parede do Hall! ---
+  // Parede lateral esquerda da Suíte agora é 100% fechada (sem porta):
+  addBox(0.16, wallH, 4.20, innerWall, xRightRooms, wyMid, zF - 2.10, 0, 0, 0, true, false, true);
+
+  // Parede do fundo da Suíte (divisa com Hall de Entrada e Banheiro da Suíte em zSuiteFrontWall):
+  // Trecho esquerdo: xRightRooms até xRightRooms + 0.35
+  addBox(0.35, wallH, 0.16, innerWall, xRightRooms + 0.175, wyMid, zSuiteFrontWall, 0, 0, 0, true, false, true);
+  // VÃO DA PORTA DA SUÍTE NO HALL (0.85m x 2.10m): xRightRooms + 0.35 até xRightRooms + 1.20
+  addBox(0.85, wallH - 2.10, 0.16, innerWall, xRightRooms + 0.775, floorY + 2.10 + (wallH - 2.10) / 2, zSuiteFrontWall, 0, 0, 0, true, false, false);
+  // Trecho central entre porta da Suíte e porta do Banheiro da Suíte: xRightRooms + 1.20 até xR - 0.95 (1.95m)
+  addBox(1.95, wallH, 0.16, innerWall, xRightRooms + 2.175, wyMid, zSuiteFrontWall, 0, 0, 0, true, false, true);
+  // Vão Porta Banheiro da Suíte (0.75m x 2.10m): xR - 0.95 até xR - 0.20
+  addBox(0.75, wallH - 2.10, 0.16, innerWall, xR - 0.575, floorY + 2.10 + (wallH - 2.10) / 2, zSuiteFrontWall, 0, 0, 0, true, false, false);
+  addBox(0.20, wallH, 0.16, innerWall, xR - 0.10, wyMid, zSuiteFrontWall, 0, 0, 0, true, false, true);
 
   // --- E. BANHEIRO DA SUÍTE (2.50m x 2.00m) ---
-  addBox(3.15, wallH, 0.16, innerWall, xRightRooms + 1.575, wyMid, zF - 4.20, 0, 0, 0, true, false, true);
-  addBox(0.75, wallH - 2.10, 0.16, innerWall, xR - 0.575, floorY + 2.10 + (wallH - 2.10) / 2, zF - 4.20, 0, 0, 0, true, false, false);
-  addBox(0.20, wallH, 0.16, innerWall, xR - 0.10, wyMid, zF - 4.20, 0, 0, 0, true, false, true);
   addBox(0.16, wallH, 2.00, innerWall, xR - 2.50, wyMid, zF - 5.20, 0, 0, 0, true, false, true);
-  addBox(2.50, wallH, 0.16, innerWall, xR - 1.25, wyMid, zF - 6.20, 0, 0, 0, true, false, true);
 
-  // --- F. QUARTO DE VISITAS (4.10m x 4.30m) — Porta aberta direto para o Hall ---
-  addBox(0.16, wallH, 0.45, innerWall, xRightRooms, wyMid, zF - 6.425, 0, 0, 0, true, false, true);
-  // Vão Porta Quarto de Visitas (0.85m x 2.10m): zF-6.65 até zF-7.50
-  addBox(0.16, wallH - 2.10, 0.85, innerWall, xRightRooms, floorY + 2.10 + (wallH - 2.10) / 2, zF - 7.075, 0, 0, 0, true, false, false);
-  const qVisRemZ = (zF - 7.50) - zKitchenWall;
-  if (qVisRemZ > 0.05) {
-    addBox(0.16, wallH, qVisRemZ, innerWall, xRightRooms, wyMid, zKitchenWall + qVisRemZ / 2, 0, 0, 0, true, false, true);
+  // --- F. QUARTO DE VISITAS (4.10m x 4.30m) — Parede lateral fechada + Porta na parede do Hall! ---
+  // Parede frontal do Quarto de Visitas (virada para o Hall de Entrada em zQVisFrontWall):
+  // Trecho esquerdo: xRightRooms até xRightRooms + 0.35
+  addBox(0.35, wallH, 0.16, innerWall, xRightRooms + 0.175, wyMid, zQVisFrontWall, 0, 0, 0, true, false, true);
+  // VÃO DA PORTA DO QUARTO DE VISITAS NO HALL (0.85m x 2.10m): xRightRooms + 0.35 até xRightRooms + 1.20
+  addBox(0.85, wallH - 2.10, 0.16, innerWall, xRightRooms + 0.775, floorY + 2.10 + (wallH - 2.10) / 2, zQVisFrontWall, 0, 0, 0, true, false, false);
+  // Trecho direito fechando até xR: xRightRooms + 1.20 até xR (2.90m)
+  addBox(2.90, wallH, 0.16, innerWall, xRightRooms + 2.65, wyMid, zQVisFrontWall, 0, 0, 0, true, false, true);
+
+  // Parede lateral esquerda do Quarto de Visitas agora é 100% fechada (sem porta):
+  const qVisSideLen = zQVisFrontWall - zKitchenWall;
+  if (qVisSideLen > 0.05) {
+    addBox(0.16, wallH, qVisSideLen, innerWall, xRightRooms, wyMid, zKitchenWall + qVisSideLen / 2, 0, 0, 0, true, false, true);
   }
 
-  // ==================== PORTAS (INCLUINDO PIVOTANTE COM VIDRO), JANELAS E VITRÔ ====================
+  // ==================== PORTAS E JANELAS MODERNAS DE VIDRO DE CORRER ====================
   function makePivotGlassDoor(x, y, z, w, h, label) {
-    const pivotOffset = 0.24; // Eixo pivotante deslocado 24cm da borda esquerda
+    const pivotOffset = 0.24;
     const piv = new THREE.Group();
     piv.position.set(x + pivotOffset, y, z);
     scene.add(piv);
 
     const frameMat = new THREE.MeshLambertMaterial({ color: woodDark });
     const glassMat = new THREE.MeshLambertMaterial({
-      color: 0xbae6fd,
+      color: glassColor,
       transparent: true,
       opacity: 0.46
     });
 
     const centerOffX = w / 2 - pivotOffset;
 
-    // Montantes superior e inferior
     const topRail = new THREE.Mesh(new THREE.BoxGeometry(w, 0.16, 0.065), frameMat);
     topRail.position.set(centerOffX, h - 0.08, 0);
     topRail.castShadow = true;
@@ -695,7 +712,6 @@ window.buildWorld = function (scene) {
     botRail.castShadow = true;
     piv.add(botRail);
 
-    // Montante esquerdo (lado do pivô) e painel largo de madeira do lado direito (com puxador)
     const leftStile = new THREE.Mesh(new THREE.BoxGeometry(0.18, h - 0.34, 0.065), frameMat);
     leftStile.position.set(-pivotOffset + 0.09, h / 2, 0);
     leftStile.castShadow = true;
@@ -707,13 +723,11 @@ window.buildWorld = function (scene) {
     rightWoodPanel.castShadow = true;
     piv.add(rightWoodPanel);
 
-    // Visor vertical de vidro entre o montante esquerdo e o painel direito
     const glassW = w - 0.18 - rightWoodPanelW;
     const glassPane = new THREE.Mesh(new THREE.BoxGeometry(glassW, h - 0.34, 0.022), glassMat);
     glassPane.position.set(-pivotOffset + 0.18 + glassW / 2, h / 2, 0);
     piv.add(glassPane);
 
-    // Puxador longo metálico na folha direita (interno e externo)
     const barMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
     [-0.045, 0.045].forEach((oz) => {
       const pullBar = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.85, 0.032), barMat);
@@ -762,51 +776,106 @@ window.buildWorld = function (scene) {
     registerOpenable(piv, hit, openDeltaY, 0, label, null, 'door');
   }
 
-  function makeDoubleCasementWindow(x, y, z, w, h, rotYBase, label) {
+  // JANELA MODERNA DE CORRER EM VIDRO (meia banda fixa + meia banda deslizante para o lado!)
+  function makeModernSlidingGlassWindow(x, y, z, w, h, rotYBase, label) {
     const winRoot = new THREE.Group();
     winRoot.position.set(x, y, z);
     winRoot.rotation.y = rotYBase;
     scene.add(winRoot);
 
-    const halfW = w / 2;
-    const sashMat = new THREE.MeshLambertMaterial({ color: woodMid });
-    const glassMat = new THREE.MeshLambertMaterial({ color: glassColor, transparent: true, opacity: 0.45 });
+    const frameMat = new THREE.MeshLambertMaterial({ color: modernFrameColor });
+    const glassMat = new THREE.MeshLambertMaterial({
+      color: glassColor,
+      transparent: true,
+      opacity: 0.44
+    });
+    const handleMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
 
-    const leftPiv = new THREE.Group();
-    leftPiv.position.set(0, 0, 0);
-    winRoot.add(leftPiv);
+    const frameT = 0.042;
+    const frameD = 0.11;
 
-    const leftFrame = new THREE.Mesh(new THREE.BoxGeometry(halfW - 0.02, h, 0.045), sashMat);
-    leftFrame.position.set((halfW - 0.02) / 2, h / 2, 0.025);
-    leftFrame.castShadow = true;
-    leftPiv.add(leftFrame);
+    // Trilhos externos da janela (superior, inferior e laterais)
+    const topTrack = new THREE.Mesh(new THREE.BoxGeometry(w, frameT, frameD), frameMat);
+    topTrack.position.set(w / 2, h - frameT / 2, 0);
+    winRoot.add(topTrack);
 
-    const leftGlass = new THREE.Mesh(new THREE.BoxGeometry(halfW - 0.11, h - 0.10, 0.018), glassMat);
-    leftGlass.position.set((halfW - 0.02) / 2, h / 2, 0.038);
-    leftPiv.add(leftGlass);
+    const botTrack = new THREE.Mesh(new THREE.BoxGeometry(w, frameT, frameD), frameMat);
+    botTrack.position.set(w / 2, frameT / 2, 0);
+    winRoot.add(botTrack);
 
-    const rightPiv = new THREE.Group();
-    rightPiv.position.set(w, 0, 0);
-    winRoot.add(rightPiv);
+    const leftJamb = new THREE.Mesh(new THREE.BoxGeometry(frameT, h, frameD), frameMat);
+    leftJamb.position.set(frameT / 2, h / 2, 0);
+    winRoot.add(leftJamb);
 
-    const rightFrame = new THREE.Mesh(new THREE.BoxGeometry(halfW - 0.02, h, 0.045), sashMat);
-    rightFrame.position.set(-(halfW - 0.02) / 2, h / 2, 0.025);
-    rightFrame.castShadow = true;
-    rightPiv.add(rightFrame);
+    const rightJamb = new THREE.Mesh(new THREE.BoxGeometry(frameT, h, frameD), frameMat);
+    rightJamb.position.set(w - frameT / 2, h / 2, 0);
+    winRoot.add(rightJamb);
 
-    const rightGlass = new THREE.Mesh(new THREE.BoxGeometry(halfW - 0.11, h - 0.10, 0.018), glassMat);
-    rightGlass.position.set(-(halfW - 0.02) / 2, h / 2, 0.038);
-    rightPiv.add(rightGlass);
+    // Folha 1 (Meia banda FIXA à esquerda)
+    const sashW = w / 2 + 0.01;
+    const sashH = h - frameT * 2;
+    const stT = 0.032;
+
+    function buildGlassSash(zOffset, withHandle) {
+      const sash = new THREE.Group();
+      sash.position.set(0, frameT, zOffset);
+
+      const topBar = new THREE.Mesh(new THREE.BoxGeometry(sashW, stT, 0.028), frameMat);
+      topBar.position.set(sashW / 2, sashH - stT / 2, 0);
+      sash.add(topBar);
+
+      const botBar = new THREE.Mesh(new THREE.BoxGeometry(sashW, stT, 0.028), frameMat);
+      botBar.position.set(sashW / 2, stT / 2, 0);
+      sash.add(botBar);
+
+      const lBar = new THREE.Mesh(new THREE.BoxGeometry(stT, sashH, 0.028), frameMat);
+      lBar.position.set(stT / 2, sashH / 2, 0);
+      sash.add(lBar);
+
+      const rBar = new THREE.Mesh(new THREE.BoxGeometry(stT, sashH, 0.028), frameMat);
+      rBar.position.set(sashW - stT / 2, sashH / 2, 0);
+      sash.add(rBar);
+
+      const pane = new THREE.Mesh(
+        new THREE.BoxGeometry(sashW - stT * 2, sashH - stT * 2, 0.014),
+        glassMat
+      );
+      pane.position.set(sashW / 2, sashH / 2, 0);
+      sash.add(pane);
+
+      if (withHandle) {
+        const latch = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.14, 0.044), handleMat);
+        latch.position.set(sashW - stT - 0.02, sashH * 0.48, 0);
+        sash.add(latch);
+      }
+
+      return sash;
+    }
+
+    const fixedSash = buildGlassSash(-0.022, false);
+    fixedSash.position.x = 0;
+    winRoot.add(fixedSash);
+
+    // Folha 2 (Meia banda DESLIZANTE à direita -> desliza para a esquerda sobre a banda fixa!)
+    const slidingSash = buildGlassSash(0.022, true);
+    const closedSlideX = w - sashW;
+    const openSlideX = 0.03; // Desliza quase toda para o lado esquerdo, abrindo o vão direito!
+    slidingSash.position.x = closedSlideX;
+    winRoot.add(slidingSash);
+
+    // Pivô auxiliar apenas para o registro de interação (não gira, apenas aciona o deslize)
+    const dummyPivot = new THREE.Group();
+    winRoot.add(dummyPivot);
 
     const hit = new THREE.Mesh(
       new THREE.BoxGeometry(w + 0.14, h + 0.12, 0.24),
       new THREE.MeshBasicMaterial({ visible: false })
     );
-    hit.position.set(w / 2, h / 2, 0.02);
+    hit.position.set(w / 2, h / 2, 0);
     winRoot.add(hit);
 
-    registerOpenable(leftPiv, hit, -1.10, 0, label, (animVal) => {
-      rightPiv.rotation.y = 1.10 * animVal;
+    registerOpenable(dummyPivot, hit, 0, 0, label, (animVal) => {
+      slidingSash.position.x = closedSlideX + (openSlideX - closedSlideX) * animVal;
     }, 'window');
   }
 
@@ -815,8 +884,8 @@ window.buildWorld = function (scene) {
     root.position.set(x, y, z);
     scene.add(root);
 
-    const frameMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
-    const glassMat = new THREE.MeshLambertMaterial({ color: glassColor, transparent: true, opacity: 0.55 });
+    const frameMat = new THREE.MeshLambertMaterial({ color: modernFrameColor });
+    const glassMat = new THREE.MeshLambertMaterial({ color: glassColor, transparent: true, opacity: 0.52 });
 
     const piv = new THREE.Group();
     piv.position.set(w / 2, h / 2, 0);
@@ -837,20 +906,20 @@ window.buildWorld = function (scene) {
     registerOpenable(piv, hit, 0, -0.75, label, null, 'window');
   }
 
-  // Portas (Frontal Pivotante com vidro + internas)
+  // Portas (Frontal Pivotante com vidro + Suíte e Quarto de Visitas no Hall de Entrada)
   makePivotGlassDoor(frontDoorX, floorY, zF, frontDoorW, 2.15, 'Abrir/Fechar Porta Pivotante');
   makeSwingDoor(xL + 2.15, floorY, zB, 0.85, 2.10, 0, 1.35, 'Abrir/Fechar Porta da Cozinha');
   makeSwingDoor(xL + 0.25, floorY, zKitchenWall, 0.72, 2.10, 0, -1.35, 'Abrir/Fechar Porta Banheiro Social');
-  makeSwingDoor(xRightRooms, floorY, zF - 2.75, 0.85, 2.10, Math.PI / 2, 1.35, 'Abrir/Fechar Porta da Suíte');
-  makeSwingDoor(xR - 0.95, floorY, zF - 4.20, 0.72, 2.10, 0, -1.35, 'Abrir/Fechar Porta Banheiro da Suíte');
-  makeSwingDoor(xRightRooms, floorY, zF - 6.65, 0.85, 2.10, Math.PI / 2, 1.35, 'Abrir/Fechar Porta Quarto de Visitas');
+  makeSwingDoor(xRightRooms + 0.35, floorY, zSuiteFrontWall, 0.85, 2.10, 0, -1.35, 'Abrir/Fechar Porta da Suíte');
+  makeSwingDoor(xR - 0.95, floorY, zSuiteFrontWall, 0.72, 2.10, 0, -1.35, 'Abrir/Fechar Porta Banheiro da Suíte');
+  makeSwingDoor(xRightRooms + 0.35, floorY, zQVisFrontWall, 0.85, 2.10, 0, 1.35, 'Abrir/Fechar Porta Quarto de Visitas');
 
-  // Janelas 1x1 e Vitrô 40x40
-  makeDoubleCasementWindow(xL + 0.70, floorY + 1.05, zF, 1.00, 1.00, 0, 'Abrir/Fechar Janela da Sala');
-  makeDoubleCasementWindow(xL + 6.45, floorY + 1.05, zF, 1.00, 1.00, 0, 'Abrir/Fechar Janela da Suíte');
-  makeDoubleCasementWindow(xL, floorY + 1.05, zF - 5.60, 1.00, 1.00, Math.PI / 2, 'Abrir/Fechar Janela Sala de Jantar');
-  makeDoubleCasementWindow(xR, floorY + 1.05, zF - 7.80, 1.00, 1.00, Math.PI / 2, 'Abrir/Fechar Janela Quarto de Visitas');
-  makeDoubleCasementWindow(xL + 5.20, floorY + 1.05, zB, 1.00, 1.00, 0, 'Abrir/Fechar Janela da Cozinha');
+  // Todas as janelas agora no modelo moderno de vidro de correr (1.45m de largura x 1.00m de altura)
+  makeModernSlidingGlassWindow(xL + 0.35, floorY + 1.05, zF, winW, 1.00, 0, 'Abrir/Fechar Janela da Sala');
+  makeModernSlidingGlassWindow(xL + 6.25, floorY + 1.05, zF, winW, 1.00, 0, 'Abrir/Fechar Janela da Suíte');
+  makeModernSlidingGlassWindow(xL, floorY + 1.05, zF - 5.35, winW, 1.00, Math.PI / 2, 'Abrir/Fechar Janela Sala de Jantar');
+  makeModernSlidingGlassWindow(xR, floorY + 1.05, zF - 7.60, winW, 1.00, Math.PI / 2, 'Abrir/Fechar Janela Quarto de Visitas');
+  makeModernSlidingGlassWindow(xL + 5.00, floorY + 1.05, zB, winW, 1.00, 0, 'Abrir/Fechar Janela da Cozinha');
   makeVitroBasculante(xL + 0.40, floorY + 1.75, zB, 0.45, 0.45, 'Abrir/Fechar Vitrô Banheiro Social');
 
   // ==================== MOBILIÁRIO COMPLETO DOS CÔMODOS ====================
@@ -861,14 +930,15 @@ window.buildWorld = function (scene) {
   const bedSheet = 0xe2e8f0;
   const ceramicWhite = 0xf1f5f9;
 
-  // Sala de Estar (frente esquerda)
+  // Sala de Estar (frente esquerda — rack com TV na parede frontal entre a janela e a porta pivotante)
   addBox(0.85, 0.45, 2.10, sofaMat, xL + 0.55, floorY + 0.225, zF - 2.35, 0, 0, 0, true, false, true);
   addBox(0.22, 0.45, 2.10, sofaMat, xL + 0.22, floorY + 0.65, zF - 2.35, 0, 0, 0, true, false, false);
-  addBox(0.65, 0.35, 1.05, tableWood, xL + 1.55, floorY + 0.175, zF - 2.35, 0, 0, 0, true, false, true);
-  addBox(0.45, 0.48, 1.55, woodDark, xHallL - 0.30, floorY + 0.24, zF - 2.35, 0, 0, 0, true, false, true);
-  addBox(0.06, 0.72, 1.25, stoveDark, xHallL - 0.25, floorY + 0.96, zF - 2.35, 0, 0, 0, false, false, false);
+  addBox(0.65, 0.35, 1.05, tableWood, xL + 1.65, floorY + 0.175, zF - 2.35, 0, 0, 0, true, false, true);
+  // Rack e TV encostados na parede frontal (entre a janela e a porta pivotante)
+  addBox(1.10, 0.48, 0.42, woodDark, xL + 2.40, floorY + 0.24, zF - 0.32, 0, 0, 0, true, false, true);
+  addBox(0.95, 0.62, 0.06, stoveDark, xL + 2.40, floorY + 0.90, zF - 0.28, 0, 0, 0, false, false, false);
 
-  // Sala de Jantar (meio esquerdo — sem travessão flutuante)
+  // Sala de Jantar (meio esquerdo)
   addBox(1.10, 0.76, 2.10, tableWood, xL + 1.75, floorY + 0.38, zF - 6.10, 0, 0, 0, true, false, true);
   [-0.65, 0, 0.65].forEach((oz) => {
     addBox(0.42, 0.46, 0.42, woodMid, xL + 1.00, floorY + 0.23, zF - 6.10 + oz, 0, 0, 0, false, false, false);
