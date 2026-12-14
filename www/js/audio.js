@@ -526,8 +526,10 @@ window.GameAudio = (function () {
     const G = window.Game;
     if (!enabled) return;
 
+    const isRidingMoto = !!(G && (G.mode === 'moto' || (G.mode === 'drive' && G.activeVehicle === 'moto')));
+
     if (!ctx) {
-      if (G && (G.ignition === 2 || (G.mode === 'moto' && G.motoIgnition !== false))) {
+      if (G && (G.ignition === 2 || (isRidingMoto && G.motoIgnition !== false))) {
         init();
       }
       if (!ctx) return;
@@ -540,85 +542,84 @@ window.GameAudio = (function () {
     const now = ctx.currentTime;
 
     // 1. Som realista monocilíndrico 125/150cc da Motoca 99
-    if (G && G.mode === 'moto') {
-      const motoKeyOn = G.motoIgnition !== false && (G.motoFuel || 0) > 0;
+    if (isRidingMoto) {
+      const motoKeyOn = G.motoIgnition !== false && (typeof G.motoFuel === 'number' ? G.motoFuel : 100) > 0;
       if (!motoKeyOn) {
         engineMasterGain.gain.setTargetAtTime(0, now, 0.06);
         turboWhistleGain.gain.setTargetAtTime(0, now, 0.06);
-        return;
-      }
-
-      const speedKmh = Math.abs(G.motoSpeed || 0) * 3.6;
-      const isGrau = !!(G.input && G.input.grau && speedKmh <= 80);
-      const throttle = (G.input && G.input.gas) || isGrau ? 1 : 0;
-      const wheelieFactor = Math.max(0, G.motoWheelie || 0);
-
-      const idlePulse = 20 + Math.sin(now * 26) * 1.2;
-      const monoF = idlePulse + (speedKmh / 115) * 52 + throttle * 18 + wheelieFactor * 15;
-
-      oscPulse.frequency.setTargetAtTime(monoF, now, 0.035);
-      oscCore1.frequency.setTargetAtTime(monoF * 2.0, now, 0.035);
-      oscCore2.frequency.setTargetAtTime(monoF * 3.03, now, 0.035);
-      oscIntake.frequency.setTargetAtTime(monoF * 4.0, now, 0.035);
-
-      engineExhaustBand.frequency.setTargetAtTime(205 + throttle * 145 + wheelieFactor * 95, now, 0.04);
-      engineLowFilter.frequency.setTargetAtTime(510 + throttle * 480 + speedKmh * 5, now, 0.04);
-      engineLowFilter.Q.setTargetAtTime(2.8 + throttle * 0.8, now, 0.05);
-
-      engineNoiseFilter.frequency.setTargetAtTime(360 + throttle * 440 + speedKmh * 6, now, 0.04);
-      engineNoiseGain.gain.setTargetAtTime(0.24 + throttle * 0.28, now, 0.04);
-      turboWhistleGain.gain.setTargetAtTime(0, now, 0.05);
-      engineMasterGain.gain.setTargetAtTime(0.32 + throttle * 0.14, now, 0.04);
-      return;
-    }
-
-    // 2. Som realista do Barão 76 (4 cilindros)
-    const canRun = G && G.ignition === 2 && (typeof G.canEngineStart === 'function' ? G.canEngineStart() : true);
-    if (canRun) {
-      const rpm = Math.max(880, G.rpm || 920);
-      const maxRpm = G.tuning && G.tuning.turboInstalled ? 6800 : 6200;
-      const rpmNorm = Math.min(1, Math.max(0, (rpm - 880) / (maxRpm - 880)));
-      const throttle = G.mode === 'drive' && G.input && G.input.gas ? 1 : 0;
-      const hasTurbo = !!(G.tuning && G.tuning.turboInstalled);
-
-      const idleFlutter = rpm < 1200 ? Math.sin(now * 16) * 0.85 : 0;
-      const firingFreq = (rpm / 60) * 2 + idleFlutter;
-
-      oscPulse.frequency.setTargetAtTime(firingFreq * 0.5, now, 0.045);
-      oscCore1.frequency.setTargetAtTime(firingFreq, now, 0.045);
-      oscCore2.frequency.setTargetAtTime(firingFreq * 1.012 + 0.6, now, 0.045);
-      oscIntake.frequency.setTargetAtTime(firingFreq * 2.0, now, 0.045);
-
-      const cutoff = 260 + rpmNorm * 680 + throttle * 340;
-      engineLowFilter.frequency.setTargetAtTime(cutoff, now, 0.05);
-      engineLowFilter.Q.setTargetAtTime(1.9 + throttle * 1.1, now, 0.06);
-
-      engineExhaustBand.frequency.setTargetAtTime(115 + rpmNorm * 140, now, 0.06);
-
-      engineNoiseFilter.frequency.setTargetAtTime(160 + rpmNorm * 520 + throttle * 220, now, 0.05);
-      engineNoiseGain.gain.setTargetAtTime(0.16 + rpmNorm * 0.24 + throttle * 0.22, now, 0.05);
-
-      if (hasTurbo && rpm > 2400) {
-        const turboBoost = Math.min(1, ((rpm - 2400) / 4200) * (0.35 + throttle * 0.65));
-        turboWhistleOsc.frequency.setTargetAtTime(2100 + turboBoost * 2400, now, 0.06);
-        turboWhistleGain.gain.setTargetAtTime(turboBoost * 0.055, now, 0.06);
       } else {
-        turboWhistleGain.gain.setTargetAtTime(0, now, 0.06);
-      }
+        const speedKmh = Math.abs(G.motoSpeed || 0) * 3.6;
+        const isGrau = !!(G.input && G.input.grau && speedKmh <= 80);
+        const throttle = (G.input && G.input.gas) || isGrau ? 1 : 0;
+        const wheelieFactor = Math.max(0, G.motoWheelie || 0);
 
-      const targetVol = isDriving
-        ? (0.26 + rpmNorm * 0.14 + throttle * 0.12)
-        : (0.14 + rpmNorm * 0.08);
-      engineMasterGain.gain.setTargetAtTime(targetVol, now, 0.06);
+        const idlePulse = 20 + Math.sin(now * 26) * 1.2;
+        const monoF = idlePulse + (speedKmh / 115) * 52 + throttle * 18 + wheelieFactor * 15;
+
+        oscPulse.frequency.setTargetAtTime(monoF, now, 0.035);
+        oscCore1.frequency.setTargetAtTime(monoF * 2.0, now, 0.035);
+        oscCore2.frequency.setTargetAtTime(monoF * 3.03, now, 0.035);
+        oscIntake.frequency.setTargetAtTime(monoF * 4.0, now, 0.035);
+
+        engineExhaustBand.frequency.setTargetAtTime(205 + throttle * 145 + wheelieFactor * 95, now, 0.04);
+        engineLowFilter.frequency.setTargetAtTime(510 + throttle * 480 + speedKmh * 5, now, 0.04);
+        engineLowFilter.Q.setTargetAtTime(2.8 + throttle * 0.8, now, 0.05);
+
+        engineNoiseFilter.frequency.setTargetAtTime(360 + throttle * 440 + speedKmh * 6, now, 0.04);
+        engineNoiseGain.gain.setTargetAtTime(0.24 + throttle * 0.28, now, 0.04);
+        turboWhistleGain.gain.setTargetAtTime(0, now, 0.05);
+        engineMasterGain.gain.setTargetAtTime(0.32 + throttle * 0.14, now, 0.04);
+      }
     } else {
-      engineMasterGain.gain.setTargetAtTime(0, now, 0.08);
-      if (turboWhistleGain) {
-        turboWhistleGain.gain.setTargetAtTime(0, now, 0.08);
+      // 2. Som realista do Barão 76 (4 cilindros)
+      const canRun = G && G.ignition === 2 && (typeof G.canEngineStart === 'function' ? G.canEngineStart() : true);
+      if (canRun) {
+        const rpm = Math.max(880, G.rpm || 920);
+        const maxRpm = G.tuning && G.tuning.turboInstalled ? 6800 : 6200;
+        const rpmNorm = Math.min(1, Math.max(0, (rpm - 880) / (maxRpm - 880)));
+        const throttle = G.mode === 'drive' && G.input && G.input.gas ? 1 : 0;
+        const hasTurbo = !!(G.tuning && G.tuning.turboInstalled);
+
+        const idleFlutter = rpm < 1200 ? Math.sin(now * 16) * 0.85 : 0;
+        const firingFreq = (rpm / 60) * 2 + idleFlutter;
+
+        oscPulse.frequency.setTargetAtTime(firingFreq * 0.5, now, 0.045);
+        oscCore1.frequency.setTargetAtTime(firingFreq, now, 0.045);
+        oscCore2.frequency.setTargetAtTime(firingFreq * 1.012 + 0.6, now, 0.045);
+        oscIntake.frequency.setTargetAtTime(firingFreq * 2.0, now, 0.045);
+
+        const cutoff = 260 + rpmNorm * 680 + throttle * 340;
+        engineLowFilter.frequency.setTargetAtTime(cutoff, now, 0.05);
+        engineLowFilter.Q.setTargetAtTime(1.9 + throttle * 1.1, now, 0.06);
+
+        engineExhaustBand.frequency.setTargetAtTime(115 + rpmNorm * 140, now, 0.06);
+
+        engineNoiseFilter.frequency.setTargetAtTime(160 + rpmNorm * 520 + throttle * 220, now, 0.05);
+        engineNoiseGain.gain.setTargetAtTime(0.16 + rpmNorm * 0.24 + throttle * 0.22, now, 0.05);
+
+        if (hasTurbo && rpm > 2400) {
+          const turboBoost = Math.min(1, ((rpm - 2400) / 4200) * (0.35 + throttle * 0.65));
+          turboWhistleOsc.frequency.setTargetAtTime(2100 + turboBoost * 2400, now, 0.06);
+          turboWhistleGain.gain.setTargetAtTime(turboBoost * 0.055, now, 0.06);
+        } else {
+          turboWhistleGain.gain.setTargetAtTime(0, now, 0.06);
+        }
+
+        const targetVol = isDriving
+          ? (0.26 + rpmNorm * 0.14 + throttle * 0.12)
+          : (0.14 + rpmNorm * 0.08);
+        engineMasterGain.gain.setTargetAtTime(targetVol, now, 0.06);
+      } else {
+        engineMasterGain.gain.setTargetAtTime(0, now, 0.08);
+        if (turboWhistleGain) {
+          turboWhistleGain.gain.setTargetAtTime(0, now, 0.08);
+        }
       }
     }
 
+    // Passarinhos apenas na Fazenda e na rodovia fora de Happy City (px > -4220)
     const nowMs = performance.now();
-    if (px > -3600 && nowMs - lastBirdTime > 5200 + Math.random() * 6500) {
+    if (px > -4220 && nowMs - lastBirdTime > 5200 + Math.random() * 6500) {
       lastBirdTime = nowMs;
       playBirdChirp();
     }
@@ -627,9 +628,12 @@ window.GameAudio = (function () {
   function updateEngineSound() {
     const G = window.Game;
     if (!G) return;
-    const px = G.mode === 'drive' && G.carGroup ? G.carGroup.position.x : (G.player ? G.player.x : 0);
-    const pz = G.mode === 'drive' && G.carGroup ? G.carGroup.position.z : (G.player ? G.player.z : 0);
-    updateAmbient(px, pz, G.mode === 'drive');
+    const isMoto = G.mode === 'moto' || (G.mode === 'drive' && G.activeVehicle === 'moto');
+    const activeVeh = isMoto ? G.motoGroup : G.carGroup;
+    const isDriving = G.mode === 'drive' || isMoto;
+    const px = isDriving && activeVeh ? activeVeh.position.x : (G.player ? G.player.x : 0);
+    const pz = isDriving && activeVeh ? activeVeh.position.z : (G.player ? G.player.z : 0);
+    updateAmbient(px, pz, isDriving);
   }
 
   return {
