@@ -7,78 +7,96 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
   G.player.pitch = Math.max(-1.25, Math.min(1.25, G.player.pitch || 0));
 
   // ==================== ENTRAR E SAIR DO BARÃO 76 / MOTOCA 99 ====================
-  if (typeof G.enterCar !== 'function') {
-    G.enterCar = function () {
-      if (!car) return;
-      G.mode = 'drive';
-      G.activeVehicle = 'car';
-      G.camMode = 0;
-      G.player.yaw = 0;
-      G.player.pitch = 0;
-      G.isRefueling = false;
-      if (G.heldPump) {
-        G.heldPump.nozzleGroup.position.copy(G.heldPump.restPos);
-        G.heldPump.nozzleGroup.rotation.set(0, 0, 0);
-        if (typeof G.heldPump.syncHose === 'function') G.heldPump.syncHose();
-        G.heldPump.updatePumpScreen(G.heldPump.litersDispensed || 0, G.heldPump.totalCost || 0, false);
-        G.heldPump = null;
-      }
-      if (G.holdingItem && G.holdingItem !== 'wrench') {
-        G.holdingItem = null;
-      }
-      if (typeof G.syncAssemblyVisuals === 'function') G.syncAssemblyVisuals();
-    };
-  }
+  G.enterCar = function () {
+    if (!car) return;
+    G.mode = 'drive';
+    G.activeVehicle = 'car';
+    G.camMode = 0;
+    G.player.yaw = 0;
+    G.player.pitch = 0;
+    G.isRefueling = false;
+    if (G.heldPump) {
+      G.heldPump.nozzleGroup.position.copy(G.heldPump.restPos);
+      G.heldPump.nozzleGroup.rotation.set(0, 0, 0);
+      if (typeof G.heldPump.syncHose === 'function') G.heldPump.syncHose();
+      G.heldPump.updatePumpScreen(G.heldPump.litersDispensed || 0, G.heldPump.totalCost || 0, false);
+      G.heldPump = null;
+    }
+    if (G.holdingItem && G.holdingItem !== 'wrench') {
+      G.holdingItem = null;
+    }
+    if (typeof G.syncAssemblyVisuals === 'function') G.syncAssemblyVisuals();
+  };
 
-  if (typeof G.enterMoto !== 'function') {
-    G.enterMoto = function () {
-      G.mode = 'drive';
-      G.activeVehicle = 'moto';
-      G.camMode = 4;
-      G.player.yaw = 0;
-      G.player.pitch = 0;
-      G.isRefueling = false;
-    };
-  }
+  G.enterMoto = function () {
+    if (!G.motoGroup) return;
+    G.mode = 'drive';
+    G.activeVehicle = 'moto';
+    G.camMode = 4;
+    G.player.yaw = 0;
+    G.player.pitch = 0;
+    G.isRefueling = false;
+    if (typeof G.motoFuel !== 'number') G.motoFuel = 100;
+    if (G.heldPump) {
+      G.heldPump.nozzleGroup.position.copy(G.heldPump.restPos);
+      G.heldPump.nozzleGroup.rotation.set(0, 0, 0);
+      if (typeof G.heldPump.syncHose === 'function') G.heldPump.syncHose();
+      G.heldPump.updatePumpScreen(G.heldPump.litersDispensed || 0, G.heldPump.totalCost || 0, false);
+      G.heldPump = null;
+    }
+    if (G.holdingItem && G.holdingItem !== 'wrench') {
+      G.holdingItem = null;
+    }
+  };
 
-  if (typeof G.exitVehicle !== 'function') {
-    G.exitVehicle = function () {
-      if (!car) return;
-      car.updateMatrixWorld(true);
-      const exitCandidates = [
-        [1.55, -0.10],
-        [1.85, -0.35],
-        [-1.55, -0.10],
-        [0, -2.65]
-      ];
-      let chosen = null;
-      for (let i = 0; i < exitCandidates.length; i++) {
-        const pt = new THREE.Vector3(exitCandidates[i][0], 0, exitCandidates[i][1]).applyMatrix4(car.matrixWorld);
-        if (!hitsWorldCollider(pt.x, pt.z, 0.30)) {
-          chosen = pt;
-          break;
-        }
-      }
-      if (!chosen) {
-        chosen = new THREE.Vector3(1.65, 0, -0.15).applyMatrix4(car.matrixWorld);
-      }
+  G.exitVehicle = function () {
+    const isMoto = G.activeVehicle === 'moto' && G.motoGroup;
+    const veh = isMoto ? G.motoGroup : car;
+    if (!veh) return;
 
-      G.mode = 'walk';
-      G.activeVehicle = null;
-      G.input.gas = false;
-      G.input.brake = false;
-      G.input.left = false;
-      G.input.right = false;
-      G.player.x = chosen.x;
-      G.player.z = chosen.z;
-      const groundY = G.getSurfaceY
-        ? G.getSurfaceY(chosen.x, chosen.z, car.position.y)
-        : (G.getTerrainHeight ? G.getTerrainHeight(chosen.x, chosen.z) : 0);
-      G.player.y = (Number.isFinite(groundY) ? groundY : car.position.y) + 1.62;
-      G.player.yaw = car.rotation.y + Math.PI / 2;
-      G.player.pitch = -0.05;
-    };
-  }
+    veh.updateMatrixWorld(true);
+    const exitCandidates = isMoto
+      ? [
+          [0.95, 0.0],
+          [-0.95, 0.0],
+          [0, -1.25],
+          [0, 1.25]
+        ]
+      : [
+          [1.55, -0.10],
+          [1.85, -0.35],
+          [-1.55, -0.10],
+          [0, -2.65]
+        ];
+
+    let chosen = null;
+    for (let i = 0; i < exitCandidates.length; i++) {
+      const pt = new THREE.Vector3(exitCandidates[i][0], 0, exitCandidates[i][1]).applyMatrix4(veh.matrixWorld);
+      if (!hitsWorldCollider(pt.x, pt.z, 0.30)) {
+        chosen = pt;
+        break;
+      }
+    }
+    if (!chosen) {
+      chosen = new THREE.Vector3(isMoto ? 0.95 : 1.65, 0, -0.15).applyMatrix4(veh.matrixWorld);
+    }
+
+    G.mode = 'walk';
+    G.activeVehicle = null;
+    G.input.gas = false;
+    G.input.brake = false;
+    G.input.left = false;
+    G.input.right = false;
+    G.input.wheelie = false;
+    G.player.x = chosen.x;
+    G.player.z = chosen.z;
+    const groundY = G.getSurfaceY
+      ? G.getSurfaceY(chosen.x, chosen.z, veh.position.y)
+      : (G.getTerrainHeight ? G.getTerrainHeight(chosen.x, chosen.z) : 0);
+    G.player.y = (Number.isFinite(groundY) ? groundY : veh.position.y) + 1.62;
+    G.player.yaw = veh.rotation.y + Math.PI / 2;
+    G.player.pitch = -0.05;
+  };
 
   G.getDetachBlockReason = function (partId) {
     const a = G.assembly || {};
@@ -154,7 +172,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     return null;
   }
 
-  // Empurra suavemente o jogador para fora da borda mais próxima do collider (nunca teleporta para o carro!)
+  // Empurra suavemente o jogador para fora da borda mais próxima do collider
   function resolveLocalDepenetration(rad) {
     const b = hitsWorldCollider(G.player.x, G.player.z, rad);
     if (!b) return;
@@ -405,66 +423,124 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     if (G.handWrenchMesh) G.handWrenchMesh.visible = false;
   }
 
-  // ==================== CÂMERAS DO CARRO ====================
-  if (G.mode === 'drive') {
-    car.updateMatrixWorld(true);
-    if (G.camMode === 0) {
-      const headLocal = new THREE.Vector3(0.38, 1.15, -0.14);
-      cam.position.copy(headLocal.applyMatrix4(car.matrixWorld));
-      cam.up.set(0, 1, 0);
-      cam.rotation.order = 'YXZ';
-      cam.rotation.y = car.rotation.y + Math.PI + G.player.yaw;
-      cam.rotation.x = G.player.pitch - 0.14;
-      cam.rotation.z = 0;
-    } else if (G.camMode === 4) {
-      const smoothDist = 1 - Math.exp(-3.2 * dt);
-      const smoothSwing = 1 - Math.exp(-4.5 * dt);
-      const smoothCenter = 1 - Math.exp(-1.8 * dt);
+  // ==================== CÂMERAS DO CARRO E DA MOTOCA 99 ====================
+  const isMoto = G.mode === 'drive' && G.activeVehicle === 'moto' && G.motoGroup;
+  const activeVeh = isMoto ? G.motoGroup : car;
 
-      const speedAbs = Math.abs(G.speed || 0);
-      const speedNorm = Math.min(1, speedAbs / 38);
-      const accelBoost = (G.input.gas && G.gear !== 'N' && G.gear !== 'R') ? 0.48 : (G.input.brake ? -0.40 : 0);
-      const targetDist = 5.4 + speedNorm * 2.4 + accelBoost;
+  if (G.mode === 'drive' && activeVeh) {
+    activeVeh.updateMatrixWorld(true);
 
-      if (G.gtaCamDist === undefined) G.gtaCamDist = 5.4;
-      G.gtaCamDist += (targetDist - G.gtaCamDist) * smoothDist;
-
-      const targetSwing = -(G.steerAngle || 0) * Math.min(1.0, speedAbs / 7) * 0.40;
-      if (G.gtaCamSwing === undefined) G.gtaCamSwing = 0;
-      G.gtaCamSwing += (targetSwing - G.gtaCamSwing) * smoothSwing;
-
-      const idleSec = (performance.now() - (G.lastCamTouchTime || 0)) / 1000;
-      if (idleSec > 5.0 && !G.isLookingCam) {
-        G.player.yaw += (0 - G.player.yaw) * smoothCenter;
-        G.player.pitch += (0 - G.player.pitch) * smoothCenter;
-        if (Math.abs(G.player.yaw) < 0.004) G.player.yaw = 0;
-        if (Math.abs(G.player.pitch) < 0.004) G.player.pitch = 0;
-      }
-
-      const totalAngle = G.player.yaw + G.gtaCamSwing;
-      const dist = G.gtaCamDist;
-      const camHeight = Math.max(1.15, Math.min(4.8, 2.05 + speedNorm * 0.32 - G.player.pitch * 2.1));
-      const offsetLocal = new THREE.Vector3(Math.sin(totalAngle) * dist, camHeight, -Math.cos(totalAngle) * dist);
-
-      cam.position.copy(offsetLocal.applyMatrix4(car.matrixWorld));
-      cam.up.set(0, 1, 0);
-      const lookAhead = new THREE.Vector3(0, 0.95, 0.9 + speedNorm * 1.0).applyMatrix4(car.matrixWorld);
-      cam.lookAt(lookAhead);
-    } else {
-      let offsetLocal;
-      if (G.camMode === 1) {
-        const dist = G.extCamDist || 6.8;
-        const ang = G.player.yaw;
-        const camHeight = Math.max(0.85, Math.min(5.6, 2.55 - G.player.pitch * 2.4));
-        offsetLocal = new THREE.Vector3(Math.sin(ang) * dist, camHeight, -Math.cos(ang) * dist);
-      } else if (G.camMode === 2) {
-        offsetLocal = new THREE.Vector3(3.8, 2.15, 5.8);
+    if (isMoto) {
+      if (G.camMode === 0) {
+        // Visão em primeira pessoa (no guidão da Motoca 99)
+        const headLocal = new THREE.Vector3(0, 1.32, 0.12);
+        cam.position.copy(headLocal.applyMatrix4(activeVeh.matrixWorld));
+        cam.up.set(0, 1, 0);
+        cam.rotation.order = 'YXZ';
+        cam.rotation.y = activeVeh.rotation.y + Math.PI + G.player.yaw;
+        cam.rotation.x = G.player.pitch - 0.12;
+        cam.rotation.z = 0;
       } else {
-        offsetLocal = new THREE.Vector3(6.2, 1.95, 0.2);
+        // Visão externa estilo GTA atrás da Motoca 99
+        const smoothDist = 1 - Math.exp(-3.5 * dt);
+        const smoothSwing = 1 - Math.exp(-4.8 * dt);
+        const smoothCenter = 1 - Math.exp(-1.8 * dt);
+
+        const speedAbs = Math.abs(G.motoSpeed || 0);
+        const speedNorm = Math.min(1, speedAbs / 32);
+        const targetDist = 3.6 + speedNorm * 1.4;
+
+        if (G.motoCamDist === undefined) G.motoCamDist = 3.6;
+        G.motoCamDist += (targetDist - G.motoCamDist) * smoothDist;
+
+        const targetSwing = -(G.motoSteer || 0) * Math.min(1.0, speedAbs / 5) * 0.35;
+        if (G.motoCamSwing === undefined) G.motoCamSwing = 0;
+        G.motoCamSwing += (targetSwing - G.motoCamSwing) * smoothSwing;
+
+        const idleSec = (performance.now() - (G.lastCamTouchTime || 0)) / 1000;
+        if (idleSec > 5.0 && !G.isLookingCam) {
+          G.player.yaw += (0 - G.player.yaw) * smoothCenter;
+          G.player.pitch += (0 - G.player.pitch) * smoothCenter;
+          if (Math.abs(G.player.yaw) < 0.004) G.player.yaw = 0;
+          if (Math.abs(G.player.pitch) < 0.004) G.player.pitch = 0;
+        }
+
+        const totalAngle = G.player.yaw + G.motoCamSwing;
+        const dist = G.camMode === 1 ? (G.extCamDist || 4.5) : G.motoCamDist;
+        const camHeight = Math.max(0.95, Math.min(3.8, 1.58 + speedNorm * 0.25 - G.player.pitch * 1.6));
+
+        const yawOnly = activeVeh.rotation.y + totalAngle;
+        cam.position.set(
+          activeVeh.position.x - Math.sin(yawOnly) * dist,
+          activeVeh.position.y + camHeight,
+          activeVeh.position.z - Math.cos(yawOnly) * dist
+        );
+        cam.up.set(0, 1, 0);
+        cam.lookAt(
+          activeVeh.position.x + Math.sin(activeVeh.rotation.y) * 0.8,
+          activeVeh.position.y + 0.88,
+          activeVeh.position.z + Math.cos(activeVeh.rotation.y) * 0.8
+        );
       }
-      cam.position.copy(offsetLocal.applyMatrix4(car.matrixWorld));
-      cam.up.set(0, 1, 0);
-      cam.lookAt(new THREE.Vector3(0, 0.85, 0.2).applyMatrix4(car.matrixWorld));
+    } else {
+      if (G.camMode === 0) {
+        const headLocal = new THREE.Vector3(0.38, 1.15, -0.14);
+        cam.position.copy(headLocal.applyMatrix4(car.matrixWorld));
+        cam.up.set(0, 1, 0);
+        cam.rotation.order = 'YXZ';
+        cam.rotation.y = car.rotation.y + Math.PI + G.player.yaw;
+        cam.rotation.x = G.player.pitch - 0.14;
+        cam.rotation.z = 0;
+      } else if (G.camMode === 4) {
+        const smoothDist = 1 - Math.exp(-3.2 * dt);
+        const smoothSwing = 1 - Math.exp(-4.5 * dt);
+        const smoothCenter = 1 - Math.exp(-1.8 * dt);
+
+        const speedAbs = Math.abs(G.speed || 0);
+        const speedNorm = Math.min(1, speedAbs / 38);
+        const accelBoost = (G.input.gas && G.gear !== 'N' && G.gear !== 'R') ? 0.48 : (G.input.brake ? -0.40 : 0);
+        const targetDist = 5.4 + speedNorm * 2.4 + accelBoost;
+
+        if (G.gtaCamDist === undefined) G.gtaCamDist = 5.4;
+        G.gtaCamDist += (targetDist - G.gtaCamDist) * smoothDist;
+
+        const targetSwing = -(G.steerAngle || 0) * Math.min(1.0, speedAbs / 7) * 0.40;
+        if (G.gtaCamSwing === undefined) G.gtaCamSwing = 0;
+        G.gtaCamSwing += (targetSwing - G.gtaCamSwing) * smoothSwing;
+
+        const idleSec = (performance.now() - (G.lastCamTouchTime || 0)) / 1000;
+        if (idleSec > 5.0 && !G.isLookingCam) {
+          G.player.yaw += (0 - G.player.yaw) * smoothCenter;
+          G.player.pitch += (0 - G.player.pitch) * smoothCenter;
+          if (Math.abs(G.player.yaw) < 0.004) G.player.yaw = 0;
+          if (Math.abs(G.player.pitch) < 0.004) G.player.pitch = 0;
+        }
+
+        const totalAngle = G.player.yaw + G.gtaCamSwing;
+        const dist = G.gtaCamDist;
+        const camHeight = Math.max(1.15, Math.min(4.8, 2.05 + speedNorm * 0.32 - G.player.pitch * 2.1));
+        const offsetLocal = new THREE.Vector3(Math.sin(totalAngle) * dist, camHeight, -Math.cos(totalAngle) * dist);
+
+        cam.position.copy(offsetLocal.applyMatrix4(car.matrixWorld));
+        cam.up.set(0, 1, 0);
+        const lookAhead = new THREE.Vector3(0, 0.95, 0.9 + speedNorm * 1.0).applyMatrix4(car.matrixWorld);
+        cam.lookAt(lookAhead);
+      } else {
+        let offsetLocal;
+        if (G.camMode === 1) {
+          const dist = G.extCamDist || 6.8;
+          const ang = G.player.yaw;
+          const camHeight = Math.max(0.85, Math.min(5.6, 2.55 - G.player.pitch * 2.4));
+          offsetLocal = new THREE.Vector3(Math.sin(ang) * dist, camHeight, -Math.cos(ang) * dist);
+        } else if (G.camMode === 2) {
+          offsetLocal = new THREE.Vector3(3.8, 2.15, 5.8);
+        } else {
+          offsetLocal = new THREE.Vector3(6.2, 1.95, 0.2);
+        }
+        cam.position.copy(offsetLocal.applyMatrix4(car.matrixWorld));
+        cam.up.set(0, 1, 0);
+        cam.lookAt(new THREE.Vector3(0, 0.85, 0.2).applyMatrix4(car.matrixWorld));
+      }
     }
   }
 
@@ -473,10 +549,10 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
   const yawEl = document.getElementById('dev-yaw');
   const devTargetEl = document.getElementById('dev-target');
   if (coordsEl && yawEl) {
-    const px = G.mode === 'drive' ? car.position.x : G.player.x;
-    const py = G.mode === 'drive' ? car.position.y : G.player.y;
-    const pz = G.mode === 'drive' ? car.position.z : G.player.z;
-    const deg = Math.round(((G.mode === 'drive' ? car.rotation.y : G.player.yaw) * 180 / Math.PI) % 360);
+    const px = G.mode === 'drive' && activeVeh ? activeVeh.position.x : G.player.x;
+    const py = G.mode === 'drive' && activeVeh ? activeVeh.position.y : G.player.y;
+    const pz = G.mode === 'drive' && activeVeh ? activeVeh.position.z : G.player.z;
+    const deg = Math.round(((G.mode === 'drive' && activeVeh ? activeVeh.rotation.y : G.player.yaw) * 180 / Math.PI) % 360);
     coordsEl.textContent = `X: ${px.toFixed(1)} | Y: ${py.toFixed(1)} | Z: ${pz.toFixed(1)}`;
     yawEl.textContent = `${deg}°`;
   }
@@ -514,9 +590,22 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     }
   }
 
-  // ==================== DIRIGINDO: INTERAÇÃO NA CÂMERA INTERNA ====================
+  // ==================== DIRIGINDO / PILOTANDO: INTERAÇÃO ====================
   if (G.mode === 'drive') {
     G.currentTarget = null;
+
+    if (isMoto) {
+      if (Math.abs(G.motoSpeed || 0) < 1.2) {
+        G.currentTarget = { action: 'exitCar', label: 'Descer da Motoca 99' };
+        hintEl.textContent = 'Toque: Descer da Motoca 99';
+        hintEl.style.pointerEvents = 'auto';
+        hintEl.classList.remove('hidden');
+      } else {
+        hintEl.classList.add('hidden');
+      }
+      return;
+    }
+
     const ignFeedback = typeof G.getIgnitionFeedback === 'function' ? G.getIgnitionFeedback() : null;
 
     if (G.camMode === 0) {
