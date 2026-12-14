@@ -15,6 +15,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     G.player.yaw = 0;
     G.player.pitch = 0;
     G.isRefueling = false;
+    G.refuelingTarget = null;
     if (G.heldPump) {
       G.heldPump.nozzleGroup.position.copy(G.heldPump.restPos);
       G.heldPump.nozzleGroup.rotation.set(0, 0, 0);
@@ -36,8 +37,10 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     G.player.yaw = 0;
     G.player.pitch = 0;
     G.isRefueling = false;
+    G.refuelingTarget = null;
     if (typeof G.motoFuel !== 'number') G.motoFuel = 100;
     if (typeof G.motoOdometer !== 'number') G.motoOdometer = 0;
+    if (typeof G.motoIgnition !== 'boolean') G.motoIgnition = true;
     if (window.GameMoto && typeof window.GameMoto.ensureTitanDashboard === 'function') {
       window.GameMoto.ensureTitanDashboard();
     }
@@ -270,11 +273,18 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       const distPump = Math.hypot(G.player.x - G.heldPump.position.x, G.player.z - G.heldPump.position.z);
       if (distPump > 9.5) {
         G.isRefueling = false;
+        G.refuelingTarget = null;
         G.heldPump.nozzleGroup.position.copy(G.heldPump.restPos);
         G.heldPump.nozzleGroup.rotation.set(0, 0, 0);
         G.heldPump.syncHose();
         G.heldPump.updatePumpScreen(G.heldPump.litersDispensed, G.heldPump.totalCost, false);
         G.heldPump = null;
+      } else if (G.isRefueling && G.refuelingTarget === 'moto' && G.motoGroup) {
+        G.motoGroup.updateMatrixWorld(true);
+        const targetMotoTank = new THREE.Vector3(0, 1.02, 0.14).applyMatrix4(G.motoGroup.matrixWorld);
+        G.heldPump.nozzleGroup.position.lerp(targetMotoTank, 1 - Math.exp(-18 * dt));
+        G.heldPump.nozzleGroup.rotation.set(-0.45, G.motoGroup.rotation.y, 0);
+        G.heldPump.syncHose();
       } else if (G.isRefueling && G.refuelNeckWorldPos) {
         const targetFiller = new THREE.Vector3(0.92, 0.63, -1.68).applyMatrix4(car.matrixWorld);
         G.heldPump.nozzleGroup.position.lerp(targetFiller, 1 - Math.exp(-18 * dt));
@@ -427,6 +437,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     }
   } else {
     G.isRefueling = false;
+    G.refuelingTarget = null;
     if (G.handWrenchMesh) G.handWrenchMesh.visible = false;
   }
 
@@ -439,16 +450,15 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
 
     if (isMoto) {
       if (G.camMode === 0) {
-        // Câmera interna afastada para mostrar o guidão, retrovisores e painel estilo Titan 99
-        const headLocal = new THREE.Vector3(0, 1.32, -0.18);
+        // Câmera interna enquadrando o painel inclinado na direção do piloto + guidão + chave
+        const headLocal = new THREE.Vector3(0, 1.30, -0.22);
         cam.position.copy(headLocal.applyMatrix4(activeVeh.matrixWorld));
         cam.up.set(0, 1, 0);
         cam.rotation.order = 'YXZ';
         cam.rotation.y = activeVeh.rotation.y + Math.PI + G.player.yaw;
-        cam.rotation.x = G.player.pitch - 0.26 - (G.motoWheelieAngle || 0) * 0.65;
+        cam.rotation.x = G.player.pitch - 0.34 - (G.motoWheelieAngle || 0) * 0.65;
         cam.rotation.z = 0;
       } else {
-        // Visão externa estilo GTA atrás da Motoca 99
         const smoothDist = 1 - Math.exp(-3.5 * dt);
         const smoothSwing = 1 - Math.exp(-4.8 * dt);
         const smoothCenter = 1 - Math.exp(-1.8 * dt);
@@ -602,6 +612,20 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     G.currentTarget = null;
 
     if (isMoto) {
+      // Permite tocar na chave da moto mesmo pilotando para ligar/desligar
+      for (let i = 0; i < allHits.length; i++) {
+        if (allHits[i].distance > 2.4) break;
+        const obj = allHits[i].object;
+        if (obj && obj.userData && obj.userData.action === 'toggleMotoIgnition') {
+          G.currentTarget = obj.userData;
+          hintEl.textContent = G.motoIgnition !== false
+            ? '🔑 Toque: Desligar Chave da Motoca 99'
+            : '🔑 Toque: Ligar Chave da Motoca 99';
+          hintEl.classList.remove('hidden');
+          return;
+        }
+      }
+
       if (Math.abs(G.motoSpeed || 0) < 1.2) {
         G.currentTarget = { action: 'exitCar', label: 'Descer da Motoca 99' };
         hintEl.textContent = 'Toque: Descer da Motoca 99';
@@ -770,13 +794,63 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
   }
   if (!found) found = fallbackFound;
 
-  if (G.isRefueling && (!found || found.userData.action !== 'refuelCar')) {
+  if (G.isRefueling && (!found || (found.userData.action !== 'refuelCar' && found.userData.action !== 'refuelMoto'))) {
     G.isRefueling = false;
+    G.refuelingTarget = null;
   }
 
   if (found) {
     const u = found.userData;
     G.currentTarget = u;
+
+    if (u.action === 'toggleMotoIgnition') {
+      hintEl.textContent = G.motoIgnition !== false
+        ? '🔑 Toque: Desligar Chave da Motoca 99'
+        : '🔑 Toque: Ligar Chave da Motoca 99';
+      hintEl.classList.remove('hidden');
+      return;
+    }
+
+    if (u.action === 'titanMoto') {
+      hintEl.textContent = '🏍️ Toque no Banco: Montar na Motoca 99';
+      hintEl.classList.remove('hidden');
+      return;
+    }
+
+    if (u.action === 'refuelMoto') {
+      const mFuel = typeof G.motoFuel === 'number' ? G.motoFuel : 100;
+      if (G.heldPump) {
+        if (mFuel >= 99.9) {
+          G.isRefueling = false;
+          G.refuelingTarget = null;
+          hintEl.textContent = `⛽ Tanque da Moto 100% Cheio! (${G.heldPump.litersDispensed.toFixed(1)}L • R$ ${G.heldPump.totalCost.toFixed(2)})`;
+        } else if (G.isRefueling && G.refuelingTarget === 'moto') {
+          hintEl.textContent = `⛽ Abastecendo Moto: ${G.heldPump.litersDispensed.toFixed(1)}L (R$ ${G.heldPump.totalCost.toFixed(2)}) • Moto: ${Math.round(mFuel)}% [Toque p/ Parar]`;
+        } else {
+          hintEl.textContent = `⛽ Toque no Tanque da Moto: Abastecer (${G.heldPump.label} • Moto: ${Math.round(mFuel)}%)`;
+        }
+        hintEl.classList.remove('hidden');
+      } else if (G.holdingItem === 'jerrycan') {
+        if (mFuel >= 99.9) {
+          G.isRefueling = false;
+          G.refuelingTarget = null;
+          hintEl.textContent = `⛽ Tanque da Moto 100% Cheio! (Galão: ${Math.round(G.jerrycanFuel)}%)`;
+        } else if ((G.jerrycanFuel || 0) <= 0.1) {
+          G.isRefueling = false;
+          G.refuelingTarget = null;
+          hintEl.textContent = `⛽ Galão vazio! (Moto: ${Math.round(mFuel)}%)`;
+        } else if (G.isRefueling && G.refuelingTarget === 'moto') {
+          hintEl.textContent = `⛽ Enchendo Tanque da Moto: ${Math.round(mFuel)}% (Galão: ${Math.round(G.jerrycanFuel)}%) [Toque p/ Parar]`;
+        } else {
+          hintEl.textContent = `⛽ Toque no Tanque da Moto: Despejar Galão (Moto: ${Math.round(mFuel)}% | Galão: ${Math.round(G.jerrycanFuel)}%)`;
+        }
+        hintEl.classList.remove('hidden');
+      } else {
+        hintEl.textContent = `⛽ Tanque da Motoca 99 (${Math.round(mFuel)}%) — Pegue o bico ou galão`;
+        hintEl.classList.remove('hidden');
+      }
+      return;
+    }
 
     if (u.action === 'installPart') {
       if (u.partId && u.partId.startsWith('wheel') && typeof G.isWheelCornerLifted === 'function' && !G.isWheelCornerLifted(u.partId)) {
@@ -816,8 +890,9 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       } else if (G.heldPump) {
         if ((G.fuel || 0) >= 99.9) {
           G.isRefueling = false;
+          G.refuelingTarget = null;
           hintEl.textContent = `⛽ Tanque 100% Cheio! (${G.heldPump.litersDispensed.toFixed(1)}L • R$ ${G.heldPump.totalCost.toFixed(2)})`;
-        } else if (G.isRefueling) {
+        } else if (G.isRefueling && G.refuelingTarget === 'car') {
           hintEl.textContent = `⛽ Abastecendo ${G.heldPump.label}: ${G.heldPump.litersDispensed.toFixed(1)}L (R$ ${G.heldPump.totalCost.toFixed(2)}) • Tanque: ${Math.round(G.fuel)}% [Toque p/ Parar]`;
         } else {
           hintEl.textContent = `⛽ Toque no Bocal: Iniciar Abastecimento (${G.heldPump.label} • Tanque: ${Math.round(G.fuel)}%)`;
@@ -826,11 +901,13 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       } else if (G.holdingItem === 'jerrycan') {
         if ((G.fuel || 0) >= 99.9) {
           G.isRefueling = false;
+          G.refuelingTarget = null;
           hintEl.textContent = `⛽ Tanque 100% Cheio! (Galão: ${Math.round(G.jerrycanFuel)}%)`;
         } else if ((G.jerrycanFuel || 0) <= 0.1) {
           G.isRefueling = false;
+          G.refuelingTarget = null;
           hintEl.textContent = `⛽ Galão vazio! (Tanque: ${Math.round(G.fuel)}%)`;
-        } else if (G.isRefueling) {
+        } else if (G.isRefueling && G.refuelingTarget === 'car') {
           hintEl.textContent = `⛽ Enchendo Tanque: ${Math.round(G.fuel)}% (Galão: ${Math.round(G.jerrycanFuel)}%) [Toque p/ Parar]`;
         } else {
           hintEl.textContent = `⛽ Toque no Bocal: Despejar Galão (Tanque: ${Math.round(G.fuel)}% | Galão: ${Math.round(G.jerrycanFuel)}%)`;
