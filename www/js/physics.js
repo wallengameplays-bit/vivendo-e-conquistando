@@ -247,9 +247,8 @@ window.updateCarPhysics = function (dt) {
     }
   }
 
-  // ==================== LEITURA DO SOLO POR RODA (QUEBRA-MOLA + RELEVO) ====================
+  // ==================== CONTATO CIRCULAR REAL DO PNEU COM O QUEBRA-MOLA ====================
   const wheelRadius = 0.26;
-  // Medidas exatas do car.js (cornerDefs: x = +-0.82, z = +1.38 / -1.38)
   const wheelHalfTrack = 0.82;
   const frontAxleZ = 1.38;
   const rearAxleZ = -1.38;
@@ -269,23 +268,26 @@ window.updateCarPhysics = function (dt) {
   const sinY = Math.sin(car.rotation.y);
   const cosY = Math.cos(car.rotation.y);
 
-  // Amostra 3 pontos ao longo da banda de rodagem do pneu (frente, centro e trás do contato)
-  // para que o pneu comece a subir suavemente antes do centro da roda cruzar o pico do quebra-mola
+  // Calcula a altura exata do solo sob a circunferência inteira do pneu (de -0.25m a +0.25m)
+  // usando a equação real do círculo do pneu, para que nem a borda dianteira nem a traseira atravesse o quebra-mola
+  const tireSampleOffsets = [-0.25, -0.18, -0.10, 0, 0.10, 0.18, 0.25];
   function worldWheelGround(localX, localZ) {
-    const refY = (car.position.y || 0) + 0.8;
-    let maxContactY = -Infinity;
-    const offsets = [-0.14, 0, 0.14];
-    for (let i = 0; i < offsets.length; i++) {
-      const oz = localZ + offsets[i];
-      const wx = car.position.x + localX * cosY + oz * sinY;
-      const wz = car.position.z - localX * sinY + oz * cosY;
-      const h = sampleRawGroundY(wx, wz, refY);
-      // Pequeno ganho geométrico do arco do pneu nas bordas dianteira/traseira
-      const tireCurveAllowance = offsets[i] === 0 ? 0 : 0.032;
-      const effectiveH = h - tireCurveAllowance;
-      if (effectiveH > maxContactY) maxContactY = effectiveH;
+    const refY = (car.position.y || 0) + 1.0;
+    let maxSupportY = -Infinity;
+    for (let i = 0; i < tireSampleOffsets.length; i++) {
+      const oz = tireSampleOffsets[i];
+      const probeZ = localZ + oz;
+      const wx = car.position.x + localX * cosY + probeZ * sinY;
+      const wz = car.position.z - localX * sinY + probeZ * cosY;
+      const surfaceH = sampleRawGroundY(wx, wz, refY);
+      // Elevação do ponto de contato na circunferência do pneu em relação ao ponto mais baixo da banda
+      const chordLift = wheelRadius - Math.sqrt(Math.max(0, wheelRadius * wheelRadius - oz * oz));
+      const requiredGroundY = surfaceH - chordLift;
+      if (requiredGroundY > maxSupportY) {
+        maxSupportY = requiredGroundY;
+      }
     }
-    return Number.isFinite(maxContactY) ? maxContactY : 0;
+    return Number.isFinite(maxSupportY) ? maxSupportY : 0;
   }
 
   const yFL = worldWheelGround(wheelHalfTrack, frontAxleZ);
@@ -299,11 +301,15 @@ window.updateCarPhysics = function (dt) {
   const rightAvgY = (yFR + yRR) * 0.5;
   const avgWheelGroundY = (frontAvgY + rearAvgY) * 0.5;
 
-  // Inclinação correta nos eixos locais do chassi (Three.js right-handed):
-  // +rotation.x abaixa +Z (frente) e levanta -Z (traseira) -> atan2(rearAvgY - frontAvgY, entreEixos)
-  // +rotation.z levanta +X (esquerda) e abaixa -X (direita) -> atan2(leftAvgY - rightAvgY, bitola)
-  const roadPitchAngle = Math.atan2(rearAvgY - frontAvgY, frontAxleZ - rearAxleZ);
-  const roadRollAngle = Math.atan2(leftAvgY - rightAvgY, wheelHalfTrack * 2);
+  // Inclinação longitudinal (empinar frente ao subir quebra-mola, baixar ao descer)
+  const rawPitchAngle = Math.atan2(rearAvgY - frontAvgY, frontAxleZ - rearAxleZ);
+  // Inclinação lateral suave (amortecida para evitar tombada brusca quando o carro entra levemente diagonal)
+  const rawRollAngle = Math.atan2(rightAvgY - leftAvgY, wheelHalfTrack * 2) * 0.65;
+
+  if (typeof G._smoothRoadPitch !== 'number') G._smoothRoadPitch = rawPitchAngle;
+  if (typeof G._smoothRoadRoll !== 'number') G._smoothRoadRoll = rawRollAngle;
+  G._smoothRoadPitch += (rawPitchAngle - G._smoothRoadPitch) * Math.min(1, safeDt * 22);
+  G._smoothRoadRoll += (rawRollAngle - G._smoothRoadRoll) * Math.min(1, safeDt * 12);
 
   // ==================== FÍSICA REALISTA DE SUSPENSÃO (MOLA + AMORTECEDOR) ====================
   if (typeof G.suspPitch !== 'number') G.suspPitch = 0;
@@ -326,41 +332,42 @@ window.updateCarPhysics = function (dt) {
   const longAccel = Math.max(-18, Math.min(18, (G.speed - prevSpeed) / safeDt));
   const latAccel = Math.max(-16, Math.min(16, G.speed * G.steerAngle * 1.48));
 
-  const targetPitch = Math.max(-0.075, Math.min(0.075, longAccel * 0.0042));
+  // Em Three.js, +rotation.x abaixa a frente (+Z) e -rotation.x levanta a frente (+Z):
+  // - Ao acelerar para frente (longAccel > 0) -> frente dá uma leve levantada (targetPitch < 0)
+  // - Ao frear indo para frente (longAccel < 0) -> frente mergulha para baixo (targetPitch > 0)
+  const targetPitch = Math.max(-0.065, Math.min(0.085, -longAccel * 0.0046));
   const targetRoll = Math.max(-0.085, Math.min(0.085, -latAccel * 0.0052));
   const targetBounce = 0;
 
-  // Impulso suave de absorção da suspensão quando o eixo sobe no quebra-mola
-  const bumpPitchImpulse = Math.max(-1.4, Math.min(1.4, (frontBumpVel - rearBumpVel) * 0.065));
-  const bumpBounceImpulse = Math.max(-0.7, Math.min(0.7, -groundVelY * 0.11));
+  // Compressão realista da suspensão ao bater no quebra-mola (absorve primeiro antes de levantar a carroceria)
+  const bumpPitchImpulse = Math.max(-1.2, Math.min(1.2, (frontBumpVel - rearBumpVel) * 0.055));
+  const bumpBounceImpulse = Math.max(-0.65, Math.min(0.65, -groundVelY * 0.09));
 
-  const pitchStiffness = 42.0;
-  const pitchDamping = 8.2;
+  const pitchStiffness = 44.0;
+  const pitchDamping = 8.4;
   G.suspPitchVel += ((targetPitch - G.suspPitch) * pitchStiffness - G.suspPitchVel * pitchDamping + bumpPitchImpulse) * safeDt;
-  G.suspPitch = Math.max(-0.10, Math.min(0.10, G.suspPitch + G.suspPitchVel * safeDt));
+  G.suspPitch = Math.max(-0.09, Math.min(0.10, G.suspPitch + G.suspPitchVel * safeDt));
 
-  const rollStiffness = 46.0;
-  const rollDamping = 8.6;
+  const rollStiffness = 48.0;
+  const rollDamping = 8.8;
   G.suspRollVel += ((targetRoll - G.suspRoll) * rollStiffness - G.suspRollVel * rollDamping) * safeDt;
-  G.suspRoll = Math.max(-0.11, Math.min(0.11, G.suspRoll + G.suspRollVel * safeDt));
+  G.suspRoll = Math.max(-0.10, Math.min(0.10, G.suspRoll + G.suspRollVel * safeDt));
 
-  const bounceStiffness = 52.0;
-  const bounceDamping = 9.0;
+  const bounceStiffness = 55.0;
+  const bounceDamping = 9.2;
   G.suspBounceVel += ((targetBounce - G.suspBounce) * bounceStiffness - G.suspBounceVel * bounceDamping + bumpBounceImpulse) * safeDt;
-  G.suspBounce = Math.max(-0.06, Math.min(0.06, G.suspBounce + G.suspBounceVel * safeDt));
+  G.suspBounce = Math.max(-0.05, Math.min(0.05, G.suspBounce + G.suspBounceVel * safeDt));
 
   const engineIdleShake = engineOn ? Math.sin(performance.now() * 0.048) * (0.0016 + (G.rpm / 6500) * 0.0012) : 0;
 
-  // Posiciona o chassi base exatamente apoiado no solo médio dos 4 pneus (sem afundar no quebra-mola)
+  // Posiciona o chassi base apoiado exatamente na altura média dos 4 pneus
   const safeGroundY = Number.isFinite(avgWheelGroundY) ? avgWheelGroundY : (car.position.y || 0);
   car.position.y = safeGroundY;
 
-  // Aplica a inclinação do terreno no chassi e o molejo na carroceria
-  car.rotation.x = roadPitchAngle;
-  car.rotation.z = roadRollAngle;
+  car.rotation.x = G._smoothRoadPitch;
+  car.rotation.z = G._smoothRoadRoll;
 
-  // Roda primeiro o visual padrão (portas, faróis, ponteiros, macaco) e DEPOIS soma o molejo da suspensão
-  // para que updateCarVisuals não apague a suspensão nem a altura individual das rodas
+  // Executa o visual padrão antes de somar o molejo da suspensão e o curso das rodas
   if (typeof G.updateCarVisuals === 'function') {
     G.updateCarVisuals(safeDt);
   }
@@ -392,7 +399,6 @@ window.updateCarPhysics = function (dt) {
         w.spinGroup.rotation.x += (G.speed / wheelRadius) * safeDt;
       }
 
-      // Alinha cada pneu exatamente em cima da superfície daquele canto (baseY = 0.26 = raio do pneu)
       const rootObj = w.steerPivot || w.group || w.mesh;
       if (rootObj) {
         const baseY = typeof w.baseY === 'number' ? w.baseY : wheelRadius;
@@ -401,13 +407,14 @@ window.updateCarPhysics = function (dt) {
           ? wheelGroundMap[cornerKey]
           : safeGroundY;
 
-        // Altura local esperada do centro da roda no plano inclinado do carro
+        // Calcula exatamente a altura Y no espaço local do chassi inclinado para que o fundo do pneu
+        // toque exatamente cornerGround sem nunca afundar abaixo da superfície do quebra-mola
         const localZ = w.isFront ? frontAxleZ : rearAxleZ;
         const localX = (cornerKey === 'FL' || cornerKey === 'RL') ? wheelHalfTrack : -wheelHalfTrack;
-        const planeOffsetY = -localZ * Math.sin(roadPitchAngle) + localX * Math.sin(roadRollAngle);
-        const targetLocalWheelY = baseY + (cornerGround - safeGroundY - planeOffsetY);
+        const chassisCornerDeltaY = -localZ * Math.sin(G._smoothRoadPitch) - localX * Math.sin(G._smoothRoadRoll);
+        const targetLocalWheelY = baseY + (cornerGround - safeGroundY - chassisCornerDeltaY);
 
-        rootObj.position.y = Math.max(baseY - 0.12, Math.min(baseY + 0.28, targetLocalWheelY));
+        rootObj.position.y = Math.max(baseY - 0.14, Math.min(baseY + 0.30, targetLocalWheelY));
       }
     });
   }
