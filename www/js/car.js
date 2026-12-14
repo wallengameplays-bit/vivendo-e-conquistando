@@ -51,7 +51,21 @@ window.buildCar = function (scene) {
   const valvePaintMat = new THREE.MeshLambertMaterial({
     color: typeof G.valveCoverColor === 'number' ? G.valveCoverColor : G.carColor
   });
+  G.bodyPaintMat = bodyMat;
   G.valvePaintMat = valvePaintMat;
+
+  G.setCarColor = function (hexColor) {
+    const colorNum = typeof hexColor === 'number' ? hexColor : Number(hexColor);
+    if (Number.isNaN(colorNum)) return;
+    G.carColor = colorNum;
+    G.valveCoverColor = colorNum;
+    if (bodyMat && bodyMat.color) {
+      bodyMat.color.setHex(colorNum);
+    }
+    if (valvePaintMat && valvePaintMat.color) {
+      valvePaintMat.color.setHex(colorNum);
+    }
+  };
 
   const darkMetal = new THREE.MeshLambertMaterial({ color: 0x1e293b });
   const castIron = new THREE.MeshLambertMaterial({ color: 0x475569 });
