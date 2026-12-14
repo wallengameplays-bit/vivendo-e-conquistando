@@ -66,7 +66,7 @@ window.GameSave = (function () {
       }
 
       const currentMode = G.mode === 'moto' ? 'moto' : (G.mode === 'drive' ? 'drive' : 'walk');
-      const activeVehicle = currentMode === 'moto' ? 'moto' : (currentMode === 'drive' ? 'car' : (G.activeVehicle || 'car'));
+      const activeVehicle = currentMode === 'moto' ? 'moto' : (currentMode === 'drive' ? (G.activeVehicle || 'car') : null);
 
       const data = {
         v: 3,
@@ -299,12 +299,7 @@ window.GameSave = (function () {
       if (data.mode === 'moto' || data.activeVehicle === 'moto') {
         G.mode = 'moto';
         G.activeVehicle = 'moto';
-        if (G.motoGroup && G.player) {
-          G.player.x = G.motoGroup.position.x;
-          G.player.z = G.motoGroup.position.z;
-          G.player.yaw = G.motoGroup.rotation.y || 0;
-        }
-      } else if (data.mode === 'drive') {
+      } else if (data.mode === 'drive' || data.activeVehicle === 'car') {
         G.mode = 'drive';
         G.activeVehicle = 'car';
       } else {
