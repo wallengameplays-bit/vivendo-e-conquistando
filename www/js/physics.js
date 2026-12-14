@@ -115,19 +115,20 @@ window.updateCarPhysics = function (dt) {
   G.gear = ['1', '2', '3', '4', '5', 'R', 'N'].includes(gearKey) ? gearKey : 'N';
 
   const gearSpecs = {
-    '1': { dir:  1, maxSpeed: 10.6, driveAccel: 5.4,  ratio: 3.45 }, // ~38 km/h
-    '2': { dir:  1, maxSpeed: 19.4, driveAccel: 4.3,  ratio: 2.05 }, // ~70 km/h
-    '3': { dir:  1, maxSpeed: 29.2, driveAccel: 3.3,  ratio: 1.42 }, // ~105 km/h
-    '4': { dir:  1, maxSpeed: 38.3, driveAccel: 2.5,  ratio: 1.06 }, // ~138 km/h
-    '5': { dir:  1, maxSpeed: 44.5, driveAccel: 1.9,  ratio: 0.86 }, // ~160 km/h (Stock)
-    'R': { dir: -1, maxSpeed: 10.0, driveAccel: 4.5,  ratio: 3.20 }, // ~36 km/h
+    '1': { dir:  1, maxSpeed: 10.6, driveAccel: 5.4,  ratio: 3.45 },
+    '2': { dir:  1, maxSpeed: 19.4, driveAccel: 4.3,  ratio: 2.05 },
+    '3': { dir:  1, maxSpeed: 29.2, driveAccel: 3.3,  ratio: 1.42 },
+    '4': { dir:  1, maxSpeed: 38.3, driveAccel: 2.5,  ratio: 1.06 },
+    '5': { dir:  1, maxSpeed: 44.5, driveAccel: 1.9,  ratio: 0.86 },
+    'R': { dir: -1, maxSpeed: 10.0, driveAccel: 4.5,  ratio: 3.20 },
     'N': { dir:  0, maxSpeed: 0,    driveAccel: 0,    ratio: 0 }
   };
   const spec = gearSpecs[G.gear];
   const hasTurbo = !!(G.turboInstalled || (G.tuning && G.tuning.turboInstalled));
 
-  // ==================== DIREÇÃO ====================
-  const steerInput = (G.input.left ? 1 : 0) - (G.input.right ? 1 : 0);
+  // ==================== DIREÇÃO DO CARRO ====================
+  const isDrivingCar = G.mode === 'drive' && G.activeVehicle !== 'moto';
+  const steerInput = isDrivingCar ? ((G.input.left ? 1 : 0) - (G.input.right ? 1 : 0)) : 0;
   const maxSteer = 0.54;
   if (steerInput !== 0) {
     G.steerAngle += (steerInput * maxSteer - G.steerAngle) * Math.min(1, safeDt * 6.5);
@@ -135,10 +136,10 @@ window.updateCarPhysics = function (dt) {
     G.steerAngle += (0 - G.steerAngle) * Math.min(1, safeDt * 5.0);
   }
 
-  // ==================== ACELERAÇÃO, FREIO DE PÉ E FREIO DE MÃO ====================
+  // ==================== ACELERAÇÃO, FREIO DE PÉ E FREIO DE MÃO (CARRO) ====================
   const prevSpeed = G.speed || 0;
-  const gas = G.mode === 'drive' && G.input.gas ? 1 : 0;
-  const brake = G.mode === 'drive' && G.input.brake ? 1 : 0;
+  const gas = isDrivingCar && G.input.gas ? 1 : 0;
+  const brake = isDrivingCar && G.input.brake ? 1 : 0;
   const handbrakeOn = G.handbrake === true;
   const inNeutral = G.gear === 'N' || spec.dir === 0;
 
@@ -306,9 +307,6 @@ window.updateCarPhysics = function (dt) {
   const rightAvgY = (yFR + yRR) * 0.5;
   const avgWheelGroundY = (frontAvgY + rearAvgY) * 0.5;
 
-  // Com rotation.order = 'YXZ':
-  // +rotation.x abaixa +Z (frente) e levanta -Z (traseira) -> atan2(rearAvgY - frontAvgY, entreEixos)
-  // +rotation.z levanta +X (esquerda) e abaixa -X (direita) -> atan2(leftAvgY - rightAvgY, bitola)
   const roadPitchAngle = Math.atan2(rearAvgY - frontAvgY, frontAxleZ - rearAxleZ);
   const rawRollDiff = leftAvgY - rightAvgY;
   const effectiveRollDiff = Math.abs(rawRollDiff) < 0.025 ? 0 : rawRollDiff;
@@ -370,7 +368,7 @@ window.updateCarPhysics = function (dt) {
     G.carSprungGroup.position.y += G.suspBounce + engineIdleShake;
   }
 
-  // ==================== ALTURA EXATA DAS 4 RODAS (SEM AFUNDAR NO ASFALTO) ====================
+  // ==================== ALTURA EXATA DAS 4 RODAS ====================
   const wheelGroundMap = {
     FL: yFL,
     FR: yFR,
@@ -403,5 +401,107 @@ window.updateCarPhysics = function (dt) {
         rootObj.position.y = Math.max(baseY - 0.12, Math.min(baseY + 0.25, targetLocalWheelY));
       }
     });
+  }
+
+  // ==================== FÍSICA DA MOTOCA 99 ====================
+  const moto = G.motoGroup;
+  if (moto) {
+    if (moto.rotation.order !== 'YXZ') {
+      moto.rotation.order = 'YXZ';
+    }
+    if (typeof G.motoSpeed !== 'number') G.motoSpeed = 0;
+    if (typeof G.motoSteer !== 'number') G.motoSteer = 0;
+    if (typeof G.motoWheelieAngle !== 'number') G.motoWheelieAngle = 0;
+    if (typeof G.motoFuel !== 'number') G.motoFuel = 100;
+
+    const ridingMoto = G.mode === 'drive' && G.activeVehicle === 'moto';
+    const mGas = ridingMoto && G.input.gas ? 1 : 0;
+    const mBrake = ridingMoto && G.input.brake ? 1 : 0;
+    const mWheelie = ridingMoto && G.input.wheelie ? 1 : 0;
+    const mSteerIn = ridingMoto ? ((G.input.left ? 1 : 0) - (G.input.right ? 1 : 0)) : 0;
+
+    if (mSteerIn !== 0) {
+      G.motoSteer += (mSteerIn * 0.65 - G.motoSteer) * Math.min(1, safeDt * 8.0);
+    } else {
+      G.motoSteer += (0 - G.motoSteer) * Math.min(1, safeDt * 7.0);
+    }
+
+    const maxMotoSpeed = 31.5; // ~113 km/h
+    if (mGas > 0 && G.motoFuel > 0) {
+      if (G.motoSpeed < 0) {
+        G.motoSpeed += 14.0 * safeDt;
+      } else {
+        const accelFactor = Math.max(0.22, 1 - Math.pow(G.motoSpeed / maxMotoSpeed, 1.7));
+        G.motoSpeed = Math.min(maxMotoSpeed, G.motoSpeed + 8.6 * accelFactor * safeDt);
+      }
+      G.motoFuel = Math.max(0, G.motoFuel - 0.015 * safeDt);
+    } else if (mBrake > 0) {
+      if (G.motoSpeed > 0.15) {
+        G.motoSpeed = Math.max(0, G.motoSpeed - 16.5 * safeDt);
+      } else {
+        // Marcha ré lenta para manobrar com os pés
+        G.motoSpeed = Math.max(-4.5, G.motoSpeed - 4.5 * safeDt);
+      }
+    } else {
+      const drag = 0.55 + Math.abs(G.motoSpeed) * 0.035;
+      if (Math.abs(G.motoSpeed) > 0.05) {
+        G.motoSpeed -= Math.sign(G.motoSpeed) * drag * safeDt;
+      } else {
+        G.motoSpeed = 0;
+      }
+    }
+
+    const prevMotoX = moto.position.x;
+    const prevMotoZ = moto.position.z;
+
+    if (Math.abs(G.motoSpeed) > 0.01) {
+      const turnRate = Math.min(1.0, Math.abs(G.motoSpeed) / 2.6);
+      const dirSign = G.motoSpeed >= 0 ? 1 : -1;
+      moto.rotation.y += G.motoSteer * 2.15 * turnRate * dirSign * safeDt;
+      moto.position.x += Math.sin(moto.rotation.y) * G.motoSpeed * safeDt;
+      moto.position.z += Math.cos(moto.rotation.y) * G.motoSpeed * safeDt;
+    }
+
+    // Colisão da moto com o cenário (ignorando o próprio colisor dela)
+    if (G.colliders && G.colliders.length > 0) {
+      const mx = moto.position.x;
+      const mz = moto.position.z;
+      const mr = 0.52;
+      for (let i = 0; i < G.colliders.length; i++) {
+        const b = G.colliders[i];
+        if (b === G.motoCollider) continue;
+        if (mx + mr > b.minX && mx - mr < b.maxX && mz + mr > b.minZ && mz - mr < b.maxZ) {
+          moto.position.x = prevMotoX;
+          moto.position.z = prevMotoZ;
+          G.motoSpeed = 0;
+          break;
+        }
+      }
+    }
+
+    // Atualiza o colisor dinâmico da Motoca 99 no mundo
+    if (G.motoCollider) {
+      G.motoCollider.minX = moto.position.x - 0.45;
+      G.motoCollider.maxX = moto.position.x + 0.45;
+      G.motoCollider.minZ = moto.position.z - 0.85;
+      G.motoCollider.maxZ = moto.position.z + 0.85;
+    }
+
+    // Altura do terreno sob a moto e empinar (GRAU)
+    const motoGroundY = sampleRawGroundY(moto.position.x, moto.position.z, (moto.position.y || 0) + 1.0);
+    const targetWheelie = (mWheelie > 0 && G.motoSpeed > 1.2) ? -0.44 : 0;
+    G.motoWheelieAngle += (targetWheelie - G.motoWheelieAngle) * Math.min(1, safeDt * 6.5);
+
+    const leanAngle = -G.motoSteer * Math.min(1.0, Math.abs(G.motoSpeed) / 7.5) * 0.36;
+    moto.rotation.z += (leanAngle - moto.rotation.z) * Math.min(1, safeDt * 9.0);
+    moto.rotation.x = G.motoWheelieAngle;
+    moto.position.y = motoGroundY + Math.abs(G.motoWheelieAngle) * 0.48;
+
+    // Giro das rodas da Motoca 99
+    const wFront = moto.getObjectByName('motoca_wheel_front');
+    const wRear = moto.getObjectByName('motoca_wheel_rear');
+    const wheelSpin = (G.motoSpeed / 0.32) * safeDt;
+    if (wFront) wFront.rotation.x += wheelSpin;
+    if (wRear) wRear.rotation.x += wheelSpin;
   }
 };
