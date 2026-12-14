@@ -1325,7 +1325,9 @@ window.buildWorld = function (scene) {
 
   scene.add(motoGroup);
   G.motoGroup = motoGroup;
-  G.colliders.push({ minX: motoX - 0.45, maxX: motoX + 0.45, minZ: motoZ - 0.85, maxZ: motoZ + 0.85 });
+  G.motoCollider = { minX: motoX - 0.45, maxX: motoX + 0.45, minZ: motoZ - 0.85, maxZ: motoZ + 0.85 };
+  G.colliders.push(G.motoCollider);
+
 
   // ==================== PORTAL E CIDADE HAPPY CITY ====================
   function buildHappyCityPortal(px, py, pz) {
