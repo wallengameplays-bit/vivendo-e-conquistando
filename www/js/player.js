@@ -154,6 +154,22 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     return null;
   }
 
+  // Empurra suavemente o jogador para fora da borda mais próxima do collider (nunca teleporta para o carro!)
+  function resolveLocalDepenetration(rad) {
+    const b = hitsWorldCollider(G.player.x, G.player.z, rad);
+    if (!b) return;
+    const penLeft = (G.player.x + rad) - b.minX;
+    const penRight = b.maxX - (G.player.x - rad);
+    const penTop = (G.player.z + rad) - b.minZ;
+    const penBottom = b.maxZ - (G.player.z - rad);
+    const minPen = Math.min(penLeft, penRight, penTop, penBottom);
+
+    if (minPen === penLeft) G.player.x = b.minX - rad - 0.01;
+    else if (minPen === penRight) G.player.x = b.maxX + rad + 0.01;
+    else if (minPen === penTop) G.player.z = b.minZ - rad - 0.01;
+    else G.player.z = b.maxZ + rad + 0.01;
+  }
+
   function smoothMoveObject(mesh, targetX, targetY, targetZ, targetRotY, speed) {
     if (!mesh) return;
     const factor = 1 - Math.exp(-speed * dt);
@@ -166,19 +182,21 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
   }
 
   if (G.mode === 'walk') {
-    if (hitsCar(G.player.x, G.player.z) || hitsWorldCollider(G.player.x, G.player.z, 0.28)) {
+    if (hitsCar(G.player.x, G.player.z)) {
       car.updateMatrixWorld(true);
       const candidates = [
         [2.15, -0.25], [1.65, -0.25], [2.15, -1.45], [-2.15, -0.25], [-1.65, -0.25], [0, -2.85], [0, 2.85]
       ];
       for (let c = 0; c < candidates.length; c++) {
         const pt = new THREE.Vector3(candidates[c][0], 0, candidates[c][1]).applyMatrix4(car.matrixWorld);
-        if (!hitsCar(pt.x, pt.z) && !hitsWorldCollider(pt.x, pt.z, 0.32)) {
+        if (!hitsCar(pt.x, pt.z) && !hitsWorldCollider(pt.x, pt.z, 0.30)) {
           G.player.x = pt.x;
           G.player.z = pt.z;
           break;
         }
       }
+    } else if (hitsWorldCollider(G.player.x, G.player.z, 0.26)) {
+      resolveLocalDepenetration(0.26);
     }
 
     const moveSpeed = 4.2;
@@ -194,8 +212,8 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     const nextX = G.player.x + dx;
     const nextZ = G.player.z + dz;
 
-    let blockedX = !!hitsWorldCollider(nextX, G.player.z, 0.30);
-    let blockedZ = !!hitsWorldCollider(G.player.x, nextZ, 0.30);
+    let blockedX = !!hitsWorldCollider(nextX, G.player.z, 0.28);
+    let blockedZ = !!hitsWorldCollider(G.player.x, nextZ, 0.28);
 
     if (hitsCar(nextX, G.player.z)) blockedX = true;
     if (hitsCar(G.player.x, nextZ)) blockedZ = true;
@@ -387,7 +405,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     if (G.handWrenchMesh) G.handWrenchMesh.visible = false;
   }
 
-  // ==================== CÂMERAS DO CARRO (SINCRONIZADAS COM A FÍSICA) ====================
+  // ==================== CÂMERAS DO CARRO ====================
   if (G.mode === 'drive') {
     car.updateMatrixWorld(true);
     if (G.camMode === 0) {
