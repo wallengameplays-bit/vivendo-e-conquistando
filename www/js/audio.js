@@ -1,4 +1,4 @@
-Window.GameAudio = (function () {
+window.GameAudio = (function () {
   let ctx = null;
   let enabled = true;
   let lastBirdTime = 0;
@@ -527,7 +527,7 @@ Window.GameAudio = (function () {
     if (!enabled) return;
 
     if (!ctx) {
-      if (G && (G.ignition === 2 || G.mode === 'moto')) {
+      if (G && (G.ignition === 2 || (G.mode === 'moto' && G.motoIgnition !== false))) {
         init();
       }
       if (!ctx) return;
@@ -541,28 +541,34 @@ Window.GameAudio = (function () {
 
     // 1. Som realista monocilíndrico 125/150cc da Motoca 99
     if (G && G.mode === 'moto') {
+      const motoKeyOn = G.motoIgnition !== false && (G.motoFuel || 0) > 0;
+      if (!motoKeyOn) {
+        engineMasterGain.gain.setTargetAtTime(0, now, 0.06);
+        turboWhistleGain.gain.setTargetAtTime(0, now, 0.06);
+        return;
+      }
+
       const speedKmh = Math.abs(G.motoSpeed || 0) * 3.6;
       const isGrau = !!(G.input && G.input.grau && speedKmh <= 80);
       const throttle = (G.input && G.input.gas) || isGrau ? 1 : 0;
       const wheelieFactor = Math.max(0, G.motoWheelie || 0);
 
-      // Pulso monocilíndrico (mais agudo e estalado que 4 cilindros)
-      const idlePulse = 19 + Math.sin(now * 24) * 1.1;
-      const monoF = idlePulse + (speedKmh / 115) * 48 + throttle * 16 + wheelieFactor * 14;
+      const idlePulse = 20 + Math.sin(now * 26) * 1.2;
+      const monoF = idlePulse + (speedKmh / 115) * 52 + throttle * 18 + wheelieFactor * 15;
 
       oscPulse.frequency.setTargetAtTime(monoF, now, 0.035);
       oscCore1.frequency.setTargetAtTime(monoF * 2.0, now, 0.035);
       oscCore2.frequency.setTargetAtTime(monoF * 3.03, now, 0.035);
       oscIntake.frequency.setTargetAtTime(monoF * 4.0, now, 0.035);
 
-      engineExhaustBand.frequency.setTargetAtTime(195 + throttle * 140 + wheelieFactor * 90, now, 0.04);
-      engineLowFilter.frequency.setTargetAtTime(480 + throttle * 460 + speedKmh * 5, now, 0.04);
+      engineExhaustBand.frequency.setTargetAtTime(205 + throttle * 145 + wheelieFactor * 95, now, 0.04);
+      engineLowFilter.frequency.setTargetAtTime(510 + throttle * 480 + speedKmh * 5, now, 0.04);
       engineLowFilter.Q.setTargetAtTime(2.8 + throttle * 0.8, now, 0.05);
 
-      engineNoiseFilter.frequency.setTargetAtTime(340 + throttle * 420 + speedKmh * 6, now, 0.04);
-      engineNoiseGain.gain.setTargetAtTime(0.22 + throttle * 0.26, now, 0.04);
+      engineNoiseFilter.frequency.setTargetAtTime(360 + throttle * 440 + speedKmh * 6, now, 0.04);
+      engineNoiseGain.gain.setTargetAtTime(0.24 + throttle * 0.28, now, 0.04);
       turboWhistleGain.gain.setTargetAtTime(0, now, 0.05);
-      engineMasterGain.gain.setTargetAtTime(0.28 + throttle * 0.14, now, 0.04);
+      engineMasterGain.gain.setTargetAtTime(0.32 + throttle * 0.14, now, 0.04);
       return;
     }
 
