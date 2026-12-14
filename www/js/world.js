@@ -3,7 +3,7 @@ window.buildWorld = function (scene) {
   G.colliders = [];
   G.fuelPumps = [];
   G.interactables = G.interactables || [];
-  G.houseOpenables = G.houseOpenables || [];
+  G.houseOpenables = [];
 
   // Casa e garagem ao fundo (Z ≈ -41.5), mantendo terreiro amplo na frente
   const dz = -28;
@@ -26,19 +26,19 @@ window.buildWorld = function (scene) {
   const houseW = 9.6;
   const houseD = 14.5;
   const verandaW = 3.2;
-  const wallH = 3.75; // Paredes altas para destacar o telhado duas águas acima da varanda
+  const wallH = 3.75;
   const wallT = 0.24;
   const floorY = 0.26;
 
-  // Coordenadas do Posto Happy City (usadas também na detecção de piso)
+  // Coordenadas do Posto Happy City
   const cityY = 48.0;
   const stX = -4340;
   const stZ = -18;
 
   // Coordenadas do Quebra-mola na entrada de Happy City
   const bumpX = -4242.5;
-  const bumpHalfLen = 0.95; // 1.90m de comprimento na pista para leitura suave das rodas
-  const bumpHeight = 0.17;  // 17cm de altura física
+  const bumpHalfLen = 0.95;
+  const bumpHeight = 0.17;
 
   function addBox(w, h, d, color, x, y, z, rx, ry, rz, cast, receive, collider) {
     const geo = new THREE.BoxGeometry(w, h, d);
@@ -66,6 +66,8 @@ window.buildWorld = function (scene) {
     const resolvedKind = kind || (/janela|vitrô/i.test(label || '') ? 'window' : 'door');
     const entry = {
       pivot,
+      baseRotY: pivot.rotation.y || 0,
+      baseRotX: pivot.rotation.x || 0,
       open: false,
       anim: 0,
       openRotY: openRotY || 0,
@@ -84,7 +86,7 @@ window.buildWorld = function (scene) {
     return entry;
   }
 
-  // ==================== CURVA DE ALTURA CONTÍNUA COM SUBIDAS MAIORES E DESCIDAS LONGAS ====================
+  // ==================== CURVA DE ALTURA CONTÍNUA ====================
   G.getTerrainHeight = function (x, z) {
     if (x >= -120) return 0;
     if (x <= -4250) return 48.0;
@@ -105,12 +107,10 @@ window.buildWorld = function (scene) {
     const terrainY = G.getTerrainHeight ? G.getTerrainHeight(x, z) : 0;
     let bestY = terrainY;
 
-    // Elevação leve do asfalto da rodovia e da avenida principal de Happy City
     if (z >= -7.2 && z <= 7.2 && x <= 45 && x >= -4650) {
       bestY = Math.max(bestY, terrainY + (Math.abs(z) <= 5.2 ? 0.055 : 0.04));
     }
 
-    // Elevação física suave ao passar sobre o quebra-mola (X = -4242.5)
     if (Math.abs(z) <= 6.2 && Math.abs(x - bumpX) <= bumpHalfLen) {
       const roadBaseY = terrainY + 0.055;
       const norm = (x - bumpX) / bumpHalfLen;
@@ -134,7 +134,6 @@ window.buildWorld = function (scene) {
       bestY = Math.max(bestY, 0.04);
     }
 
-    // Piso da varanda e área interna da casa
     const hMinX = houseX - houseW / 2 - verandaW;
     const hMaxX = houseX + houseW / 2 + verandaW;
     const hMinZ = houseZ - houseD / 2 - verandaW;
@@ -143,7 +142,6 @@ window.buildWorld = function (scene) {
       bestY = Math.max(bestY, floorY);
     }
 
-    // Piso de concreto do Posto Happy City
     if (x >= stX - 17.0 && x <= stX + 17.0 && z >= -29.2 && z <= -7.2) {
       bestY = Math.max(bestY, cityY + 0.045);
     }
@@ -155,7 +153,7 @@ window.buildWorld = function (scene) {
     return G.getSurfaceY(x, z, currentY);
   };
 
-  // ==================== TERRENO E RODOVIA ONDULADA (PASSO FINO DE 2M) ====================
+  // ==================== TERRENO E RODOVIA ONDULADA ====================
   const roadStartX = 45;
   const roadEndX = -4650;
   const stepX = 2;
@@ -214,7 +212,7 @@ window.buildWorld = function (scene) {
   buildRibbon(4.85, 5.05, 0.07, 0xf8fafc, false);
   buildRibbon(-0.14, 0.14, 0.07, 0xfacc15, false);
 
-  // ==================== QUEBRA-MOLA + PLACAS DE AVISO (100M) E LOCALIZAÇÃO (AO LADO) ====================
+  // ==================== QUEBRA-MOLA + PLACAS ====================
   function buildSpeedBumpAndSigns() {
     const roadBaseY = G.getTerrainHeight(bumpX, 0) + 0.055;
     const roadWidth = 10.3;
@@ -222,22 +220,12 @@ window.buildWorld = function (scene) {
     const bumpGroup = new THREE.Group();
     bumpGroup.position.set(bumpX, roadBaseY, 0);
 
-    const bumpGeo = new THREE.CylinderGeometry(
-      bumpHalfLen,
-      bumpHalfLen,
-      roadWidth,
-      20,
-      1,
-      false,
-      0,
-      Math.PI
-    );
+    const bumpGeo = new THREE.CylinderGeometry(bumpHalfLen, bumpHalfLen, roadWidth, 20, 1, false, 0, Math.PI);
     bumpGeo.rotateZ(Math.PI / 2);
     bumpGeo.rotateY(Math.PI / 2);
     bumpGeo.scale(1, bumpHeight / bumpHalfLen, 1);
 
-    const bumpMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
-    const bumpMesh = new THREE.Mesh(bumpGeo, bumpMat);
+    const bumpMesh = new THREE.Mesh(bumpGeo, new THREE.MeshLambertMaterial({ color: 0x334155 }));
     bumpMesh.receiveShadow = true;
     bumpMesh.castShadow = true;
     bumpGroup.add(bumpMesh);
@@ -246,10 +234,8 @@ window.buildWorld = function (scene) {
     stripeCv.width = 512;
     stripeCv.height = 128;
     const stCtx = stripeCv.getContext('2d');
-
     stCtx.fillStyle = '#334155';
     stCtx.fillRect(0, 0, stripeCv.width, stripeCv.height);
-
     stCtx.fillStyle = '#facc15';
     for (let sx = -128; sx < stripeCv.width + 128; sx += 44) {
       stCtx.beginPath();
@@ -262,27 +248,13 @@ window.buildWorld = function (scene) {
     }
 
     const stripeTex = new THREE.CanvasTexture(stripeCv);
-    const stripeGeo = new THREE.CylinderGeometry(
-      bumpHalfLen + 0.006,
-      bumpHalfLen + 0.006,
-      roadWidth - 0.12,
-      20,
-      1,
-      true,
-      0,
-      Math.PI
-    );
+    const stripeGeo = new THREE.CylinderGeometry(bumpHalfLen + 0.006, bumpHalfLen + 0.006, roadWidth - 0.12, 20, 1, true, 0, Math.PI);
     stripeGeo.rotateZ(Math.PI / 2);
     stripeGeo.rotateY(Math.PI / 2);
     stripeGeo.scale(1, bumpHeight / bumpHalfLen, 1);
 
-    const stripeMat = new THREE.MeshLambertMaterial({
-      map: stripeTex,
-      side: THREE.DoubleSide
-    });
-    const stripeMesh = new THREE.Mesh(stripeGeo, stripeMat);
+    const stripeMesh = new THREE.Mesh(stripeGeo, new THREE.MeshLambertMaterial({ map: stripeTex, side: THREE.DoubleSide }));
     bumpGroup.add(stripeMesh);
-
     scene.add(bumpGroup);
 
     function createBumpSign(signX, signZ, rotY, mode) {
@@ -291,16 +263,12 @@ window.buildWorld = function (scene) {
       signGroup.position.set(signX, groundY, signZ);
       signGroup.rotation.y = rotY;
 
-      const postMat = new THREE.MeshLambertMaterial({ color: 0x94a3b8 });
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.085, 3.25, 10), postMat);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.085, 3.25, 10), new THREE.MeshLambertMaterial({ color: 0x94a3b8 }));
       post.position.y = 1.625;
       post.castShadow = true;
       signGroup.add(post);
 
-      const footing = new THREE.Mesh(
-        new THREE.BoxGeometry(0.42, 0.22, 0.42),
-        new THREE.MeshLambertMaterial({ color: 0x64748b })
-      );
+      const footing = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.22, 0.42), new THREE.MeshLambertMaterial({ color: 0x64748b }));
       footing.position.y = 0.11;
       signGroup.add(footing);
 
@@ -308,10 +276,8 @@ window.buildWorld = function (scene) {
       cv.width = 512;
       cv.height = 512;
       const ctx = cv.getContext('2d');
-
       ctx.fillStyle = '#facc15';
       ctx.fillRect(0, 0, 512, 512);
-
       ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = 26;
       ctx.strokeRect(24, 24, 464, 464);
@@ -319,7 +285,6 @@ window.buildWorld = function (scene) {
       ctx.save();
       ctx.translate(256, 256);
       ctx.rotate(Math.PI / 4);
-
       ctx.fillStyle = '#0f172a';
 
       if (mode === 'arrowLeft') {
@@ -355,7 +320,6 @@ window.buildWorld = function (scene) {
         ctx.textBaseline = 'top';
         ctx.fillText('100m', 0, 58);
       }
-
       ctx.restore();
 
       const signTex = new THREE.CanvasTexture(cv);
@@ -364,17 +328,11 @@ window.buildWorld = function (scene) {
       plateGroup.position.set(0, 2.75, 0.08);
       plateGroup.rotation.z = Math.PI / 4;
 
-      const plateBack = new THREE.Mesh(
-        new THREE.BoxGeometry(plateSize + 0.04, plateSize + 0.04, 0.04),
-        new THREE.MeshLambertMaterial({ color: 0x334155 })
-      );
+      const plateBack = new THREE.Mesh(new THREE.BoxGeometry(plateSize + 0.04, plateSize + 0.04, 0.04), new THREE.MeshLambertMaterial({ color: 0x334155 }));
       plateBack.castShadow = true;
       plateGroup.add(plateBack);
 
-      const plateFront = new THREE.Mesh(
-        new THREE.PlaneGeometry(plateSize, plateSize),
-        new THREE.MeshBasicMaterial({ map: signTex })
-      );
+      const plateFront = new THREE.Mesh(new THREE.PlaneGeometry(plateSize, plateSize), new THREE.MeshBasicMaterial({ map: signTex }));
       plateFront.position.z = 0.022;
       plateGroup.add(plateFront);
 
@@ -397,7 +355,7 @@ window.buildWorld = function (scene) {
 
   buildSpeedBumpAndSigns();
 
-  // ==================== PROTEÇÃO CONTRA ÁRVORES DENTRO DE CONSTRUÇÕES / TERREIRO ====================
+  // ==================== ÁRVORES E MONTANHAS ====================
   function isBlockedForTree(x, z) {
     if (z > -8.6 && z < 8.6) return true;
     if (x >= shedX - shedW / 2 - 2.0 && x <= shedX + shedW / 2 + 2.0 && z >= shedZ - shedD / 2 - 2.0 && z <= -7.2) {
@@ -415,7 +373,6 @@ window.buildWorld = function (scene) {
     return false;
   }
 
-  // ==================== ÁRVORES + MONTANHAS ====================
   const trunkMat = new THREE.MeshLambertMaterial({ color: 0x6b3e26 });
   const foliageDarkMat = new THREE.MeshLambertMaterial({ color: 0x15803d });
   const foliageBrightMat = new THREE.MeshLambertMaterial({ color: 0x22c55e });
@@ -531,7 +488,7 @@ window.buildWorld = function (scene) {
   // ==================== TERREIRO AMPLIADO ====================
   addBox(58, 0.04, 44.0, 0xd6a86c, 1, 0.005, -29.0, 0, 0, 0, false, true, false);
 
-  // ==================== CASA PRINCIPAL CONFORME PLANTA REAL (9.6m x 14.5m + VARANDA) ====================
+  // ==================== CASA PRINCIPAL (9.6m x 14.5m + VARANDA AO REDOR) ====================
   const creamWall = 0xe8dec8;
   const innerWall = 0xf4ede0;
   const woodDark = 0x6b3e26;
@@ -541,87 +498,109 @@ window.buildWorld = function (scene) {
   const totalW = houseW + verandaW * 2; // 16.0m
   const totalD = houseD + verandaW * 2; // 20.9m
 
-  // Piso da varanda + piso cerâmico claro interno
+  // Piso da varanda + piso interno
   addBox(totalW, floorY, totalD, 0xd6b892, houseX, floorY / 2, houseZ, 0, 0, 0, true, true, false);
   addBox(houseW, 0.04, houseD, 0xf5efe2, houseX, floorY + 0.02, houseZ, 0, 0, 0, false, true, false);
 
-  // Degraus e passarela de entrada alinhados com a porta frontal da sala
   const xL = houseX - houseW / 2;
   const xR = houseX + houseW / 2;
   const zF = houseZ + houseD / 2;
   const zB = houseZ - houseD / 2;
   const wyMid = floorY + wallH / 2;
 
-  const frontDoorX = xL + 2.35; // Porta 0.80 x 2.10 na sala
-  const frontDoorW = 0.85;
-  const stepsCenterX = frontDoorX + frontDoorW / 2;
+  // Porta principal pivotante (1.35m de largura) deslocada mais à direita na sala
+  const frontDoorX = xL + 2.40;
+  const frontDoorW = 1.35;
+  const stepsCenterX = frontDoorX + frontDoorW / 2; // xL + 3.075
 
-  addBox(3.4, 0.13, 0.45, 0xcbd5e1, stepsCenterX, 0.065, houseZ + totalD / 2 + 0.22, 0, 0, 0, true, true, false);
-  addBox(3.8, 0.13, 0.45, 0xe2e8f0, stepsCenterX, 0.195, houseZ + totalD / 2 + 0.08, 0, 0, 0, true, true, false);
+  // Degraus e passarela alinhados e rentes com as duas colunas centrais da varanda
+  addBox(2.25, 0.13, 0.45, 0xcbd5e1, stepsCenterX, 0.065, houseZ + totalD / 2 + 0.22, 0, 0, 0, true, true, false);
+  addBox(2.45, 0.13, 0.45, 0xe2e8f0, stepsCenterX, 0.195, houseZ + totalD / 2 + 0.08, 0, 0, 0, true, true, false);
   for (let p = 0; p < 4; p++) {
     addBox(1.15, 0.04, 0.85, 0xcbd5e1, stepsCenterX, 0.02, houseZ + totalD / 2 + 1.0 + p * 1.25, 0, 0, 0, false, true, false);
   }
 
-  // Pilares de madeira da varanda ao redor
-  const postXs = [
-    houseX - totalW / 2 + 0.2,
-    houseX - 3.6,
-    houseX + 3.6,
-    houseX + totalW / 2 - 0.2
-  ];
-  const postZs = [
-    houseZ - totalD / 2 + 0.2,
-    houseZ - 3.6,
-    houseZ + 3.6,
-    houseZ + totalD / 2 - 0.2
+  // Pilares de madeira SOMENTE NO PERÍMETRO EXTERNO DA VARANDA (zero pilares dentro da casa!)
+  const minPX = houseX - totalW / 2 + 0.2;
+  const maxPX = houseX + totalW / 2 - 0.2;
+  const minPZ = houseZ - totalD / 2 + 0.2;
+  const maxPZ = houseZ + totalD / 2 - 0.2;
+
+  // Colunas centrais da frente enquadrando perfeitamente os degraus (deixando vão livre de ~2.70m)
+  const frontColLeftX = stepsCenterX - 1.48;
+  const frontColRightX = stepsCenterX + 1.48;
+
+  const perimeterPosts = [
+    // Frente (Z = maxPZ)
+    [minPX, maxPZ],
+    [frontColLeftX, maxPZ],
+    [frontColRightX, maxPZ],
+    [maxPX, maxPZ],
+    // Fundos (Z = minPZ)
+    [minPX, minPZ],
+    [houseX - 2.6, minPZ],
+    [houseX + 2.6, minPZ],
+    [maxPX, minPZ],
+    // Lateral Esquerda (X = minPX)
+    [minPX, houseZ - 3.4],
+    [minPX, houseZ + 3.4],
+    // Lateral Direita (X = maxPX)
+    [maxPX, houseZ - 3.4],
+    [maxPX, houseZ + 3.4]
   ];
 
   const postH = 2.48;
-  postXs.forEach((px) => {
-    postZs.forEach((pz) => {
-      addBox(0.22, postH, 0.22, woodDark, px, floorY + postH / 2, pz, 0, 0, 0, true, true, true);
-    });
+  perimeterPosts.forEach(([px, pz]) => {
+    addBox(0.22, postH, 0.22, woodDark, px, floorY + postH / 2, pz, 0, 0, 0, true, true, true);
   });
 
-  // Vigas e guarda-corpo da varanda (com abertura livre na frente da escada)
-  const frontPostZ = houseZ + totalD / 2 - 0.2;
+  // Vigas e guarda-corpo da varanda (abertura exatamente entre frontColLeftX e frontColRightX)
+  const frontPostZ = maxPZ;
   const beamY = floorY + 2.28;
-  addBox(3.9, 0.14, 0.16, woodMid, houseX - 5.55, beamY, frontPostZ, 0, 0, 0, true, true, false);
-  addBox(3.9, 0.14, 0.16, woodMid, houseX + 5.55, beamY, frontPostZ, 0, 0, 0, true, true, false);
-  addBox(0.95, 0.12, 0.14, woodMid, houseX - 2.95, beamY, frontPostZ, 0, 0, 0, true, true, false);
-  addBox(0.95, 0.12, 0.14, woodMid, houseX + 2.95, beamY, frontPostZ, 0, 0, 0, true, true, false);
+  const leftRailLen = Math.max(0.5, frontColLeftX - minPX);
+  const rightRailLen = Math.max(0.5, maxPX - frontColRightX);
+
+  addBox(leftRailLen, 0.14, 0.16, woodMid, minPX + leftRailLen / 2, beamY, frontPostZ, 0, 0, 0, true, true, false);
+  addBox(rightRailLen, 0.14, 0.16, woodMid, frontColRightX + rightRailLen / 2, beamY, frontPostZ, 0, 0, 0, true, true, false);
 
   const railY = floorY + 0.48;
   const railTopY = railY + 0.42;
-  addBox(3.8, 0.07, 0.10, woodMid, houseX - 5.9, railTopY, frontPostZ, 0, 0, 0, true, false, true);
-  addBox(7.2, 0.07, 0.10, woodMid, houseX + 4.2, railTopY, frontPostZ, 0, 0, 0, true, false, true);
+  addBox(leftRailLen, 0.07, 0.10, woodMid, minPX + leftRailLen / 2, railTopY, frontPostZ, 0, 0, 0, true, false, true);
+  addBox(rightRailLen, 0.07, 0.10, woodMid, frontColRightX + rightRailLen / 2, railTopY, frontPostZ, 0, 0, 0, true, false, true);
 
-  addBox(15.3, 0.07, 0.10, woodMid, houseX, railTopY, houseZ - totalD / 2 + 0.2, 0, 0, 0, true, false, true);
-  addBox(0.10, 0.07, 20.1, woodMid, houseX - totalW / 2 + 0.2, railTopY, houseZ, 0, 0, 0, true, false, true);
-  addBox(0.10, 0.07, 20.1, woodMid, houseX + totalW / 2 - 0.2, railTopY, houseZ, 0, 0, 0, true, false, true);
+  addBox(totalW - 0.4, 0.07, 0.10, woodMid, houseX, railTopY, minPZ, 0, 0, 0, true, false, true);
+  addBox(0.10, 0.07, totalD - 0.4, woodMid, minPX, railTopY, houseZ, 0, 0, 0, true, false, true);
+  addBox(0.10, 0.07, totalD - 0.4, woodMid, maxPX, railTopY, houseZ, 0, 0, 0, true, false, true);
 
   for (let b = -6; b <= 6; b++) {
     const bx = houseX + b * 1.05;
-    if (Math.abs(bx - stepsCenterX) > 1.75) {
+    if (bx < frontColLeftX - 0.15 || bx > frontColRightX + 0.15) {
       addBox(0.05, 0.82, 0.05, woodMid, bx, railY, frontPostZ, 0, 0, 0, false, false, false);
     }
-    addBox(0.05, 0.82, 0.05, woodMid, bx, railY, houseZ - totalD / 2 + 0.2, 0, 0, 0, false, false, false);
+    addBox(0.05, 0.82, 0.05, woodMid, bx, railY, minPZ, 0, 0, 0, false, false, false);
   }
   for (let s = -9; s <= 9; s++) {
-    addBox(0.05, 0.82, 0.05, woodMid, houseX - totalW / 2 + 0.2, railY, houseZ + s * 1.02, 0, 0, 0, false, false, false);
-    addBox(0.05, 0.82, 0.05, woodMid, houseX + totalW / 2 - 0.2, railY, houseZ + s * 1.02, 0, 0, 0, false, false, false);
+    addBox(0.05, 0.82, 0.05, woodMid, minPX, railY, houseZ + s * 1.02, 0, 0, 0, false, false, false);
+    addBox(0.05, 0.82, 0.05, woodMid, maxPX, railY, houseZ + s * 1.02, 0, 0, 0, false, false, false);
   }
 
-  // ==================== PAREDES EXTERNAS (COM VÃOS EXATOS DAS PORTAS, JANELAS 1x1 E VITRÔ 40x40) ====================
-  // 1. PAREDE FRONTAL (zF): Janela Sala (1x1) | Porta Sala (0.85x2.10) | Janela Quarto Suíte (1x1)
+  // ==================== PAREDES EXTERNAS ====================
+  // 1. PAREDE FRONTAL (zF): Janela Sala (1x1) | Porta Pivotante (1.35x2.15) | Janela Suíte (1x1)
+  // Trecho esquerdo até janela da sala: xL até xL+0.70 (0.70m)
   addBox(0.70, wallH, wallT, creamWall, xL + 0.35, wyMid, zF, 0, 0, 0, true, true, true);
+  // Vão Janela Sala (1.00m x 1.00m): xL+0.70 até xL+1.70
   addBox(1.00, 1.05, wallT, creamWall, xL + 1.20, floorY + 0.525, zF, 0, 0, 0, true, true, true);
   addBox(1.00, wallH - 2.05, wallT, creamWall, xL + 1.20, floorY + 2.05 + (wallH - 2.05) / 2, zF, 0, 0, 0, true, true, false);
-  addBox(0.65, wallH, wallT, creamWall, xL + 2.025, wyMid, zF, 0, 0, 0, true, true, true);
+  // Parede entre janela da sala e porta pivotante: xL+1.70 até xL+2.40 (0.70m)
+  addBox(0.70, wallH, wallT, creamWall, xL + 2.05, wyMid, zF, 0, 0, 0, true, true, true);
+  // Verga acima da porta pivotante (xL+2.40 até xL+3.75)
   addBox(frontDoorW + 0.06, wallH - 2.15, wallT, creamWall, frontDoorX + frontDoorW / 2, floorY + 2.15 + (wallH - 2.15) / 2, zF, 0, 0, 0, true, true, false);
-  addBox(3.25, wallH, wallT, creamWall, xL + 4.825, wyMid, zF, 0, 0, 0, true, true, true);
+  // Parede entre porta pivotante e janela da suíte: xL+3.75 até xL+6.45 (2.70m)
+  addBox(2.70, wallH, wallT, creamWall, xL + 5.10, wyMid, zF, 0, 0, 0, true, true, true);
+  // Vão Janela Suíte Frontal (1.00m x 1.00m): xL+6.45 até xL+7.45
   addBox(1.00, 1.05, wallT, creamWall, xL + 6.95, floorY + 0.525, zF, 0, 0, 0, true, true, true);
   addBox(1.00, wallH - 2.05, wallT, creamWall, xL + 6.95, floorY + 2.05 + (wallH - 2.05) / 2, zF, 0, 0, 0, true, true, false);
+  // Trecho direito até xR: xL+7.45 até xL+9.60 (2.15m)
   addBox(2.15, wallH, wallT, creamWall, xL + 8.525, wyMid, zF, 0, 0, 0, true, true, true);
 
   // 2. PAREDE DOS FUNDOS (zB): Banheiro Social (Vitrô 40x40) | Cozinha (Porta 0.85x2.10 + Janela 1x1)
@@ -635,47 +614,43 @@ window.buildWorld = function (scene) {
   addBox(1.00, wallH - 2.05, wallT, creamWall, xL + 5.70, floorY + 2.05 + (wallH - 2.05) / 2, zB, 0, 0, 0, true, true, false);
   addBox(3.40, wallH, wallT, creamWall, xL + 7.90, wyMid, zB, 0, 0, 0, true, true, true);
 
-  // 3. PAREDE LATERAL ESQUERDA (xL): Sala Estar/Jantar com Janela 1x1 na Sala de Jantar
+  // 3. PAREDE LATERAL ESQUERDA (xL): Sala Estar/Jantar com Janela 1x1
   addBox(wallT, wallH, 5.60, creamWall, xL, wyMid, zF - 2.80, 0, 0, 0, true, true, true);
   addBox(wallT, 1.05, 1.00, creamWall, xL, floorY + 0.525, zF - 6.10, 0, 0, 0, true, true, true);
   addBox(wallT, wallH - 2.05, 1.00, creamWall, xL, floorY + 2.05 + (wallH - 2.05) / 2, zF - 6.10, 0, 0, 0, true, true, false);
   addBox(wallT, wallH, 7.90, creamWall, xL, wyMid, zF - 10.55, 0, 0, 0, true, true, true);
 
   // 4. PAREDE LATERAL DIREITA (xR): Suíte + Banheiro Suíte + Quarto Visitas (com Janela 1x1) + Cozinha
-  // Trecho frontal (Suíte + Banheiro da Suíte + início Quarto de Visitas): zF até zF-7.80 (7.80m)
   addBox(wallT, wallH, 7.80, creamWall, xR, wyMid, zF - 3.90, 0, 0, 0, true, true, true);
-  // Vão Janela Lateral do Quarto de Visitas (1.00m x 1.00m): zF-7.80 até zF-8.80
   addBox(wallT, 1.05, 1.00, creamWall, xR, floorY + 0.525, zF - 8.30, 0, 0, 0, true, true, true);
-  addBox(wallT, wallH - 2.05, 1.00, creamWall, xR, floorY + 2.05 + (wallH - 2.05) / 2, zF - 8.30, 0, 0, 0, true, true, false);
-  // Trecho final (restante Quarto de Visitas + lateral da Cozinha): zF-8.80 até zB (5.70m)
+  addBox(wallT, wallH - 2.05, 1.00, creamWall, xR, floorY + 2.05 + (wallH - 2.05) / 2, zR_winZ = zF - 8.30, 0, 0, 0, true, true, false);
   addBox(wallT, wallH, 5.70, creamWall, xR, wyMid, zF - 11.65, 0, 0, 0, true, true, true);
 
-  // ==================== DIVISÓRIAS INTERNAS EXATAS CONFORME RASCUNHO ====================
-  const xHallL = xL + 3.50;
-  const xRightRooms = xR - 4.10;
+  // ==================== DIVISÓRIAS INTERNAS LIMPAS E ALINHADAS ====================
+  const xHallL = xL + 3.90;      // Parede direita da sala (reta e alinhada depois da porta pivotante!)
+  const xRightRooms = xR - 4.10; // Parede esquerda da Suíte e Quarto de Visitas (hall fica com 1.60m de largura)
   const zKitchenWall = zB + 4.00;
 
-  // --- A. BANHEIRO SOCIAL (1.20m largura x 4.00m comprimento, no canto esquerdo dos fundos) ---
+  // --- A. BANHEIRO SOCIAL (1.20m x 4.00m no fundo esquerdo) ---
   addBox(0.16, wallH, 4.00, innerWall, xL + 1.20, wyMid, zB + 2.00, 0, 0, 0, true, false, true);
   addBox(0.25, wallH, 0.16, innerWall, xL + 0.125, wyMid, zKitchenWall, 0, 0, 0, true, false, true);
   addBox(0.75, wallH - 2.10, 0.16, innerWall, xL + 0.625, floorY + 2.10 + (wallH - 2.10) / 2, zKitchenWall, 0, 0, 0, true, false, false);
   addBox(0.25, wallH, 0.16, innerWall, xL + 1.125, wyMid, zKitchenWall, 0, 0, 0, true, false, true);
 
-  // --- B. PAREDE DIVISÓRIA DA COZINHA (z = zKitchenWall, de xL+1.20 até xR) ---
+  // --- B. PAREDE DIVISÓRIA DA COZINHA (com vão livre de 1.00m) ---
   addBox(0.90, wallH, 0.16, innerWall, xL + 1.65, wyMid, zKitchenWall, 0, 0, 0, true, false, true);
-  // VÃO LIVRE DE 1.00m DA COZINHA: xL+2.10 até xL+3.10
+  // VÃO LIVRE DE 1.00m: xL+2.10 até xL+3.10
   addBox(6.50, wallH, 0.16, innerWall, xL + 6.35, wyMid, zKitchenWall, 0, 0, 0, true, false, true);
 
-  // --- C. HALL DE ENTRADA INTERNO ---
-  addBox(2.00, wallH, 0.16, innerWall, xHallL + 1.00, wyMid, zF - 3.00, 0, 0, 0, true, false, true);
-  addBox(0.16, wallH, 4.35, innerWall, xHallL, wyMid, zF - 5.175, 0, 0, 0, true, false, true);
-  addBox(2.00, wallH, 0.16, innerWall, xHallL + 1.00, wyMid, zF - 6.20, 0, 0, 0, true, false, true);
+  // --- C. PAREDE RETA DA SALA (separando sala de estar do hall interno, aberta embaixo para o hall) ---
+  // Começa em zF (logo à direita da porta pivotante) e vai reta até zF - 5.20, deixando passagem ampla de acesso ao hall
+  addBox(0.16, wallH, 5.20, innerWall, xHallL, wyMid, zF - 2.60, 0, 0, 0, true, false, true);
 
-  // --- D. QUARTO SUÍTE (4.10m x 4.20m) ---
-  addBox(0.16, wallH, 3.00, innerWall, xRightRooms, wyMid, zF - 1.50, 0, 0, 0, true, false, true);
-  addBox(0.16, wallH, 0.15, innerWall, xRightRooms, wyMid, zF - 3.075, 0, 0, 0, true, false, true);
-  addBox(0.16, wallH - 2.10, 0.85, innerWall, xRightRooms, floorY + 2.10 + (wallH - 2.10) / 2, zF - 3.575, 0, 0, 0, true, false, false);
-  addBox(0.16, wallH, 0.20, innerWall, xRightRooms, wyMid, zF - 4.10, 0, 0, 0, true, false, true);
+  // --- D. QUARTO SUÍTE (4.10m x 4.20m) — Porta aberta direto para o Hall ---
+  addBox(0.16, wallH, 2.75, innerWall, xRightRooms, wyMid, zF - 1.375, 0, 0, 0, true, false, true);
+  // Vão Porta da Suíte (0.85m x 2.10m): zF-2.75 até zF-3.60
+  addBox(0.16, wallH - 2.10, 0.85, innerWall, xRightRooms, floorY + 2.10 + (wallH - 2.10) / 2, zF - 3.175, 0, 0, 0, true, false, false);
+  addBox(0.16, wallH, 0.60, innerWall, xRightRooms, wyMid, zF - 3.90, 0, 0, 0, true, false, true);
 
   // --- E. BANHEIRO DA SUÍTE (2.50m x 2.00m) ---
   addBox(3.15, wallH, 0.16, innerWall, xRightRooms + 1.575, wyMid, zF - 4.20, 0, 0, 0, true, false, true);
@@ -684,15 +659,78 @@ window.buildWorld = function (scene) {
   addBox(0.16, wallH, 2.00, innerWall, xR - 2.50, wyMid, zF - 5.20, 0, 0, 0, true, false, true);
   addBox(2.50, wallH, 0.16, innerWall, xR - 1.25, wyMid, zF - 6.20, 0, 0, 0, true, false, true);
 
-  // --- F. QUARTO DE VISITAS (4.10m x 3.15m) ---
-  addBox(0.16, wallH, 0.15, innerWall, xRightRooms, wyMid, zF - 6.275, 0, 0, 0, true, false, true);
-  addBox(0.16, wallH - 2.10, 0.85, innerWall, xRightRooms, floorY + 2.10 + (wallH - 2.10) / 2, zF - 6.775, 0, 0, 0, true, false, false);
-  const qVisRemZ = (zF - 7.20) - zKitchenWall;
+  // --- F. QUARTO DE VISITAS (4.10m x 4.30m) — Porta aberta direto para o Hall ---
+  addBox(0.16, wallH, 0.45, innerWall, xRightRooms, wyMid, zF - 6.425, 0, 0, 0, true, false, true);
+  // Vão Porta Quarto de Visitas (0.85m x 2.10m): zF-6.65 até zF-7.50
+  addBox(0.16, wallH - 2.10, 0.85, innerWall, xRightRooms, floorY + 2.10 + (wallH - 2.10) / 2, zF - 7.075, 0, 0, 0, true, false, false);
+  const qVisRemZ = (zF - 7.50) - zKitchenWall;
   if (qVisRemZ > 0.05) {
     addBox(0.16, wallH, qVisRemZ, innerWall, xRightRooms, wyMid, zKitchenWall + qVisRemZ / 2, 0, 0, 0, true, false, true);
   }
 
-  // ==================== PORTAS, JANELAS (1x1) E VITRÔ (40x40) ====================
+  // ==================== PORTAS (INCLUINDO PIVOTANTE COM VIDRO), JANELAS E VITRÔ ====================
+  function makePivotGlassDoor(x, y, z, w, h, label) {
+    const pivotOffset = 0.24; // Eixo pivotante deslocado 24cm da borda esquerda
+    const piv = new THREE.Group();
+    piv.position.set(x + pivotOffset, y, z);
+    scene.add(piv);
+
+    const frameMat = new THREE.MeshLambertMaterial({ color: woodDark });
+    const glassMat = new THREE.MeshLambertMaterial({
+      color: 0xbae6fd,
+      transparent: true,
+      opacity: 0.46
+    });
+
+    const centerOffX = w / 2 - pivotOffset;
+
+    // Montantes superior e inferior
+    const topRail = new THREE.Mesh(new THREE.BoxGeometry(w, 0.16, 0.065), frameMat);
+    topRail.position.set(centerOffX, h - 0.08, 0);
+    topRail.castShadow = true;
+    piv.add(topRail);
+
+    const botRail = new THREE.Mesh(new THREE.BoxGeometry(w, 0.18, 0.065), frameMat);
+    botRail.position.set(centerOffX, 0.09, 0);
+    botRail.castShadow = true;
+    piv.add(botRail);
+
+    // Montante esquerdo (lado do pivô) e painel largo de madeira do lado direito (com puxador)
+    const leftStile = new THREE.Mesh(new THREE.BoxGeometry(0.18, h - 0.34, 0.065), frameMat);
+    leftStile.position.set(-pivotOffset + 0.09, h / 2, 0);
+    leftStile.castShadow = true;
+    piv.add(leftStile);
+
+    const rightWoodPanelW = 0.62;
+    const rightWoodPanel = new THREE.Mesh(new THREE.BoxGeometry(rightWoodPanelW, h - 0.34, 0.065), frameMat);
+    rightWoodPanel.position.set(w - pivotOffset - rightWoodPanelW / 2, h / 2, 0);
+    rightWoodPanel.castShadow = true;
+    piv.add(rightWoodPanel);
+
+    // Visor vertical de vidro entre o montante esquerdo e o painel direito
+    const glassW = w - 0.18 - rightWoodPanelW;
+    const glassPane = new THREE.Mesh(new THREE.BoxGeometry(glassW, h - 0.34, 0.022), glassMat);
+    glassPane.position.set(-pivotOffset + 0.18 + glassW / 2, h / 2, 0);
+    piv.add(glassPane);
+
+    // Puxador longo metálico na folha direita (interno e externo)
+    const barMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
+    [-0.045, 0.045].forEach((oz) => {
+      const pullBar = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.85, 0.032), barMat);
+      pullBar.position.set(w - pivotOffset - 0.14, h * 0.48, oz);
+      piv.add(pullBar);
+    });
+
+    const hit = new THREE.Mesh(
+      new THREE.BoxGeometry(w + 0.16, h + 0.1, 0.28),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    hit.position.set(centerOffX, h / 2, 0);
+    piv.add(hit);
+
+    registerOpenable(piv, hit, -1.32, 0, label, null, 'door');
+  }
+
   function makeSwingDoor(x, y, z, w, h, rotYBase, openDeltaY, label) {
     const piv = new THREE.Group();
     piv.position.set(x, y, z);
@@ -799,13 +837,13 @@ window.buildWorld = function (scene) {
     registerOpenable(piv, hit, 0, -0.75, label, null, 'window');
   }
 
-  // Portas conforme planta
-  makeSwingDoor(frontDoorX, floorY, zF, frontDoorW, 2.10, 0, -1.35, 'Abrir/Fechar Porta Frontal');
+  // Portas (Frontal Pivotante com vidro + internas)
+  makePivotGlassDoor(frontDoorX, floorY, zF, frontDoorW, 2.15, 'Abrir/Fechar Porta Pivotante');
   makeSwingDoor(xL + 2.15, floorY, zB, 0.85, 2.10, 0, 1.35, 'Abrir/Fechar Porta da Cozinha');
   makeSwingDoor(xL + 0.25, floorY, zKitchenWall, 0.72, 2.10, 0, -1.35, 'Abrir/Fechar Porta Banheiro Social');
-  makeSwingDoor(xRightRooms, floorY, zF - 3.15, 0.82, 2.10, Math.PI / 2, 1.35, 'Abrir/Fechar Porta da Suíte');
+  makeSwingDoor(xRightRooms, floorY, zF - 2.75, 0.85, 2.10, Math.PI / 2, 1.35, 'Abrir/Fechar Porta da Suíte');
   makeSwingDoor(xR - 0.95, floorY, zF - 4.20, 0.72, 2.10, 0, -1.35, 'Abrir/Fechar Porta Banheiro da Suíte');
-  makeSwingDoor(xRightRooms, floorY, zF - 6.35, 0.82, 2.10, Math.PI / 2, 1.35, 'Abrir/Fechar Porta Quarto de Visitas');
+  makeSwingDoor(xRightRooms, floorY, zF - 6.65, 0.85, 2.10, Math.PI / 2, 1.35, 'Abrir/Fechar Porta Quarto de Visitas');
 
   // Janelas 1x1 e Vitrô 40x40
   makeDoubleCasementWindow(xL + 0.70, floorY + 1.05, zF, 1.00, 1.00, 0, 'Abrir/Fechar Janela da Sala');
@@ -824,19 +862,18 @@ window.buildWorld = function (scene) {
   const ceramicWhite = 0xf1f5f9;
 
   // Sala de Estar (frente esquerda)
-  addBox(0.85, 0.45, 2.10, sofaMat, xL + 0.55, floorY + 0.225, zF - 1.85, 0, 0, 0, true, false, true);
-  addBox(0.22, 0.45, 2.10, sofaMat, xL + 0.22, floorY + 0.65, zF - 1.85, 0, 0, 0, true, false, false);
-  addBox(0.65, 0.35, 1.05, tableWood, xL + 1.55, floorY + 0.175, zF - 1.85, 0, 0, 0, true, false, true);
-  addBox(0.45, 0.48, 1.55, woodDark, xHallL - 0.30, floorY + 0.24, zF - 1.85, 0, 0, 0, true, false, true);
-  addBox(0.06, 0.72, 1.25, stoveDark, xHallL - 0.25, floorY + 0.96, zF - 1.85, 0, 0, 0, false, false, false);
+  addBox(0.85, 0.45, 2.10, sofaMat, xL + 0.55, floorY + 0.225, zF - 2.35, 0, 0, 0, true, false, true);
+  addBox(0.22, 0.45, 2.10, sofaMat, xL + 0.22, floorY + 0.65, zF - 2.35, 0, 0, 0, true, false, false);
+  addBox(0.65, 0.35, 1.05, tableWood, xL + 1.55, floorY + 0.175, zF - 2.35, 0, 0, 0, true, false, true);
+  addBox(0.45, 0.48, 1.55, woodDark, xHallL - 0.30, floorY + 0.24, zF - 2.35, 0, 0, 0, true, false, true);
+  addBox(0.06, 0.72, 1.25, stoveDark, xHallL - 0.25, floorY + 0.96, zF - 2.35, 0, 0, 0, false, false, false);
 
-  // Sala de Jantar + Rede esticada (meio esquerdo)
-  addBox(1.10, 0.76, 2.10, tableWood, xL + 1.75, floorY + 0.38, zF - 5.60, 0, 0, 0, true, false, true);
+  // Sala de Jantar (meio esquerdo — sem travessão flutuante)
+  addBox(1.10, 0.76, 2.10, tableWood, xL + 1.75, floorY + 0.38, zF - 6.10, 0, 0, 0, true, false, true);
   [-0.65, 0, 0.65].forEach((oz) => {
-    addBox(0.42, 0.46, 0.42, woodMid, xL + 1.00, floorY + 0.23, zF - 5.60 + oz, 0, 0, 0, false, false, false);
-    addBox(0.42, 0.46, 0.42, woodMid, xL + 2.50, floorY + 0.23, zF - 5.60 + oz, 0, 0, 0, false, false, false);
+    addBox(0.42, 0.46, 0.42, woodMid, xL + 1.00, floorY + 0.23, zF - 6.10 + oz, 0, 0, 0, false, false, false);
+    addBox(0.42, 0.46, 0.42, woodMid, xL + 2.50, floorY + 0.23, zF - 6.10 + oz, 0, 0, 0, false, false, false);
   });
-  addBox(0.12, 0.16, 2.65, 0xfef3c7, xHallL - 0.35, floorY + 1.22, zF - 7.90, 0, 0.18, 0, true, false, false);
 
   // Banheiro Social (1.20 x 4.00, fundo esquerdo)
   addBox(0.45, 0.45, 0.62, ceramicWhite, xL + 0.40, floorY + 0.225, zB + 1.65, 0, 0, 0, false, false, true);
@@ -857,13 +894,13 @@ window.buildWorld = function (scene) {
   // Quarto Suíte (4.10 x 4.20, frente direita)
   addBox(1.65, 0.42, 2.05, bedSheet, xR - 1.25, floorY + 0.21, zF - 1.35, 0, 0, 0, true, false, true);
   addBox(1.70, 0.78, 0.12, woodDark, xR - 1.25, floorY + 0.46, zF - 0.28, 0, 0, 0, true, false, false);
-  addBox(0.58, 2.00, 1.95, woodMid, xRightRooms + 0.42, floorY + 1.00, zF - 1.35, 0, 0, 0, true, false, true);
+  addBox(0.58, 2.00, 1.75, woodMid, xRightRooms + 0.42, floorY + 1.00, zF - 1.15, 0, 0, 0, true, false, true);
 
   // Banheiro da Suíte (2.50 x 2.00)
   addBox(0.45, 0.45, 0.62, ceramicWhite, xR - 2.05, floorY + 0.225, zF - 4.70, 0, 0, 0, false, false, true);
   addBox(0.65, 0.82, 0.45, ceramicWhite, xR - 1.35, floorY + 0.41, zF - 5.85, 0, 0, 0, false, false, true);
 
-  // Quarto de Visitas (4.10 x 3.15 — cama afastada da janela lateral direita)
+  // Quarto de Visitas (4.10 x 4.30)
   addBox(1.45, 0.40, 1.95, bedSheet, xR - 1.35, floorY + 0.20, zKitchenWall + 1.15, 0, 0, 0, true, false, true);
   addBox(1.50, 0.72, 0.12, woodDark, xR - 1.35, floorY + 0.44, zKitchenWall + 0.18, 0, 0, 0, true, false, false);
   addBox(0.52, 1.10, 1.20, woodMid, xR - 3.45, floorY + 0.55, zKitchenWall + 0.85, 0, 0, 0, true, false, true);
@@ -972,7 +1009,7 @@ window.buildWorld = function (scene) {
   addBox(0.16, 0.14, houseD + 0.24, 0x78350f, xL - 0.06, vWallY + 0.05, houseZ, 0, 0, 0, true, false, false);
   addBox(0.16, 0.14, houseD + 0.24, 0x78350f, xR + 0.06, vWallY + 0.05, houseZ, 0, 0, 0, true, false, false);
 
-  // ==================== GALPÃO / GARAGEM (COM COLISÃO NAS PAREDES E PILARES!) ====================
+  // ==================== GALPÃO / GARAGEM ====================
   const wallColor = 0x4ade80;
   const woodColor = 0x78350f;
   const tileRed = 0xb91c1c;
@@ -1067,7 +1104,7 @@ window.buildWorld = function (scene) {
   addBox(0.16, 0.88, 0.16, 0x7c2d12, benchX + 2.1, 0.44, benchZ + 0.4, 0, 0, 0, true, true, false);
   addBox(4.3, 0.08, 0.85, 0x9a3412, benchX, 0.32, benchZ, 0, 0, 0, false, true, false);
 
-  // ==================== MOTOCA 99 (AZUL-ARROXEADA COM RODÃO DE LIGA LEVE) ====================
+  // ==================== MOTOCA 99 ====================
   const motoGroup = new THREE.Group();
   const motoX = shedX + 4.4;
   const motoZ = shedZ + 1.3;
@@ -1086,31 +1123,19 @@ window.buildWorld = function (scene) {
     const wPivot = new THREE.Group();
     wPivot.name = isFront ? 'motoca_wheel_front' : 'motoca_wheel_rear';
 
-    const tire = new THREE.Mesh(
-      new THREE.TorusGeometry(0.275, 0.055, 14, 28),
-      motoBlack
-    );
+    const tire = new THREE.Mesh(new THREE.TorusGeometry(0.275, 0.055, 14, 28), motoBlack);
     tire.rotation.y = Math.PI / 2;
     wPivot.add(tire);
 
-    const tireCore = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.27, 0.27, 0.095, 24),
-      motoBlack
-    );
+    const tireCore = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.095, 24), motoBlack);
     tireCore.rotation.z = Math.PI / 2;
     wPivot.add(tireCore);
 
-    const outerRim = new THREE.Mesh(
-      new THREE.TorusGeometry(0.222, 0.016, 10, 28),
-      motoAlloyMat
-    );
+    const outerRim = new THREE.Mesh(new THREE.TorusGeometry(0.222, 0.016, 10, 28), motoAlloyMat);
     outerRim.rotation.y = Math.PI / 2;
     wPivot.add(outerRim);
 
-    const innerLip = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.215, 0.215, 0.072, 24, 1, true),
-      motoAlloyDark
-    );
+    const innerLip = new THREE.Mesh(new THREE.CylinderGeometry(0.215, 0.215, 0.072, 24, 1, true), motoAlloyDark);
     innerLip.rotation.z = Math.PI / 2;
     wPivot.add(innerLip);
 
@@ -1119,45 +1144,28 @@ window.buildWorld = function (scene) {
       const ang = (s / spokeCount) * Math.PI * 2;
       const spokeHolder = new THREE.Group();
       spokeHolder.rotation.x = ang;
-
-      const spoke = new THREE.Mesh(
-        new THREE.BoxGeometry(0.036, 0.165, 0.022),
-        motoAlloyMat
-      );
+      const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.165, 0.022), motoAlloyMat);
       spoke.position.set(0, 0.125, 0.008);
       spoke.rotation.x = 0.16;
       spokeHolder.add(spoke);
-
       wPivot.add(spokeHolder);
     }
 
-    const hub = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.056, 0.056, 0.105, 16),
-      motoAlloyDark
-    );
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.056, 0.105, 16), motoAlloyDark);
     hub.rotation.z = Math.PI / 2;
     wPivot.add(hub);
 
-    const axle = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.018, 0.018, 0.135, 12),
-      motoChrome
-    );
+    const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.135, 12), motoChrome);
     axle.rotation.z = Math.PI / 2;
     wPivot.add(axle);
 
     if (isFront) {
-      const brakeDisc = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.125, 0.125, 0.008, 22),
-        motoChrome
-      );
+      const brakeDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.125, 0.008, 22), motoChrome);
       brakeDisc.rotation.z = Math.PI / 2;
       brakeDisc.position.x = 0.056;
       wPivot.add(brakeDisc);
     } else {
-      const sprocket = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.105, 0.105, 0.01, 20),
-        motoAlloyMat
-      );
+      const sprocket = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.01, 20), motoAlloyMat);
       sprocket.rotation.z = Math.PI / 2;
       sprocket.position.x = -0.056;
       wPivot.add(sprocket);
@@ -1175,20 +1183,14 @@ window.buildWorld = function (scene) {
   motoGroup.add(frontWheel);
 
   [-0.075, 0.075].forEach((fx) => {
-    const forkTube = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.016, 0.018, 0.68, 10),
-      motoChrome
-    );
+    const forkTube = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.018, 0.68, 10), motoChrome);
     forkTube.position.set(fx, 0.64, 0.56);
     forkTube.rotation.x = -0.32;
     motoGroup.add(forkTube);
   });
 
   [-0.075, 0.075].forEach((sx) => {
-    const swingArm = new THREE.Mesh(
-      new THREE.BoxGeometry(0.022, 0.036, 0.66),
-      motoAlloyDark
-    );
+    const swingArm = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.036, 0.66), motoAlloyDark);
     swingArm.position.set(sx, 0.36, -0.34);
     swingArm.rotation.x = 0.08;
     motoGroup.add(swingArm);
@@ -1255,7 +1257,7 @@ window.buildWorld = function (scene) {
   G.motoGroup = motoGroup;
   G.colliders.push({ minX: motoX - 0.45, maxX: motoX + 0.45, minZ: motoZ - 0.85, maxZ: motoZ + 0.85 });
 
-  // ==================== PORTAL E CIDADE HAPPY CITY (48m DE ALTITUDE) ====================
+  // ==================== PORTAL E CIDADE HAPPY CITY ====================
   function buildHappyCityPortal(px, py, pz) {
     const portalGroup = new THREE.Group();
     portalGroup.position.set(px, py, pz);
@@ -1285,11 +1287,9 @@ window.buildWorld = function (scene) {
     lados.forEach((lx) => {
       pBox(2.6, 1.4, 2.6, matPedra, lx, 0.7, 0);
       pBox(2.2, 0.35, 2.2, matVerdeEscuro, lx, 1.55, 0);
-
       pBox(1.7, 6.2, 1.7, matConcreto, lx, 4.8, 0);
       pBox(1.82, 5.6, 0.35, matMadeira, lx, 4.8, 0);
       pBox(0.35, 5.6, 1.82, matMadeira, lx, 4.8, 0);
-
       pBox(2.2, 0.4, 2.2, matVerdeEscuro, lx, 8.0, 0);
       pBox(2.4, 0.25, 2.4, matOuro, lx, 8.3, 0);
 
@@ -1302,10 +1302,7 @@ window.buildWorld = function (scene) {
       const dirInterna = lx < 0 ? 1.85 : -1.85;
       pBox(1.2, 0.65, 2.2, matMadeira, lx + dirInterna, 0.32, 0);
       [-0.6, 0, 0.6].forEach((oz, idx) => {
-        const arbusto = new THREE.Mesh(
-          new THREE.DodecahedronGeometry(idx === 1 ? 0.55 : 0.45, 0),
-          matFoliagem
-        );
+        const arbusto = new THREE.Mesh(new THREE.DodecahedronGeometry(idx === 1 ? 0.55 : 0.45, 0), matFoliagem);
         arbusto.position.set(lx + dirInterna, 0.85, oz);
         portalGroup.add(arbusto);
       });
@@ -1338,43 +1335,31 @@ window.buildWorld = function (scene) {
       canvas.width = 1024;
       canvas.height = 256;
       const ctx = canvas.getContext('2d');
-
       ctx.fillStyle = '#0b4f24';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-
       ctx.strokeStyle = '#f2c94c';
       ctx.lineWidth = 12;
       ctx.strokeRect(18, 18, canvas.width - 36, canvas.height - 36);
-
       ctx.lineWidth = 4;
       ctx.strokeRect(34, 34, canvas.width - 68, canvas.height - 68);
-
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 34px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(subtitulo, canvas.width / 2, 78);
-
       ctx.fillStyle = '#f2c94c';
       ctx.font = '900 88px sans-serif';
       ctx.fillText(titulo, canvas.width / 2, 162);
-
       const tex = new THREE.CanvasTexture(canvas);
       tex.needsUpdate = true;
       return new THREE.MeshBasicMaterial({ map: tex });
     }
 
-    const placaEntrada = new THREE.Mesh(
-      new THREE.PlaneGeometry(14.0, 1.75),
-      criarTexturaPlaca('BEM-VINDO A', 'HAPPY CITY')
-    );
+    const placaEntrada = new THREE.Mesh(new THREE.PlaneGeometry(14.0, 1.75), criarTexturaPlaca('BEM-VINDO A', 'HAPPY CITY'));
     placaEntrada.position.set(0, 8.95, 0.71);
     portalGroup.add(placaEntrada);
 
-    const placaSaida = new THREE.Mesh(
-      new THREE.PlaneGeometry(14.0, 1.75),
-      criarTexturaPlaca('OBRIGADO PELA VISITA • VOLTE SEMPRE', 'HAPPY CITY')
-    );
+    const placaSaida = new THREE.Mesh(new THREE.PlaneGeometry(14.0, 1.75), criarTexturaPlaca('OBRIGADO PELA VISITA • VOLTE SEMPRE', 'HAPPY CITY'));
     placaSaida.position.set(0, 8.95, -0.71);
     placaSaida.rotation.y = Math.PI;
     portalGroup.add(placaSaida);
@@ -1385,18 +1370,8 @@ window.buildWorld = function (scene) {
 
     scene.add(portalGroup);
 
-    G.colliders.push({
-      minX: px - 1.35,
-      maxX: px + 1.35,
-      minZ: pz - 10.1,
-      maxZ: pz - 6.35
-    });
-    G.colliders.push({
-      minX: px - 1.35,
-      maxX: px + 1.35,
-      minZ: pz + 6.35,
-      maxZ: pz + 10.1
-    });
+    G.colliders.push({ minX: px - 1.35, maxX: px + 1.35, minZ: pz - 10.1, maxZ: pz - 6.35 });
+    G.colliders.push({ minX: px - 1.35, maxX: px + 1.35, minZ: pz + 6.35, maxZ: pz + 10.1 });
   }
 
   buildHappyCityPortal(-4270, cityY, 0);
@@ -1420,45 +1395,28 @@ window.buildWorld = function (scene) {
     const colGroup = new THREE.Group();
     colGroup.position.set(cx, cityY + 0.045, colZ);
 
-    const shaft = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.52, 0.54, 5.12, 28),
-      colMat
-    );
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.54, 5.12, 28), colMat);
     shaft.position.y = 2.56;
     shaft.castShadow = true;
     shaft.receiveShadow = true;
     colGroup.add(shaft);
 
-    const baseRing = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.64, 0.68, 0.34, 28),
-      colBaseMat
-    );
+    const baseRing = new THREE.Mesh(new THREE.CylinderGeometry(0.64, 0.68, 0.34, 28), colBaseMat);
     baseRing.position.y = 0.17;
     baseRing.castShadow = true;
     colGroup.add(baseRing);
 
-    const topBand = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.56, 0.56, 0.18, 28),
-      colRingMat
-    );
+    const topBand = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.18, 28), colRingMat);
     topBand.position.y = 4.98;
     colGroup.add(topBand);
 
-    const midBand = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.55, 0.55, 0.12, 28),
-      colRingMat
-    );
+    const midBand = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.12, 28), colRingMat);
     midBand.position.y = 0.38;
     colGroup.add(midBand);
 
     scene.add(colGroup);
 
-    G.colliders.push({
-      minX: cx - 0.58,
-      maxX: cx + 0.58,
-      minZ: colZ - 0.58,
-      maxZ: colZ + 0.58
-    });
+    G.colliders.push({ minX: cx - 0.58, maxX: cx + 0.58, minZ: colZ - 0.58, maxZ: colZ + 0.58 });
   });
 
   function buildGasStationTotem(tx, tz) {
@@ -1484,25 +1442,16 @@ window.buildWorld = function (scene) {
     totemGroup.add(plinthGold);
 
     [-1.08, 1.08].forEach((lx) => {
-      const sidePillar = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.18, 0.21, 5.45, 16),
-        greenTrimMat
-      );
+      const sidePillar = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.21, 5.45, 16), greenTrimMat);
       sidePillar.position.set(lx, 3.12, 0);
       sidePillar.castShadow = true;
       totemGroup.add(sidePillar);
 
-      const ringBottom = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.23, 0.23, 0.14, 16),
-        goldTrimMat
-      );
+      const ringBottom = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.23, 0.14, 16), goldTrimMat);
       ringBottom.position.set(lx, 0.52, 0);
       totemGroup.add(ringBottom);
 
-      const ringTop = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.23, 0.23, 0.14, 16),
-        goldTrimMat
-      );
+      const ringTop = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.23, 0.14, 16), goldTrimMat);
       ringTop.position.set(lx, 5.75, 0);
       totemGroup.add(ringTop);
     });
@@ -1531,29 +1480,22 @@ window.buildWorld = function (scene) {
     cv.width = 512;
     cv.height = 1024;
     const ctx = cv.getContext('2d');
-
     ctx.fillStyle = '#052e16';
     ctx.fillRect(0, 0, 512, 1024);
-
     ctx.strokeStyle = '#eab308';
     ctx.lineWidth = 14;
     ctx.strokeRect(16, 16, 480, 992);
-
     ctx.lineWidth = 4;
     ctx.strokeRect(30, 30, 452, 964);
-
     ctx.fillStyle = '#fde047';
     ctx.fillRect(36, 36, 440, 290);
-
     ctx.fillStyle = '#052e16';
     ctx.font = '900 44px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('POSTO', 256, 92);
-
     ctx.fillStyle = '#14532d';
     ctx.fillRect(66, 132, 380, 165);
-
     ctx.fillStyle = '#fef08a';
     ctx.font = '900 74px sans-serif';
     ctx.fillText('BOM', 256, 184);
@@ -1564,28 +1506,22 @@ window.buildWorld = function (scene) {
     function drawFuelPriceBox(topY, fuelName, priceText, badgeColor, digitColor) {
       ctx.fillStyle = '#091526';
       ctx.fillRect(44, topY, 424, 265);
-
       ctx.strokeStyle = badgeColor;
       ctx.lineWidth = 6;
       ctx.strokeRect(44, topY, 424, 265);
-
       ctx.fillStyle = badgeColor;
       ctx.fillRect(44, topY, 424, 68);
-
       ctx.fillStyle = '#ffffff';
       ctx.font = '900 38px sans-serif';
       ctx.fillText(fuelName, 256, topY + 36);
-
       ctx.fillStyle = '#94a3b8';
       ctx.font = 'bold 34px monospace';
       ctx.textAlign = 'left';
       ctx.fillText('R$', 68, topY + 148);
-
       ctx.fillStyle = digitColor;
       ctx.font = '900 104px monospace';
       ctx.textAlign = 'center';
       ctx.fillText(priceText, 276, topY + 165);
-
       ctx.fillStyle = '#cbd5e1';
       ctx.font = 'bold 24px sans-serif';
       ctx.fillText('PREÇO POR LITRO', 256, topY + 236);
@@ -1623,12 +1559,7 @@ window.buildWorld = function (scene) {
 
     scene.add(totemGroup);
 
-    G.colliders.push({
-      minX: tx - 0.65,
-      maxX: tx + 0.65,
-      minZ: tz - 1.38,
-      maxZ: tz + 1.38
-    });
+    G.colliders.push({ minX: tx - 0.65, maxX: tx + 0.65, minZ: tz - 1.38, maxZ: tz + 1.38 });
   }
 
   buildGasStationTotem(-4314.0, -9.6);
