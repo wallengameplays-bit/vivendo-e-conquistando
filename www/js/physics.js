@@ -412,12 +412,16 @@ window.updateCarPhysics = function (dt) {
     if (typeof G.motoSpeed !== 'number') G.motoSpeed = 0;
     if (typeof G.motoSteer !== 'number') G.motoSteer = 0;
     if (typeof G.motoWheelieAngle !== 'number') G.motoWheelieAngle = 0;
+    if (typeof G.motoWheelieHold !== 'number') G.motoWheelieHold = 0;
     if (typeof G.motoFuel !== 'number') G.motoFuel = 100;
 
     const ridingMoto = G.mode === 'drive' && G.activeVehicle === 'moto';
-    const mGas = ridingMoto && G.input.gas ? 1 : 0;
+    const speedKmh = Math.abs(G.motoSpeed) * 3.6;
+
+    // Botão GRAU só funciona até 80 km/h; quando segurado, acelera e empina progressivamente
+    const rawGrau = ridingMoto && (G.input.wheelie || G.input.grau) && speedKmh <= 80;
+    const mGas = ridingMoto && (G.input.gas || rawGrau) ? 1 : 0;
     const mBrake = ridingMoto && G.input.brake ? 1 : 0;
-    const mWheelie = ridingMoto && G.input.wheelie ? 1 : 0;
     const mSteerIn = ridingMoto ? ((G.input.left ? 1 : 0) - (G.input.right ? 1 : 0)) : 0;
 
     if (mSteerIn !== 0) {
@@ -432,7 +436,8 @@ window.updateCarPhysics = function (dt) {
         G.motoSpeed += 14.0 * safeDt;
       } else {
         const accelFactor = Math.max(0.22, 1 - Math.pow(G.motoSpeed / maxMotoSpeed, 1.7));
-        G.motoSpeed = Math.min(maxMotoSpeed, G.motoSpeed + 8.6 * accelFactor * safeDt);
+        const boost = rawGrau ? 1.28 : 1.0;
+        G.motoSpeed = Math.min(maxMotoSpeed, G.motoSpeed + 8.6 * boost * accelFactor * safeDt);
       }
       G.motoFuel = Math.max(0, G.motoFuel - 0.015 * safeDt);
     } else if (mBrake > 0) {
@@ -487,15 +492,34 @@ window.updateCarPhysics = function (dt) {
       G.motoCollider.maxZ = moto.position.z + 0.85;
     }
 
-    // Altura do terreno sob a moto e empinar (GRAU)
+    // Empinar (GRAU) progressivo até raspar a rabeta, com pivô real na roda traseira sem afundar no chão
     const motoGroundY = sampleRawGroundY(moto.position.x, moto.position.z, (moto.position.y || 0) + 1.0);
-    const targetWheelie = (mWheelie > 0 && G.motoSpeed > 1.2) ? -0.44 : 0;
-    G.motoWheelieAngle += (targetWheelie - G.motoWheelieAngle) * Math.min(1, safeDt * 6.5);
+    if (rawGrau) {
+      G.motoWheelieHold = Math.min(1, G.motoWheelieHold + safeDt * 0.78);
+    } else {
+      G.motoWheelieHold = Math.max(0, G.motoWheelieHold - safeDt * 1.35);
+    }
+
+    // Ângulo vai de -0.24 rad (puxada inicial) até -0.82 rad (~47°, quase raspando a rabeta no asfalto)
+    const targetWheelie = G.motoWheelieHold > 0.001
+      ? -(0.24 + G.motoWheelieHold * 0.58)
+      : 0;
+    G.motoWheelieAngle += (targetWheelie - G.motoWheelieAngle) * Math.min(1, safeDt * 7.5);
 
     const leanAngle = -G.motoSteer * Math.min(1.0, Math.abs(G.motoSpeed) / 7.5) * 0.36;
     moto.rotation.z += (leanAngle - moto.rotation.z) * Math.min(1, safeDt * 9.0);
     moto.rotation.x = G.motoWheelieAngle;
-    moto.position.y = motoGroundY + Math.abs(G.motoWheelieAngle) * 0.48;
+
+    // Elevação exata para o eixo da roda traseira (Z = -0.68, Y = 0.32) girar em torno do ponto de contato com o chão
+    const absAngle = Math.abs(G.motoWheelieAngle);
+    const rearWheelZ = 0.68;
+    const rearWheelR = 0.32;
+    const pivotLiftY = Math.sin(absAngle) * rearWheelZ - (1 - Math.cos(absAngle)) * rearWheelR;
+    moto.position.y = motoGroundY + Math.max(0, pivotLiftY);
+
+    G.motoRpm = ridingMoto
+      ? Math.round(1150 + (speedKmh / 113) * 6800 + (mGas ? 950 : 0) + G.motoWheelieHold * 1400)
+      : 0;
 
     // Giro das rodas da Motoca 99
     const wFront = moto.getObjectByName('motoca_wheel_front');
