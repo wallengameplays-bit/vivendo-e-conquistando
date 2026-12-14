@@ -567,6 +567,7 @@
     G.input.left = false;
     G.input.right = false;
     G.input.wheelie = false;
+    G.input.grau = false;
     G.input.joyX = 0;
     G.input.joyY = 0;
 
@@ -602,6 +603,12 @@
       }
       if (typeof G.syncAssemblyVisuals === 'function') G.syncAssemblyVisuals();
     }
+
+    G.motoFuel = 100;
+    G.motoOdometer = 0;
+    G.motoWheelie = 0;
+    G.motoWheelieHold = 0;
+    G.motoSpeed = 0;
 
     G.started = true;
     showGameHUD();
@@ -704,7 +711,29 @@
     bindHoldButton('btn-right', () => { G.input.right = true; }, () => { G.input.right = false; });
     bindHoldButton('btn-gas', () => { G.input.gas = true; }, () => { G.input.gas = false; });
     bindHoldButton('btn-brake', () => { G.input.brake = true; }, () => { G.input.brake = false; });
-    bindHoldButton('btn-grau', () => { G.input.wheelie = true; }, () => { G.input.wheelie = false; });
+    bindHoldButton(
+      'btn-grau',
+      () => {
+        G.input.wheelie = true;
+        G.input.grau = true;
+      },
+      () => {
+        G.input.wheelie = false;
+        G.input.grau = false;
+      }
+    );
+
+    const btnExitMoto = document.getElementById('btn-exit-moto');
+    if (btnExitMoto) {
+      btnExitMoto.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (window.GameMoto && typeof window.GameMoto.exitMoto === 'function') {
+          window.GameMoto.exitMoto();
+        } else if (typeof G.exitVehicle === 'function') {
+          G.exitVehicle();
+        }
+      });
+    }
 
     const gearSlots = document.querySelectorAll('#h-shifter .gear-slot');
     gearSlots.forEach((slot) => {
@@ -724,7 +753,8 @@
     if (btnCam) {
       btnCam.addEventListener('click', (e) => {
         e.stopPropagation();
-        const cycle = G.activeVehicle === 'moto' ? [4, 1, 0] : [0, 4, 1, 2, 3];
+        const isMotoCam = G.mode === 'moto' || G.activeVehicle === 'moto';
+        const cycle = isMotoCam ? [4, 1, 0] : [0, 4, 1, 2, 3];
         const nextIdx = (cycle.indexOf(G.camMode) + 1) % cycle.length;
         G.camMode = cycle[nextIdx];
         G.player.yaw = 0;
@@ -838,8 +868,8 @@
     if (now - lastHudSync < 75) return;
     lastHudSync = now;
 
-    const isDriving = G.mode === 'drive';
-    const isMoto = isDriving && G.activeVehicle === 'moto';
+    const isMoto = G.mode === 'moto' || (G.mode === 'drive' && G.activeVehicle === 'moto');
+    const isDriving = G.mode === 'drive' || isMoto;
     const activeVeh = isMoto ? G.motoGroup : G.carGroup;
 
     const driveControls = document.getElementById('drive-controls');
@@ -853,6 +883,11 @@
       crosshair.classList.toggle('hidden', isDriving && (G.camMode !== 0 || isMoto));
     }
 
+    const btnExitMoto = document.getElementById('btn-exit-moto');
+    if (btnExitMoto) {
+      btnExitMoto.classList.toggle('hidden', !isMoto);
+    }
+
     const hShifter = document.getElementById('h-shifter');
     const btnGrau = document.getElementById('btn-grau');
     if (hShifter) {
@@ -863,7 +898,10 @@
         slot.classList.toggle('active', sg === curGearStr);
       });
     }
-    if (btnGrau) btnGrau.classList.toggle('hidden', !isMoto);
+    if (btnGrau) {
+      const motoKmh = Math.abs(G.motoSpeed || 0) * 3.6;
+      btnGrau.classList.toggle('hidden', !isMoto || motoKmh > 80);
+    }
 
     const btnCam = document.getElementById('btn-cam');
     const btnIgn = document.getElementById('btn-ignition');
@@ -915,28 +953,31 @@
       const showTelem = isDriving && (G.camMode !== 0 || isMoto);
       telemBar.classList.toggle('hidden', !showTelem);
       if (showTelem) {
-        const curSpd = isMoto ? (G.motoSpeed || 0) : (G.speed || 0);
-        const kmh = Math.round(Math.abs(curSpd) * 3.6);
-        const spdEl = document.getElementById('telem-speed');
-        const gearEl = document.getElementById('telem-gear');
-        const rpmEl = document.getElementById('telem-rpm');
-        const fuelEl = document.getElementById('telem-fuel');
-        const tempEl = document.getElementById('telem-temp');
-        const oilEl = document.getElementById('telem-oil');
-        const battEl = document.getElementById('telem-batt');
-        const odoEl = document.getElementById('telem-odo');
+        if (isMoto && window.GameMoto && typeof window.GameMoto.syncTelemetry === 'function') {
+          window.GameMoto.syncTelemetry();
+        } else {
+          if (window.GameMoto && typeof window.GameMoto.restoreCarTelemetry === 'function') {
+            window.GameMoto.restoreCarTelemetry();
+          }
+          const kmh = Math.round(Math.abs(G.speed || 0) * 3.6);
+          const spdEl = document.getElementById('telem-speed');
+          const gearEl = document.getElementById('telem-gear');
+          const rpmEl = document.getElementById('telem-rpm');
+          const fuelEl = document.getElementById('telem-fuel');
+          const tempEl = document.getElementById('telem-temp');
+          const oilEl = document.getElementById('telem-oil');
+          const battEl = document.getElementById('telem-batt');
+          const odoEl = document.getElementById('telem-odo');
 
-        if (spdEl) spdEl.textContent = `${kmh} km/h`;
-        if (gearEl) gearEl.textContent = isMoto ? 'M' : String(G.gear || 'N');
-        if (rpmEl) {
-          const mRpm = isMoto ? Math.round(1100 + Math.abs(curSpd) * 280) : Math.round(G.rpm || 0);
-          rpmEl.textContent = `${mRpm} RPM`;
+          if (spdEl) spdEl.textContent = `${kmh} km/h`;
+          if (gearEl) gearEl.textContent = String(G.gear || 'N');
+          if (rpmEl) rpmEl.textContent = `${Math.round(G.rpm || 0)} RPM`;
+          if (fuelEl) fuelEl.textContent = `${Math.round(G.fuel ?? 0)}%`;
+          if (tempEl) tempEl.textContent = `${Math.round(G.engineTemp || 85)}°C`;
+          if (oilEl) oilEl.textContent = `${((G.engineOil || 0) > 10 ? 2.0 : 0.0).toFixed(1)}b`;
+          if (battEl) battEl.textContent = `${(typeof G.battery === 'number' ? G.battery : 12.6).toFixed(1)}V`;
+          if (odoEl) odoEl.textContent = `${(G.odometer || 0).toFixed(1)} km`;
         }
-        if (fuelEl) fuelEl.textContent = `${Math.round(isMoto ? (G.motoFuel ?? 100) : (G.fuel ?? 0))}%`;
-        if (tempEl) tempEl.textContent = `${Math.round(isMoto ? 78 : (G.engineTemp || 85))}°C`;
-        if (oilEl) oilEl.textContent = `${(isMoto ? 1.8 : ((G.engineOil || 0) > 10 ? 2.0 : 0.0)).toFixed(1)}b`;
-        if (battEl) battEl.textContent = `${(typeof G.battery === 'number' ? G.battery : 12.6).toFixed(1)}V`;
-        if (odoEl) odoEl.textContent = `${(G.odometer || 0).toFixed(1)} km`;
       }
     }
   }
@@ -1083,10 +1124,11 @@
     const dt = Math.min(0.05, Math.max(0.001, rawDt));
 
     if (G.started) {
-      const activeVeh = G.activeVehicle === 'moto' ? G.motoGroup : G.carGroup;
+      const isMoto = G.mode === 'moto' || (G.mode === 'drive' && G.activeVehicle === 'moto');
+      const activeVeh = isMoto ? G.motoGroup : G.carGroup;
       if (G.sunLight && (activeVeh || G.player)) {
-        const refX = G.mode === 'drive' && activeVeh ? activeVeh.position.x : G.player.x;
-        const refZ = G.mode === 'drive' && activeVeh ? activeVeh.position.z : G.player.z;
+        const refX = (G.mode === 'drive' || isMoto) && activeVeh ? activeVeh.position.x : G.player.x;
+        const refZ = (G.mode === 'drive' || isMoto) && activeVeh ? activeVeh.position.z : G.player.z;
         G.sunLight.position.set(refX + 45, 85, refZ + 35);
         G.sunLight.target.position.set(refX, 0, refZ);
         G.sunLight.target.updateMatrixWorld();
@@ -1094,6 +1136,9 @@
 
       if (typeof window.updateCarPhysics === 'function') {
         window.updateCarPhysics(dt);
+      }
+      if (window.GameMoto && typeof window.GameMoto.update === 'function') {
+        window.GameMoto.update(dt);
       }
       if (typeof window.updatePlayerAndCamera === 'function') {
         window.updatePlayerAndCamera(dt, raycaster);
