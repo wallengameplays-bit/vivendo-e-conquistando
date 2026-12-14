@@ -6,7 +6,7 @@
   let lastTapTime = 0;
   let menuOrbitAngle = 0.65;
 
-  if (typeof G.money !== 'number') G.money = 500;
+  if (typeof G.money !== 'number') G.money = 3000;
   if (typeof G.carColor !== 'number') G.carColor = 0x22c55e;
   if (!G.gear) G.gear = 'N';
   if (typeof G.devGpsEnabled !== 'boolean') G.devGpsEnabled = false;
@@ -618,7 +618,7 @@
     G.jackLift = 0;
     G.hoistEngineAttached = false;
     G.hoistLift = 0;
-    G.money = 500;
+    G.money = 3000;
     G.fuel = 15;
     G.coolant = 0;
     G.engineOil = 0;
@@ -687,6 +687,7 @@
       if (G.bolts) {
         G.bolts.forEach((b) => { b.tightness = 3; });
       }
+      G.money = 3000;
       G.fuel = 100;
       G.coolant = 100;
       G.engineOil = 100;
@@ -1062,7 +1063,7 @@
     const hudTitle = document.getElementById('hud-title');
     const hudLocation = document.getElementById('hud-location');
     if (hudTitle && hudLocation) {
-      const moneyStr = (typeof G.money === 'number' ? G.money : 500).toLocaleString('pt-BR', {
+      const moneyStr = (typeof G.money === 'number' ? G.money : 3000).toLocaleString('pt-BR', {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2
       });
