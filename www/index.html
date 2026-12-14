@@ -184,7 +184,7 @@
     #dev-gps-hud b { color: #4ade80; }
     #dev-gps-hud .target-line { color: #facc15; margin-top: 2px; }
 
-    /* BARRA DE TELEMETRIA INTELIGENTE (SÓ APARECE FORA DA CÂMERA INTERNA) */
+    /* BARRA DE TELEMETRIA INTELIGENTE */
     .telemetry-bar {
       position: fixed;
       top: 12px;
@@ -231,7 +231,7 @@
     }
     .telem-sub b { color: #f8fafc; }
 
-    /* BOTÕES TOPO DIREITO (POSICIONADOS SEM TAMPAR A TELEMETRIA) */
+    /* BOTÕES TOPO DIREITO */
     .hud-top-right {
       position: fixed;
       top: 12px;
@@ -259,6 +259,10 @@
     .hud-btn.btn-danger {
       background: rgba(220, 38, 38, 0.9);
       border-color: rgba(248, 113, 113, 0.45);
+    }
+    .hud-btn.btn-moto-exit {
+      background: rgba(217, 119, 6, 0.92);
+      border-color: rgba(254, 215, 170, 0.7);
     }
 
     /* MIRA CENTRAL E BALÃO DE DICA */
@@ -316,7 +320,7 @@
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
     }
 
-    /* CONTROLES DE DIREÇÃO (VOLANTE, CÂMBIO E PEDAIS) */
+    /* CONTROLES DE DIREÇÃO */
     .steer-group {
       position: fixed;
       bottom: 18px;
@@ -495,7 +499,7 @@
       <div class="target-line" id="dev-target">Mira: Nenhum objeto</div>
     </div>
 
-    <!-- PAINEL TELEMETRIA INTELIGENTE (EXIBIDO APENAS NA CÂMERA EXTERNA) -->
+    <!-- PAINEL TELEMETRIA INTELIGENTE -->
     <div id="car-telemetry" class="telemetry-bar hidden">
       <div class="telem-main">
         <span id="telem-speed">0 km/h</span>
@@ -512,6 +516,7 @@
     </div>
 
     <div class="hud-top-right">
+      <button id="btn-exit-moto" class="hud-btn btn-moto-exit hidden" type="button">🏍️ Descer</button>
       <button id="btn-cam" class="hud-btn hidden">📷 Interna</button>
       <button id="btn-ignition" class="hud-btn hidden">🔑 OFF</button>
       <button id="btn-lights" class="hud-btn hidden">💡 OFF</button>
@@ -560,7 +565,7 @@
       </div>
     </div>
 
-    <!-- MODAL MALETA DE FERRAMENTAS -->
+    <!-- MODAL MALETA -->
     <div id="toolbox-modal" class="modal hidden">
       <div class="modal-card">
         <h3>🧰 Maleta de Ferramentas</h3>
@@ -586,6 +591,7 @@
   <script src="js/world.js"></script>
   <script src="js/car.js"></script>
   <script src="js/physics.js"></script>
+  <script src="js/moto.js"></script>
   <script src="js/player.js"></script>
   <script src="js/save.js"></script>
   <script src="js/main.js"></script>
