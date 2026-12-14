@@ -17,7 +17,7 @@ window.Game = {
   // Upgrades de performance (Loja de Autopeças)
   turboInstalled: false, // false = motor original aspirado (~160 km/h) | true = kit turbina (~215 km/h)
 
-  // Dinâmica da suspensão (molejo)
+  // Dinâmica da suspensão (molejo realista calibrado)
   suspPitch: 0,
   suspPitchVel: 0,
   suspRoll: 0,
