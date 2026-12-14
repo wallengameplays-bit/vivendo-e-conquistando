@@ -35,10 +35,10 @@ window.buildWorld = function (scene) {
   const stX = -4340;
   const stZ = -18;
 
-  // Coordenadas do Quebra-mola na entrada de Happy City (posição exata do player)
+  // Coordenadas do Quebra-mola na entrada de Happy City
   const bumpX = -4242.5;
-  const bumpHalfLen = 0.85; // 1.70m de comprimento na pista
-  const bumpHeight = 0.16;  // 16cm de altura física
+  const bumpHalfLen = 0.95; // 1.90m de comprimento na pista para leitura suave das rodas
+  const bumpHeight = 0.17;  // 17cm de altura física
 
   function addBox(w, h, d, color, x, y, z, rx, ry, rz, cast, receive, collider) {
     const geo = new THREE.BoxGeometry(w, h, d);
@@ -111,7 +111,7 @@ window.buildWorld = function (scene) {
     }
 
     // Elevação física suave ao passar sobre o quebra-mola (X = -4242.5)
-    if (Math.abs(z) <= 5.2 && Math.abs(x - bumpX) <= bumpHalfLen) {
+    if (Math.abs(z) <= 6.2 && Math.abs(x - bumpX) <= bumpHalfLen) {
       const roadBaseY = terrainY + 0.055;
       const norm = (x - bumpX) / bumpHalfLen; // -1 a +1
       const profile = Math.cos(norm * (Math.PI / 2)); // curva suave de lombada
@@ -149,6 +149,10 @@ window.buildWorld = function (scene) {
     }
 
     return bestY;
+  };
+
+  G.getCarGroundY = function (x, z, currentY) {
+    return G.getSurfaceY(x, z, currentY);
   };
 
   // ==================== TERRENO E RODOVIA ONDULADA (PASSO FINO DE 2M) ====================
@@ -329,14 +333,12 @@ window.buildWorld = function (scene) {
       ctx.fillStyle = '#0f172a';
 
       if (mode === 'arrowLeft') {
-        // Desenho do quebra-mola idêntico ao padrão A-18 com seta diagonal (↙) abaixo apontando para a lombada na pista
         ctx.fillRect(-195, -24, 390, 32);
         ctx.beginPath();
         ctx.arc(0, -24, 96, Math.PI, 0, false);
         ctx.closePath();
         ctx.fill();
 
-        // Seta inclinada apontando para baixo e para a esquerda (↙)
         ctx.save();
         ctx.translate(-12, 92);
         ctx.rotate(-Math.PI / 6);
@@ -352,7 +354,6 @@ window.buildWorld = function (scene) {
         ctx.fill();
         ctx.restore();
       } else {
-        // Placa de advertência antecipada (100m antes)
         ctx.fillRect(-195, 16, 390, 28);
         ctx.beginPath();
         ctx.arc(0, 16, 98, Math.PI, 0, false);
@@ -371,9 +372,8 @@ window.buildWorld = function (scene) {
       const plateSize = 1.25;
       const plateGroup = new THREE.Group();
       plateGroup.position.set(0, 2.75, 0.08);
-      plateGroup.rotation.z = Math.PI / 4; // losango de advertência
+      plateGroup.rotation.z = Math.PI / 4;
 
-      // Chapa metálica traseira
       const plateBack = new THREE.Mesh(
         new THREE.BoxGeometry(plateSize + 0.04, plateSize + 0.04, 0.04),
         new THREE.MeshLambertMaterial({ color: 0x334155 })
@@ -381,7 +381,6 @@ window.buildWorld = function (scene) {
       plateBack.castShadow = true;
       plateGroup.add(plateBack);
 
-      // Face frontal sinalizada
       const plateFront = new THREE.Mesh(
         new THREE.PlaneGeometry(plateSize, plateSize),
         new THREE.MeshBasicMaterial({ map: signTex })
@@ -392,7 +391,6 @@ window.buildWorld = function (scene) {
       signGroup.add(plateGroup);
       scene.add(signGroup);
 
-      // Colisor fino no poste
       G.colliders.push({
         minX: signX - 0.2,
         maxX: signX + 0.2,
@@ -401,13 +399,10 @@ window.buildWorld = function (scene) {
       });
     }
 
-    // A) Duas placas de aviso antecipado a 100m
-    createBumpSign(bumpX + 100, -6.7, Math.PI / 2, '100m');   // Quem vai (Fazenda -> Happy City)
-    createBumpSign(bumpX - 100, 6.7, -Math.PI / 2, '100m');   // Quem vem (Happy City -> Fazenda)
-
-    // B) Duas placas exatamente ao lado do quebra-mola com seta diagonal (↙) apontando para ele na pista
-    createBumpSign(bumpX, -6.7, Math.PI / 2, 'arrowLeft');    // Lado direito de quem vai
-    createBumpSign(bumpX, 6.7, -Math.PI / 2, 'arrowLeft');    // Lado direito de quem vem
+    createBumpSign(bumpX + 100, -6.7, Math.PI / 2, '100m');
+    createBumpSign(bumpX - 100, 6.7, -Math.PI / 2, '100m');
+    createBumpSign(bumpX, -6.7, Math.PI / 2, 'arrowLeft');
+    createBumpSign(bumpX, 6.7, -Math.PI / 2, 'arrowLeft');
   }
 
   buildSpeedBumpAndSigns();
@@ -557,18 +552,15 @@ window.buildWorld = function (scene) {
   const totalW = houseW + verandaW * 2; // 15.9m
   const totalD = houseD + verandaW * 2; // 20.4m
 
-  // Base/laje de piso da varanda e interior
   addBox(totalW, floorY, totalD, 0xd6b892, houseX, floorY / 2, houseZ, 0, 0, 0, true, true, false);
   addBox(houseW, 0.04, houseD, 0xf3ead8, houseX, floorY + 0.02, houseZ, 0, 0, 0, false, true, false);
 
-  // Degraus frontais e pisadas de pedra no gramado
   addBox(3.4, 0.13, 0.45, 0xcbd5e1, houseX, 0.065, houseZ + totalD / 2 + 0.22, 0, 0, 0, true, true, false);
   addBox(3.8, 0.13, 0.45, 0xe2e8f0, houseX, 0.195, houseZ + totalD / 2 + 0.08, 0, 0, 0, true, true, false);
   for (let p = 0; p < 4; p++) {
     addBox(1.15, 0.04, 0.85, 0xcbd5e1, houseX, 0.02, houseZ + totalD / 2 + 1.0 + p * 1.25, 0, 0, 0, false, true, false);
   }
 
-  // Pilares de madeira da varanda (com colisão)
   const postXs = [
     houseX - totalW / 2 + 0.2,
     houseX - 3.6,
@@ -589,7 +581,6 @@ window.buildWorld = function (scene) {
     });
   });
 
-  // Travessão superior nos pilares da entrada
   const frontPostZ = houseZ + totalD / 2 - 0.2;
   const beamY = floorY + 2.28;
   addBox(3.85, 0.14, 0.16, woodMid, houseX - 5.525, beamY, frontPostZ, 0, 0, 0, true, true, false);
@@ -597,7 +588,6 @@ window.buildWorld = function (scene) {
   addBox(0.95, 0.12, 0.14, woodMid, houseX - 2.95, beamY, frontPostZ, 0, 0, 0, true, true, false);
   addBox(0.95, 0.12, 0.14, woodMid, houseX + 2.95, beamY, frontPostZ, 0, 0, 0, true, true, false);
 
-  // Guarda-corpo perimetral (com colisão para não atravessar a grade)
   const railY = floorY + 0.48;
   const railTopY = railY + 0.42;
   addBox(3.3, 0.07, 0.10, woodMid, houseX - 5.65, railTopY, houseZ + totalD / 2 - 0.2, 0, 0, 0, true, false, true);
@@ -622,17 +612,15 @@ window.buildWorld = function (scene) {
     addBox(0.05, 0.82, 0.05, woodMid, houseX + totalW / 2 - 0.2, railY, houseZ + s * 1.05, 0, 0, 0, false, false, false);
   }
 
-  // Rede na varanda dos fundos
   addBox(0.12, 0.08, 1.9, 0xfef3c7, houseX + 4.8, floorY + 1.15, houseZ - totalD / 2 + 1.8, 0, 0.25, 0, true, false, false);
 
   // ==================== PAREDES EXTERNAS COM VÃOS PARA PORTAS E JANELAS (COM COLISÃO) ====================
-  const xL = houseX - houseW / 2; // -14.25
-  const xR = houseX + houseW / 2; // -4.75
-  const zF = houseZ + houseD / 2; // -34.0
-  const zB = houseZ - houseD / 2; // -48.0
+  const xL = houseX - houseW / 2;
+  const xR = houseX + houseW / 2;
+  const zF = houseZ + houseD / 2;
+  const zB = houseZ - houseD / 2;
   const wyMid = floorY + wallH / 2;
 
-  // Parede FRONTAL (z = zF)
   const doorStart = xL + 4.6;
   const doorWidth = 1.05;
   const doorEnd = doorStart + doorWidth;
@@ -655,7 +643,6 @@ window.buildWorld = function (scene) {
   const farRightW = xR - (xL + 8.1);
   addBox(farRightW, wallH, wallT, creamWall, (xL + 8.1) + farRightW / 2, wyMid, zF, 0, 0, 0, true, true, true);
 
-  // Parede TRASEIRA (z = zB)
   addBox(2.2, wallH, wallT, creamWall, xL + 1.1, wyMid, zB, 0, 0, 0, true, true, true);
   addBox(1.2, 0.95, wallT, creamWall, xL + 2.8, floorY + 0.475, zB, 0, 0, 0, true, true, true);
   addBox(1.2, wallH - 2.15, wallT, creamWall, xL + 2.8, floorY + 2.15 + (wallH - 2.15) / 2, zB, 0, 0, 0, true, true, false);
@@ -663,7 +650,6 @@ window.buildWorld = function (scene) {
   addBox(1.0, wallH - 2.10, wallT, creamWall, xL + 5.0, floorY + 2.10 + (wallH - 2.10) / 2, zB, 0, 0, 0, true, true, false);
   addBox(4.0, wallH, wallT, creamWall, xR - 2.0, wyMid, zB, 0, 0, 0, true, true, true);
 
-  // Parede ESQUERDA (x = xL)
   addBox(wallT, wallH, 4.2, creamWall, xL, wyMid, zF - 2.1, 0, 0, 0, true, true, true);
   addBox(wallT, 0.95, 1.8, creamWall, xL, floorY + 0.475, zF - 5.1, 0, 0, 0, true, true, true);
   addBox(wallT, wallH - 2.15, 1.8, creamWall, xL, floorY + 2.15 + (wallH - 2.15) / 2, zF - 5.1, 0, 0, 0, true, true, false);
@@ -672,7 +658,6 @@ window.buildWorld = function (scene) {
   addBox(wallT, wallH - 2.15, 1.2, creamWall, xL, floorY + 2.15 + (wallH - 2.15) / 2, zF - 10.8, 0, 0, 0, true, true, false);
   addBox(wallT, wallH, 2.6, creamWall, xL, wyMid, zB + 1.3, 0, 0, 0, true, true, true);
 
-  // Parede DIREITA (x = xR)
   addBox(wallT, wallH, 2.8, creamWall, xR, wyMid, zF - 1.4, 0, 0, 0, true, true, true);
   addBox(wallT, 0.95, 1.2, creamWall, xR, floorY + 0.475, zF - 3.4, 0, 0, 0, true, true, true);
   addBox(wallT, wallH - 2.15, 1.2, creamWall, xR, floorY + 2.15 + (wallH - 2.15) / 2, zF - 3.4, 0, 0, 0, true, true, false);
@@ -838,13 +823,11 @@ window.buildWorld = function (scene) {
   const houseTileMatA = new THREE.MeshLambertMaterial({ color: 0xb91c1c });
   const houseTileMatB = new THREE.MeshLambertMaterial({ color: 0xdc2626 });
 
-  // Helper que cria uma água de telhado completa com forro de madeira, caibros e telhas coloniais arredondadas
   function buildTiledRoofPanel(spanAcross, slopeLength, posX, posY, posZ, rotX, rotZ) {
     const panelGroup = new THREE.Group();
     panelGroup.position.set(posX, posY, posZ);
     panelGroup.rotation.set(rotX, 0, rotZ);
 
-    // Tabuado / forro de madeira
     const deck = new THREE.Mesh(
       new THREE.BoxGeometry(spanAcross, 0.12, slopeLength),
       houseDeckMat
@@ -853,7 +836,6 @@ window.buildWorld = function (scene) {
     deck.receiveShadow = true;
     panelGroup.add(deck);
 
-    // Caibros de madeira visíveis por baixo
     const rafterStep = 1.12;
     const rafterCount = Math.floor((spanAcross - 0.4) / rafterStep);
     const startRafterX = -((rafterCount * rafterStep) / 2);
@@ -866,7 +848,6 @@ window.buildWorld = function (scene) {
       panelGroup.add(rafter);
     }
 
-    // Telhas coloniais arredondadas no estilo da garagem
     const tileStep = 0.34;
     const tileCols = Math.floor(spanAcross / tileStep);
     const firstTileX = -((tileCols - 1) * tileStep) / 2;
@@ -885,7 +866,6 @@ window.buildWorld = function (scene) {
     return panelGroup;
   }
 
-  // 1) Telhado principal de duas águas da casa (rotação corrigida com rotateX após girar em Y!)
   const mainRise = 1.95;
   const ridgeY = floorY + wallH + mainRise;
   const mainRun = houseW / 2 + 0.55;
@@ -894,20 +874,16 @@ window.buildWorld = function (scene) {
   const mainMidY = floorY + wallH + mainRise / 2;
   const mainOffsetX = mainRun / 2;
 
-  // Água esquerda (aponta para -X e cai para fora)
   const leftMainRoof = buildTiledRoofPanel(houseD + 0.9, slopeLen, houseX - mainOffsetX, mainMidY, houseZ, 0, 0);
   leftMainRoof.rotation.set(0, -Math.PI / 2, 0);
   leftMainRoof.rotateX(slopeAng);
 
-  // Água direita (aponta para +X e cai para fora)
   const rightMainRoof = buildTiledRoofPanel(houseD + 0.9, slopeLen, houseX + mainOffsetX, mainMidY, houseZ, 0, 0);
   rightMainRoof.rotation.set(0, Math.PI / 2, 0);
   rightMainRoof.rotateX(slopeAng);
 
-  // Cumeeira central reforçada
   addBox(0.36, 0.24, houseD + 0.96, 0x991b1b, houseX, ridgeY + 0.08, houseZ, 0, 0, 0, true, true, false);
 
-  // Oitões de alvenaria nas extremidades frontal e traseira
   [-houseD / 2, houseD / 2].forEach((gz) => {
     const gableShape = new THREE.Shape();
     gableShape.moveTo(-houseW / 2, 0);
@@ -920,33 +896,26 @@ window.buildWorld = function (scene) {
     scene.add(gableMesh);
   });
 
-  // 2) Telhado da varanda ao redor (mantido com caimento perfeito para fora)
-  const vWallY = floorY + 3.22; // ponto alto encostado na parede da casa
-  const vDrop = 0.56;          // desnível para fora até os pilares
-  const vRun = verandaW + 0.55;  // projeção horizontal até o beiral externo
+  const vWallY = floorY + 3.22;
+  const vDrop = 0.56;
+  const vRun = verandaW + 0.55;
   const vSlopeLen = Math.hypot(vRun, vDrop);
   const vAng = Math.atan2(vDrop, vRun);
   const vMidY = vWallY - vDrop / 2;
   const vDistZ = houseD / 2 + vRun / 2 - 0.08;
   const vDistX = houseW / 2 + vRun / 2 - 0.08;
 
-  // Frente (+Z)
   buildTiledRoofPanel(totalW + 0.9, vSlopeLen, houseX, vMidY, houseZ + vDistZ, vAng, 0);
-
-  // Fundos (-Z)
   buildTiledRoofPanel(totalW + 0.9, vSlopeLen, houseX, vMidY, houseZ - vDistZ, -vAng, 0);
 
-  // Lateral Esquerda (-X)
   const vLeftPanel = buildTiledRoofPanel(totalD + 0.9, vSlopeLen, houseX - vDistX, vMidY, houseZ, 0, 0);
   vLeftPanel.rotation.set(0, -Math.PI / 2, 0);
   vLeftPanel.rotateX(vAng);
 
-  // Lateral Direita (+X)
   const vRightPanel = buildTiledRoofPanel(totalD + 0.9, vSlopeLen, houseX + vDistX, vMidY, houseZ, 0, 0);
   vRightPanel.rotation.set(0, Math.PI / 2, 0);
   vRightPanel.rotateX(vAng);
 
-  // Rufo / acabamento de madeira no encontro do telhado da varanda com as 4 paredes da casa
   addBox(houseW + 0.24, 0.14, 0.16, 0x78350f, houseX, vWallY + 0.05, zF + 0.06, 0, 0, 0, true, false, false);
   addBox(houseW + 0.24, 0.14, 0.16, 0x78350f, houseX, vWallY + 0.05, zB - 0.06, 0, 0, 0, true, false, false);
   addBox(0.16, 0.14, houseD + 0.24, 0x78350f, xL - 0.06, vWallY + 0.05, houseZ, 0, 0, 0, true, false, false);
@@ -1039,7 +1008,7 @@ window.buildWorld = function (scene) {
 
   scene.add(roofGroup);
 
-  // Bancada de madeira (com colisão para não atravessar a bancada)
+  // Bancada de madeira
   addBox(benchW, 0.12, benchD, 0xc2410c, benchX, 0.90, benchZ, 0, 0, 0, true, true, true);
   addBox(0.16, 0.88, 0.16, 0x7c2d12, benchX - 2.1, 0.44, benchZ - 0.4, 0, 0, 0, true, true, false);
   addBox(0.16, 0.88, 0.16, 0x7c2d12, benchX + 2.1, 0.44, benchZ - 0.4, 0, 0, 0, true, true, false);
@@ -1261,7 +1230,6 @@ window.buildWorld = function (scene) {
       return mesh;
     }
 
-    // Pilares esquerdo (-8.8) e direito (+8.8) nas margens da pista
     const lados = [-8.8, 8.8];
     lados.forEach((lx) => {
       pBox(2.6, 1.4, 2.6, matPedra, lx, 0.7, 0);
@@ -1442,12 +1410,10 @@ window.buildWorld = function (scene) {
     });
   });
 
-  // TOTEM DUPLA FACE DO POSTO BOM PREÇO (no canteiro antes do pátio, sem invadir o acostamento Z = -7.2)
   function buildGasStationTotem(tx, tz) {
     const baseY = G.getTerrainHeight(tx, tz);
     const totemGroup = new THREE.Group();
     totemGroup.position.set(tx, baseY, tz);
-    // Face frontal voltada para +X (quem chega da fazenda) e traseira para -X (quem sai de Happy City)
     totemGroup.rotation.y = Math.PI / 2;
 
     const greenBodyMat = new THREE.MeshLambertMaterial({ color: 0x052e16 });
@@ -1456,7 +1422,6 @@ window.buildWorld = function (scene) {
     const darkBaseMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
     const lightCapMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
 
-    // Ilha / base de concreto chanfrada
     const plinth = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.34, 1.15), darkBaseMat);
     plinth.position.y = 0.17;
     plinth.castShadow = true;
@@ -1467,7 +1432,6 @@ window.buildWorld = function (scene) {
     plinthGold.position.y = 0.39;
     totemGroup.add(plinthGold);
 
-    // Colunas estruturais laterais arredondadas
     [-1.08, 1.08].forEach((lx) => {
       const sidePillar = new THREE.Mesh(
         new THREE.CylinderGeometry(0.18, 0.21, 5.45, 16),
@@ -1492,14 +1456,12 @@ window.buildWorld = function (scene) {
       totemGroup.add(ringTop);
     });
 
-    // Corpo central do totem (2.05m largura x 5.20m altura x 0.44m espessura)
     const coreBody = new THREE.Mesh(new THREE.BoxGeometry(2.05, 5.20, 0.44), greenBodyMat);
     coreBody.position.y = 3.05;
     coreBody.castShadow = true;
     coreBody.receiveShadow = true;
     totemGroup.add(coreBody);
 
-    // Chapéu arquitetônico dourado e verde no topo
     const capGold = new THREE.Mesh(new THREE.BoxGeometry(2.52, 0.26, 0.68), goldTrimMat);
     capGold.position.y = 5.78;
     capGold.castShadow = true;
@@ -1514,17 +1476,14 @@ window.buildWorld = function (scene) {
     crownStrip.position.y = 5.62;
     totemGroup.add(crownStrip);
 
-    // Textura em alta definição (512x1024) para ambas as faces
     const cv = document.createElement('canvas');
     cv.width = 512;
     cv.height = 1024;
     const ctx = cv.getContext('2d');
 
-    // Fundo verde escuro institucional
     ctx.fillStyle = '#052e16';
     ctx.fillRect(0, 0, 512, 1024);
 
-    // Moldura dupla dourada
     ctx.strokeStyle = '#eab308';
     ctx.lineWidth = 14;
     ctx.strokeRect(16, 16, 480, 992);
@@ -1532,7 +1491,6 @@ window.buildWorld = function (scene) {
     ctx.lineWidth = 4;
     ctx.strokeRect(30, 30, 452, 964);
 
-    // Cabeçalho "POSTO"
     ctx.fillStyle = '#fde047';
     ctx.fillRect(36, 36, 440, 290);
 
@@ -1552,9 +1510,7 @@ window.buildWorld = function (scene) {
     ctx.font = '900 68px sans-serif';
     ctx.fillText('PREÇO', 256, 254);
 
-    // Helper para desenhar cada visor digital de combustível
     function drawFuelPriceBox(topY, fuelName, priceText, badgeColor, digitColor) {
-      // Cartão escuro estilo painel eletrônico LED
       ctx.fillStyle = '#091526';
       ctx.fillRect(44, topY, 424, 265);
 
@@ -1562,7 +1518,6 @@ window.buildWorld = function (scene) {
       ctx.lineWidth = 6;
       ctx.strokeRect(44, topY, 424, 265);
 
-      // Tarja com nome do combustível
       ctx.fillStyle = badgeColor;
       ctx.fillRect(44, topY, 424, 68);
 
@@ -1570,7 +1525,6 @@ window.buildWorld = function (scene) {
       ctx.font = '900 38px sans-serif';
       ctx.fillText(fuelName, 256, topY + 36);
 
-      // R$ e valor grande estilo display
       ctx.fillStyle = '#94a3b8';
       ctx.font = 'bold 34px monospace';
       ctx.textAlign = 'left';
@@ -1586,13 +1540,9 @@ window.buildWorld = function (scene) {
       ctx.fillText('PREÇO POR LITRO', 256, topY + 236);
     }
 
-    // Bloco 1: Gasolina (R$ 6,45)
     drawFuelPriceBox(358, 'GASOLINA COMUM', '6,45', '#16a34a', '#4ade80');
-
-    // Bloco 2: Diesel S10 (R$ 6,15)
     drawFuelPriceBox(650, 'DIESEL S10', '6,15', '#dc2626', '#facc15');
 
-    // Rodapé informativo
     ctx.fillStyle = '#eab308';
     ctx.fillRect(36, 938, 440, 50);
     ctx.fillStyle = '#052e16';
@@ -1603,18 +1553,15 @@ window.buildWorld = function (scene) {
     totemTex.needsUpdate = true;
     const faceMat = new THREE.MeshBasicMaterial({ map: totemTex });
 
-    // Face 1 (+Z local -> aponta para +X na rodovia, quem vem da fazenda)
     const frontFace = new THREE.Mesh(new THREE.PlaneGeometry(1.94, 5.06), faceMat);
     frontFace.position.set(0, 3.05, 0.224);
     totemGroup.add(frontFace);
 
-    // Face 2 (-Z local -> aponta para -X na rodovia, quem volta de Happy City)
     const backFace = new THREE.Mesh(new THREE.PlaneGeometry(1.94, 5.06), faceMat);
     backFace.position.set(0, 3.05, -0.224);
     backFace.rotation.y = Math.PI;
     totemGroup.add(backFace);
 
-    // Iluminação suave nas duas faces
     const glowFront = new THREE.PointLight(0xfef08a, 0.8, 12);
     glowFront.position.set(0, 4.2, 1.1);
     totemGroup.add(glowFront);
@@ -1625,7 +1572,6 @@ window.buildWorld = function (scene) {
 
     scene.add(totemGroup);
 
-    // Colisor na base do totem (como está girado 90°, largura fica no eixo Z e espessura no eixo X)
     G.colliders.push({
       minX: tx - 0.65,
       maxX: tx + 0.65,
@@ -1634,7 +1580,6 @@ window.buildWorld = function (scene) {
     });
   }
 
-  // Posicionado no gramado antes do pátio de concreto (X = -4314, Z = -9.6), bem afastado do acostamento (Z = -7.2)
   buildGasStationTotem(-4314.0, -9.6);
 
   function build3DMarqueeSign(text, maxWidth, letterHeight, depth, mainColor, rimColor) {
