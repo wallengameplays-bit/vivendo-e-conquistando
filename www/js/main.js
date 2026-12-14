@@ -566,6 +566,7 @@
     G.input.brake = false;
     G.input.left = false;
     G.input.right = false;
+    G.input.wheelie = false;
     G.input.joyX = 0;
     G.input.joyY = 0;
 
@@ -584,6 +585,7 @@
       G.resetWorldAndCar(assembled);
     } else {
       G.mode = 'walk';
+      G.activeVehicle = null;
       G.holdingItem = null;
       G.heldPump = null;
       G.isRefueling = false;
@@ -722,7 +724,7 @@
     if (btnCam) {
       btnCam.addEventListener('click', (e) => {
         e.stopPropagation();
-        const cycle = [0, 4, 1, 2, 3];
+        const cycle = G.activeVehicle === 'moto' ? [4, 1, 0] : [0, 4, 1, 2, 3];
         const nextIdx = (cycle.indexOf(G.camMode) + 1) % cycle.length;
         G.camMode = cycle[nextIdx];
         G.player.yaw = 0;
@@ -838,6 +840,7 @@
 
     const isDriving = G.mode === 'drive';
     const isMoto = isDriving && G.activeVehicle === 'moto';
+    const activeVeh = isMoto ? G.motoGroup : G.carGroup;
 
     const driveControls = document.getElementById('drive-controls');
     const walkControls = document.getElementById('walk-controls');
@@ -847,7 +850,7 @@
       walkControls.classList.toggle('hidden', isDriving);
     }
     if (crosshair) {
-      crosshair.classList.toggle('hidden', isDriving && G.camMode !== 0);
+      crosshair.classList.toggle('hidden', isDriving && (G.camMode !== 0 || isMoto));
     }
 
     const hShifter = document.getElementById('h-shifter');
@@ -871,12 +874,12 @@
       btnCam.textContent = camNames[G.camMode] || '📷 Câmera';
     }
     if (btnIgn) {
-      btnIgn.classList.toggle('hidden', !isDriving);
+      btnIgn.classList.toggle('hidden', !isDriving || isMoto);
       const ign = G.ignition || 0;
       btnIgn.textContent = ign === 0 ? '🔑 OFF' : (ign === 1 ? '🔑 ACC' : '🔑 ON');
     }
     if (btnLights) {
-      btnLights.classList.toggle('hidden', !isDriving);
+      btnLights.classList.toggle('hidden', !isDriving || isMoto);
       btnLights.textContent = G.headlights ? '💡 ON' : '💡 OFF';
     }
 
@@ -902,17 +905,18 @@
       } else {
         hudTitle.textContent = 'VIVENDO E CONQUISTANDO';
       }
-      const px = isDriving && G.carGroup ? G.carGroup.position.x : (G.player ? G.player.x : 0);
+      const px = isDriving && activeVeh ? activeVeh.position.x : (G.player ? G.player.x : 0);
       const place = px < -4200 ? 'Happy City' : 'Fazenda';
       hudLocation.textContent = `${place} • R$ ${moneyStr}`;
     }
 
     const telemBar = document.getElementById('car-telemetry');
     if (telemBar) {
-      const showTelem = isDriving && G.camMode !== 0;
+      const showTelem = isDriving && (G.camMode !== 0 || isMoto);
       telemBar.classList.toggle('hidden', !showTelem);
       if (showTelem) {
-        const kmh = Math.round(Math.abs(G.speed || 0) * 3.6);
+        const curSpd = isMoto ? (G.motoSpeed || 0) : (G.speed || 0);
+        const kmh = Math.round(Math.abs(curSpd) * 3.6);
         const spdEl = document.getElementById('telem-speed');
         const gearEl = document.getElementById('telem-gear');
         const rpmEl = document.getElementById('telem-rpm');
@@ -923,11 +927,14 @@
         const odoEl = document.getElementById('telem-odo');
 
         if (spdEl) spdEl.textContent = `${kmh} km/h`;
-        if (gearEl) gearEl.textContent = String(G.gear || 'N');
-        if (rpmEl) rpmEl.textContent = `${Math.round(G.rpm || 0)} RPM`;
+        if (gearEl) gearEl.textContent = isMoto ? 'M' : String(G.gear || 'N');
+        if (rpmEl) {
+          const mRpm = isMoto ? Math.round(1100 + Math.abs(curSpd) * 280) : Math.round(G.rpm || 0);
+          rpmEl.textContent = `${mRpm} RPM`;
+        }
         if (fuelEl) fuelEl.textContent = `${Math.round(isMoto ? (G.motoFuel ?? 100) : (G.fuel ?? 0))}%`;
-        if (tempEl) tempEl.textContent = `${Math.round(G.engineTemp || 85)}°C`;
-        if (oilEl) oilEl.textContent = `${((G.engineOil || 0) > 10 ? 2.0 : 0.0).toFixed(1)}b`;
+        if (tempEl) tempEl.textContent = `${Math.round(isMoto ? 78 : (G.engineTemp || 85))}°C`;
+        if (oilEl) oilEl.textContent = `${(isMoto ? 1.8 : ((G.engineOil || 0) > 10 ? 2.0 : 0.0)).toFixed(1)}b`;
         if (battEl) battEl.textContent = `${(typeof G.battery === 'number' ? G.battery : 12.6).toFixed(1)}V`;
         if (odoEl) odoEl.textContent = `${(G.odometer || 0).toFixed(1)} km`;
       }
@@ -1076,9 +1083,10 @@
     const dt = Math.min(0.05, Math.max(0.001, rawDt));
 
     if (G.started) {
-      if (G.sunLight && G.carGroup) {
-        const refX = G.mode === 'drive' ? G.carGroup.position.x : G.player.x;
-        const refZ = G.mode === 'drive' ? G.carGroup.position.z : G.player.z;
+      const activeVeh = G.activeVehicle === 'moto' ? G.motoGroup : G.carGroup;
+      if (G.sunLight && (activeVeh || G.player)) {
+        const refX = G.mode === 'drive' && activeVeh ? activeVeh.position.x : G.player.x;
+        const refZ = G.mode === 'drive' && activeVeh ? activeVeh.position.z : G.player.z;
         G.sunLight.position.set(refX + 45, 85, refZ + 35);
         G.sunLight.target.position.set(refX, 0, refZ);
         G.sunLight.target.updateMatrixWorld();
