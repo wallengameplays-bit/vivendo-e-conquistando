@@ -37,6 +37,10 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     G.player.pitch = 0;
     G.isRefueling = false;
     if (typeof G.motoFuel !== 'number') G.motoFuel = 100;
+    if (typeof G.motoOdometer !== 'number') G.motoOdometer = 0;
+    if (window.GameMoto && typeof window.GameMoto.ensureTitanDashboard === 'function') {
+      window.GameMoto.ensureTitanDashboard();
+    }
     if (G.heldPump) {
       G.heldPump.nozzleGroup.position.copy(G.heldPump.restPos);
       G.heldPump.nozzleGroup.rotation.set(0, 0, 0);
@@ -53,6 +57,13 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     const isMoto = G.activeVehicle === 'moto' && G.motoGroup;
     const veh = isMoto ? G.motoGroup : car;
     if (!veh) return;
+
+    if (isMoto && G.motoGroup) {
+      G.motoGroup.rotation.x = 0;
+      G.motoGroup.rotation.z = 0;
+      G.motoWheelieAngle = 0;
+      G.motoWheelieHold = 0;
+    }
 
     veh.updateMatrixWorld(true);
     const exitCandidates = isMoto
@@ -88,6 +99,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     G.input.left = false;
     G.input.right = false;
     G.input.wheelie = false;
+    G.input.grau = false;
     G.player.x = chosen.x;
     G.player.z = chosen.z;
     const groundY = G.getSurfaceY
@@ -172,7 +184,6 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     return null;
   }
 
-  // Empurra suavemente o jogador para fora da borda mais próxima do collider
   function resolveLocalDepenetration(rad) {
     const b = hitsWorldCollider(G.player.x, G.player.z, rad);
     if (!b) return;
@@ -278,7 +289,6 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       }
     }
 
-    // MALETA DE FERRAMENTAS
     if (G.toolboxMesh) {
       if (G.holdingItem === 'toolbox') {
         smoothMoveObject(G.toolboxMesh, frontX, G.player.y - 0.50, frontZ, G.player.yaw, 15);
@@ -290,7 +300,6 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       }
     }
 
-    // GIRAFA HIDRÁULICA
     if (G.hoistMesh) {
       if (G.holdingItem === 'hoist') {
         const hoistFrontX = G.player.x - Math.sin(G.player.yaw) * 1.15;
@@ -307,7 +316,6 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       }
     }
 
-    // MACACO JACARÉ
     if (G.jackMesh) {
       if (G.holdingItem === 'jack') {
         const surfY = G.getSurfaceY
@@ -371,7 +379,6 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       });
     }
 
-    // PEÇAS DO CARRO E DO MOTOR
     if (G.looseMeshes) {
       Object.keys(G.looseMeshes).forEach((pid) => {
         if (pid === 'engineBlock') return;
@@ -432,13 +439,13 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
 
     if (isMoto) {
       if (G.camMode === 0) {
-        // Visão em primeira pessoa (no guidão da Motoca 99)
-        const headLocal = new THREE.Vector3(0, 1.32, 0.12);
+        // Câmera interna afastada para mostrar o guidão, retrovisores e painel estilo Titan 99
+        const headLocal = new THREE.Vector3(0, 1.32, -0.18);
         cam.position.copy(headLocal.applyMatrix4(activeVeh.matrixWorld));
         cam.up.set(0, 1, 0);
         cam.rotation.order = 'YXZ';
         cam.rotation.y = activeVeh.rotation.y + Math.PI + G.player.yaw;
-        cam.rotation.x = G.player.pitch - 0.12;
+        cam.rotation.x = G.player.pitch - 0.26 - (G.motoWheelieAngle || 0) * 0.65;
         cam.rotation.z = 0;
       } else {
         // Visão externa estilo GTA atrás da Motoca 99
