@@ -100,7 +100,10 @@ window.updateCarPhysics = function (dt) {
   }
   const engineOn = (G.ignition || 0) === 2 && engineCanRun;
 
-  // ==================== RELAÇÃO DE 5 MARCHAS + RÉ (STOCK ~160 KM/H) ====================
+  // ==================== RELAÇÃO DE 5 MARCHAS + RÉ + NEUTRO ====================
+  const gearKey = String(G.gear || 'N').trim().toUpperCase();
+  G.gear = ['1', '2', '3', '4', '5', 'R', 'N'].includes(gearKey) ? gearKey : 'N';
+
   const gearSpecs = {
     '1': { dir:  1, maxSpeed: 10.6, driveAccel: 5.4,  ratio: 3.45 }, // ~38 km/h
     '2': { dir:  1, maxSpeed: 19.4, driveAccel: 4.3,  ratio: 2.05 }, // ~70 km/h
@@ -110,7 +113,7 @@ window.updateCarPhysics = function (dt) {
     'R': { dir: -1, maxSpeed: 10.0, driveAccel: 4.5,  ratio: 3.20 }, // ~36 km/h
     'N': { dir:  0, maxSpeed: 0,    driveAccel: 0,    ratio: 0 }
   };
-  const spec = gearSpecs[G.gear] || gearSpecs['N'];
+  const spec = gearSpecs[G.gear];
   const hasTurbo = !!(G.tuning && G.tuning.turboInstalled);
 
   // ==================== DIREÇÃO ====================
@@ -126,8 +129,9 @@ window.updateCarPhysics = function (dt) {
   const gas = G.mode === 'drive' && G.input.gas ? 1 : 0;
   const brake = G.mode === 'drive' && G.input.brake ? 1 : 0;
   const handbrakeOn = G.handbrake === true;
+  const inNeutral = G.gear === 'N' || spec.dir === 0;
 
-  if (engineOn && allWheelsOk && !jackBlocking && spec.dir !== 0 && gas > 0 && !handbrakeOn) {
+  if (engineOn && allWheelsOk && !jackBlocking && !inNeutral && gas > 0 && !handbrakeOn) {
     const turboPowerMult = hasTurbo ? 1.38 : 1.0;
     const turboSpeedMult = hasTurbo ? 1.24 : 1.0;
     const effectiveMaxSpeed = spec.maxSpeed * turboSpeedMult;
@@ -176,7 +180,7 @@ window.updateCarPhysics = function (dt) {
   // ==================== RPM, TEMPERATURA E FLUIDOS ====================
   if (engineOn) {
     let targetRpm = 920;
-    if (spec.dir === 0 || handbrakeOn) {
+    if (inNeutral || handbrakeOn) {
       targetRpm = 920 + gas * (hasTurbo ? 4800 : 4300);
     } else {
       const wheelRpm = Math.abs(G.speed) * 145 * spec.ratio;
