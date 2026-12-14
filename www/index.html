@@ -144,7 +144,12 @@
       position: fixed;
       top: 12px;
       left: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
       pointer-events: none;
+      z-index: 42;
     }
     .status-pill {
       background: rgba(15, 23, 42, 0.80);
@@ -164,13 +169,59 @@
       color: #e2e8f0;
     }
 
-    /* GPS DE MAPEAMENTO (DEV MODE) */
+    /* MENU TRÊS PONTINHOS ABAIXO DO DINHEIRO */
+    .dev-dots-row {
+      position: relative;
+      pointer-events: auto;
+    }
+    .dots-btn {
+      background: rgba(15, 23, 42, 0.84);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #f8fafc;
+      border-radius: 10px;
+      padding: 4px 12px;
+      font-size: 16px;
+      font-weight: 900;
+      line-height: 1;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      touch-action: none;
+    }
+    .dots-btn:active { transform: scale(0.95); }
+    .dots-dropdown {
+      margin-top: 6px;
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid rgba(74, 222, 128, 0.45);
+      border-radius: 12px;
+      padding: 6px;
+      min-width: 195px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(8px);
+    }
+    .dots-menu-item {
+      width: 100%;
+      background: transparent;
+      border: none;
+      color: #f8fafc;
+      text-align: left;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 8px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      touch-action: none;
+    }
+    .dots-menu-item:active {
+      background: rgba(74, 222, 128, 0.2);
+    }
+
+    /* GPS DESENVOLVEDOR */
     #dev-gps-hud {
-      position: fixed;
-      top: 62px;
-      left: 12px;
-      z-index: 40;
-      background: rgba(15, 23, 42, 0.82);
+      background: rgba(15, 23, 42, 0.86);
       border: 1px solid rgba(74, 222, 128, 0.55);
       color: #e2e8f0;
       font-family: monospace;
@@ -254,6 +305,7 @@
       font-weight: 700;
       cursor: pointer;
       backdrop-filter: blur(6px);
+      touch-action: none;
     }
     .hud-btn:active { transform: scale(0.95); }
     .hud-btn.btn-danger {
@@ -413,6 +465,7 @@
       font-size: 12px;
       font-weight: 800;
       cursor: pointer;
+      touch-action: none;
     }
     .gear-slot.active {
       background: #16a34a;
@@ -489,14 +542,25 @@
     <div class="hud-top-left">
       <div class="status-pill">
         <strong id="hud-title">BARÃO 76</strong>
-        <span id="hud-location">Fazenda • R$ 500,00</span>
+        <span id="hud-location">Dinheiro • R$ 500,00</span>
       </div>
-    </div>
 
-    <!-- GPS DE MAPEAMENTO (DEV MODE) -->
-    <div id="dev-gps-hud">
-      <div><b>GPS:</b> <span id="dev-coords">X: 0.0 | Y: 0.0 | Z: 0.0</span> • <span id="dev-yaw">0°</span></div>
-      <div class="target-line" id="dev-target">Mira: Nenhum objeto</div>
+      <!-- MENU TRÊS PONTINHOS ABAIXO DO DINHEIRO -->
+      <div class="dev-dots-row">
+        <button id="btn-dev-dots" class="dots-btn" type="button" title="Opções">⋮</button>
+        <div id="dev-dots-menu" class="dots-dropdown hidden">
+          <button id="btn-toggle-dev-gps" class="dots-menu-item" type="button">
+            <span>📍 GPS desenvolvedor</span>
+            <span id="dev-gps-state-badge" style="color:#94a3b8">OFF</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- GPS DESENVOLVEDOR -->
+      <div id="dev-gps-hud" class="hidden">
+        <div><b>GPS desenvolvedor:</b> <span id="dev-coords">X: 0.0 | Y: 0.0 | Z: 0.0</span> • <span id="dev-yaw">0°</span></div>
+        <div class="target-line" id="dev-target">Mira: Nenhum objeto</div>
+      </div>
     </div>
 
     <!-- PAINEL TELEMETRIA INTELIGENTE -->
