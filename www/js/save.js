@@ -69,7 +69,7 @@ window.GameSave = (function () {
       const activeVehicle = currentMode === 'moto' ? 'moto' : (currentMode === 'drive' ? 'car' : (G.activeVehicle || 'car'));
 
       const data = {
-        v: 2,
+        v: 3,
         savedAt: Date.now(),
         carColor: G.carColor,
         money: G.money,
@@ -96,6 +96,7 @@ window.GameSave = (function () {
         } : null,
         motoFuel: typeof G.motoFuel === 'number' ? G.motoFuel : 100,
         motoOdometer: typeof G.motoOdometer === 'number' ? Number(G.motoOdometer.toFixed(3)) : 0,
+        motoIgnition: G.motoIgnition !== false,
         assembly: Object.assign({}, G.assembly),
         bolts: boltsState,
         partsOpen: partsOpenState,
@@ -178,6 +179,7 @@ window.GameSave = (function () {
       if (typeof data.motoOdometer === 'number') {
         G.motoOdometer = data.motoOdometer;
       }
+      G.motoIgnition = data.motoIgnition !== false;
       G.motoWheelie = 0;
       G.motoWheelieHold = 0;
       G.motoSpeed = 0;
@@ -291,8 +293,9 @@ window.GameSave = (function () {
       }
 
       G.holdingItem = null;
+      G.heldPump = null;
+      G.isRefueling = false;
 
-      // Restaura exatamente o modo salvo ('moto', 'drive' ou 'walk') sem jogar o jogador dentro do carro por engano
       if (data.mode === 'moto' || data.activeVehicle === 'moto') {
         G.mode = 'moto';
         G.activeVehicle = 'moto';
@@ -306,7 +309,7 @@ window.GameSave = (function () {
         G.activeVehicle = 'car';
       } else {
         G.mode = 'walk';
-        G.activeVehicle = 'car';
+        G.activeVehicle = null;
       }
 
       if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
