@@ -247,10 +247,17 @@
     const t = G.currentTarget;
     if (!t) return;
 
+    // 0. Chave de ignição 3D da Motoca 99
+    if (t.action === 'toggleMotoIgnition' && window.GameMoto && typeof window.GameMoto.toggleMotoIgnition === 'function') {
+      window.GameMoto.toggleMotoIgnition();
+      return;
+    }
+
     // 1. Pegar ou devolver bico da bomba de combustível
     if (t.action === 'pumpNozzle' && t.pump) {
       if (G.heldPump && G.heldPump.id === t.pump.id) {
         G.isRefueling = false;
+        G.refuelingTarget = null;
         G.heldPump.nozzleGroup.position.copy(G.heldPump.restPos);
         G.heldPump.nozzleGroup.rotation.set(0, 0, 0);
         G.heldPump.syncHose();
@@ -265,6 +272,7 @@
         }
         G.holdingItem = null;
         G.isRefueling = false;
+        G.refuelingTarget = null;
         G.heldPump = t.pump;
         t.pump.litersDispensed = 0;
         t.pump.totalCost = 0;
@@ -273,14 +281,29 @@
       return;
     }
 
-    // 2. Abastecer no bocal do tanque do carro
+    // 2a. Abastecer no tanque da Motoca 99
+    if (t.action === 'refuelMoto') {
+      if (G.heldPump) {
+        G.isRefueling = !G.isRefueling;
+        G.refuelingTarget = G.isRefueling ? 'moto' : null;
+        G.heldPump.updatePumpScreen(G.heldPump.litersDispensed || 0, G.heldPump.totalCost || 0, G.isRefueling);
+      } else if (G.holdingItem === 'jerrycan') {
+        G.isRefueling = !G.isRefueling;
+        G.refuelingTarget = G.isRefueling ? 'moto' : null;
+      }
+      return;
+    }
+
+    // 2b. Abastecer no bocal do tanque do carro
     if (t.action === 'refuelCar') {
       if (!G.parts || !G.parts.fuelDoor || !G.parts.fuelDoor.open) return;
       if (G.heldPump) {
         G.isRefueling = !G.isRefueling;
+        G.refuelingTarget = G.isRefueling ? 'car' : null;
         G.heldPump.updatePumpScreen(G.heldPump.litersDispensed || 0, G.heldPump.totalCost || 0, G.isRefueling);
       } else if (G.holdingItem === 'jerrycan') {
         G.isRefueling = !G.isRefueling;
+        G.refuelingTarget = G.isRefueling ? 'car' : null;
       }
       return;
     }
@@ -291,6 +314,7 @@
         G.parts.fuelDoor.open = !G.parts.fuelDoor.open;
         if (!G.parts.fuelDoor.open) {
           G.isRefueling = false;
+          G.refuelingTarget = null;
         }
         if (window.GameAudio && typeof window.GameAudio.playDoorSound === 'function') {
           window.GameAudio.playDoorSound(G.parts.fuelDoor.open);
@@ -562,6 +586,7 @@
     }
     G.started = false;
     G.isRefueling = false;
+    G.refuelingTarget = null;
     G.input.gas = false;
     G.input.brake = false;
     G.input.left = false;
@@ -590,6 +615,7 @@
       G.holdingItem = null;
       G.heldPump = null;
       G.isRefueling = false;
+      G.refuelingTarget = null;
       G.gear = 'N';
       if (typeof G.setCarColor === 'function') G.setCarColor(G.carColor);
       if (assembled && G.assembly) {
@@ -610,6 +636,7 @@
     G.motoWheelieAngle = 0;
     G.motoWheelieHold = 0;
     G.motoSpeed = 0;
+    G.motoIgnition = true;
 
     G.started = true;
     showGameHUD();
@@ -794,6 +821,7 @@
         e.stopPropagation();
         if (G.heldPump) {
           G.isRefueling = false;
+          G.refuelingTarget = null;
           G.heldPump.nozzleGroup.position.copy(G.heldPump.restPos);
           G.heldPump.nozzleGroup.rotation.set(0, 0, 0);
           G.heldPump.syncHose();
@@ -802,6 +830,7 @@
         }
         G.holdingItem = null;
         G.isRefueling = false;
+        G.refuelingTarget = null;
       });
     }
 
@@ -981,26 +1010,37 @@
     }
   }
 
-  // ==================== LOOP DE ABASTECIMENTO E ENCAIXE DO BICO NO BOCAL ====================
+  // ==================== LOOP DE ABASTECIMENTO E ENCAIXE DO BICO ====================
   function updateRefueling(dt) {
     if (!G.isRefueling) return;
+
+    const targetIsMoto = G.refuelingTarget === 'moto';
 
     if (G.heldPump) {
       const pump = G.heldPump;
 
-      if (G.carGroup && pump.nozzleGroup) {
+      if (targetIsMoto && G.motoGroup && pump.nozzleGroup) {
+        G.motoGroup.updateMatrixWorld(true);
+        const motoTankWorld = new THREE.Vector3(0, 1.02, 0.14).applyMatrix4(G.motoGroup.matrixWorld);
+        pump.nozzleGroup.position.copy(motoTankWorld);
+        pump.nozzleGroup.rotation.set(-0.45, G.motoGroup.rotation.y, 0);
+        if (typeof pump.syncHose === 'function') pump.syncHose();
+      } else if (G.carGroup && pump.nozzleGroup) {
         const fillerWorld = new THREE.Vector3(0.92, 0.63, -1.68).applyMatrix4(G.carGroup.matrixWorld);
         pump.nozzleGroup.position.copy(fillerWorld);
         pump.nozzleGroup.rotation.set(0, G.carGroup.rotation.y - Math.PI / 2, -0.35);
         if (typeof pump.syncHose === 'function') pump.syncHose();
       }
 
-      const tankCapacityLiters = 45;
-      const litersPerSec = 2.6;
+      const currentFuel = targetIsMoto ? (typeof G.motoFuel === 'number' ? G.motoFuel : 100) : (G.fuel || 0);
+      const tankCapacityLiters = targetIsMoto ? 12 : 45;
+      const litersPerSec = targetIsMoto ? 1.8 : 2.6;
 
-      if ((G.fuel || 0) >= 100) {
-        G.fuel = 100;
+      if (currentFuel >= 100) {
+        if (targetIsMoto) G.motoFuel = 100;
+        else G.fuel = 100;
         G.isRefueling = false;
+        G.refuelingTarget = null;
         pump.updatePumpScreen(pump.litersDispensed || 0, pump.totalCost || 0, false);
         return;
       }
@@ -1008,12 +1048,13 @@
       if ((G.money || 0) <= 0.01) {
         G.money = 0;
         G.isRefueling = false;
+        G.refuelingTarget = null;
         pump.updatePumpScreen(pump.litersDispensed || 0, pump.totalCost || 0, false);
         return;
       }
 
       let litersStep = litersPerSec * dt;
-      const remainingLiters = ((100 - (G.fuel || 0)) / 100) * tankCapacityLiters;
+      const remainingLiters = ((100 - currentFuel) / 100) * tankCapacityLiters;
       if (litersStep > remainingLiters) litersStep = remainingLiters;
 
       let costStep = litersStep * pump.pricePerLiter;
@@ -1022,30 +1063,39 @@
         litersStep = costStep / pump.pricePerLiter;
       }
 
+      const nextFuel = Math.min(100, currentFuel + (litersStep / tankCapacityLiters) * 100);
       G.money = Math.max(0, (G.money || 0) - costStep);
-      G.fuel = Math.min(100, (G.fuel || 0) + (litersStep / tankCapacityLiters) * 100);
+      if (targetIsMoto) G.motoFuel = nextFuel;
+      else G.fuel = nextFuel;
+
       pump.litersDispensed = (pump.litersDispensed || 0) + litersStep;
       pump.totalCost = (pump.totalCost || 0) + costStep;
 
       pump.updatePumpScreen(pump.litersDispensed, pump.totalCost, true);
 
-      if (G.fuel >= 99.99 || G.money <= 0.01) {
+      if (nextFuel >= 99.99 || G.money <= 0.01) {
         G.isRefueling = false;
+        G.refuelingTarget = null;
         pump.updatePumpScreen(pump.litersDispensed, pump.totalCost, false);
       }
       return;
     }
 
     if (G.holdingItem === 'jerrycan') {
-      if ((G.fuel || 0) >= 100 || (G.jerrycanFuel || 0) <= 0) {
+      const currentFuel = targetIsMoto ? (typeof G.motoFuel === 'number' ? G.motoFuel : 100) : (G.fuel || 0);
+      if (currentFuel >= 100 || (G.jerrycanFuel || 0) <= 0) {
         G.isRefueling = false;
+        G.refuelingTarget = null;
         return;
       }
-      const pourPct = Math.min(14 * dt, 100 - (G.fuel || 0), G.jerrycanFuel || 0);
-      G.fuel = Math.min(100, (G.fuel || 0) + pourPct);
+      const pourPct = Math.min(14 * dt, 100 - currentFuel, G.jerrycanFuel || 0);
+      const nextFuel = Math.min(100, currentFuel + pourPct);
+      if (targetIsMoto) G.motoFuel = nextFuel;
+      else G.fuel = nextFuel;
       G.jerrycanFuel = Math.max(0, (G.jerrycanFuel || 0) - pourPct);
-      if (G.fuel >= 99.99 || G.jerrycanFuel <= 0.01) {
+      if (nextFuel >= 99.99 || G.jerrycanFuel <= 0.01) {
         G.isRefueling = false;
+        G.refuelingTarget = null;
       }
     }
   }
