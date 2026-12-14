@@ -4,16 +4,15 @@ Window.GameAudio = (function () {
   let lastBirdTime = 0;
   let sharedNoiseBuffer = null;
 
-  // Nós do sintetizador realista do motor
   let engineMasterGain = null;
   let engineLowFilter = null;
   let engineExhaustBand = null;
   let engineNoiseGain = null;
   let engineNoiseFilter = null;
-  let oscPulse = null;     // Pulso grave de combustão (4 cilindros)
-  let oscCore1 = null;     // Corpo principal do motor
-  let oscCore2 = null;     // Harmônico leve para encorpar o ronco
-  let oscIntake = null;    // Ressonância de admissão / escape
+  let oscPulse = null;
+  let oscCore1 = null;
+  let oscCore2 = null;
+  let oscIntake = null;
   let turboWhistleOsc = null;
   let turboWhistleGain = null;
 
@@ -46,52 +45,44 @@ Window.GameAudio = (function () {
     if (!AudioCtx) return;
     ctx = new AudioCtx();
 
-    // Saída geral do motor
     engineMasterGain = ctx.createGain();
     engineMasterGain.gain.value = 0;
 
-    // Filtro principal do bloco/escapamento (abre conforme aceleração e RPM)
     engineLowFilter = ctx.createBiquadFilter();
     engineLowFilter.type = 'lowpass';
     engineLowFilter.frequency.value = 340;
     engineLowFilter.Q.value = 2.4;
 
-    // Ressonância característica de escapamento esportivo/antigo
     engineExhaustBand = ctx.createBiquadFilter();
     engineExhaustBand.type = 'peaking';
     engineExhaustBand.frequency.value = 135;
     engineExhaustBand.Q.value = 1.8;
     engineExhaustBand.gain.value = 7.5;
 
-    // 1. Pulso grave de combustão (4 tempos / 4 cilindros)
     oscPulse = ctx.createOscillator();
     oscPulse.type = 'triangle';
     oscPulse.frequency.value = 31;
     const pulseGain = ctx.createGain();
     pulseGain.gain.value = 0.65;
 
-    // 2. Ronco encorpado principal (dente de serra filtrada)
     oscCore1 = ctx.createOscillator();
     oscCore1.type = 'sawtooth';
     oscCore1.frequency.value = 62;
     const core1Gain = ctx.createGain();
     core1Gain.gain.value = 0.42;
 
-    // 3. Segundo oscilador levemente desafinado (efeito de batimento mecânico real)
     oscCore2 = ctx.createOscillator();
     oscCore2.type = 'sawtooth';
     oscCore2.frequency.value = 62.8;
     const core2Gain = ctx.createGain();
     core2Gain.gain.value = 0.34;
 
-    // 4. Harmônico superior de admissão/escapamento
     oscIntake = ctx.createOscillator();
     oscIntake.type = 'square';
     oscIntake.frequency.value = 124;
     const intakeGain = ctx.createGain();
     intakeGain.gain.value = 0.14;
 
-    // 5. Textura de fluxo de gases no escapamento (ruído filtrado)
     const noiseSource = ctx.createBufferSource();
     noiseSource.buffer = getNoiseBuffer(ctx);
     noiseSource.loop = true;
@@ -104,14 +95,12 @@ Window.GameAudio = (function () {
     engineNoiseGain = ctx.createGain();
     engineNoiseGain.gain.value = 0.25;
 
-    // 6. Assovio sutil da turbina (ativa apenas quando G.tuning.turboInstalled = true)
     turboWhistleOsc = ctx.createOscillator();
     turboWhistleOsc.type = 'sine';
     turboWhistleOsc.frequency.value = 2200;
     turboWhistleGain = ctx.createGain();
     turboWhistleGain.gain.value = 0;
 
-    // Conexões
     oscPulse.connect(pulseGain);
     oscCore1.connect(core1Gain);
     oscCore2.connect(core2Gain);
@@ -364,7 +353,6 @@ Window.GameAudio = (function () {
     const G = window.Game;
     const willStart = G && typeof G.canEngineStart === 'function' ? G.canEngineStart() : true;
 
-    // 1. Estalo seco do solenoide / bendix acoplando no volante do motor
     const clackOsc = ctx.createOscillator();
     const clackGain = ctx.createGain();
     clackOsc.type = 'triangle';
@@ -377,11 +365,9 @@ Window.GameAudio = (function () {
     clackOsc.start(now);
     clackOsc.stop(now + 0.05);
 
-    // 2. Giro mecânico do motor de arranque + pulsos de compressão ("nhé-nhé-nhé-nhé")
     const crankCount = willStart ? 4 : 6;
     const crankDuration = willStart ? 0.62 : 0.92;
 
-    // Filtro dedicado para dar timbre mecânico realista (sem som de apito eletrônico)
     const starterFilter = ctx.createBiquadFilter();
     starterFilter.type = 'lowpass';
     starterFilter.frequency.setValueAtTime(620, now);
@@ -396,19 +382,16 @@ Window.GameAudio = (function () {
     starterFilter.connect(starterGain);
     starterGain.connect(ctx.destination);
 
-    // Engrenagem do arranque (Bendix girando na cremalheira)
     const pinionOsc = ctx.createOscillator();
     pinionOsc.type = 'sawtooth';
     pinionOsc.frequency.setValueAtTime(135, now + 0.03);
     pinionOsc.frequency.linearRampToValueAtTime(willStart ? 185 : 152, now + 0.03 + crankDuration);
 
-    // Sub-grave do virabrequim girando
     const crankBodyOsc = ctx.createOscillator();
     crankBodyOsc.type = 'triangle';
     crankBodyOsc.frequency.setValueAtTime(42, now + 0.03);
     crankBodyOsc.frequency.linearRampToValueAtTime(willStart ? 62 : 48, now + 0.03 + crankDuration);
 
-    // Ruído mecânico filtrado de atrito/engrenagens
     const mechNoise = ctx.createBufferSource();
     mechNoise.buffer = getNoiseBuffer(ctx);
     mechNoise.loop = true;
@@ -419,12 +402,10 @@ Window.GameAudio = (function () {
     const mechNoiseGain = ctx.createGain();
     mechNoiseGain.gain.value = 0.35;
 
-    // Modulação de compressão dos cilindros (faz o "nhé-nhé-nhé" oscilando o peso do giro)
     const step = crankDuration / crankCount;
     for (let i = 0; i < crankCount; i++) {
       const t = now + 0.03 + i * step;
       const speedUp = 1 + i * 0.07;
-      // Sobe quando vence o ponto morto superior e pesa na próxima compressão
       pinionOsc.frequency.setValueAtTime(125 * speedUp, t);
       pinionOsc.frequency.linearRampToValueAtTime(168 * speedUp, t + step * 0.52);
       pinionOsc.frequency.linearRampToValueAtTime(118 * speedUp, t + step * 0.96);
@@ -448,11 +429,8 @@ Window.GameAudio = (function () {
     crankBodyOsc.stop(now + 0.03 + crankDuration + 0.04);
     mechNoise.stop(now + 0.03 + crankDuration + 0.04);
 
-    // 3. Explosão da combustão ("VRUUUM!") quando o motor pega de verdade
     if (willStart) {
       const catchTime = now + 0.03 + crankDuration - 0.05;
-
-      // Dá um pico de giro inicial realista no motor (como uma acelerada na hora que pega)
       if (G) {
         G.rpm = 1780;
       }
@@ -505,7 +483,20 @@ Window.GameAudio = (function () {
   }
 
   function playMotoMount() {
-    playClick(380, 0.09);
+    init();
+    if (!ctx || !enabled) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(68, now);
+    osc.frequency.exponentialRampToValueAtTime(118, now + 0.14);
+    g.gain.setValueAtTime(0.14, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.17);
   }
 
   function playBirdChirp() {
@@ -548,27 +539,34 @@ Window.GameAudio = (function () {
 
     const now = ctx.currentTime;
 
-    // 1. Som da Motoca 99
+    // 1. Som realista monocilíndrico 125/150cc da Motoca 99
     if (G && G.mode === 'moto') {
       const speedKmh = Math.abs(G.motoSpeed || 0) * 3.6;
-      const throttle = G.input && G.input.gas ? 1 : 0;
-      const wheelieBoost = (G.motoWheelie || 0) > 0.12 ? 16 : 0;
-      const baseF = 38 + (speedKmh / 115) * 95 + throttle * 14 + wheelieBoost;
+      const isGrau = !!(G.input && G.input.grau && speedKmh <= 80);
+      const throttle = (G.input && G.input.gas) || isGrau ? 1 : 0;
+      const wheelieFactor = Math.max(0, G.motoWheelie || 0);
 
-      oscPulse.frequency.setTargetAtTime(baseF, now, 0.04);
-      oscCore1.frequency.setTargetAtTime(baseF * 2.0, now, 0.04);
-      oscCore2.frequency.setTargetAtTime(baseF * 2.02, now, 0.04);
-      oscIntake.frequency.setTargetAtTime(baseF * 4.0, now, 0.04);
+      // Pulso monocilíndrico (mais agudo e estalado que 4 cilindros)
+      const idlePulse = 19 + Math.sin(now * 24) * 1.1;
+      const monoF = idlePulse + (speedKmh / 115) * 48 + throttle * 16 + wheelieFactor * 14;
 
-      engineLowFilter.frequency.setTargetAtTime(360 + throttle * 320 + speedKmh * 4, now, 0.05);
-      engineNoiseFilter.frequency.setTargetAtTime(220 + speedKmh * 5, now, 0.05);
-      engineNoiseGain.gain.setTargetAtTime(0.18 + throttle * 0.22, now, 0.05);
+      oscPulse.frequency.setTargetAtTime(monoF, now, 0.035);
+      oscCore1.frequency.setTargetAtTime(monoF * 2.0, now, 0.035);
+      oscCore2.frequency.setTargetAtTime(monoF * 3.03, now, 0.035);
+      oscIntake.frequency.setTargetAtTime(monoF * 4.0, now, 0.035);
+
+      engineExhaustBand.frequency.setTargetAtTime(195 + throttle * 140 + wheelieFactor * 90, now, 0.04);
+      engineLowFilter.frequency.setTargetAtTime(480 + throttle * 460 + speedKmh * 5, now, 0.04);
+      engineLowFilter.Q.setTargetAtTime(2.8 + throttle * 0.8, now, 0.05);
+
+      engineNoiseFilter.frequency.setTargetAtTime(340 + throttle * 420 + speedKmh * 6, now, 0.04);
+      engineNoiseGain.gain.setTargetAtTime(0.22 + throttle * 0.26, now, 0.04);
       turboWhistleGain.gain.setTargetAtTime(0, now, 0.05);
-      engineMasterGain.gain.setTargetAtTime(0.24 + throttle * 0.12, now, 0.05);
+      engineMasterGain.gain.setTargetAtTime(0.28 + throttle * 0.14, now, 0.04);
       return;
     }
 
-    // 2. Som realista do Barão 76 (motor 4 cilindros OHC / carburado)
+    // 2. Som realista do Barão 76 (4 cilindros)
     const canRun = G && G.ignition === 2 && (typeof G.canEngineStart === 'function' ? G.canEngineStart() : true);
     if (canRun) {
       const rpm = Math.max(880, G.rpm || 920);
