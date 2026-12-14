@@ -51,10 +51,16 @@ window.GameMoto = (function () {
 
     const dashGroup = new THREE.Group();
     dashGroup.name = 'titan99_dashboard';
-    // Posicionado na mesa/guidão e inclinado para cima e para o piloto (+Z é frente, -Z é trás/piloto)
-    dashGroup.position.set(0, 1.02, 0.30);
+    // Preso direto na mesa/guidão (z: 0.42, y: 1.03) mantendo a inclinação para o piloto
+    dashGroup.position.set(0, 1.03, 0.42);
     dashGroup.rotation.x = 0.42;
     dashGroup.rotation.y = 0;
+
+    // Suporte metálico ligando o painel ao guidão
+    const bracketMat = new THREE.MeshLambertMaterial({ color: 0x1f2937 });
+    const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.035, 0.05), bracketMat);
+    bracket.position.set(0, -0.055, 0.01);
+    dashGroup.add(bracket);
 
     // Carcaça preta fosca estilo CG Titan 99
     const housingMat = new THREE.MeshLambertMaterial({ color: 0x111827 });
@@ -84,10 +90,10 @@ window.GameMoto = (function () {
       lastDraw: 0
     };
 
-    // Chave de ignição 3D na mesa do guidão
+    // Chave de ignição 3D logo abaixo do painel, na mesa do guidão
     keyVisualGroup = new THREE.Group();
     keyVisualGroup.name = 'titan99_ignition_key';
-    keyVisualGroup.position.set(0, 0.96, 0.20);
+    keyVisualGroup.position.set(0, 0.96, 0.36);
 
     const lockCyl = new THREE.Mesh(
       new THREE.CylinderGeometry(0.024, 0.024, 0.03, 14),
@@ -118,9 +124,9 @@ window.GameMoto = (function () {
 
     const hitMat = new THREE.MeshBasicMaterial({ visible: false });
 
-    // Hitbox da chave de ignição
+    // Hitbox da chave de ignição alinhada com a nova posição
     keyHitMesh = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.14), hitMat);
-    keyHitMesh.position.set(0, 0.99, 0.20);
+    keyHitMesh.position.set(0, 0.98, 0.36);
     registerInteractable(keyHitMesh, {
       action: 'toggleMotoIgnition',
       label: 'Chave da Motoca 99',
@@ -139,8 +145,8 @@ window.GameMoto = (function () {
     G.motoGroup.add(seatHitMesh);
 
     // Hitbox do TANQUE para abastecer a moto
-    tankHitMesh = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.24, 0.44), hitMat);
-    tankHitMesh.position.set(0, 0.92, 0.14);
+    tankHitMesh = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.24, 0.42), hitMat);
+    tankHitMesh.position.set(0, 0.90, 0.12);
     registerInteractable(tankHitMesh, {
       action: 'refuelMoto',
       label: 'Tanque da Motoca 99',
@@ -338,7 +344,7 @@ window.GameMoto = (function () {
     ensureTitanDashboard();
     syncMotoKeyVisual();
 
-    const ridingMoto = G.mode === 'drive' && G.activeVehicle === 'moto';
+    const ridingMoto = G.mode === 'moto' || (G.mode === 'drive' && G.activeVehicle === 'moto');
     const speedKmh = Math.abs(G.motoSpeed || 0) * 3.6;
 
     drawTitanDashboard(speedKmh, G.motoFuel, G.motoOdometer, Math.abs(G.motoSpeed || 0) < 0.25);
