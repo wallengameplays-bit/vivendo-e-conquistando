@@ -65,12 +65,16 @@ window.GameSave = (function () {
         });
       }
 
+      const currentMode = G.mode === 'moto' ? 'moto' : (G.mode === 'drive' ? 'drive' : 'walk');
+      const activeVehicle = currentMode === 'moto' ? 'moto' : (currentMode === 'drive' ? 'car' : (G.activeVehicle || 'car'));
+
       const data = {
-        v: 1,
+        v: 2,
         savedAt: Date.now(),
         carColor: G.carColor,
         money: G.money,
-        mode: G.mode === 'drive' ? 'drive' : 'walk',
+        mode: currentMode,
+        activeVehicle,
         player: G.player ? {
           x: Number(G.player.x.toFixed(3)),
           y: Number(G.player.y.toFixed(3)),
@@ -90,7 +94,8 @@ window.GameSave = (function () {
           z: Number(G.motoGroup.position.z.toFixed(3)),
           rotY: Number(G.motoGroup.rotation.y.toFixed(4))
         } : null,
-        motoFuel: G.motoFuel,
+        motoFuel: typeof G.motoFuel === 'number' ? G.motoFuel : 100,
+        motoOdometer: typeof G.motoOdometer === 'number' ? Number(G.motoOdometer.toFixed(3)) : 0,
         assembly: Object.assign({}, G.assembly),
         bolts: boltsState,
         partsOpen: partsOpenState,
@@ -164,10 +169,18 @@ window.GameSave = (function () {
       if (data.moto && G.motoGroup) {
         G.motoGroup.position.set(data.moto.x, data.moto.y, data.moto.z);
         G.motoGroup.rotation.y = data.moto.rotY || 0;
+        G.motoGroup.rotation.x = 0;
+        G.motoGroup.rotation.z = 0;
       }
       if (typeof data.motoFuel === 'number') {
         G.motoFuel = data.motoFuel;
       }
+      if (typeof data.motoOdometer === 'number') {
+        G.motoOdometer = data.motoOdometer;
+      }
+      G.motoWheelie = 0;
+      G.motoWheelieHold = 0;
+      G.motoSpeed = 0;
 
       if (data.player && G.player) {
         G.player.x = data.player.x;
@@ -278,7 +291,23 @@ window.GameSave = (function () {
       }
 
       G.holdingItem = null;
-      G.mode = data.mode === 'drive' ? 'drive' : 'walk';
+
+      // Restaura exatamente o modo salvo ('moto', 'drive' ou 'walk') sem jogar o jogador dentro do carro por engano
+      if (data.mode === 'moto' || data.activeVehicle === 'moto') {
+        G.mode = 'moto';
+        G.activeVehicle = 'moto';
+        if (G.motoGroup && G.player) {
+          G.player.x = G.motoGroup.position.x;
+          G.player.z = G.motoGroup.position.z;
+          G.player.yaw = G.motoGroup.rotation.y || 0;
+        }
+      } else if (data.mode === 'drive') {
+        G.mode = 'drive';
+        G.activeVehicle = 'car';
+      } else {
+        G.mode = 'walk';
+        G.activeVehicle = 'car';
+      }
 
       if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
       if (typeof G.updateOilSticker === 'function') G.updateOilSticker();
