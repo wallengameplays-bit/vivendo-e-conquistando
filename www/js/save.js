@@ -299,6 +299,9 @@ window.GameSave = (function () {
       if (data.mode === 'moto' || data.activeVehicle === 'moto') {
         G.mode = 'moto';
         G.activeVehicle = 'moto';
+        if (window.GameMoto && typeof window.GameMoto.ensureTitanDashboard === 'function') {
+          window.GameMoto.ensureTitanDashboard();
+        }
       } else if (data.mode === 'drive' || data.activeVehicle === 'car') {
         G.mode = 'drive';
         G.activeVehicle = 'car';
@@ -316,7 +319,7 @@ window.GameSave = (function () {
   }
 
   let autoSaveTimer = null;
-  function initAutoSave() {
+  function initAutoScan() {
     if (autoSaveTimer) return;
     autoSaveTimer = setInterval(() => {
       if (window.Game && window.Game.started) {
@@ -342,6 +345,6 @@ window.GameSave = (function () {
     clearSave,
     save,
     load,
-    initAutoSave
+    initAutoSave: initAutoScan
   };
 })();
