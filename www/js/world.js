@@ -157,6 +157,25 @@ window.buildWorld = function (scene) {
     const shedMinZ = shedZ - shedD / 2;
     const shedMaxZ = shedZ + shedD / 2 + 1.2;
     if (x >= shedMinX && x <= shedMaxX && z >= shedMinZ && z <= shedMaxZ) {
+      // Vala de oficina alinhada na vaga do Barão 76 (X = 5.2, Z = -40.8)
+      const pitCenterX = 5.2;
+      const pitHalfW = 0.62;
+      const pitMinZ = -43.35;
+      const pitMaxZ = -38.15;
+      const stairMaxZ = -36.55;
+      const pitFloorY = -1.35;
+      const isCarQuery = typeof currentY === 'object' && currentY !== null && currentY.isVehicle;
+
+      if (!isCarQuery && Math.abs(x - pitCenterX) <= pitHalfW && z >= pitMinZ && z <= stairMaxZ) {
+        if (z <= pitMaxZ) {
+          return pitFloorY;
+        }
+        // Rampa/escada frontal de acesso à vala (Z de -38.15 até -36.55)
+        const tStep = (z - pitMaxZ) / (stairMaxZ - pitMaxZ);
+        const rawStepY = pitFloorY + tStep * (0.04 - pitFloorY);
+        const quantStep = Math.round(rawStepY / 0.23) * 0.23;
+        return Math.min(0.04, Math.max(pitFloorY, quantStep));
+      }
       bestY = Math.max(bestY, 0.04);
     }
 
@@ -176,7 +195,7 @@ window.buildWorld = function (scene) {
   };
 
   G.getCarGroundY = function (x, z, currentY) {
-    return G.getSurfaceY(x, z, currentY);
+    return G.getSurfaceY(x, z, { isVehicle: true, y: currentY });
   };
 
   // ==================== TERRENO E RODOVIA ONDULADA ====================
@@ -1073,7 +1092,55 @@ window.buildWorld = function (scene) {
   const tileRed = 0xb91c1c;
   const tileHighlight = 0xdc2626;
 
-  addBox(shedW, 0.04, shedD, 0xe2e8f0, shedX, 0.02, shedZ, 0, 0, 0, false, true, false);
+  // Piso do galpão recortado ao redor da vala de manutenção (X = 5.2, Z = -40.8)
+  const pitX = 5.2;
+  const pitW = 1.24;
+  const pitMinZ = -43.35;
+  const pitMaxZ = -38.15;
+  const pitFloorY = -1.35;
+  const shedLeftX = shedX - shedW / 2;
+  const shedRightX = shedX + shedW / 2;
+  const shedFrontZ = shedZ + shedD / 2;
+  const shedBackZ = shedZ - shedD / 2;
+
+  const leftSlabW = (pitX - pitW / 2) - shedLeftX;
+  const rightSlabW = shedRightX - (pitX + pitW / 2);
+  const backSlabD = pitMinZ - shedBackZ;
+  const frontSlabD = shedFrontZ - pitMaxZ;
+
+  addBox(leftSlabW, 0.04, shedD, 0xe2e8f0, shedLeftX + leftSlabW / 2, 0.02, shedZ, 0, 0, 0, false, true, false);
+  addBox(rightSlabW, 0.04, shedD, 0xe2e8f0, pitX + pitW / 2 + rightSlabW / 2, 0.02, shedZ, 0, 0, 0, false, true, false);
+  addBox(pitW, 0.04, backSlabD, 0xe2e8f0, pitX, 0.02, shedBackZ + backSlabD / 2, 0, 0, 0, false, true, false);
+  if (frontSlabD > 0.05) {
+    addBox(pitW, 0.04, frontSlabD, 0xe2e8f0, pitX, 0.02, pitMaxZ + frontSlabD / 2, 0, 0, 0, false, true, false);
+  }
+
+  // Estrutura 3D da Vala de Oficina (piso, paredes, borda amarela e escada frontal)
+  const pitLen = pitMaxZ - pitMinZ;
+  const pitMidZ = (pitMinZ + pitMaxZ) / 2;
+  const pitWallH = Math.abs(pitFloorY) + 0.04;
+  const pitWallY = pitFloorY + pitWallH / 2;
+
+  addBox(pitW + 0.36, 0.12, pitLen + 1.85, 0x334155, pitX, pitFloorY - 0.06, pitMidZ + 0.72, 0, 0, 0, false, true, false);
+  addBox(0.18, pitWallH, pitLen + 1.65, 0x475569, pitX - pitW / 2 - 0.09, pitWallY, pitMidZ + 0.78, 0, 0, 0, false, true, false);
+  addBox(0.18, pitWallH, pitLen + 1.65, 0x475569, pitX + pitW / 2 + 0.09, pitWallY, pitMidZ + 0.78, 0, 0, 0, false, true, false);
+  addBox(pitW + 0.36, pitWallH, 0.18, 0x475569, pitX, pitWallY, pitMinZ - 0.09, 0, 0, 0, false, true, false);
+
+  // Faixas amarelas de segurança nas bordas da vala
+  addBox(0.14, 0.05, pitLen, 0xfacc15, pitX - pitW / 2 - 0.07, 0.03, pitMidZ, 0, 0, 0, false, true, false);
+  addBox(0.14, 0.05, pitLen, 0xfacc15, pitX + pitW / 2 + 0.07, 0.03, pitMidZ, 0, 0, 0, false, true, false);
+  addBox(pitW + 0.28, 0.05, 0.14, 0xfacc15, pitX, 0.03, pitMinZ - 0.07, 0, 0, 0, false, true, false);
+
+  // Degraus da escada da vala (descendo na frente do carro)
+  const numSteps = 6;
+  for (let st = 0; st < numSteps; st++) {
+    const frac = (st + 0.5) / numSteps;
+    const stepY = pitFloorY + frac * (0.02 - pitFloorY);
+    const stepZ = pitMaxZ + frac * 1.55;
+    addBox(pitW - 0.04, 0.10, 0.28, 0x64748b, pitX, stepY, stepZ, 0, 0, 0, true, true, false);
+    addBox(pitW - 0.06, 0.02, 0.05, 0xfacc15, pitX, stepY + 0.055, stepZ + 0.11, 0, 0, 0, false, false, false);
+  }
+
   addBox(shedW, hBack, 0.28, wallColor, shedX, hBack / 2, shedZ - shedD / 2 + 0.14, 0, 0, 0, true, true, true);
 
   function buildSlopedSideWall(posX) {
