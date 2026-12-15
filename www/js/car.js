@@ -1905,10 +1905,10 @@ window.buildCar = function (scene) {
 
   // ==================== 4 RODAS NO CHÃO ====================
   const cornerDefs = [
-    { corner: 'FL', wheelId: 'wheelFL', x:  0.82, z:  1.38, isFront: true,  label: 'Roda Dianteira Esq.',  loose: [8.8, 0.125, -41.2] },
-    { corner: 'FR', wheelId: 'wheelFR', x: -0.82, z:  1.38, isFront: true,  label: 'Roda Dianteira Dir.',  loose: [10.2, 0.125, -41.2] },
-    { corner: 'RL', wheelId: 'wheelRL', x:  0.82, z: -1.38, isFront: false, label: 'Roda Traseira Esq.',   loose: [11.8, 0.125, -41.2] },
-    { corner: 'RR', wheelId: 'wheelRR', x: -0.82, z: -1.38, isFront: false, label: 'Roda Traseira Dir.',   loose: [13.4, 0.125, -41.2] }
+    { corner: 'FL', wheelId: 'wheelFL', x:  0.82, z:  1.38, isFront: true,  label: 'Roda',  loose: [8.8, 0.125, -41.2] },
+    { corner: 'FR', wheelId: 'wheelFR', x: -0.82, z:  1.38, isFront: true,  label: 'Roda',  loose: [10.2, 0.125, -41.2] },
+    { corner: 'RL', wheelId: 'wheelRL', x:  0.82, z: -1.38, isFront: false, label: 'Roda',   loose: [11.8, 0.125, -41.2] },
+    { corner: 'RR', wheelId: 'wheelRR', x: -0.82, z: -1.38, isFront: false, label: 'Roda',   loose: [13.4, 0.125, -41.2] }
   ];
   G.cornerDefs = cornerDefs;
 
