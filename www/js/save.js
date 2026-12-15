@@ -226,25 +226,16 @@ window.GameSave = (function () {
       if (data.loosePositions && G.looseMeshes) {
         Object.keys(data.loosePositions).forEach((k) => {
           const p = data.loosePositions[k];
-          if (G.looseMeshes[k] && Array.isArray(p)) {
+          if (G.looseMeshes[k] && Array.isArray(p) && p[2] > -45.0) {
             G.looseMeshes[k].position.set(p[0], p[1], p[2]);
           }
         });
       }
 
-      if (G.looseMeshes && G.looseMeshes.radiator) {
-        const rp = data.loosePositions && data.loosePositions.radiator;
-        if (!Array.isArray(rp) || rp[2] < -45.0) {
-          G.assembly.radiator = false;
-          G.looseMeshes.radiator.rotation.set(0, 0, 0);
-          G.looseMeshes.radiator.position.set(14.35, 1.12, -44.84);
-        }
-      }
-
       if (data.fluidPositions && G.fluidMeshes) {
         Object.keys(data.fluidPositions).forEach((k) => {
           const p = data.fluidPositions[k];
-          if (G.fluidMeshes[k] && Array.isArray(p)) {
+          if (G.fluidMeshes[k] && Array.isArray(p) && p[2] > -45.0) {
             G.fluidMeshes[k].position.set(p[0], p[1], p[2]);
           }
         });
