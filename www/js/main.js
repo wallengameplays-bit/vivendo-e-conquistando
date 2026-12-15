@@ -413,14 +413,27 @@
         ? G.holdingItem.startsWith('wheel')
         : (t.partId === G.holdingItem);
       if (matches && G.assembly) {
-        const heldWheelId = G.holdingItem.startsWith('wheel') ? G.holdingItem : null;
-        G.assembly[t.partId] = true;
-        if (heldWheelId && heldWheelId !== t.partId) {
-          G.assembly[heldWheelId] = false;
-          if (G.looseMeshes && G.looseMeshes[heldWheelId]) {
-            G.looseMeshes[heldWheelId].visible = false;
+        if (t.partId.startsWith('wheel')) {
+          const wheelCornerMap = { wheelFL: 'FL', wheelFR: 'FR', wheelRL: 'RL', wheelRR: 'RR' };
+          const neededCorner = wheelCornerMap[t.partId];
+          if (G.jackCorner !== neededCorner || (G.jackLift || 0) <= 0.5) {
+            if (window.GameAudio) window.GameAudio.playClick(220, 0.08);
+            return;
+          }
+          const heldWheelId = G.holdingItem;
+          if (heldWheelId !== t.partId && G.looseMeshes && G.looseMeshes[heldWheelId] && G.looseMeshes[t.partId]) {
+            const tempMesh = G.looseMeshes[t.partId];
+            G.looseMeshes[t.partId] = G.looseMeshes[heldWheelId];
+            G.looseMeshes[heldWheelId] = tempMesh;
+            G.looseMeshes[t.partId].traverse((c) => {
+              if (c.userData && c.userData.partId) c.userData.partId = t.partId;
+            });
+            G.looseMeshes[heldWheelId].traverse((c) => {
+              if (c.userData && c.userData.partId) c.userData.partId = heldWheelId;
+            });
           }
         }
+        G.assembly[t.partId] = true;
         G.holdingItem = null;
         if (window.GameAudio) window.GameAudio.playClick(580, 0.08);
         if (typeof G.syncAssemblyVisuals === 'function') G.syncAssemblyVisuals();
