@@ -430,6 +430,7 @@
     if (t.action === 'pickupPart' && t.partId) {
       G.holdingItem = t.partId;
       if (window.GameAudio) window.GameAudio.playClick(410, 0.06);
+      if (typeof G.syncAssemblyVisuals === 'function') G.syncAssemblyVisuals();
       return;
     }
     if (t.action === 'pickupFluid' && t.fluidId) {
