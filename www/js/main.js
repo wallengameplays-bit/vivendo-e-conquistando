@@ -446,7 +446,9 @@
         if (t.partId.startsWith('wheel')) {
           const wheelCornerMap = { wheelFL: 'FL', wheelFR: 'FR', wheelRL: 'RL', wheelRR: 'RR' };
           const neededCorner = wheelCornerMap[t.partId];
-          if (G.jackCorner !== neededCorner || (G.jackLift || 0) <= 0.5) {
+          const liftedByCorner = G.jackCorner === neededCorner && (G.jackLift || 0) > 0.5;
+          const liftedByRearDiff = (neededCorner === 'RL' || neededCorner === 'RR') && G.jackCorner === 'REAR' && (G.jackLift || 0) > 0.5;
+          if (!liftedByCorner && !liftedByRearDiff) {
             if (window.GameAudio) window.GameAudio.playClick(220, 0.08);
             return;
           }
@@ -515,6 +517,16 @@
         G.brakeFluid = Math.min(100, (G.brakeFluid || 0) + add);
         if (G.fluidBottleLevels) G.fluidBottleLevels.brakeBottle = Math.max(0, lvl - add);
         if (window.GameAudio) window.GameAudio.playClick(330, 0.09);
+      }
+      return;
+    }
+    if (t.action === 'fillDiffOil' && G.holdingItem === 'diffOilBottle') {
+      const lvl = (G.fluidBottleLevels && typeof G.fluidBottleLevels.diffOilBottle === 'number') ? G.fluidBottleLevels.diffOilBottle : 100;
+      if (lvl > 0 && (G.diffOil || 0) < 100) {
+        const add = Math.min(25, lvl, 100 - (G.diffOil || 0));
+        G.diffOil = Math.min(100, (G.diffOil || 0) + add);
+        if (G.fluidBottleLevels) G.fluidBottleLevels.diffOilBottle = Math.max(0, lvl - add);
+        if (window.GameAudio) window.GameAudio.playClick(290, 0.09);
       }
       return;
     }
