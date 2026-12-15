@@ -808,6 +808,8 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
   // ==================== A PÉ: RAYCAST DE PERTO (< 2.85m) ====================
   let found = null;
   let fallbackFound = null;
+  const isHoldingWheel = !!(G.holdingItem && G.holdingItem.startsWith('wheel'));
+
   for (let i = 0; i < allHits.length; i++) {
     const obj = allHits[i].object;
     if (!obj || !obj.userData || obj.userData.devLabel) continue;
@@ -818,14 +820,16 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     if (G.holdingItem === 'jack' && act === 'jackBody') continue;
     if (G.holdingItem === 'hoist' && act === 'hoistBody') continue;
     if (G.holdingItem === 'toolbox' && act === 'toolboxPickup') continue;
-    if (G.holdingItem && act === 'pickupPart') {
-      if (obj.userData.partId === G.holdingItem) continue;
-      if (G.holdingItem.startsWith('wheel') && obj.userData.partId && obj.userData.partId.startsWith('wheel')) continue;
-    }
-    if (G.holdingItem && act === 'pickupFluid' && obj.userData.fluidId === G.holdingItem) continue;
+
+    // Ignora TODAS as peças soltas no chão/mão enquanto você já está segurando uma peça ou roda
+    if (G.holdingItem && act === 'pickupPart') continue;
+    if (G.holdingItem && act === 'pickupFluid') continue;
+
+    // Evita que o cabo do macaco roube a mira enquanto você segura uma roda para encaixar
+    if (isHoldingWheel && (act === 'jackPump' || act === 'jackBody')) continue;
 
     const maxDist = (act === 'installPart' && obj.userData.partId && obj.userData.partId.startsWith('wheel'))
-      ? 3.15
+      ? 3.35
       : (act === 'toggleHouseOpenable' ? 2.85 : 2.75);
     if (allHits[i].distance > maxDist) continue;
 
@@ -843,7 +847,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     }
     if (G.holdingItem && act === 'installPart') {
       const matchesHeld = obj.userData.partId.startsWith('wheel')
-        ? G.holdingItem.startsWith('wheel')
+        ? isHoldingWheel
         : (obj.userData.partId === G.holdingItem);
       if (matchesHeld) {
         found = obj;
