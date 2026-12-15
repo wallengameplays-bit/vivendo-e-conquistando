@@ -40,9 +40,10 @@ window.buildWorld = function (scene) {
   const bumpHalfLen = 0.95;
   const bumpHeight = 0.17;
 
-  // Coordenadas de Wall City (lado oposto, a 2 km / +2000m)
+  // Coordenadas de Wall City (portal no topo a +2000m e cidade descendo para o vale)
   const wallCityPortalX = 2000;
   const wallBumpX = 1972.5;
+  const wallCityBaseY = 18.0;
 
   function addBox(w, h, d, color, x, y, z, rx, ry, rz, cast, receive, collider) {
     const geo = new THREE.BoxGeometry(w, h, d);
@@ -94,12 +95,24 @@ window.buildWorld = function (scene) {
   G.getTerrainHeight = function (x, z) {
     if (x >= -120 && x <= 140) return 0;
     if (x > 140) {
-      if (x >= 1950) return 18.0;
-      const tEast = (x - 140) / (1950 - 140);
-      const climbEast = 18.0 * (tEast * tEast * (3 - 2 * tEast));
-      const envEast = Math.sin(tEast * Math.PI);
-      const hillEast = Math.sin(tEast * Math.PI * 3.5) * 4.5 * envEast;
-      return climbEast + hillEast;
+      // Sobe do vale (Y=0) até o cume do Portal Wall City em X=2000 (Y=42m)
+      if (x <= 1965) {
+        const tUp = (x - 140) / (1965 - 140);
+        const climbPeak = 42.0 * (tUp * tUp * (3 - 2 * tUp));
+        const envUp = Math.sin(tUp * Math.PI);
+        const valleyRoll = Math.sin(tUp * Math.PI * 3.5) * 5.0 * envUp;
+        return climbPeak + valleyRoll;
+      }
+      // Platô plano no topo para o quebra-mola e o Portal (X=1965 até X=2025)
+      if (x <= 2025) return 42.0;
+      // Descida panorâmica após o portal até o vale plano de Wall City (X=2025 até X=2420)
+      if (x < 2420) {
+        const tDown = (x - 2025) / (2420 - 2025);
+        const smoothDown = tDown * tDown * (3 - 2 * tDown);
+        return 42.0 - (42.0 - wallCityBaseY) * smoothDown;
+      }
+      // Vale plano povoado de Wall City (X >= 2420)
+      return wallCityBaseY;
     }
     if (x <= -4250) return 48.0;
 
@@ -119,7 +132,7 @@ window.buildWorld = function (scene) {
     const terrainY = G.getTerrainHeight ? G.getTerrainHeight(x, z) : 0;
     let bestY = terrainY;
 
-    if (z >= -7.2 && z <= 7.2 && x <= 2350 && x >= -4650) {
+    if (z >= -7.2 && z <= 7.2 && x <= 3050 && x >= -4650) {
       bestY = Math.max(bestY, terrainY + (Math.abs(z) <= 5.2 ? 0.055 : 0.04));
     }
 
@@ -167,18 +180,18 @@ window.buildWorld = function (scene) {
   };
 
   // ==================== TERRENO E RODOVIA ONDULADA ====================
-  const roadStartX = 2350;
+  const roadStartX = 3050;
   const roadEndX = -4650;
   const stepX = 2;
-  const numSteps = Math.floor((roadStartX - roadEndX) / stepX);
 
-  function buildRibbon(zLeft, zRight, yOffset, color, isRoadSurface) {
+  function buildRibbonSegment(segStartX, segEndX, zLeft, zRight, yOffset, color, roadDevLabel) {
+    const segSteps = Math.max(1, Math.floor((segStartX - segEndX) / stepX));
     const positions = [];
     const normals = [];
     const indices = [];
 
-    for (let i = 0; i <= numSteps; i++) {
-      const x = roadStartX - i * stepX;
+    for (let i = 0; i <= segSteps; i++) {
+      const x = segStartX - i * stepX;
       const y = G.getTerrainHeight(x, 0) + yOffset;
       const yNext = G.getTerrainHeight(x - stepX, 0) + yOffset;
       const slope = (yNext - y) / (-stepX);
@@ -190,7 +203,7 @@ window.buildWorld = function (scene) {
       positions.push(x, y, zRight);
       normals.push(nx, ny, 0, nx, ny, 0);
 
-      if (i < numSteps) {
+      if (i < segSteps) {
         const a = i * 2;
         const b = a + 1;
         const c = a + 2;
@@ -208,12 +221,21 @@ window.buildWorld = function (scene) {
     const mat = new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
-    if (isRoadSurface) {
-      mesh.userData = { devLabel: 'Rodovia Happy City' };
+    if (roadDevLabel) {
+      mesh.userData = { devLabel: roadDevLabel };
       G.interactables.push(mesh);
     }
     scene.add(mesh);
     return mesh;
+  }
+
+  function buildRibbon(zLeft, zRight, yOffset, color, isRoadSurface) {
+    if (!isRoadSurface) {
+      return buildRibbonSegment(roadStartX, roadEndX, zLeft, zRight, yOffset, color, null);
+    }
+    buildRibbonSegment(roadStartX, wallCityPortalX, zLeft, zRight, yOffset, color, 'Rodovia Wall City');
+    buildRibbonSegment(wallCityPortalX, -4270, zLeft, zRight, yOffset, color, 'Rodovia Principal');
+    buildRibbonSegment(-4270, roadEndX, zLeft, zRight, yOffset, color, 'Rodovia Happy City');
   }
 
   buildRibbon(-360, -7.2, -0.02, 0x4ade80, false);
@@ -503,7 +525,7 @@ window.buildWorld = function (scene) {
     scene.add(mtn);
   }
 
-  for (let mx = 2100; mx >= -4350; mx -= 190) {
+  for (let mx = 2950; mx >= -4350; mx -= 190) {
     if (mx > -140 && mx < 180) continue;
     const mIdx = Math.abs(Math.round(mx / 190));
     addMountain(mx, -78 - (mIdx % 3) * 28, 52 + (mIdx % 3) * 14, 34 + (mIdx % 4) * 10, mIdx % 2 === 0 ? mtnDarkMat : mtnMidMat);
@@ -1934,21 +1956,31 @@ window.buildWorld = function (scene) {
     G.colliders.push({ minX: px - 1.4, maxX: px + 1.4, minZ: pz + 6.3, maxZ: pz + 10.2 });
   }
 
-  const wallCityY = G.getTerrainHeight(wallCityPortalX, 0);
-  buildWallCityPortal(wallCityPortalX, wallCityY, 0);
+  const wallCityPortalY = G.getTerrainHeight(wallCityPortalX, 0);
+  buildWallCityPortal(wallCityPortalX, wallCityPortalY, 0);
 
+  // Árvores acompanhando a descida após o portal até o início do povoamento (X=2040 até X=2430)
+  for (let dtx = 2045; dtx <= 2430; dtx += 28) {
+    const dIdx = Math.round(dtx / 28);
+    addRoundTree(dtx, -12.5 - (dIdx % 3) * 3.0, 1.05, false);
+    addPineTree(dtx + 12, 12.5 + ((dIdx + 1) % 3) * 3.0, 1.1, false);
+  }
+
+  // Prédios começam somente lá embaixo no vale plano (X >= 2460), após a descida do portal
   const wallCityBuildings = [
-    { name: 'Wall City Lote 01 (Norte)', x: 2055, z: -22, w: 16, h: 11, d: 12, color: 0x3b82f6 },
-    { name: 'Wall City Lote 02 (Norte)', x: 2088, z: -22, w: 18, h: 15, d: 12, color: 0xe2e8f0 },
-    { name: 'Wall City Lote 03 (Norte)', x: 2124, z: -22, w: 15, h: 9,  d: 12, color: 0xfacc15 },
-    { name: 'Wall City Lote 04 (Sul)',   x: 2055, z: 22,  w: 17, h: 10, d: 12, color: 0x94a3b8 },
-    { name: 'Wall City Lote 05 (Sul)',   x: 2090, z: 22,  w: 16, h: 14, d: 12, color: 0x60a5fa },
-    { name: 'Wall City Lote 06 (Sul)',   x: 2125, z: 22,  w: 19, h: 12, d: 12, color: 0xf8fafc }
+    { name: 'Wall City Lote 01 (Norte)', x: 2475, z: -22, w: 16, h: 11, d: 12, color: 0x3b82f6 },
+    { name: 'Wall City Lote 02 (Norte)', x: 2510, z: -22, w: 18, h: 15, d: 12, color: 0xe2e8f0 },
+    { name: 'Wall City Lote 03 (Norte)', x: 2546, z: -22, w: 15, h: 9,  d: 12, color: 0xfacc15 },
+    { name: 'Wall City Lote 04 (Norte)', x: 2582, z: -22, w: 17, h: 13, d: 12, color: 0x60a5fa },
+    { name: 'Wall City Lote 05 (Sul)',   x: 2475, z: 22,  w: 17, h: 10, d: 12, color: 0x94a3b8 },
+    { name: 'Wall City Lote 06 (Sul)',   x: 2512, z: 22,  w: 16, h: 14, d: 12, color: 0x60a5fa },
+    { name: 'Wall City Lote 07 (Sul)',   x: 2548, z: 22,  w: 19, h: 12, d: 12, color: 0xf8fafc },
+    { name: 'Wall City Lote 08 (Sul)',   x: 2584, z: 22,  w: 16, h: 11, d: 12, color: 0xfb923c }
   ];
 
   for (let w = 0; w < wallCityBuildings.length; w++) {
     const wb = wallCityBuildings[w];
-    const wMesh = addBox(wb.w, wb.h, wb.d, wb.color, wb.x, wallCityY + wb.h / 2, wb.z, 0, 0, 0, true, true, true);
+    const wMesh = addBox(wb.w, wb.h, wb.d, wb.color, wb.x, wallCityBaseY + wb.h / 2, wb.z, 0, 0, 0, true, true, true);
     wMesh.userData = {
       devLabel: `${wb.name} [X:${wb.x}, Z:${wb.z}, L:${wb.w}m]`
     };
