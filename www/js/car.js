@@ -2175,8 +2175,48 @@ window.buildCar = function (scene) {
   tbHandle.position.set(0, 0.05, 0.11);
   tbLidPivot.add(tbHandle);
 
-  const tbWrench = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.015, 0.03), chromeMat);
-  tbWrench.position.set(0, 0.075, 0.02);
+  const tbLiner = new THREE.Mesh(
+    new THREE.BoxGeometry(0.39, 0.012, 0.19),
+    new THREE.MeshLambertMaterial({ color: 0x0f172a })
+  );
+  tbLiner.position.set(0, 0.074, 0);
+  toolboxGroup.add(tbLiner);
+
+  const tbPad = new THREE.Mesh(
+    new THREE.BoxGeometry(0.31, 0.010, 0.085),
+    new THREE.MeshLambertMaterial({ color: 0x1d4ed8 })
+  );
+  tbPad.position.set(0, 0.083, 0.015);
+  toolboxGroup.add(tbPad);
+
+  const tbPadSlot = new THREE.Mesh(
+    new THREE.BoxGeometry(0.27, 0.004, 0.048),
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+  );
+  tbPadSlot.position.set(0, 0.089, 0.015);
+  toolboxGroup.add(tbPadSlot);
+
+  const tbWrench = new THREE.Group();
+  tbWrench.position.set(0, 0.098, 0.015);
+
+  const tbWrenchShaft = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.014, 0.022), chromeMat);
+  tbWrench.add(tbWrenchShaft);
+
+  const tbWrenchGrip = new THREE.Mesh(
+    new THREE.BoxGeometry(0.11, 0.018, 0.028),
+    new THREE.MeshLambertMaterial({ color: 0x16a34a })
+  );
+  tbWrenchGrip.position.set(-0.055, 0.001, 0);
+  tbWrench.add(tbWrenchGrip);
+
+  const tbWrenchHead = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.018, 14), chromeMat);
+  tbWrenchHead.position.set(0.105, 0.002, 0);
+  tbWrench.add(tbWrenchHead);
+
+  const tbWrenchSocket = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.021, 10), darkMetal);
+  tbWrenchSocket.position.set(0.105, 0.002, 0);
+  tbWrench.add(tbWrenchSocket);
+
   toolboxGroup.add(tbWrench);
   G.tbWrenchMesh = tbWrench;
 
