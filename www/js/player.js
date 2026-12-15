@@ -414,13 +414,13 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     }
 
     const bottleHalfHeights = {
-      jerrycan: 0.17,
-      coolantBottle: 0.11,
-      oilBottle1: 0.085,
-      oilBottle2: 0.085,
-      oilBottle3: 0.085,
-      oilBottle4: 0.085,
-      brakeBottle: 0.0725
+      jerrycan: 0.0,
+      coolantBottle: 0.0,
+      oilBottle1: 0.0,
+      oilBottle2: 0.0,
+      oilBottle3: 0.0,
+      oilBottle4: 0.0,
+      brakeBottle: 0.0
     };
     if (G.fluidMeshes) {
       Object.keys(G.fluidMeshes).forEach((fid) => {
