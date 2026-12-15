@@ -125,14 +125,16 @@ window.updateCarPhysics = function (dt) {
   const spec = gearSpecs[G.gear];
   const hasTurbo = !!(G.turboInstalled || (G.tuning && G.tuning.turboInstalled));
 
-  // ==================== DIREÇÃO DO CARRO ====================
+  // ==================== DIREÇÃO PROGRESSIVA DO CARRO (720° NO VOLANTE) ====================
   const isDrivingCar = G.mode === 'drive' && G.activeVehicle !== 'moto';
   const steerInput = isDrivingCar ? ((G.input.left ? 1 : 0) - (G.input.right ? 1 : 0)) : 0;
   const maxSteer = 0.54;
   if (steerInput !== 0) {
-    G.steerAngle += (steerInput * maxSteer - G.steerAngle) * Math.min(1, safeDt * 6.5);
+    const steerTurnRate = 2.85;
+    G.steerAngle += (steerInput * maxSteer - G.steerAngle) * Math.min(1, safeDt * steerTurnRate);
   } else {
-    G.steerAngle += (0 - G.steerAngle) * Math.min(1, safeDt * 5.0);
+    const selfCenterRate = 2.4 + Math.min(2.6, Math.abs(G.speed || 0) * 0.14);
+    G.steerAngle += (0 - G.steerAngle) * Math.min(1, safeDt * selfCenterRate);
   }
 
   // ==================== ACELERAÇÃO, FREIO DE PÉ E FREIO DE MÃO (CARRO) ====================
@@ -323,32 +325,37 @@ window.updateCarPhysics = function (dt) {
   const groundVelY = (avgWheelGroundY - G._prevAvgGroundY) / safeDt;
   G._prevAvgGroundY = avgWheelGroundY;
 
-  const rawLongAccel = Math.max(-14, Math.min(14, (G.speed - prevSpeed) / safeDt));
+  if (typeof G._filteredLongAccel !== 'number') G._filteredLongAccel = 0;
+  if (typeof G._filteredLatAccel !== 'number') G._filteredLatAccel = 0;
+
+  const rawLongAccel = Math.max(-12, Math.min(12, (G.speed - prevSpeed) / safeDt));
   const isBrakingInReverse = prevSpeed < -0.1 && (brake > 0 || handbrakeOn);
-  const effectiveLongAccel = isBrakingInReverse ? rawLongAccel * 0.25 : rawLongAccel;
+  const effectiveLongAccel = isBrakingInReverse ? rawLongAccel * 0.22 : rawLongAccel;
+  G._filteredLongAccel += (effectiveLongAccel - G._filteredLongAccel) * Math.min(1, safeDt * 7.5);
 
-  const latAccel = Math.max(-14, Math.min(14, G.speed * G.steerAngle * 1.48));
+  const rawLatAccel = Math.max(-12, Math.min(12, G.speed * G.steerAngle * 1.48));
+  G._filteredLatAccel += (rawLatAccel - G._filteredLatAccel) * Math.min(1, safeDt * 7.0);
 
-  const targetPitch = Math.max(-0.020, Math.min(0.026, -effectiveLongAccel * 0.0017));
-  const targetRoll = Math.max(-0.032, Math.min(0.032, -latAccel * 0.0022));
+  const targetPitch = Math.max(-0.013, Math.min(0.017, -G._filteredLongAccel * 0.0011));
+  const targetRoll = Math.max(-0.020, Math.min(0.020, -G._filteredLatAccel * 0.0014));
   const targetBounce = 0;
 
-  const bumpBounceImpulse = Math.max(-0.22, Math.min(0.22, -groundVelY * 0.045));
+  const bumpBounceImpulse = Math.max(-0.14, Math.min(0.14, -groundVelY * 0.028));
 
-  const pitchStiffness = 78.0;
-  const pitchDamping = 12.5;
+  const pitchStiffness = 115.0;
+  const pitchDamping = 17.5;
   G.suspPitchVel += ((targetPitch - G.suspPitch) * pitchStiffness - G.suspPitchVel * pitchDamping) * safeDt;
-  G.suspPitch = Math.max(-0.028, Math.min(0.032, G.suspPitch + G.suspPitchVel * safeDt));
+  G.suspPitch = Math.max(-0.018, Math.min(0.022, G.suspPitch + G.suspPitchVel * safeDt));
 
-  const rollStiffness = 74.0;
-  const rollDamping = 12.0;
+  const rollStiffness = 110.0;
+  const rollDamping = 16.5;
   G.suspRollVel += ((targetRoll - G.suspRoll) * rollStiffness - G.suspRollVel * rollDamping) * safeDt;
-  G.suspRoll = Math.max(-0.038, Math.min(0.038, G.suspRoll + G.suspRollVel * safeDt));
+  G.suspRoll = Math.max(-0.024, Math.min(0.024, G.suspRoll + G.suspRollVel * safeDt));
 
-  const bounceStiffness = 85.0;
-  const bounceDamping = 13.0;
+  const bounceStiffness = 120.0;
+  const bounceDamping = 17.5;
   G.suspBounceVel += ((targetBounce - G.suspBounce) * bounceStiffness - G.suspBounceVel * bounceDamping + bumpBounceImpulse) * safeDt;
-  G.suspBounce = Math.max(-0.024, Math.min(0.024, G.suspBounce + G.suspBounceVel * safeDt));
+  G.suspBounce = Math.max(-0.016, Math.min(0.016, G.suspBounce + G.suspBounceVel * safeDt));
 
   const engineIdleShake = engineOn ? Math.sin(performance.now() * 0.048) * (0.0012 + (G.rpm / 6500) * 0.0009) : 0;
 
