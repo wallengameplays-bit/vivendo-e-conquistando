@@ -40,6 +40,10 @@ window.buildWorld = function (scene) {
   const bumpHalfLen = 0.95;
   const bumpHeight = 0.17;
 
+  // Coordenadas de Wall City (lado oposto, a 2 km / +2000m)
+  const wallCityPortalX = 2000;
+  const wallBumpX = 1972.5;
+
   function addBox(w, h, d, color, x, y, z, rx, ry, rz, cast, receive, collider) {
     const geo = new THREE.BoxGeometry(w, h, d);
     const mat = new THREE.MeshLambertMaterial({ color });
@@ -88,7 +92,15 @@ window.buildWorld = function (scene) {
 
   // ==================== CURVA DE ALTURA CONTÍNUA ====================
   G.getTerrainHeight = function (x, z) {
-    if (x >= -120) return 0;
+    if (x >= -120 && x <= 140) return 0;
+    if (x > 140) {
+      if (x >= 1950) return 18.0;
+      const tEast = (x - 140) / (1950 - 140);
+      const climbEast = 18.0 * (tEast * tEast * (3 - 2 * tEast));
+      const envEast = Math.sin(tEast * Math.PI);
+      const hillEast = Math.sin(tEast * Math.PI * 3.5) * 4.5 * envEast;
+      return climbEast + hillEast;
+    }
     if (x <= -4250) return 48.0;
 
     const span = -4250 - (-120);
@@ -107,13 +119,14 @@ window.buildWorld = function (scene) {
     const terrainY = G.getTerrainHeight ? G.getTerrainHeight(x, z) : 0;
     let bestY = terrainY;
 
-    if (z >= -7.2 && z <= 7.2 && x <= 45 && x >= -4650) {
+    if (z >= -7.2 && z <= 7.2 && x <= 2350 && x >= -4650) {
       bestY = Math.max(bestY, terrainY + (Math.abs(z) <= 5.2 ? 0.055 : 0.04));
     }
 
-    if (Math.abs(z) <= 6.2 && Math.abs(x - bumpX) <= bumpHalfLen) {
+    if (Math.abs(z) <= 6.2 && (Math.abs(x - bumpX) <= bumpHalfLen || Math.abs(x - wallBumpX) <= bumpHalfLen)) {
+      const activeBumpX = Math.abs(x - bumpX) <= bumpHalfLen ? bumpX : wallBumpX;
       const roadBaseY = terrainY + 0.055;
-      const norm = (x - bumpX) / bumpHalfLen;
+      const norm = (x - activeBumpX) / bumpHalfLen;
       const profile = Math.cos(norm * (Math.PI / 2));
       bestY = Math.max(bestY, roadBaseY + bumpHeight * Math.max(0, profile));
     }
@@ -154,7 +167,7 @@ window.buildWorld = function (scene) {
   };
 
   // ==================== TERRENO E RODOVIA ONDULADA ====================
-  const roadStartX = 45;
+  const roadStartX = 2350;
   const roadEndX = -4650;
   const stepX = 2;
   const numSteps = Math.floor((roadStartX - roadEndX) / stepX);
@@ -351,6 +364,17 @@ window.buildWorld = function (scene) {
     createBumpSign(bumpX - 100, 6.7, -Math.PI / 2, '100m');
     createBumpSign(bumpX, -6.7, Math.PI / 2, 'arrowLeft');
     createBumpSign(bumpX, 6.7, -Math.PI / 2, 'arrowLeft');
+
+    // Quebra-mola e placas da entrada de Wall City (+1972.5m)
+    const wallBumpBaseY = G.getTerrainHeight(wallBumpX, 0) + 0.055;
+    const wallBumpGroup = bumpGroup.clone();
+    wallBumpGroup.position.set(wallBumpX, wallBumpBaseY, 0);
+    scene.add(wallBumpGroup);
+
+    createBumpSign(wallBumpX + 100, -6.7, Math.PI / 2, '100m');
+    createBumpSign(wallBumpX - 100, 6.7, -Math.PI / 2, '100m');
+    createBumpSign(wallBumpX, -6.7, Math.PI / 2, 'arrowLeft');
+    createBumpSign(wallBumpX, 6.7, -Math.PI / 2, 'arrowLeft');
   }
 
   buildSpeedBumpAndSigns();
@@ -451,7 +475,7 @@ window.buildWorld = function (scene) {
   addRoundTree(25.5, -45.5, 1.2, false);
   addPineTree(28.5, -43.5, 1.05, false);
 
-  for (let tx = 26; tx >= -4220; tx -= 26) {
+  for (let tx = 1940; tx >= -4220; tx -= 26) {
     const idx = Math.abs(Math.round(tx / 26));
     const zNorth = -11.5 - (idx % 3) * 3.5;
     const zSouth = 11.5 + ((idx + 1) % 3) * 3.5;
@@ -479,7 +503,8 @@ window.buildWorld = function (scene) {
     scene.add(mtn);
   }
 
-  for (let mx = -140; mx >= -4350; mx -= 190) {
+  for (let mx = 2100; mx >= -4350; mx -= 190) {
+    if (mx > -140 && mx < 180) continue;
     const mIdx = Math.abs(Math.round(mx / 190));
     addMountain(mx, -78 - (mIdx % 3) * 28, 52 + (mIdx % 3) * 14, 34 + (mIdx % 4) * 10, mIdx % 2 === 0 ? mtnDarkMat : mtnMidMat);
     addMountain(mx - 65, 72 + ((mIdx + 1) % 3) * 28, 56 + ((mIdx + 1) % 3) * 14, 36 + ((mIdx + 2) % 4) * 10, mIdx % 2 === 0 ? mtnMidMat : mtnRidgeMat);
@@ -1829,5 +1854,104 @@ window.buildWorld = function (scene) {
       devLabel: `${cb.name} [X:${cb.x}, Z:${cb.z}, L:${cb.w}m]`
     };
     G.interactables.push(bMesh);
+  }
+
+  // ==================== PORTAL E CIDADE WALL CITY (2 KM / +2000M) ====================
+  function buildWallCityPortal(px, py, pz) {
+    const portalGroup = new THREE.Group();
+    portalGroup.position.set(px, py, pz);
+    portalGroup.rotation.y = -Math.PI / 2;
+
+    const matPedra = new THREE.MeshLambertMaterial({ color: 0x64748b });
+    const matConcreto = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
+    const matAzulEscuro = new THREE.MeshLambertMaterial({ color: 0x1e3a8a });
+    const matAzulVivo = new THREE.MeshLambertMaterial({ color: 0x2563eb });
+    const matOuro = new THREE.MeshLambertMaterial({ color: 0xfacc15 });
+    const matLuz = new THREE.MeshBasicMaterial({ color: 0xfff3b0 });
+
+    function wBox(w, h, d, mat, lx, ly, lz) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      m.position.set(lx, ly, lz);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      portalGroup.add(m);
+      return m;
+    }
+
+    [-8.8, 8.8].forEach((lx) => {
+      wBox(2.8, 1.8, 2.8, matPedra, lx, 0.9, 0);
+      wBox(2.3, 0.4, 2.3, matAzulEscuro, lx, 2.0, 0);
+      wBox(1.8, 6.2, 1.8, matConcreto, lx, 5.3, 0);
+      wBox(2.0, 5.4, 0.4, matAzulVivo, lx, 5.3, 0);
+      wBox(2.3, 0.45, 2.3, matAzulEscuro, lx, 8.6, 0);
+      wBox(2.5, 0.25, 2.5, matOuro, lx, 8.95, 0);
+
+      const lanterna = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 10), matLuz);
+      lanterna.position.set(lx, 9.45, 0);
+      portalGroup.add(lanterna);
+    });
+
+    wBox(20.4, 0.6, 1.8, matAzulEscuro, 0, 8.1, 0);
+    wBox(19.8, 2.4, 1.5, matAzulVivo, 0, 9.5, 0);
+    wBox(20.2, 0.25, 1.7, matOuro, 0, 10.8, 0);
+    wBox(20.2, 0.25, 1.7, matOuro, 0, 8.4, 0);
+
+    function criarPlacaWallCity(subtitulo, titulo) {
+      const cv = document.createElement('canvas');
+      cv.width = 1024;
+      cv.height = 256;
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = '#1e3a8a';
+      ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 12;
+      ctx.strokeRect(18, 18, cv.width - 36, cv.height - 36);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 34px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(subtitulo, cv.width / 2, 76);
+      ctx.fillStyle = '#facc15';
+      ctx.font = '900 90px sans-serif';
+      ctx.fillText(titulo, cv.width / 2, 164);
+      const tex = new THREE.CanvasTexture(cv);
+      tex.needsUpdate = true;
+      return new THREE.MeshBasicMaterial({ map: tex });
+    }
+
+    const placaEntrada = new THREE.Mesh(new THREE.PlaneGeometry(14.5, 1.85), criarPlacaWallCity('BEM-VINDO A • 2 KM', 'WALL CITY'));
+    placaEntrada.position.set(0, 9.5, 0.78);
+    portalGroup.add(placaEntrada);
+
+    const placaSaida = new THREE.Mesh(new THREE.PlaneGeometry(14.5, 1.85), criarPlacaWallCity('OBRIGADO PELA VISITA • VOLTE SEMPRE', 'WALL CITY'));
+    placaSaida.position.set(0, 9.5, -0.78);
+    placaSaida.rotation.y = Math.PI;
+    portalGroup.add(placaSaida);
+
+    scene.add(portalGroup);
+
+    G.colliders.push({ minX: px - 1.4, maxX: px + 1.4, minZ: pz - 10.2, maxZ: pz - 6.3 });
+    G.colliders.push({ minX: px - 1.4, maxX: px + 1.4, minZ: pz + 6.3, maxZ: pz + 10.2 });
+  }
+
+  const wallCityY = G.getTerrainHeight(wallCityPortalX, 0);
+  buildWallCityPortal(wallCityPortalX, wallCityY, 0);
+
+  const wallCityBuildings = [
+    { name: 'Wall City Lote 01 (Norte)', x: 2055, z: -22, w: 16, h: 11, d: 12, color: 0x3b82f6 },
+    { name: 'Wall City Lote 02 (Norte)', x: 2088, z: -22, w: 18, h: 15, d: 12, color: 0xe2e8f0 },
+    { name: 'Wall City Lote 03 (Norte)', x: 2124, z: -22, w: 15, h: 9,  d: 12, color: 0xfacc15 },
+    { name: 'Wall City Lote 04 (Sul)',   x: 2055, z: 22,  w: 17, h: 10, d: 12, color: 0x94a3b8 },
+    { name: 'Wall City Lote 05 (Sul)',   x: 2090, z: 22,  w: 16, h: 14, d: 12, color: 0x60a5fa },
+    { name: 'Wall City Lote 06 (Sul)',   x: 2125, z: 22,  w: 19, h: 12, d: 12, color: 0xf8fafc }
+  ];
+
+  for (let w = 0; w < wallCityBuildings.length; w++) {
+    const wb = wallCityBuildings[w];
+    const wMesh = addBox(wb.w, wb.h, wb.d, wb.color, wb.x, wallCityY + wb.h / 2, wb.z, 0, 0, 0, true, true, true);
+    wMesh.userData = {
+      devLabel: `${wb.name} [X:${wb.x}, Z:${wb.z}, L:${wb.w}m]`
+    };
+    G.interactables.push(wMesh);
   }
 };
