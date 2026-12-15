@@ -246,7 +246,27 @@
     }
 
     const t = G.currentTarget;
-    if (!t) return;
+    if (!t) {
+      if (G.holdingItem || G.heldPump) {
+        if (G.heldPump) {
+          G.isRefueling = false;
+          G.refuelingTarget = null;
+          G.heldPump.nozzleGroup.position.copy(G.heldPump.restPos);
+          G.heldPump.nozzleGroup.rotation.set(0, 0, 0);
+          G.heldPump.syncHose();
+          G.heldPump.updatePumpScreen(G.heldPump.litersDispensed || 0, G.heldPump.totalCost || 0, false);
+          G.heldPump = null;
+        }
+        G.holdingItem = null;
+        G.isRefueling = false;
+        G.refuelingTarget = null;
+        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+          window.GameAudio.playClick(300, 0.06);
+        }
+        if (typeof G.syncAssemblyVisuals === 'function') G.syncAssemblyVisuals();
+      }
+      return;
+    }
 
     if (t.action === 'toggleMotoIgnition' && window.GameMoto && typeof window.GameMoto.toggleMotoIgnition === 'function') {
       window.GameMoto.toggleMotoIgnition();
@@ -393,7 +413,14 @@
         ? G.holdingItem.startsWith('wheel')
         : (t.partId === G.holdingItem);
       if (matches && G.assembly) {
+        const heldWheelId = G.holdingItem.startsWith('wheel') ? G.holdingItem : null;
         G.assembly[t.partId] = true;
+        if (heldWheelId && heldWheelId !== t.partId) {
+          G.assembly[heldWheelId] = false;
+          if (G.looseMeshes && G.looseMeshes[heldWheelId]) {
+            G.looseMeshes[heldWheelId].visible = false;
+          }
+        }
         G.holdingItem = null;
         if (window.GameAudio) window.GameAudio.playClick(580, 0.08);
         if (typeof G.syncAssemblyVisuals === 'function') G.syncAssemblyVisuals();
