@@ -2440,7 +2440,8 @@ window.buildCar = function (scene) {
     tailLights.forEach((m) => m.color.setHex((G.input.brake || G.handbrake) ? 0xff1e1e : (lightsOn ? 0xdc2626 : 0x7f1d1d)));
 
     if (G.steeringWheelMesh) {
-      G.steeringWheelMesh.rotation.z = -(G.steerAngle || 0) * 7.5;
+      const targetWheelRot = -(G.steerAngle || 0) * ((Math.PI * 4) / 0.54);
+      G.steeringWheelMesh.rotation.z += (targetWheelRot - G.steeringWheelMesh.rotation.z) * Math.min(1, dt * 14);
     }
     const gMap = { '1': [-0.14, 0.14], '2': [-0.14, -0.14], '3': [0, 0.14], '4': [0, -0.14], '5': [0.14, 0.14], 'R': [0.14, -0.14], 'N': [0, 0] };
     const gp = gMap[G.gear] || [0, 0];
