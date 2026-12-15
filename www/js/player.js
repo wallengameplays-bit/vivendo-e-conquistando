@@ -812,7 +812,10 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     if (G.holdingItem === 'jack' && act === 'jackBody') continue;
     if (G.holdingItem === 'hoist' && act === 'hoistBody') continue;
     if (G.holdingItem === 'toolbox' && act === 'toolboxPickup') continue;
-    if (G.holdingItem && act === 'pickupPart' && obj.userData.partId === G.holdingItem) continue;
+    if (G.holdingItem && act === 'pickupPart') {
+      if (obj.userData.partId === G.holdingItem) continue;
+      if (G.holdingItem.startsWith('wheel') && obj.userData.partId && obj.userData.partId.startsWith('wheel')) continue;
+    }
     if (G.holdingItem && act === 'pickupFluid' && obj.userData.fluidId === G.holdingItem) continue;
 
     const maxDist = act === 'toggleHouseOpenable' ? 2.85 : 2.75;
@@ -902,7 +905,10 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     }
 
     if (u.action === 'installPart') {
-      if (u.partId && u.partId.startsWith('wheel') && typeof G.isWheelCornerLifted === 'function' && !G.isWheelCornerLifted(u.partId)) {
+      const wheelCornerMap = { wheelFL: 'FL', wheelFR: 'FR', wheelRL: 'RL', wheelRR: 'RR' };
+      const neededCorner = wheelCornerMap[u.partId];
+      const cornerLifted = neededCorner && G.jackCorner === neededCorner && (G.jackLift || 0) > 0.5;
+      if (u.partId && u.partId.startsWith('wheel') && !cornerLifted) {
         hintEl.textContent = '⚠️ Levante este canto com o macaco antes de colocar a roda';
       } else if (u.partId === 'block' && G.blockFlipped) {
         hintEl.textContent = '⚠️ Clique em "Virar" para desvirar o bloco antes de colocar no carro';
