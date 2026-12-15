@@ -326,6 +326,48 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       }
     }
 
+    if (G.scene && G.cornerDefs && !G.jackSpotMeshes) {
+      G.jackSpotMeshes = [];
+      const spotGeo = new THREE.BoxGeometry(0.42, 0.06, 0.42);
+      for (let c = 0; c < G.cornerDefs.length; c++) {
+        const spotMat = new THREE.MeshBasicMaterial({
+          color: 0x00aaff,
+          transparent: true,
+          opacity: 0.55,
+          depthWrite: false
+        });
+        const m = new THREE.Mesh(spotGeo, spotMat);
+        m.visible = false;
+        m.userData = {
+          action: 'placeJack',
+          corner: G.cornerDefs[c].corner,
+          cornerDef: G.cornerDefs[c],
+          label: 'Encaixar Macaco Jacaré'
+        };
+        G.scene.add(m);
+        if (Array.isArray(G.interactables)) G.interactables.push(m);
+        G.jackSpotMeshes.push(m);
+      }
+    }
+
+    if (G.jackSpotMeshes && G.cornerDefs) {
+      const showSpots = G.holdingItem === 'jack' && !G.jackCorner && (!G.jackDetachCooldown || performance.now() > G.jackDetachCooldown);
+      if (showSpots) car.updateMatrixWorld(true);
+      const pulse = 0.42 + 0.22 * Math.sin(performance.now() * 0.008);
+      for (let c = 0; c < G.jackSpotMeshes.length; c++) {
+        const sm = G.jackSpotMeshes[c];
+        const cd = G.cornerDefs[c];
+        sm.visible = !!(showSpots && cd);
+        if (sm.visible && cd) {
+          const spotWorld = new THREE.Vector3(cd.x, 0.04, cd.z).applyMatrix4(car.matrixWorld);
+          const sY = G.getSurfaceY ? G.getSurfaceY(spotWorld.x, spotWorld.z, spotWorld.y) : 0;
+          sm.position.set(spotWorld.x, sY + 0.03, spotWorld.z);
+          sm.rotation.y = car.rotation.y;
+          sm.material.opacity = pulse;
+        }
+      }
+    }
+
     if (G.jackMesh) {
       if (G.holdingItem === 'jack') {
         const surfY = G.getSurfaceY
@@ -334,13 +376,20 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
         smoothMoveObject(G.jackMesh, frontX, surfY + 0.04, frontZ, G.player.yaw + Math.PI, 15);
 
         const canSnap = !G.jackDetachCooldown || performance.now() > G.jackDetachCooldown;
-        if (canSnap && G.cornerDefs && typeof G.onJackSnap === 'function') {
+        if (canSnap && G.cornerDefs) {
           car.updateMatrixWorld(true);
           for (let c = 0; c < G.cornerDefs.length; c++) {
             const cd = G.cornerDefs[c];
             const spotWorld = new THREE.Vector3(cd.x, 0.08, cd.z).applyMatrix4(car.matrixWorld);
-            if (Math.hypot(frontX - spotWorld.x, frontZ - spotWorld.z) < 0.65) {
-              G.onJackSnap(cd);
+            if (Math.hypot(frontX - spotWorld.x, frontZ - spotWorld.z) < 0.72) {
+              if (typeof G.onJackSnap === 'function') {
+                G.onJackSnap(cd);
+              } else {
+                G.jackCorner = cd.corner;
+                G.jackLift = 0;
+                G.holdingItem = null;
+                if (typeof G.syncAssemblyVisuals === 'function') G.syncAssemblyVisuals();
+              }
               break;
             }
           }
