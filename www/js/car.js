@@ -1905,10 +1905,10 @@ window.buildCar = function (scene) {
 
   // ==================== 4 RODAS NO CHÃO ====================
   const cornerDefs = [
-    { corner: 'FL', wheelId: 'wheelFL', x:  0.82, z:  1.38, isFront: true,  label: 'Roda',  loose: [8.8, 0.125, -41.2] },
-    { corner: 'FR', wheelId: 'wheelFR', x: -0.82, z:  1.38, isFront: true,  label: 'Roda',  loose: [10.2, 0.125, -41.2] },
-    { corner: 'RL', wheelId: 'wheelRL', x:  0.82, z: -1.38, isFront: false, label: 'Roda',   loose: [11.8, 0.125, -41.2] },
-    { corner: 'RR', wheelId: 'wheelRR', x: -0.82, z: -1.38, isFront: false, label: 'Roda',   loose: [13.4, 0.125, -41.2] }
+    { corner: 'FL', wheelId: 'wheelFL', x:  0.82, z:  1.38, jackX:  0.76, jackZ:  0.74, isFront: true,  label: 'Roda',  loose: [8.8, 0.125, -41.2] },
+    { corner: 'FR', wheelId: 'wheelFR', x: -0.82, z:  1.38, jackX: -0.76, jackZ:  0.74, isFront: true,  label: 'Roda',  loose: [10.2, 0.125, -41.2] },
+    { corner: 'RL', wheelId: 'wheelRL', x:  0.82, z: -1.38, jackX:  0.76, jackZ: -0.74, isFront: false, label: 'Roda',   loose: [11.8, 0.125, -41.2] },
+    { corner: 'RR', wheelId: 'wheelRR', x: -0.82, z: -1.38, jackX: -0.76, jackZ: -0.74, isFront: false, label: 'Roda',   loose: [13.4, 0.125, -41.2] }
   ];
   G.cornerDefs = cornerDefs;
 
@@ -1956,14 +1956,16 @@ window.buildCar = function (scene) {
 
     registerRemovablePart(cd.wheelId, cd.label, cd.loose, car, [cd.x, 0.26, cd.z], [0.22, 0.54, 0.54]);
 
+    const jx = typeof cd.jackX === 'number' ? cd.jackX : (cd.x + sign * 0.08);
+    const jz = typeof cd.jackZ === 'number' ? cd.jackZ : (cd.z + (cd.isFront ? -0.34 : 0.34));
     const jackTarget = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.20, 0.36), ghostMat);
-    jackTarget.position.set(cd.x + sign * 0.08, 0.12, cd.z + (cd.isFront ? -0.34 : 0.34));
+    jackTarget.position.set(jx, 0.12, jz);
     jackTarget.userData = {
       action: 'placeJack',
       corner: cd.corner,
-      localX: cd.x + sign * 0.08,
-      localZ: cd.z + (cd.isFront ? -0.34 : 0.34),
-      label: 'Encaixar Macaco (' + cd.label + ')'
+      localX: jx,
+      localZ: jz,
+      label: 'Encaixar Macaco Jacaré'
     };
     car.add(jackTarget);
     G.interactables.push(jackTarget);
