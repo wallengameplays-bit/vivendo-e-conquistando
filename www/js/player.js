@@ -359,7 +359,9 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
         const cd = G.cornerDefs[c];
         sm.visible = !!(showSpots && cd);
         if (sm.visible && cd) {
-          const spotWorld = new THREE.Vector3(cd.x, 0.04, cd.z).applyMatrix4(car.matrixWorld);
+          const jx = typeof cd.jackX === 'number' ? cd.jackX : cd.x;
+          const jz = typeof cd.jackZ === 'number' ? cd.jackZ : cd.z;
+          const spotWorld = new THREE.Vector3(jx, 0.04, jz).applyMatrix4(car.matrixWorld);
           const sY = G.getSurfaceY ? G.getSurfaceY(spotWorld.x, spotWorld.z, spotWorld.y) : 0;
           sm.position.set(spotWorld.x, sY + 0.03, spotWorld.z);
           sm.rotation.y = car.rotation.y;
@@ -380,7 +382,9 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
           car.updateMatrixWorld(true);
           for (let c = 0; c < G.cornerDefs.length; c++) {
             const cd = G.cornerDefs[c];
-            const spotWorld = new THREE.Vector3(cd.x, 0.08, cd.z).applyMatrix4(car.matrixWorld);
+            const jx = typeof cd.jackX === 'number' ? cd.jackX : cd.x;
+            const jz = typeof cd.jackZ === 'number' ? cd.jackZ : cd.z;
+            const spotWorld = new THREE.Vector3(jx, 0.08, jz).applyMatrix4(car.matrixWorld);
             if (Math.hypot(frontX - spotWorld.x, frontZ - spotWorld.z) < 0.72) {
               if (typeof G.onJackSnap === 'function') {
                 G.onJackSnap(cd);
@@ -398,12 +402,14 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
         const cd = G.cornerDefs.find((item) => item.corner === G.jackCorner);
         if (cd) {
           car.updateMatrixWorld(true);
-          const spotWorld = new THREE.Vector3(cd.x, 0.04, cd.z).applyMatrix4(car.matrixWorld);
+          const jx = typeof cd.jackX === 'number' ? cd.jackX : cd.x;
+          const jz = typeof cd.jackZ === 'number' ? cd.jackZ : cd.z;
+          const spotWorld = new THREE.Vector3(jx, 0.04, jz).applyMatrix4(car.matrixWorld);
           const surfY = G.getSurfaceY
             ? G.getSurfaceY(spotWorld.x, spotWorld.z, spotWorld.y)
             : 0;
           G.jackMesh.position.set(spotWorld.x, surfY + 0.04, spotWorld.z);
-          G.jackMesh.rotation.set(0, car.rotation.y + (cd.x > 0 ? -Math.PI / 2 : Math.PI / 2), 0);
+          G.jackMesh.rotation.set(0, car.rotation.y + (jx > 0 ? -Math.PI / 2 : Math.PI / 2), 0);
         }
       } else {
         const surfY = G.getSurfaceY
