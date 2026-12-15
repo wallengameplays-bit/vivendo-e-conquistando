@@ -1954,7 +1954,7 @@ window.buildCar = function (scene) {
     G.mountedMeshes[cd.wheelId] = steerPivot;
     G.carWheels.push({ steerPivot, spinGroup, isFront: cd.isFront, baseY: 0.26, corner: cd.corner });
 
-    registerRemovablePart(cd.wheelId, cd.label, cd.loose, car, [cd.x + sign * 0.07, 0.26, cd.z], [0.28, 0.56, 0.56]);
+    registerRemovablePart(cd.wheelId, cd.label, cd.loose, car, [cd.x + sign * 0.14, 0.36, cd.z], [0.42, 0.64, 0.64]);
 
     const jx = typeof cd.jackX === 'number' ? cd.jackX : (cd.x + sign * 0.08);
     const jz = typeof cd.jackZ === 'number' ? cd.jackZ : (cd.z + (cd.isFront ? -0.34 : 0.34));
