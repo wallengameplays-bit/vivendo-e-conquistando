@@ -28,6 +28,19 @@ window.buildCar = function (scene) {
   const benchTopY = 0.96;
   const benchLowSurfaceY = 0.36; // superfície superior da prateleira inferior (centro 0.32 + espessura 0.08/2)
 
+  const origGetSmartSurfaceY = G.getSmartItemSurfaceY;
+  G.getSmartItemSurfaceY = function (x, z, currentY) {
+    const inBenchX = x >= benchX - 2.45 && x <= benchX + 2.45;
+    const inBenchZ = z >= benchZ - 0.65 && z <= benchZ + 0.65;
+    if (inBenchX && inBenchZ && (typeof currentY !== 'number' || currentY < 0.74)) {
+      return benchLowSurfaceY;
+    }
+    if (typeof origGetSmartSurfaceY === 'function') {
+      return origGetSmartSurfaceY(x, z, currentY);
+    }
+    return typeof G.getSurfaceY === 'function' ? G.getSurfaceY(x, z, currentY) : 0;
+  };
+
   const ALL_PART_IDS = [
     'doorL', 'doorR', 'hood', 'trunk',
     'wheelFL', 'wheelFR', 'wheelRL', 'wheelRR',
@@ -2349,7 +2362,7 @@ window.buildCar = function (scene) {
     const isRR = corner === 'RR' ? lift : 0;
 
     const targetBodyY = ((isFL + isFR + isRL + isRR) / 4) * 0.24;
-    const targetBodyRoll = ((isFR + isRR) - (isFL + isRL)) * 0.055;
+    const targetBodyRoll = ((isFL + isRL) - (isFR + isRR)) * 0.055;
     const targetBodyPitch = ((isRL + isRR) - (isFL + isFR)) * 0.032;
 
     sprung.position.y += (targetBodyY - sprung.position.y) * Math.min(1, dt * 6);
