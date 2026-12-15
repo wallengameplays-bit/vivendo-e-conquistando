@@ -245,8 +245,37 @@
       return;
     }
 
-    const t = G.currentTarget;
+    let t = G.currentTarget;
+    if (!t && G.holdingItem && G.holdingItem.startsWith('wheel') && G.ghostMeshes && G.camera) {
+      const wheelIds = ['wheelFL', 'wheelFR', 'wheelRL', 'wheelRR'];
+      const camPos = G.camera.position;
+      const camDir = new THREE.Vector3();
+      G.camera.getWorldDirection(camDir);
+      const wp = new THREE.Vector3();
+      let bestGhost = null;
+      let bestDist = 3.2;
+
+      for (let i = 0; i < wheelIds.length; i++) {
+        const wid = wheelIds[i];
+        const gm = G.ghostMeshes[wid];
+        if (!gm || !gm.visible) continue;
+        gm.getWorldPosition(wp);
+        const toGhost = wp.clone().sub(camPos);
+        const dist = toGhost.length();
+        if (dist < bestDist && toGhost.normalize().dot(camDir) > 0.86) {
+          bestDist = dist;
+          bestGhost = gm.userData;
+        }
+      }
+      if (bestGhost) {
+        t = bestGhost;
+      }
+    }
+
     if (!t) {
+      if (G.holdingItem && G.holdingItem.startsWith('wheel')) {
+        return;
+      }
       if (G.holdingItem || G.heldPump) {
         if (G.heldPump) {
           G.isRefueling = false;
