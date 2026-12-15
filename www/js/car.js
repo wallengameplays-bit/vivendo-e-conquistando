@@ -1954,7 +1954,16 @@ window.buildCar = function (scene) {
     G.mountedMeshes[cd.wheelId] = steerPivot;
     G.carWheels.push({ steerPivot, spinGroup, isFront: cd.isFront, baseY: 0.26, corner: cd.corner });
 
-    registerRemovablePart(cd.wheelId, cd.label, cd.loose, car, [cd.x + sign * 0.14, 0.36, cd.z], [0.42, 0.64, 0.64]);
+    registerRemovablePart(cd.wheelId, cd.label, cd.loose, car, [cd.x + sign * 0.14, 0.40, cd.z], [0.46, 0.68, 0.68]);
+    if (G.ghostMeshes[cd.wheelId]) {
+      G.ghostMeshes[cd.wheelId].material = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.38,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+    }
 
     const jx = typeof cd.jackX === 'number' ? cd.jackX : (cd.x + sign * 0.08);
     const jz = typeof cd.jackZ === 'number' ? cd.jackZ : (cd.z + (cd.isFront ? -0.34 : 0.34));
