@@ -824,7 +824,9 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     }
     if (G.holdingItem && act === 'pickupFluid' && obj.userData.fluidId === G.holdingItem) continue;
 
-    const maxDist = act === 'toggleHouseOpenable' ? 2.85 : 2.75;
+    const maxDist = (act === 'installPart' && obj.userData.partId && obj.userData.partId.startsWith('wheel'))
+      ? 3.15
+      : (act === 'toggleHouseOpenable' ? 2.85 : 2.75);
     if (allHits[i].distance > maxDist) continue;
 
     let visibleChain = true;
