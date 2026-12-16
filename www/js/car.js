@@ -1066,6 +1066,13 @@ window.buildCar = function (scene) {
   sprung.add(stickerMesh);
 
   G.updateOilSticker = function () {
+    // Se o jogo começou com o carro já montado e com óleo no cárter, inicializa a etiqueta (0 -> 500 km)
+    if ((typeof G.nextOilChangeKm !== 'number' || Number.isNaN(G.nextOilChangeKm)) && (G.engineOil || 0) > 10 && G.assembly && G.assembly.oilPan) {
+      const baseOdo = Number((G.odometer || 0).toFixed(1));
+      G.oilChangeOdo = baseOdo;
+      G.nextOilChangeKm = Number((baseOdo + 500).toFixed(1));
+    }
+
     const hasSticker = typeof G.nextOilChangeKm === 'number' && !Number.isNaN(G.nextOilChangeKm);
     stickerMesh.visible = hasSticker;
     if (!hasSticker) return;
