@@ -46,7 +46,8 @@ window.buildCar = function (scene) {
     'wheelFL', 'wheelFR', 'wheelRL', 'wheelRR',
     'block', 'crankshaft', 'piston1', 'piston2', 'piston3', 'piston4',
     'oilPan', 'head', 'valveCover', 'alternator', 'belt', 'carburetor', 'starter',
-    'radiator', 'coolantTank', 'battery', 'brakeReservoir'
+    'radiator', 'coolantTank', 'battery', 'brakeReservoir',
+    'differential', 'driveshaft'
   ];
   ALL_PART_IDS.forEach((id) => {
     if (typeof G.assembly[id] !== 'boolean') G.assembly[id] = true;
@@ -762,6 +763,26 @@ window.buildCar = function (scene) {
       const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.02, 10), new THREE.MeshBasicMaterial({ color: 0x0284c7 }));
       cap.position.y = 0.09;
       g.add(cap);
+    } else if (partId === 'differential') {
+      const pumpkin = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 14), castIron);
+      pumpkin.scale.set(1.05, 0.95, 1.0);
+      g.add(pumpkin);
+      const axleTube = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 1.38, 12), darkMetal);
+      axleTube.rotation.z = Math.PI / 2;
+      g.add(axleTube);
+      const snout = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.068, 0.14, 12), castIron);
+      snout.rotation.x = Math.PI / 2;
+      snout.position.set(0, 0, 0.14);
+      g.add(snout);
+    } else if (partId === 'driveshaft') {
+      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 1.48, 14), forgedSteel);
+      tube.rotation.x = Math.PI / 2;
+      g.add(tube);
+      [0.72, -0.72].forEach((yz) => {
+        const yoke = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.07, 0.06), darkMetal);
+        yoke.position.set(0, 0, yz);
+        g.add(yoke);
+      });
     } else {
       return createBrakeMasterAndReservoirMesh(false);
     }
@@ -2286,6 +2307,66 @@ window.buildCar = function (scene) {
   }
 
   registerFluidBottleWithMesh('brakeBottle', 'Fluido de Freio DOT 4', createBrakeBottleMesh, [benchX + 1.90, benchLowSurfaceY, benchZ + 0.10]);
+  registerFluidBottleWithMesh('diffOilBottle', 'Óleo Diferencial 90W', createOilBottleMesh, [benchX + 2.14, benchLowSurfaceY, benchZ + 0.10]);
+
+  // ==================== DIFERENCIAL TRASEIRO E EIXO CARDÃ ====================
+  const diffGroup = new THREE.Group();
+  diffGroup.position.set(0, 0.28, -1.38);
+  const diffPumpkin = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 14), castIron);
+  diffPumpkin.scale.set(1.05, 0.95, 1.0);
+  diffGroup.add(diffPumpkin);
+  const diffAxle = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 1.38, 12), darkMetal);
+  diffAxle.rotation.z = Math.PI / 2;
+  diffGroup.add(diffAxle);
+  const diffSnout = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.068, 0.14, 12), castIron);
+  diffSnout.rotation.x = Math.PI / 2;
+  diffSnout.position.set(0, 0, 0.14);
+  diffGroup.add(diffSnout);
+  const diffFillPlug = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.02, 8), brassMat);
+  diffFillPlug.rotation.x = Math.PI / 2;
+  diffFillPlug.position.set(0.08, 0.04, 0.08);
+  diffGroup.add(diffFillPlug);
+  const diffFillHit = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.16), new THREE.MeshBasicMaterial({ visible: false }));
+  diffFillHit.position.set(0.08, 0.04, 0.08);
+  diffFillHit.userData = { action: 'fillDiffOil', label: 'Abastecer Óleo do Diferencial' };
+  diffGroup.add(diffFillHit);
+  G.interactables.push(diffFillHit);
+  car.add(diffGroup);
+  G.mountedMeshes.differential = diffGroup;
+  registerRemovablePart('differential', 'Diferencial Traseiro', [benchX - 0.85, benchLowSurfaceY + 0.12, benchZ + 0.22], car, [0, 0.28, -1.38], [1.42, 0.28, 0.30]);
+  addBolt(diffGroup, 'differential', 'diff_b1',  0.42, 0.04, 0, 'Braçadeira Esq. Diferencial', 'y');
+  addBolt(diffGroup, 'differential', 'diff_b2', -0.42, 0.04, 0, 'Braçadeira Dir. Diferencial', 'y');
+  makeDetachHit(diffGroup, 'differential', 'Diferencial Traseiro', [0.34, 0.26, 0.30], [0, 0, 0]);
+
+  const driveshaftGroup = new THREE.Group();
+  driveshaftGroup.position.set(0, 0.30, -0.32);
+  const shaftTube = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 1.48, 14), forgedSteel);
+  shaftTube.rotation.x = Math.PI / 2;
+  driveshaftGroup.add(shaftTube);
+  [0.72, -0.72].forEach((yz) => {
+    const yoke = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.07, 0.06), darkMetal);
+    yoke.position.set(0, 0, yz);
+    driveshaftGroup.add(yoke);
+  });
+  car.add(driveshaftGroup);
+  G.mountedMeshes.driveshaft = driveshaftGroup;
+  registerRemovablePart('driveshaft', 'Eixo Cardã', [benchX - 0.35, benchLowSurfaceY + 0.04, benchZ + 0.24], car, [0, 0.30, -0.32], [0.16, 0.14, 1.50]);
+  addBolt(driveshaftGroup, 'driveshaft', 'shaft_b1', 0, 0.035,  0.70, 'Cruzeta Dianteira Cardã', 'y');
+  addBolt(driveshaftGroup, 'driveshaft', 'shaft_b2', 0, 0.035, -0.70, 'Cruzeta Traseira Cardã', 'y');
+  makeDetachHit(driveshaftGroup, 'driveshaft', 'Eixo Cardã', [0.16, 0.14, 0.60], [0, 0, 0]);
+
+  const rearDiffJackTarget = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 0.32), ghostMat);
+  rearDiffJackTarget.position.set(0, 0.14, -1.38);
+  rearDiffJackTarget.userData = {
+    action: 'placeJack',
+    corner: 'REAR',
+    localX: 0,
+    localZ: -1.38,
+    label: 'Encaixar Macaco no Diferencial (Traseira)'
+  };
+  car.add(rearDiffJackTarget);
+  G.interactables.push(rearDiffJackTarget);
+  G.jackSpots.REAR = rearDiffJackTarget;
 
   G.syncBoltVisuals = function () {
     G.bolts.forEach((b) => {
@@ -2407,10 +2488,11 @@ window.buildCar = function (scene) {
       G.jackArmPivot.rotation.x += ((corner ? lift * 0.55 : 0) - G.jackArmPivot.rotation.x) * Math.min(1, dt * 7);
     }
 
+    const isRearAxle = corner === 'REAR' ? lift : 0;
     const isFL = corner === 'FL' ? lift : 0;
     const isFR = corner === 'FR' ? lift : 0;
-    const isRL = corner === 'RL' ? lift : 0;
-    const isRR = corner === 'RR' ? lift : 0;
+    const isRL = (corner === 'RL' ? lift : 0) + isRearAxle;
+    const isRR = (corner === 'RR' ? lift : 0) + isRearAxle;
 
     const targetBodyY = ((isFL + isFR + isRL + isRR) / 4) * 0.24;
     const targetBodyRoll = ((isFL + isRL) - (isFR + isRR)) * 0.055;
@@ -2420,8 +2502,13 @@ window.buildCar = function (scene) {
     sprung.rotation.z += (targetBodyRoll - sprung.rotation.z) * Math.min(1, dt * 6);
     sprung.rotation.x += (targetBodyPitch - sprung.rotation.x) * Math.min(1, dt * 6);
 
+    if (G.mountedMeshes.differential) {
+      G.mountedMeshes.differential.position.y += ((0.28 + isRearAxle * 0.14) - G.mountedMeshes.differential.position.y) * Math.min(1, dt * 6);
+    }
+
     G.carWheels.forEach((w) => {
-      const cLift = (w.corner === corner) ? lift * 0.14 : 0;
+      const wLift = w.corner === 'FL' ? isFL : (w.corner === 'FR' ? isFR : (w.corner === 'RL' ? isRL : isRR));
+      const cLift = wLift * 0.14;
       w.steerPivot.position.y += ((w.baseY + cLift) - w.steerPivot.position.y) * Math.min(1, dt * 6);
     });
 
