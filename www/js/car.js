@@ -1059,9 +1059,10 @@ window.buildCar = function (scene) {
       polygonOffsetFactor: -6
     })
   );
-  // Posicionada no canto superior esquerdo do para-brisa (lado do motorista), legível de dentro do carro
-  stickerMesh.position.set(0.49, 1.33, 0.545);
-  stickerMesh.rotation.set(-0.32, Math.PI + 0.16, 0);
+  // Posicionada no topo do para-brisa (entre a coluna A e o centro), bem visível na câmera interna
+  stickerMesh.position.set(0.24, 1.46, 0.495);
+  stickerMesh.rotation.set(-0.32, Math.PI + 0.08, 0);
+  stickerMesh.renderOrder = 4;
   stickerMesh.visible = false;
   sprung.add(stickerMesh);
 
@@ -2549,6 +2550,9 @@ window.buildCar = function (scene) {
     shifterPivot.rotation.x += (gp[1] - shifterPivot.rotation.x) * Math.min(1, dt * 15);
 
     if (G.updateCockpitGauges) G.updateCockpitGauges();
+    if (G.updateOilSticker && !stickerMesh.visible && (G.engineOil || 0) > 10) {
+      G.updateOilSticker();
+    }
   };
 
   G.syncAssemblyVisuals();
