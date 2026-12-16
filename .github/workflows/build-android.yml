@@ -24,11 +24,14 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: 4. Instalar Capacitor e sincronizar projeto Android
+      - name: 4. Instalar Capacitor, gerar ícone e sincronizar projeto Android
         run: |
           npm install
           if [ ! -d "android" ]; then
             npx cap add android
+          fi
+          if [ -f "assets/icon.png" ]; then
+            npx @capacitor/assets generate --android --iconBackgroundColor '#0b0f0c'
           fi
           npx cap sync android
 
