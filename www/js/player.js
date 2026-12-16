@@ -195,6 +195,27 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
         return b;
       }
     }
+
+    // Bloqueia paredes internas do fosso quando o jogador está abaixo do nível do piso (sai apenas pela escada frontal)
+    if (G.player && G.player.y < 1.48) {
+      const pitMinX = 4.58;
+      const pitMaxX = 5.82;
+      const pitMinZ = -43.35;
+      const pitMaxZ = -36.55;
+      const inPitZ = pz + rad > pitMinZ && pz - rad < pitMaxZ;
+      if (inPitZ) {
+        if (px - rad < pitMinX) {
+          return { minX: pitMinX - 0.5, maxX: pitMinX, minZ: pitMinZ, maxZ: pitMaxZ };
+        }
+        if (px + rad > pitMaxX) {
+          return { minX: pitMaxX, maxX: pitMaxX + 0.5, minZ: pitMinZ, maxZ: pitMaxZ };
+        }
+      }
+      if (pz - rad < pitMinZ && px + rad > pitMinX && px - rad < pitMaxX) {
+        return { minX: pitMinX, maxX: pitMaxX, minZ: pitMinZ - 0.5, maxZ: pitMinZ };
+      }
+    }
+
     return null;
   }
 
