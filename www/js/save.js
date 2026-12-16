@@ -194,8 +194,10 @@ window.GameSave = (function () {
       }
 
       if (data.assembly && G.assembly) {
-        Object.keys(data.assembly).forEach((k) => {
-          G.assembly[k] = !!data.assembly[k];
+        Object.keys(G.assembly).forEach((k) => {
+          if (Object.prototype.hasOwnProperty.call(data.assembly, k)) {
+            G.assembly[k] = !!data.assembly[k];
+          }
         });
       }
 
@@ -210,6 +212,8 @@ window.GameSave = (function () {
             b.tightness = data.bolts.bat_b1;
           } else if ((b.boltKey === 'rad_b3' || b.boltKey === 'rad_b4') && typeof data.bolts.rad_b1 === 'number') {
             b.tightness = data.bolts.rad_b1;
+          } else if (b.partId && G.assembly && G.assembly[b.partId]) {
+            b.tightness = 3;
           }
         });
       }
@@ -276,7 +280,11 @@ window.GameSave = (function () {
         G.oilChangeOdo = typeof f.oilChangeOdo === 'number' ? f.oilChangeOdo : null;
         G.nextOilChangeKm = typeof f.nextOilChangeKm === 'number' ? f.nextOilChangeKm : null;
         if (typeof f.brakeFluid === 'number') G.brakeFluid = f.brakeFluid;
-        if (typeof f.diffOil === 'number') G.diffOil = f.diffOil;
+        if (typeof f.diffOil === 'number') {
+          G.diffOil = f.diffOil;
+        } else if (G.assembly && G.assembly.differential) {
+          G.diffOil = 100;
+        }
         if (typeof f.odometer === 'number') G.odometer = f.odometer;
         if (typeof f.engineTemp === 'number') G.engineTemp = f.engineTemp;
         if (typeof f.ignition === 'number') G.ignition = f.ignition;
