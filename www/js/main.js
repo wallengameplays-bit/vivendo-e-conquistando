@@ -773,6 +773,7 @@
       G.fuel = 100;
       G.coolant = 100;
       G.engineOil = 100;
+      G.diffOil = 100;
       G.brakeFluid = 100;
       G.battery = 12.6;
     }
