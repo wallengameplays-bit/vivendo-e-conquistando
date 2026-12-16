@@ -426,7 +426,8 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       oilBottle2: 0.0,
       oilBottle3: 0.0,
       oilBottle4: 0.0,
-      brakeBottle: 0.0
+      brakeBottle: 0.0,
+      diffOilBottle: 0.0
     };
     if (G.fluidMeshes) {
       Object.keys(G.fluidMeshes).forEach((fid) => {
@@ -467,7 +468,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
           const surfY = G.getSmartItemSurfaceY
             ? G.getSmartItemSurfaceY(lm.position.x, lm.position.z, lm.position.y)
             : (G.getSurfaceY ? G.getSurfaceY(lm.position.x, lm.position.z, lm.position.y) : 0);
-          let halfPartH = pid.startsWith('wheel') ? 0.17 : (pid === 'block' ? 0.22 : (pid === 'radiator' ? 0.16 : (pid === 'belt' ? 0.02 : (pid === 'battery' ? 0.09 : 0.08))));
+          let halfPartH = pid.startsWith('wheel') ? 0.17 : (pid === 'block' ? 0.22 : (pid === 'radiator' ? 0.16 : (pid === 'belt' ? 0.02 : (pid === 'battery' ? 0.09 : (pid === 'differential' ? 0.13 : (pid === 'driveshaft' ? 0.04 : 0.08))))));
           if (pid === 'block' && G.blockFlipped) {
             halfPartH = G.assembly && G.assembly.valveCover ? 0.25 : 0.21;
           }
@@ -919,9 +920,15 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     if (u.action === 'installPart') {
       const wheelCornerMap = { wheelFL: 'FL', wheelFR: 'FR', wheelRL: 'RL', wheelRR: 'RR' };
       const neededCorner = wheelCornerMap[u.partId];
-      const cornerLifted = neededCorner && G.jackCorner === neededCorner && (G.jackLift || 0) > 0.5;
+      const isRearWheel = u.partId === 'wheelRL' || u.partId === 'wheelRR';
+      const cornerLifted = neededCorner && (
+        (G.jackCorner === neededCorner && (G.jackLift || 0) > 0.5) ||
+        (isRearWheel && G.jackCorner === 'REAR' && (G.jackLift || 0) > 0.5)
+      );
       if (u.partId && u.partId.startsWith('wheel') && !cornerLifted) {
-        hintEl.textContent = '⚠️ Levante este canto com o macaco antes de colocar a roda';
+        hintEl.textContent = isRearWheel
+          ? '⚠️ Levante a roda traseira ou o diferencial com o macaco antes de colocar a roda'
+          : '⚠️ Levante este canto com o macaco antes de colocar a roda';
       } else if (u.partId === 'block' && G.blockFlipped) {
         hintEl.textContent = '⚠️ Clique em "Virar" para desvirar o bloco antes de colocar no carro';
       } else if (u.partId === 'belt' && (!G.assembly || !G.assembly.alternator || !G.assembly.crankshaft)) {
@@ -1136,6 +1143,23 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
         }
       } else {
         hintEl.textContent = `Reservatório Freio: ${Math.round(G.brakeFluid)}%`;
+      }
+      hintEl.classList.remove('hidden');
+    } else if (u.action === 'fillDiffOil') {
+      const dOil = Math.round(G.diffOil || 0);
+      if (G.holdingItem === 'diffOilBottle') {
+        const lvl = (G.fluidBottleLevels && typeof G.fluidBottleLevels.diffOilBottle === 'number')
+          ? G.fluidBottleLevels.diffOilBottle
+          : 100;
+        if (lvl <= 0) {
+          hintEl.textContent = `Frasco 90W vazio! (Diferencial: ${dOil}%)`;
+        } else if (dOil >= 100) {
+          hintEl.textContent = `Diferencial 100% Cheio! [Frasco: ${lvl}%]`;
+        } else {
+          hintEl.textContent = `Toque: Abastecer Óleo Diferencial 90W [Frasco: ${lvl}%] (Atual: ${dOil}%)`;
+        }
+      } else {
+        hintEl.textContent = `Óleo do Diferencial Traseiro: ${dOil}%`;
       }
       hintEl.classList.remove('hidden');
     } else if (u.action === 'jackBody') {
