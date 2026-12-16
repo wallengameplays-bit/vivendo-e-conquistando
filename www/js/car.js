@@ -1047,11 +1047,11 @@ window.buildCar = function (scene) {
 
   const stickerCanvas = document.createElement('canvas');
   stickerCanvas.width = 256;
-  stickerCanvas.height = 176;
+  stickerCanvas.height = 192;
   const stickerCtx = stickerCanvas.getContext('2d');
   const stickerTex = new THREE.CanvasTexture(stickerCanvas);
   const stickerMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.18, 0.125),
+    new THREE.PlaneGeometry(0.16, 0.12),
     new THREE.MeshBasicMaterial({
       map: stickerTex,
       side: THREE.DoubleSide,
@@ -1059,8 +1059,9 @@ window.buildCar = function (scene) {
       polygonOffsetFactor: -6
     })
   );
-  stickerMesh.position.set(0.42, 1.44, 0.51);
-  stickerMesh.rotation.set(-0.32, Math.PI, 0);
+  // Posicionada no canto superior esquerdo do para-brisa (lado do motorista), legível de dentro do carro
+  stickerMesh.position.set(0.49, 1.33, 0.545);
+  stickerMesh.rotation.set(-0.32, Math.PI + 0.16, 0);
   stickerMesh.visible = false;
   sprung.add(stickerMesh);
 
@@ -1071,33 +1072,38 @@ window.buildCar = function (scene) {
 
     const curOdo = G.odometer || 0;
     const overdue = curOdo >= G.nextOilChangeKm;
+    G._oilStickerWasOverdue = overdue;
 
-    stickerCtx.fillStyle = '#fefce8';
-    stickerCtx.fillRect(0, 0, 256, 176);
+    stickerCtx.fillStyle = overdue ? '#fef2f2' : '#fefce8';
+    stickerCtx.fillRect(0, 0, 256, 192);
 
     stickerCtx.strokeStyle = overdue ? '#dc2626' : '#16a34a';
-    stickerCtx.lineWidth = 8;
-    stickerCtx.strokeRect(4, 4, 248, 168);
+    stickerCtx.lineWidth = 10;
+    stickerCtx.strokeRect(5, 5, 246, 182);
 
     stickerCtx.fillStyle = overdue ? '#dc2626' : '#15803d';
-    stickerCtx.fillRect(4, 4, 248, 42);
+    stickerCtx.fillRect(5, 5, 246, 42);
 
     stickerCtx.fillStyle = '#ffffff';
     stickerCtx.font = 'bold 21px sans-serif';
     stickerCtx.textAlign = 'center';
-    stickerCtx.fillText('TROCA DE ÓLEO', 128, 32);
+    stickerCtx.fillText(overdue ? 'ÓLEO VENCIDO!' : 'TROCA DE ÓLEO', 128, 33);
 
     stickerCtx.fillStyle = '#334155';
     stickerCtx.font = 'bold 17px sans-serif';
-    stickerCtx.fillText(`Troca: ${(G.oilChangeOdo || 0).toFixed(1)} km`, 128, 74);
+    stickerCtx.fillText(`Feita: ${(G.oilChangeOdo || 0).toFixed(1)} km`, 128, 72);
 
     stickerCtx.fillStyle = '#0f172a';
-    stickerCtx.font = 'bold 16px sans-serif';
-    stickerCtx.fillText('PRÓXIMA TROCA:', 128, 108);
+    stickerCtx.font = 'bold 15px sans-serif';
+    stickerCtx.fillText('PRÓXIMA TROCA (500 KM):', 128, 102);
 
     stickerCtx.fillStyle = overdue ? '#dc2626' : '#16a34a';
-    stickerCtx.font = 'bold 30px monospace';
-    stickerCtx.fillText(`${G.nextOilChangeKm.toFixed(1)} km`, 128, 146);
+    stickerCtx.font = 'bold 31px monospace';
+    stickerCtx.fillText(`${G.nextOilChangeKm.toFixed(1)} km`, 128, 138);
+
+    stickerCtx.fillStyle = overdue ? '#b91c1c' : '#15803d';
+    stickerCtx.font = 'bold 15px sans-serif';
+    stickerCtx.fillText(overdue ? 'ALERTA: TROCAR AGORA' : 'DENTRO DO PRAZO', 128, 170);
 
     stickerTex.needsUpdate = true;
   };
