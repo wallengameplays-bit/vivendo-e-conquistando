@@ -9,6 +9,7 @@ window.Game = {
   coolant: 0,        // % do reservatório de arrefecimento
   engineOil: 0,      // % do cárter de óleo do motor
   brakeFluid: 0,     // % do reservatório de fluido de freio
+  diffOil: 0,        // % do óleo lubrificante do diferencial traseiro
   battery: 12.6,     // Tensão da bateria (V)
   engineTemp: 28,    // °C
   oilPressure: 0,    // BAR
@@ -133,6 +134,23 @@ window.Game = {
     if ((G.engineOil || 0) <= 5) return 'Sem óleo no motor!';
     if ((G.coolant || 0) <= 5) return 'Sem água/aditivo no radiador!';
 
+    return null;
+  },
+
+  getDrivetrainBlockReason: function () {
+    const G = window.Game;
+    const a = G.assembly || {};
+    if (!a.differential) return 'Diferencial traseiro não está montado!';
+    if (!a.driveshaft) return 'Eixo cardã não está montado!';
+    if (Array.isArray(G.bolts)) {
+      const looseDrive = G.bolts.find((b) => {
+        if (b.partId !== 'differential' && b.partId !== 'driveshaft') return false;
+        if (b.boltKey && b.boltKey.endsWith('_bench')) return false;
+        return (b.tightness || 0) < 2;
+      });
+      if (looseDrive) return `Parafuso solto: ${looseDrive.label || looseDrive.partId}!`;
+    }
+    if ((G.diffOil || 0) <= 10) return 'Sem óleo no diferencial traseiro!';
     return null;
   },
 
