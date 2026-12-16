@@ -351,9 +351,45 @@ window.buildCar = function (scene) {
       g.add(fin);
     }
 
-    const drainPlug = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.014, 6), brassMat);
-    drainPlug.position.set(0, -0.046, -0.14);
-    g.add(drainPlug);
+    return g;
+  }
+
+  function createOilDrainPanMesh() {
+    const g = new THREE.Group();
+    const panMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+    const rimMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
+
+    const bottom = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 0.016, 20), panMat);
+    bottom.position.y = 0.008;
+    g.add(bottom);
+
+    const wall = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.20, 0.16, 0.10, 20, 1, true),
+      new THREE.MeshLambertMaterial({ color: 0x1e293b, side: THREE.DoubleSide })
+    );
+    wall.position.y = 0.056;
+    g.add(wall);
+
+    const lip = new THREE.Mesh(new THREE.TorusGeometry(0.20, 0.012, 8, 22), rimMat);
+    lip.rotation.x = Math.PI / 2;
+    lip.position.y = 0.106;
+    g.add(lip);
+
+    [-0.21, 0.21].forEach((hx) => {
+      const ear = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.018, 0.07), rimMat);
+      ear.position.set(hx, 0.095, 0);
+      g.add(ear);
+    });
+
+    const usedOilMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.185, 0.145, 0.075, 18),
+      new THREE.MeshBasicMaterial({ color: 0x1c1917 })
+    );
+    usedOilMesh.position.y = 0.045;
+    usedOilMesh.visible = false;
+    g.add(usedOilMesh);
+    G.usedOilPanLiquidMesh = usedOilMesh;
+
     return g;
   }
 
@@ -1578,6 +1614,29 @@ window.buildCar = function (scene) {
     ]
   );
 
+  // Bujão de drenagem do óleo (laranja/latão) no fundo traseiro do cárter
+  const drainPlugBolt = addBolt(
+    G.mountedMeshes.oilPan,
+    'oilPan',
+    'oil_drain_plug',
+    0,
+    -0.046,
+    -0.14,
+    'Bujão de Drenagem do Óleo',
+    '-y',
+    0xea580c
+  );
+  G.drainPlugBolt = drainPlugBolt;
+
+  // Jato de óleo escorrendo do bujão do cárter
+  const oilStreamMesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.008, 0.014, 1.0, 10),
+    new THREE.MeshBasicMaterial({ color: 0x1c1917 })
+  );
+  oilStreamMesh.visible = false;
+  scene.add(oilStreamMesh);
+  G.oilStreamMesh = oilStreamMesh;
+
   // Cabeçote em cima da bancada (X = 13.68)
   registerEngineSubPart(
     'head',
@@ -2322,6 +2381,7 @@ window.buildCar = function (scene) {
 
   registerFluidBottleWithMesh('brakeBottle', 'Fluido de Freio DOT 4', createBrakeBottleMesh, [benchX + 1.90, benchLowSurfaceY, benchZ + 0.10]);
   registerFluidBottleWithMesh('diffOilBottle', 'Óleo Diferencial 90W', createOilBottleMesh, [benchX + 2.14, benchLowSurfaceY, benchZ + 0.10]);
+  registerFluidBottleWithMesh('oilDrainPan', 'Bacia Coletora de Óleo', createOilDrainPanMesh, [benchX - 2.12, benchLowSurfaceY, benchZ + 0.10]);
 
   // ==================== DIFERENCIAL TRASEIRO E EIXO CARDÃ ====================
   const diffGroup = new THREE.Group();
