@@ -134,6 +134,7 @@ window.GameSave = (function () {
           oilChangeOdo: typeof G.oilChangeOdo === 'number' ? G.oilChangeOdo : null,
           nextOilChangeKm: typeof G.nextOilChangeKm === 'number' ? G.nextOilChangeKm : null,
           brakeFluid: G.brakeFluid,
+          diffOil: typeof G.diffOil === 'number' ? G.diffOil : 0,
           odometer: G.odometer,
           engineTemp: G.engineTemp,
           ignition: G.ignition,
@@ -275,6 +276,7 @@ window.GameSave = (function () {
         G.oilChangeOdo = typeof f.oilChangeOdo === 'number' ? f.oilChangeOdo : null;
         G.nextOilChangeKm = typeof f.nextOilChangeKm === 'number' ? f.nextOilChangeKm : null;
         if (typeof f.brakeFluid === 'number') G.brakeFluid = f.brakeFluid;
+        if (typeof f.diffOil === 'number') G.diffOil = f.diffOil;
         if (typeof f.odometer === 'number') G.odometer = f.odometer;
         if (typeof f.engineTemp === 'number') G.engineTemp = f.engineTemp;
         if (typeof f.ignition === 'number') G.ignition = f.ignition;
