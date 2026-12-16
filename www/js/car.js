@@ -1059,9 +1059,9 @@ window.buildCar = function (scene) {
       polygonOffsetFactor: -6
     })
   );
-  // Posicionada no topo do para-brisa (entre a coluna A e o centro), bem visível na câmera interna
-  stickerMesh.position.set(0.24, 1.46, 0.495);
-  stickerMesh.rotation.set(-0.32, Math.PI + 0.08, 0);
+  // Posicionada bem no cantinho superior esquerdo do para-brisa (acima da coluna dos relógios)
+  stickerMesh.position.set(0.48, 1.48, 0.485);
+  stickerMesh.rotation.set(-0.32, Math.PI + 0.14, 0);
   stickerMesh.renderOrder = 4;
   stickerMesh.visible = false;
   sprung.add(stickerMesh);
