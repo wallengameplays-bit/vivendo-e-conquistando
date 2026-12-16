@@ -144,7 +144,15 @@ window.updateCarPhysics = function (dt) {
   const handbrakeOn = G.handbrake === true;
   const inNeutral = G.gear === 'N' || spec.dir === 0;
 
-  if (engineOn && allWheelsOk && !jackBlocking && !inNeutral && gas > 0 && !handbrakeOn) {
+  const drivetrainOk = !!(
+    a.differential &&
+    a.driveshaft &&
+    checkPartTight('differential') &&
+    checkPartTight('driveshaft') &&
+    (G.diffOil || 0) > 10
+  );
+
+  if (engineOn && allWheelsOk && drivetrainOk && !jackBlocking && !inNeutral && gas > 0 && !handbrakeOn) {
     const turboPowerMult = hasTurbo ? 1.38 : 1.0;
     const turboSpeedMult = hasTurbo ? 1.24 : 1.0;
     const effectiveMaxSpeed = spec.maxSpeed * turboSpeedMult;
@@ -220,6 +228,9 @@ window.updateCarPhysics = function (dt) {
 
     const oilWearRate = typeof G.nextOilChangeKm === 'number' && (G.odometer || 0) > G.nextOilChangeKm ? 0.012 : 0.004;
     G.engineOil = Math.max(0, (G.engineOil || 0) - oilWearRate * safeDt);
+    if (drivetrainOk && Math.abs(G.speed) > 0.2) {
+      G.diffOil = Math.max(0, (G.diffOil || 0) - 0.0025 * safeDt);
+    }
   } else {
     G.rpm += (0 - (G.rpm || 0)) * Math.min(1, safeDt * 10);
     G.engineTemp += (28 - (G.engineTemp || 28)) * safeDt * 0.03;
