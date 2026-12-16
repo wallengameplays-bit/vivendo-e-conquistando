@@ -2027,15 +2027,48 @@ window.buildCar = function (scene) {
     const spinGroup = new THREE.Group();
     steerPivot.add(spinGroup);
 
-    const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.17, 18), tireMat);
+    // Pneu com banda de rodagem e ombros arredondados
+    const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.155, 24), tireMat);
     tire.rotation.z = Math.PI / 2;
     spinGroup.add(tire);
-    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.176, 16), chromeMat);
-    rim.rotation.z = Math.PI / 2;
-    spinGroup.add(rim);
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.184, 12), darkMetal);
+
+    const shoulderGeo = new THREE.TorusGeometry(0.222, 0.038, 10, 24);
+    const shoulderOut = new THREE.Mesh(shoulderGeo, tireMat);
+    shoulderOut.rotation.y = Math.PI / 2;
+    shoulderOut.position.x = sign * 0.056;
+    spinGroup.add(shoulderOut);
+
+    const shoulderIn = new THREE.Mesh(shoulderGeo, tireMat);
+    shoulderIn.rotation.y = Math.PI / 2;
+    shoulderIn.position.x = -sign * 0.056;
+    spinGroup.add(shoulderIn);
+
+    // Aro externo com borda funda (offset)
+    const rimOuterLip = new THREE.Mesh(new THREE.TorusGeometry(0.152, 0.015, 8, 22), chromeMat);
+    rimOuterLip.rotation.y = Math.PI / 2;
+    rimOuterLip.position.x = sign * 0.078;
+    spinGroup.add(rimOuterLip);
+
+    const rimBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.152, 0.152, 0.145, 20), darkMetal);
+    rimBarrel.rotation.z = Math.PI / 2;
+    spinGroup.add(rimBarrel);
+
+    // 5 raios esportivos metálicos
+    for (let s = 0; s < 5; s++) {
+      const ang = (s * Math.PI * 2) / 5;
+      const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.14, 0.028), chromeMat);
+      spoke.position.set(sign * 0.068, Math.cos(ang) * 0.075, Math.sin(ang) * 0.075);
+      spoke.rotation.x = -ang;
+      spinGroup.add(spoke);
+    }
+
+    // Cubo central (calota do centro)
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.052, 0.172, 16), chromeMat);
     cap.rotation.z = Math.PI / 2;
     spinGroup.add(cap);
+    const capCenter = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.178, 12), darkMetal);
+    capCenter.rotation.z = Math.PI / 2;
+    spinGroup.add(capCenter);
 
     const lugAngles = [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2];
     lugAngles.forEach((ang, idx) => {
