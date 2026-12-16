@@ -257,7 +257,23 @@ window.buildWorld = function (scene) {
     buildRibbonSegment(-4270, roadEndX, zLeft, zRight, yOffset, color, 'Rodovia Happy City');
   }
 
-  buildRibbon(-360, -7.2, -0.02, 0x4ade80, false);
+  // Terreno verde ao redor do fosso (recortado na abertura da vala em X: 4.58..5.82, Z: -43.35..-36.55)
+  buildRibbon(-360, -43.35, -0.02, 0x4ade80, false);
+  buildRibbon(-36.55, -7.2, -0.02, 0x4ade80, false);
+  {
+    const grassPitMat = new THREE.MeshLambertMaterial({ color: 0x4ade80, side: THREE.DoubleSide });
+    const gLeft = new THREE.Mesh(new THREE.PlaneGeometry(4.58 - (-120), 6.8), grassPitMat);
+    gLeft.rotation.x = -Math.PI / 2;
+    gLeft.position.set((-120 + 4.58) / 2, -0.02, -39.95);
+    gLeft.receiveShadow = true;
+    scene.add(gLeft);
+
+    const gRight = new THREE.Mesh(new THREE.PlaneGeometry(140 - 5.82, 6.8), grassPitMat);
+    gRight.rotation.x = -Math.PI / 2;
+    gRight.position.set((5.82 + 140) / 2, -0.02, -39.95);
+    gRight.receiveShadow = true;
+    scene.add(gRight);
+  }
   buildRibbon(7.2, 360, -0.02, 0x4ade80, false);
 
   buildRibbon(-7.2, 7.2, 0.04, 0x475569, false);
@@ -1131,10 +1147,10 @@ window.buildWorld = function (scene) {
   addBox(rightSlabW, 0.04, shedD, 0xe2e8f0, pitX + pitW / 2 + rightSlabW / 2, 0.02, shedZ, 0, 0, 0, false, true, false);
   addBox(pitW, 0.04, backSlabD, 0xe2e8f0, pitX, 0.02, shedBackZ + backSlabD / 2, 0, 0, 0, false, true, false);
 
-  // Estrutura 3D da Vala de Oficina (piso, paredes, borda amarela e escada frontal)
+  // Estrutura 3D da Vala de Oficina (piso, paredes sem Z-fighting, borda amarela e escada frontal)
   const pitLen = pitMaxZ - pitMinZ;
   const pitMidZ = (pitMinZ + pitMaxZ) / 2;
-  const pitWallH = Math.abs(pitFloorY) + 0.04;
+  const pitWallH = Math.abs(pitFloorY) + 0.025;
   const pitWallY = pitFloorY + pitWallH / 2;
 
   addBox(pitW + 0.36, 0.12, pitLen + 1.85, 0x334155, pitX, pitFloorY - 0.06, pitMidZ + 0.72, 0, 0, 0, false, true, false);
