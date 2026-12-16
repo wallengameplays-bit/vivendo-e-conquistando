@@ -567,12 +567,12 @@ window.buildWorld = function (scene) {
     addMountain(mx - 65, 72 + ((mIdx + 1) % 3) * 28, 56 + ((mIdx + 1) % 3) * 14, 36 + ((mIdx + 2) % 4) * 10, mIdx % 2 === 0 ? mtnMidMat : mtnRidgeMat);
   }
 
-  // ==================== TERREIRO AMPLIADO (COM RECORTE DO FOSSO) ====================
+  // ==================== TERREIRO AMPLIADO (RENTE À PAREDE EXTERNA DO FOSSO) ====================
   {
-    const pitCutMinX = 4.58;
-    const pitCutMaxX = 5.82;
-    const pitCutMinZ = -43.35;
-    const pitCutMaxZ = -36.55;
+    const pitOuterMinX = 4.40;
+    const pitOuterMaxX = 6.00;
+    const pitOuterMinZ = -43.53;
+    const pitOuterMaxZ = -36.50;
 
     const yardMinX = -28;
     const yardMaxX = 30;
@@ -580,14 +580,14 @@ window.buildWorld = function (scene) {
     const yardMaxZ = -7;
     const yardY = 0.005;
 
-    // Faixa esquerda do terreiro (antes do fosso em X)
-    addBox(pitCutMinX - yardMinX, 0.04, yardMaxZ - yardMinZ, 0xd6a86c, (yardMinX + pitCutMinX) / 2, yardY, (yardMinZ + yardMaxZ) / 2, 0, 0, 0, false, true, false);
-    // Faixa direita do terreiro (depois do fosso em X)
-    addBox(yardMaxX - pitCutMaxX, 0.04, yardMaxZ - yardMinZ, 0xd6a86c, (pitCutMaxX + yardMaxX) / 2, yardY, (yardMinZ + yardMaxZ) / 2, 0, 0, 0, false, true, false);
-    // Faixa traseira sobre a largura do fosso (Z <= pitCutMinZ)
-    addBox(pitCutMaxX - pitCutMinX, 0.04, pitCutMinZ - yardMinZ, 0xd6a86c, (pitCutMinX + pitCutMaxX) / 2, yardY, (yardMinZ + pitCutMinZ) / 2, 0, 0, 0, false, true, false);
-    // Faixa frontal sobre a largura do fosso (Z >= pitCutMaxZ)
-    addBox(pitCutMaxX - pitCutMinX, 0.04, yardMaxZ - pitCutMaxZ, 0xd6a86c, (pitCutMinX + pitCutMaxX) / 2, yardY, (pitCutMaxZ + yardMaxZ) / 2, 0, 0, 0, false, true, false);
+    // Faixa esquerda do terreiro (encostada por fora da parede esquerda do fosso)
+    addBox(pitOuterMinX - yardMinX, 0.04, yardMaxZ - yardMinZ, 0xd6a86c, (yardMinX + pitOuterMinX) / 2, yardY, (yardMinZ + yardMaxZ) / 2, 0, 0, 0, false, true, false);
+    // Faixa direita do terreiro (encostada por fora da parede direita do fosso)
+    addBox(yardMaxX - pitOuterMaxX, 0.04, yardMaxZ - yardMinZ, 0xd6a86c, (pitOuterMaxX + yardMaxX) / 2, yardY, (yardMinZ + yardMaxZ) / 2, 0, 0, 0, false, true, false);
+    // Faixa traseira (encostada por fora da parede traseira do fosso)
+    addBox(pitOuterMaxX - pitOuterMinX, 0.04, pitOuterMinZ - yardMinZ, 0xd6a86c, (pitOuterMinX + pitOuterMaxX) / 2, yardY, (yardMinZ + pitOuterMinZ) / 2, 0, 0, 0, false, true, false);
+    // Faixa frontal (logo após o último degrau da escada)
+    addBox(pitOuterMaxX - pitOuterMinX, 0.04, yardMaxZ - pitOuterMaxZ, 0xd6a86c, (pitOuterMinX + pitOuterMaxX) / 2, yardY, (pitOuterMaxZ + yardMaxZ) / 2, 0, 0, 0, false, true, false);
   }
 
   // ==================== CASA PRINCIPAL (9.6m x 14.5m + VARANDA AO REDOR) ====================
@@ -1139,13 +1139,17 @@ window.buildWorld = function (scene) {
   const shedFrontZ = shedZ + shedD / 2;
   const shedBackZ = shedZ - shedD / 2;
 
-  const leftSlabW = (pitX - pitW / 2) - shedLeftX;
-  const rightSlabW = shedRightX - (pitX + pitW / 2);
-  const backSlabD = pitMinZ - shedBackZ;
+  const pitWallThick = 0.18;
+  const pitOuterW = pitW + pitWallThick * 2;
+  const pitOuterMinZ = pitMinZ - pitWallThick;
+
+  const leftSlabW = (pitX - pitOuterW / 2) - shedLeftX;
+  const rightSlabW = shedRightX - (pitX + pitOuterW / 2);
+  const backSlabD = pitOuterMinZ - shedBackZ;
 
   addBox(leftSlabW, 0.04, shedD, 0xe2e8f0, shedLeftX + leftSlabW / 2, 0.02, shedZ, 0, 0, 0, false, true, false);
-  addBox(rightSlabW, 0.04, shedD, 0xe2e8f0, pitX + pitW / 2 + rightSlabW / 2, 0.02, shedZ, 0, 0, 0, false, true, false);
-  addBox(pitW, 0.04, backSlabD, 0xe2e8f0, pitX, 0.02, shedBackZ + backSlabD / 2, 0, 0, 0, false, true, false);
+  addBox(rightSlabW, 0.04, shedD, 0xe2e8f0, pitX + pitOuterW / 2 + rightSlabW / 2, 0.02, shedZ, 0, 0, 0, false, true, false);
+  addBox(pitOuterW, 0.04, backSlabD, 0xe2e8f0, pitX, 0.02, shedBackZ + backSlabD / 2, 0, 0, 0, false, true, false);
 
   // Estrutura 3D da Vala de Oficina (piso, paredes sem Z-fighting, borda amarela e escada frontal)
   const pitLen = pitMaxZ - pitMinZ;
