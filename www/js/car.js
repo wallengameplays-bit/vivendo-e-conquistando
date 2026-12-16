@@ -2333,7 +2333,7 @@ window.buildCar = function (scene) {
   G.interactables.push(diffFillHit);
   car.add(diffGroup);
   G.mountedMeshes.differential = diffGroup;
-  registerRemovablePart('differential', 'Diferencial Traseiro', [benchX - 0.85, benchLowSurfaceY + 0.12, benchZ + 0.22], car, [0, 0.28, -1.38], [1.42, 0.28, 0.30]);
+  registerRemovablePart('differential', 'Diferencial Traseiro', [11.1, 0.18, -43.2], car, [0, 0.28, -1.38], [1.42, 0.28, 0.30]);
   addBolt(diffGroup, 'differential', 'diff_b1',  0.42, 0.04, 0, 'Braçadeira Esq. Diferencial', 'y');
   addBolt(diffGroup, 'differential', 'diff_b2', -0.42, 0.04, 0, 'Braçadeira Dir. Diferencial', 'y');
   makeDetachHit(diffGroup, 'differential', 'Diferencial Traseiro', [0.34, 0.26, 0.30], [0, 0, 0]);
@@ -2350,7 +2350,7 @@ window.buildCar = function (scene) {
   });
   car.add(driveshaftGroup);
   G.mountedMeshes.driveshaft = driveshaftGroup;
-  registerRemovablePart('driveshaft', 'Eixo Cardã', [benchX - 0.35, benchLowSurfaceY + 0.04, benchZ + 0.24], car, [0, 0.30, -0.32], [0.16, 0.14, 1.50]);
+  registerRemovablePart('driveshaft', 'Eixo Cardã', [11.65, 0.08, -43.2], car, [0, 0.30, -0.32], [0.16, 0.14, 1.50]);
   addBolt(driveshaftGroup, 'driveshaft', 'shaft_b1', 0, 0.035,  0.70, 'Cruzeta Dianteira Cardã', 'y');
   addBolt(driveshaftGroup, 'driveshaft', 'shaft_b2', 0, 0.035, -0.70, 'Cruzeta Traseira Cardã', 'y');
   makeDetachHit(driveshaftGroup, 'driveshaft', 'Eixo Cardã', [0.16, 0.14, 0.60], [0, 0, 0]);
