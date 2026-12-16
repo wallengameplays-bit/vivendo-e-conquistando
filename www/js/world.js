@@ -551,8 +551,28 @@ window.buildWorld = function (scene) {
     addMountain(mx - 65, 72 + ((mIdx + 1) % 3) * 28, 56 + ((mIdx + 1) % 3) * 14, 36 + ((mIdx + 2) % 4) * 10, mIdx % 2 === 0 ? mtnMidMat : mtnRidgeMat);
   }
 
-  // ==================== TERREIRO AMPLIADO ====================
-  addBox(58, 0.04, 44.0, 0xd6a86c, 1, 0.005, -29.0, 0, 0, 0, false, true, false);
+  // ==================== TERREIRO AMPLIADO (COM RECORTE DO FOSSO) ====================
+  {
+    const pitCutMinX = 4.58;
+    const pitCutMaxX = 5.82;
+    const pitCutMinZ = -43.35;
+    const pitCutMaxZ = -36.55;
+
+    const yardMinX = -28;
+    const yardMaxX = 30;
+    const yardMinZ = -51;
+    const yardMaxZ = -7;
+    const yardY = 0.005;
+
+    // Faixa esquerda do terreiro (antes do fosso em X)
+    addBox(pitCutMinX - yardMinX, 0.04, yardMaxZ - yardMinZ, 0xd6a86c, (yardMinX + pitCutMinX) / 2, yardY, (yardMinZ + yardMaxZ) / 2, 0, 0, 0, false, true, false);
+    // Faixa direita do terreiro (depois do fosso em X)
+    addBox(yardMaxX - pitCutMaxX, 0.04, yardMaxZ - yardMinZ, 0xd6a86c, (pitCutMaxX + yardMaxX) / 2, yardY, (yardMinZ + yardMaxZ) / 2, 0, 0, 0, false, true, false);
+    // Faixa traseira sobre a largura do fosso (Z <= pitCutMinZ)
+    addBox(pitCutMaxX - pitCutMinX, 0.04, pitCutMinZ - yardMinZ, 0xd6a86c, (pitCutMinX + pitCutMaxX) / 2, yardY, (yardMinZ + pitCutMinZ) / 2, 0, 0, 0, false, true, false);
+    // Faixa frontal sobre a largura do fosso (Z >= pitCutMaxZ)
+    addBox(pitCutMaxX - pitCutMinX, 0.04, yardMaxZ - pitCutMaxZ, 0xd6a86c, (pitCutMinX + pitCutMaxX) / 2, yardY, (pitCutMaxZ + yardMaxZ) / 2, 0, 0, 0, false, true, false);
+  }
 
   // ==================== CASA PRINCIPAL (9.6m x 14.5m + VARANDA AO REDOR) ====================
   const creamWall = 0xe8dec8;
