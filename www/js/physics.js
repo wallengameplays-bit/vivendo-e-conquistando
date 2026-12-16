@@ -210,23 +210,34 @@ window.updateCarPhysics = function (dt) {
     const maxRpm = hasTurbo ? 6800 : 6200;
     G.rpm += (Math.min(maxRpm, targetRpm) - G.rpm) * Math.min(1, safeDt * 8);
 
-    const hasCooling = a.radiator && checkPartTight('radiator') && a.coolantTank && (G.coolant || 0) > 15;
-    const targetTemp = hasCooling ? (84 + (G.rpm / maxRpm) * 14) : 124;
-    G.engineTemp += (targetTemp - (G.engineTemp || 28)) * safeDt * (hasCooling ? 0.07 : 0.22);
+    const prevKmTenths = Math.floor((G.odometer || 0) * 10);
+    G.odometer = (G.odometer || 0) + (Math.abs(G.speed) * safeDt) / 1000;
+    const newKmTenths = Math.floor((G.odometer || 0) * 10);
 
-    G.oilPressure = Math.max(0.4, ((G.engineOil || 0) / 100) * (1.3 + (G.rpm / maxRpm) * 3.1));
+    const hasOilLimit = typeof G.nextOilChangeKm === 'number' && !Number.isNaN(G.nextOilChangeKm);
+    const oilOverdue = hasOilLimit && (G.odometer || 0) >= G.nextOilChangeKm;
+    const overdueKm = oilOverdue ? ((G.odometer || 0) - G.nextOilChangeKm) : 0;
+
+    if ((newKmTenths > prevKmTenths || oilOverdue !== !!G._oilStickerWasOverdue) && typeof G.updateOilSticker === 'function') {
+      G.updateOilSticker();
+    }
+
+    // Óleo vencido perde viscosidade e faz o motor aquecer progressivamente até superaquecer (118°C+)
+    const oilOverheatBonus = oilOverdue ? Math.min(28, 12 + overdueKm * 0.65) : 0;
+    const lowOilHeatBonus = (G.engineOil || 0) < 35 ? ((35 - (G.engineOil || 0)) * 0.65) : 0;
+
+    const hasCooling = a.radiator && checkPartTight('radiator') && a.coolantTank && (G.coolant || 0) > 15;
+    const baseRunningTemp = hasCooling ? (84 + (G.rpm / maxRpm) * 14) : 124;
+    const targetTemp = baseRunningTemp + oilOverheatBonus + lowOilHeatBonus;
+    G.engineTemp += (targetTemp - (G.engineTemp || 28)) * safeDt * ((hasCooling && !oilOverdue) ? 0.07 : 0.16);
+
+    const viscosityPenalty = oilOverdue ? Math.max(0.32, 0.72 - overdueKm * 0.015) : 1.0;
+    G.oilPressure = Math.max(0.3, ((G.engineOil || 0) / 100) * (1.3 + (G.rpm / maxRpm) * 3.1) * viscosityPenalty);
     G.battery = Math.min(14.4, (G.battery || 12.6) + safeDt * 0.08);
     const fuelRate = hasTurbo ? 0.028 : 0.022;
     G.fuel = Math.max(0, (G.fuel || 0) - (0.008 + (G.rpm / maxRpm) * fuelRate) * safeDt);
 
-    const prevKmTenths = Math.floor((G.odometer || 0) * 10);
-    G.odometer = (G.odometer || 0) + (Math.abs(G.speed) * safeDt) / 1000;
-    const newKmTenths = Math.floor((G.odometer || 0) * 10);
-    if (newKmTenths > prevKmTenths && typeof G.updateOilSticker === 'function') {
-      G.updateOilSticker();
-    }
-
-    const oilWearRate = typeof G.nextOilChangeKm === 'number' && (G.odometer || 0) > G.nextOilChangeKm ? 0.012 : 0.004;
+    const oilWearRate = oilOverdue ? 0.045 : 0.004;
     G.engineOil = Math.max(0, (G.engineOil || 0) - oilWearRate * safeDt);
     if (drivetrainOk && Math.abs(G.speed) > 0.2) {
       G.diffOil = Math.max(0, (G.diffOil || 0) - 0.0025 * safeDt);
