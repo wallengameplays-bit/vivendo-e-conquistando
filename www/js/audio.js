@@ -151,10 +151,54 @@ window.GameAudio = (function () {
     }
   }
 
+  function playRatchetSound(isTightening) {
+    if (!enabled) return;
+    init();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const teeth = 5;
+    for (let i = 0; i < teeth; i++) {
+      const t = now + i * 0.032;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'square';
+      const baseF = isTightening ? (1450 + i * 90) : (1850 - i * 85);
+      osc.frequency.setValueAtTime(baseF, t);
+      osc.frequency.exponentialRampToValueAtTime(420, t + 0.018);
+
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.14, t + 0.002);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.022);
+
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.024);
+
+      const body = ctx.createOscillator();
+      const bg = ctx.createGain();
+      body.type = 'triangle';
+      body.frequency.setValueAtTime(280 + i * 18, t);
+      bg.gain.setValueAtTime(0.09, t);
+      bg.gain.exponentialRampToValueAtTime(0.001, t + 0.022);
+
+      body.connect(bg);
+      bg.connect(ctx.destination);
+      body.start(t);
+      body.stop(t + 0.024);
+    }
+  }
+
   function playClick(freq, duration) {
     if (!enabled) return;
     init();
     if (!ctx) return;
+    const G = window.Game;
+    // Se o jogador estiver com a Chave Catraca na mão e o som for de clique de parafuso, toca catraca!
+    if (G && G.holdingItem === 'wrench') {
+      playRatchetSound(G.ratchetTighten !== false);
+      return;
+    }
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
