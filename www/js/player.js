@@ -174,7 +174,18 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     const sin = Math.sin(-car.rotation.y);
     const localX = dx * cos - dz * sin;
     const localZ = dx * sin + dz * cos;
-    return Math.abs(localX) < 1.05 && Math.abs(localZ) < 2.28;
+    const insideFootprint = Math.abs(localX) < 1.05 && Math.abs(localZ) < 2.28;
+    if (!insideFootprint) return false;
+
+    const floorAtPt = G.getSurfaceY
+      ? G.getSurfaceY(px, pz, G.player.y)
+      : (G.getTerrainHeight ? G.getTerrainHeight(px, pz) : 0);
+    const carUnderbodyY = (car.position.y || 0) + 0.35;
+    if (Number.isFinite(floorAtPt) && floorAtPt < carUnderbodyY - 0.15) {
+      return false;
+    }
+
+    return true;
   }
 
   function hitsWorldCollider(px, pz, rad) {
