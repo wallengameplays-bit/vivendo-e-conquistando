@@ -239,6 +239,71 @@ window.updateCarPhysics = function (dt) {
 
     const oilWearRate = oilOverdue ? 0.045 : 0.004;
     G.engineOil = Math.max(0, (G.engineOil || 0) - oilWearRate * safeDt);
+  }
+
+  // ==================== DRENAGEM DE ÓLEO PELO BUJÃO DO CÁRTER ====================
+  {
+    const drainOpen = !!(
+      a.oilPan &&
+      G.drainPlugBolt &&
+      (G.drainPlugBolt.tightness || 0) === 0
+    );
+    const hasOilToDrain = (G.engineOil || 0) > 0.2;
+
+    if (drainOpen && hasOilToDrain && G.mountedMeshes && G.mountedMeshes.oilPan) {
+      G.mountedMeshes.oilPan.updateMatrixWorld(true);
+      const plugWorld = new THREE.Vector3(0, -0.055, -0.14).applyMatrix4(G.mountedMeshes.oilPan.matrixWorld);
+
+      const panMesh = G.fluidMeshes && G.fluidMeshes.oilDrainPan;
+      let caughtInPan = false;
+      let targetEndY = plugWorld.y - 1.15;
+
+      if (panMesh && G.holdingItem !== 'oilDrainPan') {
+        const dx = panMesh.position.x - plugWorld.x;
+        const dz = panMesh.position.z - plugWorld.z;
+        const horizDist = Math.hypot(dx, dz);
+        if (horizDist <= 0.65 && panMesh.position.y < plugWorld.y) {
+          caughtInPan = true;
+          targetEndY = panMesh.position.y + 0.05;
+        }
+      }
+
+      const drainRate = 18.0; // ~5.5 segundos para escoar os 4 litros (100%)
+      const drained = Math.min(G.engineOil, drainRate * safeDt);
+      G.engineOil = Math.max(0, G.engineOil - drained);
+
+      if (caughtInPan) {
+        G.usedOilInPan = Math.min(100, (G.usedOilInPan || 0) + drained);
+      }
+
+      if (G.oilStreamMesh) {
+        const streamLen = Math.max(0.12, plugWorld.y - targetEndY);
+        G.oilStreamMesh.visible = true;
+        G.oilStreamMesh.scale.set(1, streamLen, 1);
+        G.oilStreamMesh.position.set(plugWorld.x, plugWorld.y - streamLen * 0.5, plugWorld.z);
+      }
+
+      // Ao escoar o óleo velho, limpa a etiqueta vencida do para-brisa para a nova troca
+      if (G.engineOil <= 5 && typeof G.nextOilChangeKm === 'number') {
+        G.oilChangeOdo = undefined;
+        G.nextOilChangeKm = undefined;
+        if (typeof G.updateOilSticker === 'function') G.updateOilSticker();
+      }
+    } else if (G.oilStreamMesh) {
+      G.oilStreamMesh.visible = false;
+    }
+
+    if (G.usedOilPanLiquidMesh) {
+      const usedLvl = G.usedOilInPan || 0;
+      G.usedOilPanLiquidMesh.visible = usedLvl > 1;
+      if (usedLvl > 1) {
+        const ratio = Math.max(0.08, usedLvl / 100);
+        G.usedOilPanLiquidMesh.scale.y = ratio;
+        G.usedOilPanLiquidMesh.position.y = 0.014 + (0.075 * ratio) * 0.5;
+      }
+    }
+  }
+  if (false) {
     if (drivetrainOk && Math.abs(G.speed) > 0.2) {
       G.diffOil = Math.max(0, (G.diffOil || 0) - 0.0025 * safeDt);
     }
