@@ -459,7 +459,8 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       oilBottle3: 0.0,
       oilBottle4: 0.0,
       brakeBottle: 0.0,
-      diffOilBottle: 0.0
+      diffOilBottle: 0.0,
+      oilDrainPan: 0.0
     };
     if (G.fluidMeshes) {
       Object.keys(G.fluidMeshes).forEach((fid) => {
@@ -1029,6 +1030,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       const blockInCar = !!(G.assembly && G.assembly.block);
       const anyTight = (G.bolts || []).some((b) => {
         if (b.partId !== u.partId || b.tightness <= 0) return false;
+        if (b.boltKey === 'oil_drain_plug') return false;
         const isBenchBolt = b.boltKey && b.boltKey.endsWith('_bench');
         return blockInCar ? !isBenchBolt : isBenchBolt;
       });
