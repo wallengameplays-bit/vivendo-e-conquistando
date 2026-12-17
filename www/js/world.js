@@ -14,7 +14,7 @@ window.buildWorld = function (scene) {
   const hFront = 3.6;
   const hBack = 5.0;
 
-  const benchX = 13.7;
+  const benchX = 12.8;
   const benchZ = shedZ - shedD / 2 + 0.62;
   const benchW = 5.6;
   const benchD = 1.05;
