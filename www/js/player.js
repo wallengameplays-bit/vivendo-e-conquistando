@@ -177,11 +177,14 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     const insideFootprint = Math.abs(localX) < 1.05 && Math.abs(localZ) < 2.28;
     if (!insideFootprint) return false;
 
+    const eyeH = G.player.crouching ? 0.95 : 1.62;
+    const playerFeetY = (G.player.y || eyeH) - eyeH;
     const floorAtPt = G.getSurfaceY
       ? G.getSurfaceY(px, pz, G.player.y)
       : (G.getTerrainHeight ? G.getTerrainHeight(px, pz) : 0);
     const carUnderbodyY = (car.position.y || 0) + 0.35;
-    if (Number.isFinite(floorAtPt) && floorAtPt < carUnderbodyY - 0.15) {
+    // Só permite passar por baixo do carro se o jogador realmente estiver dentro da vala
+    if (playerFeetY < -0.25 && Number.isFinite(floorAtPt) && floorAtPt < carUnderbodyY - 0.15) {
       return false;
     }
 
