@@ -2466,17 +2466,66 @@ window.buildCar = function (scene) {
   registerFluidBottleWithMesh('jerrycan', 'Galão de Gasolina 20L', createJerrycanMesh, [benchX + 0.52, benchLowSurfaceY, benchZ + 0.10]);
   registerFluidBottleWithMesh('coolantBottle', 'Água / Aditivo Radiador', createCoolantBottleMesh, [benchX + 0.86, benchLowSurfaceY, benchZ + 0.10]);
 
+  function createDwLabelTexture(bgHex, borderHex, textHex, title, subtitle) {
+    if (typeof document === 'undefined') return null;
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = bgHex;
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.strokeStyle = borderHex;
+    ctx.lineWidth = 6;
+    ctx.strokeRect(4, 4, 120, 120);
+    ctx.fillStyle = textHex;
+    ctx.font = 'bold 42px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('DW', 64, 52);
+    ctx.font = 'bold 20px sans-serif';
+    ctx.fillText(title, 64, 84);
+    ctx.font = '15px sans-serif';
+    ctx.fillText(subtitle, 64, 108);
+    return new THREE.CanvasTexture(c);
+  }
+
+  function createDwOilBottleMesh(kind) {
+    const g = createOilBottleMesh();
+    const isDiff = kind === 'diff';
+    const tex = isDiff
+      ? createDwLabelTexture('#1d4ed8', '#dbeafe', '#ffffff', '90W', 'DIFERENCIAL')
+      : createDwLabelTexture('#eab308', '#1e293b', '#0f172a', 'MOTOR', '1 LITRO');
+    if (tex) {
+      const labelMat = new THREE.MeshBasicMaterial({ map: tex });
+      const labelFront = new THREE.Mesh(new THREE.PlaneGeometry(0.088, 0.088), labelMat);
+      labelFront.position.set(0, 0.105, 0.044);
+      g.add(labelFront);
+
+      const labelBack = new THREE.Mesh(new THREE.PlaneGeometry(0.088, 0.088), labelMat);
+      labelBack.rotation.y = Math.PI;
+      labelBack.position.set(0, 0.105, -0.044);
+      g.add(labelBack);
+    }
+    const capColor = isDiff ? 0x1d4ed8 : 0xeab308;
+    const capBand = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.024, 0.024, 0.018, 12),
+      new THREE.MeshBasicMaterial({ color: capColor })
+    );
+    capBand.position.set(0, 0.215, 0);
+    g.add(capBand);
+    return g;
+  }
+
   for (let i = 1; i <= 4; i++) {
     registerFluidBottleWithMesh(
       'oilBottle' + i,
       `Óleo Motor 1L (${i}/4)`,
-      createOilBottleMesh,
+      () => createDwOilBottleMesh('motor'),
       [benchX + 1.14 + (i - 1) * 0.16, benchLowSurfaceY, benchZ + 0.10]
     );
   }
 
   registerFluidBottleWithMesh('brakeBottle', 'Fluido de Freio DOT 4', createBrakeBottleMesh, [benchX + 1.90, benchLowSurfaceY, benchZ + 0.10]);
-  registerFluidBottleWithMesh('diffOilBottle', 'Óleo Diferencial 90W', createOilBottleMesh, [benchX + 2.14, benchLowSurfaceY, benchZ + 0.10]);
+  registerFluidBottleWithMesh('diffOilBottle', 'Óleo Diferencial 90W', () => createDwOilBottleMesh('diff'), [benchX + 2.14, benchLowSurfaceY, benchZ + 0.10]);
   registerFluidBottleWithMesh('oilDrainPan', 'Bacia Coletora de Óleo', createOilDrainPanMesh, [benchX - 2.12, benchLowSurfaceY, benchZ + 0.10]);
 
   // ==================== DIFERENCIAL TRASEIRO E EIXO CARDÃ ====================
