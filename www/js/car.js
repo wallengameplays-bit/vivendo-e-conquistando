@@ -2592,9 +2592,10 @@ window.buildCar = function (scene) {
       let visible = !!partMounted;
       if (isEngineSubPart) {
         visible = !!partMounted && (blockInCar ? !isBenchBolt : isBenchBolt);
-        // Parafusos da capa da biela dos pistões só aparecem depois que o virabrequim estiver montado
-        if (b.partId && b.partId.startsWith('piston')) {
-          visible = visible && !!G.assembly.crankshaft;
+        // Parafusos da capa da biela dos pistões só aparecem e podem estar apertados depois que o virabrequim estiver montado
+        if (b.partId && b.partId.startsWith('piston') && !G.assembly.crankshaft) {
+          visible = false;
+          b.tightness = 0;
         }
       }
 
