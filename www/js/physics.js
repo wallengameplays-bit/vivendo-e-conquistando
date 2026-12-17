@@ -211,12 +211,96 @@ window.updateCarPhysics = function (dt) {
     G.rpm += (Math.min(maxRpm, targetRpm) - G.rpm) * Math.min(1, safeDt * 8);
 
     const prevKmTenths = Math.floor((G.odometer || 0) * 10);
-    G.odometer = (G.odometer || 0) + (Math.abs(G.speed) * safeDt) / 1000;
+    const kmDelta = (Math.abs(G.speed) * safeDt) / 1000;
+    G.odometer = (G.odometer || 0) + kmDelta;
     const newKmTenths = Math.floor((G.odometer || 0) * 10);
 
     const hasOilLimit = typeof G.nextOilChangeKm === 'number' && !Number.isNaN(G.nextOilChangeKm);
     const oilOverdue = hasOilLimit && (G.odometer || 0) >= G.nextOilChangeKm;
     const overdueKm = oilOverdue ? ((G.odometer || 0) - G.nextOilChangeKm) : 0;
+
+    // ==================== DESGASTE NATURAL + FLUIDOS + BATERIA/ALTERNADOR ====================
+    if (!G.partWear) {
+      G.partWear = {
+        block: 100,
+        head: 100,
+        valveCover: 100,
+        carburetor: 100,
+        alternator: 100,
+        starter: 100,
+        belt: 100,
+        radiator: 100,
+        battery: 100,
+        crankshaft: 100,
+        piston1: 100,
+        piston2: 100,
+        piston3: 100,
+        piston4: 100,
+        oilPan: 100,
+        differential: 100,
+        driveshaft: 100
+      };
+    }
+    if (typeof G.batteryCharge !== 'number') G.batteryCharge = 100;
+
+    if (kmDelta > 0) {
+      const wearMult = oilOverdue ? 2.5 : 1.0;
+      const wearRates = {
+        block: 0.015,
+        head: 0.025,
+        valveCover: 0.018,
+        carburetor: 0.04,
+        alternator: 0.045,
+        starter: 0.02,
+        belt: 0.08,
+        radiator: 0.03,
+        battery: 0.035,
+        crankshaft: 0.02,
+        piston1: 0.032,
+        piston2: 0.032,
+        piston3: 0.032,
+        piston4: 0.032,
+        oilPan: 0.015,
+        differential: 0.022,
+        driveshaft: 0.02
+      };
+      Object.keys(wearRates).forEach((k) => {
+        if (typeof G.partWear[k] !== 'number') G.partWear[k] = 100;
+        G.partWear[k] = Math.max(0, G.partWear[k] - wearRates[k] * kmDelta * wearMult);
+      });
+
+      // Consumo leve e realista de líquido de arrefecimento e fluido de freio
+      if (typeof G.coolant === 'number') {
+        G.coolant = Math.max(0, G.coolant - 0.18 * kmDelta * (oilOverdue ? 1.5 : 1.0));
+      }
+      if (typeof G.brakeFluid === 'number') {
+        G.brakeFluid = Math.max(0, G.brakeFluid - 0.06 * kmDelta);
+      }
+    }
+
+    // Balanço elétrico realista: alternador carrega, equipamentos consomem
+    const altOk = !!(G.assembly && G.assembly.alternator && G.assembly.belt && G.partWear.alternator > 0 && G.partWear.belt > 0);
+    const engineRunning = !!G.engineOn;
+    const altChargeRate = (engineRunning && altOk)
+      ? (0.045 + Math.min(0.08, ((G.rpm || 0) / 6000) * 0.08))
+      : 0;
+    const baseDraw = engineRunning ? 0.018 : 0;
+    const extraLoad = (G.hasSoundSystem && G.soundSystemOn ? 0.065 : 0) + (G.electricalLoad || 0);
+    const chargerBoost = G.chargerPlugged ? 0.35 : 0;
+    G.batteryCharge = Math.max(0, Math.min(100, G.batteryCharge + (altChargeRate + chargerBoost - baseDraw - extraLoad) * safeDt));
+
+    // Se alguma peça crítica quebrar (0%) ou a bateria arriar completamente, o motor apaga
+    const criticalBroken =
+      G.partWear.block <= 0 ||
+      G.partWear.crankshaft <= 0 ||
+      G.partWear.belt <= 0 ||
+      G.partWear.piston1 <= 0 ||
+      G.partWear.piston2 <= 0 ||
+      G.partWear.piston3 <= 0 ||
+      G.partWear.piston4 <= 0;
+    if (engineRunning && (criticalBroken || G.batteryCharge <= 0)) {
+      G.engineOn = false;
+    }
 
     if ((newKmTenths > prevKmTenths || oilOverdue !== !!G._oilStickerWasOverdue) && typeof G.updateOilSticker === 'function') {
       G.updateOilSticker();
