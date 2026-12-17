@@ -145,7 +145,9 @@ window.GameSave = (function () {
           odometer: G.odometer,
           engineTemp: G.engineTemp,
           ignition: G.ignition,
-          gear: G.gear
+          gear: G.gear,
+          batteryCharge: typeof G.batteryCharge === 'number' ? Number(G.batteryCharge.toFixed(2)) : 100,
+          partWear: G.partWear ? Object.assign({}, G.partWear) : null
         }
       };
 
@@ -313,6 +315,10 @@ window.GameSave = (function () {
           G.diffOil = 100;
         }
         if (typeof f.odometer === 'number') G.odometer = f.odometer;
+        if (typeof f.batteryCharge === 'number') G.batteryCharge = f.batteryCharge;
+        if (f.partWear && typeof f.partWear === 'object') {
+          G.partWear = Object.assign({}, f.partWear);
+        }
         if (typeof f.engineTemp === 'number') G.engineTemp = f.engineTemp;
         if (typeof f.ignition === 'number') G.ignition = f.ignition;
         if (typeof f.gear === 'string') G.gear = f.gear;
