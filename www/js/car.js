@@ -2092,7 +2092,7 @@ window.buildCar = function (scene) {
       const ang = (s * Math.PI * 2) / 5;
       const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.14, 0.028), chromeMat);
       spoke.position.set(sign * 0.068, Math.cos(ang) * 0.075, Math.sin(ang) * 0.075);
-      spoke.rotation.x = -ang;
+      spoke.rotation.x = ang;
       spinGroup.add(spoke);
     }
 
