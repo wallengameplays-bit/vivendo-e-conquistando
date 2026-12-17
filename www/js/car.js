@@ -2660,6 +2660,10 @@ window.buildCar = function (scene) {
       let visible = !!partMounted;
       if (isEngineSubPart) {
         visible = !!partMounted && (blockInCar ? !isBenchBolt : isBenchBolt);
+        // O bujão de drenagem do óleo no cárter aparece mesmo com o motor fora do carro (no chão/bancada)
+        if (b.boltKey === 'oil_drain_plug' || b.boltKey === 'oil_drain_plug_bench') {
+          visible = !!partMounted;
+        }
         // Parafusos da capa da biela dos pistões só aparecem e podem estar apertados depois que o virabrequim estiver montado
         if (b.partId && b.partId.startsWith('piston') && !G.assembly.crankshaft) {
           visible = false;
