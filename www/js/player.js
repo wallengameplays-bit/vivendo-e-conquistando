@@ -197,7 +197,8 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     }
 
     // Bloqueia paredes internas do fosso quando o jogador está abaixo do nível do piso (sai apenas pela escada frontal)
-    if (G.player && G.player.y < 1.48 && G.player.onGround !== false) {
+    const playerFeetY = G.player ? (G.player.y - (G.player.crouching ? 0.95 : 1.62)) : 0;
+    if (G.player && playerFeetY < -0.14 && G.player.onGround !== false) {
       const pitMinX = 4.58;
       const pitMaxX = 5.82;
       const pitMinZ = -43.35;
