@@ -288,8 +288,23 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     const baseTerrainY = G.getSurfaceY
       ? G.getSurfaceY(G.player.x, G.player.z, G.player.y)
       : (G.getTerrainHeight ? G.getTerrainHeight(G.player.x, G.player.z) : 0);
-    const targetEyeY = baseTerrainY + 1.62;
-    G.player.y += (targetEyeY - G.player.y) * Math.min(1, dt * 12);
+    const eyeHeight = G.player.crouching ? 0.95 : 1.62;
+    const groundEyeY = baseTerrainY + eyeHeight;
+
+    if (G.player.velY === undefined) G.player.velY = 0;
+    if (G.player.onGround === undefined) G.player.onGround = true;
+
+    if (!G.player.onGround || G.player.velY > 0) {
+      G.player.velY -= 13.5 * dt;
+      G.player.y += G.player.velY * dt;
+      if (G.player.y <= groundEyeY) {
+        G.player.y = groundEyeY;
+        G.player.velY = 0;
+        G.player.onGround = true;
+      }
+    } else {
+      G.player.y += (groundEyeY - G.player.y) * Math.min(1, dt * 12);
+    }
 
     cam.position.set(G.player.x, G.player.y, G.player.z);
     cam.up.set(0, 1, 0);
