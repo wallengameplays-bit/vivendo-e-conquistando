@@ -225,12 +225,45 @@
       jumpBtn.addEventListener('touchstart', triggerJump, { passive: false });
       jumpBtn.addEventListener('click', triggerJump);
 
+      const flipBlockBtn = document.createElement('button');
+      flipBlockBtn.id = 'btn-flip-block';
+      flipBlockBtn.type = 'button';
+      flipBlockBtn.style.cssText = btnStyle + 'display:none;background:rgba(234,88,12,0.78);border-color:rgba(253,186,116,0.95);';
+      flipBlockBtn.innerHTML = '<span style="font-size:16px">↻</span><span>VIRAR</span>';
+
+      const triggerFlipBlock = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (G.hoistEngineAttached || (G.assembly && G.assembly.block)) return;
+        G.blockFlipped = !G.blockFlipped;
+        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+          window.GameAudio.playClick(G.blockFlipped ? 520 : 380, 0.08);
+        }
+      };
+      flipBlockBtn.addEventListener('touchstart', triggerFlipBlock, { passive: false });
+      flipBlockBtn.addEventListener('click', triggerFlipBlock);
+
+      wrap.appendChild(flipBlockBtn);
       wrap.appendChild(crouchBtn);
       wrap.appendChild(jumpBtn);
       document.body.appendChild(wrap);
 
       setInterval(() => {
-        wrap.style.display = (G.started && G.mode === 'walk') ? 'flex' : 'none';
+        const isWalk = G.started && G.mode === 'walk';
+        wrap.style.display = isWalk ? 'flex' : 'none';
+        if (isWalk) {
+          const blockLoose = !G.hoistEngineAttached && !(G.assembly && G.assembly.block);
+          const holdingBlock = G.holdingItem === 'block';
+          let nearBlock = false;
+          if (blockLoose && !holdingBlock && G.looseMeshes && G.looseMeshes.block && G.player) {
+            const bm = G.looseMeshes.block;
+            nearBlock = Math.hypot(G.player.x - bm.position.x, G.player.z - bm.position.z) < 2.2;
+          }
+          flipBlockBtn.style.display = (blockLoose && (holdingBlock || nearBlock)) ? 'flex' : 'none';
+          flipBlockBtn.style.background = G.blockFlipped
+            ? 'rgba(34,197,94,0.78)'
+            : 'rgba(234,88,12,0.78)';
+        }
       }, 150);
     }
   }
