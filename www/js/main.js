@@ -529,11 +529,54 @@
       if (window.GameAudio) window.GameAudio.playClick(410, 0.06);
       return;
     }
-    if (t.action === 'togglePitGrate' && typeof t.grateIndex === 'number') {
-      if (!Array.isArray(G.pitGrates)) G.pitGrates = [false, false, false];
-      G.pitGrates[t.grateIndex] = !G.pitGrates[t.grateIndex];
-      if (typeof G.syncPitGrates === 'function') G.syncPitGrates();
-      if (window.GameAudio) window.GameAudio.playClick(G.pitGrates[t.grateIndex] ? 520 : 340, 0.08);
+    if (t.action === 'placePitGrate' && typeof t.slotIndex === 'number') {
+      if (typeof G.holdingItem === 'string' && G.holdingItem.startsWith('pitGrate')) {
+        const heldIdx = parseInt(G.holdingItem.replace('pitGrate', ''), 10);
+        if (!Array.isArray(G.pitGrates)) G.pitGrates = [false, false, false, false];
+        if (!G.pitGrates[t.slotIndex] && G.pitGrateMeshes && G.pitGrateMeshes[heldIdx]) {
+          // Troca o índice visual se necessário para manter a posição exata do slot
+          G.pitGrates[t.slotIndex] = true;
+          const slotPos = G.pitGrateGhosts[t.slotIndex].position;
+          G.pitGrateMeshes[heldIdx].position.set(slotPos.x, 0.028, slotPos.z);
+          G.pitGrateMeshes[heldIdx].userData.pitPos = [slotPos.x, 0.028, slotPos.z];
+          G.pitGrateMeshes[heldIdx].userData.placedSlot = t.slotIndex;
+          G.holdingItem = null;
+          if (typeof G.syncPitGrates === 'function') G.syncPitGrates();
+          if (window.GameAudio) window.GameAudio.playClick(540, 0.08);
+        }
+      }
+      return;
+    }
+
+    if (t.action === 'pickupPitGrate' && typeof t.grateIndex === 'number') {
+      if (!Array.isArray(G.pitGrates)) G.pitGrates = [false, false, false, false];
+      const gm = G.pitGrateMeshes && G.pitGrateMeshes[t.grateIndex];
+      const placedSlot = (gm && typeof gm.userData.placedSlot === 'number') ? gm.userData.placedSlot : (G.pitGrates[t.grateIndex] ? t.grateIndex : -1);
+      if (placedSlot >= 0 && G.pitGrates[placedSlot]) {
+        // Já está encaixada no fosso: exige segurar por 5 segundos para retirar
+        const now = performance.now();
+        if (!G._grateHoldState || G._grateHoldState.idx !== t.grateIndex || now - G._grateHoldState.last > 1200) {
+          G._grateHoldState = { idx: t.grateIndex, start: now, last: now };
+          if (window.GameAudio) window.GameAudio.playClick(260, 0.06);
+          return;
+        }
+        G._grateHoldState.last = now;
+        if (now - G._grateHoldState.start >= 5000) {
+          G.pitGrates[placedSlot] = false;
+          if (gm) gm.userData.placedSlot = undefined;
+          G.holdingItem = 'pitGrate' + t.grateIndex;
+          G._grateHoldState = null;
+          if (typeof G.syncPitGrates === 'function') G.syncPitGrates();
+          if (window.GameAudio) window.GameAudio.playClick(620, 0.1);
+        }
+        return;
+      }
+      // Solta no chão: 1 toque pega na mão para levar ou guardar onde quiser
+      if (!G.holdingItem) {
+        G.holdingItem = 'pitGrate' + t.grateIndex;
+        if (typeof G.syncPitGrates === 'function') G.syncPitGrates();
+        if (window.GameAudio) window.GameAudio.playClick(460, 0.07);
+      }
       return;
     }
 
