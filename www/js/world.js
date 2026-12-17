@@ -1212,7 +1212,7 @@ window.buildWorld = function (scene) {
       gGroup.add(bar);
     }
 
-    const yardGratePos = [8.4, 0.03 + gi * 0.06, -34.2];
+    const yardGratePos = [8.4 + gi * 1.65, 0.03, -34.2];
     const pitGrateZ = pitMinZ + (gi + 0.5) * grateStepZ;
     const gId = 'pitGrate' + gi;
 
@@ -1220,6 +1220,7 @@ window.buildWorld = function (scene) {
       action: 'pickupPitGrate',
       grateIndex: gi,
       partId: gId,
+      placedSlot: -1,
       yardPos: yardGratePos,
       pitPos: [pitX, 0.028, pitGrateZ],
       label: `Grelha da Vala ${gi + 1}/4`
@@ -1254,14 +1255,13 @@ window.buildWorld = function (scene) {
     G.pitGrateMeshes.forEach((gm, idx) => {
       gm.visible = true;
       if (idx === heldIdx && G.player) {
-        // Posiciona a grelha visível na frente do jogador enquanto está na mão
         const yaw = G.player.yaw || 0;
         const hx = G.player.x - Math.sin(yaw) * 1.15;
         const hz = G.player.z - Math.cos(yaw) * 1.15;
         const hy = Math.max(0.25, (G.player.y || 1.62) - 0.55);
         gm.position.set(hx, hy, hz);
         gm.rotation.set(0.18, yaw, 0);
-      } else if (G.pitGrates && G.pitGrates[idx]) {
+      } else if (typeof gm.userData.placedSlot === 'number' && gm.userData.placedSlot >= 0 && G.pitGrates && G.pitGrates[gm.userData.placedSlot]) {
         const p = gm.userData.pitPos;
         gm.position.set(p[0], p[1], p[2]);
         gm.rotation.set(0, 0, 0);
