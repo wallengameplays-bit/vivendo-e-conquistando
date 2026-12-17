@@ -775,10 +775,44 @@ window.buildCar = function (scene) {
 
     const g = new THREE.Group();
     if (partId.startsWith('wheel')) {
-      g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.17, 18), tireMat));
-      g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.176, 16), chromeMat));
+      // Pneu com banda de rodagem e ombros arredondados (deitado no eixo Y)
+      g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.155, 24), tireMat));
+
+      const shoulderGeo = new THREE.TorusGeometry(0.222, 0.038, 10, 24);
+      const shoulderTop = new THREE.Mesh(shoulderGeo, tireMat);
+      shoulderTop.rotation.x = Math.PI / 2;
+      shoulderTop.position.y = 0.056;
+      g.add(shoulderTop);
+
+      const shoulderBot = new THREE.Mesh(shoulderGeo, tireMat);
+      shoulderBot.rotation.x = Math.PI / 2;
+      shoulderBot.position.y = -0.056;
+      g.add(shoulderBot);
+
+      // Aro externo com borda funda (offset)
+      const rimOuterLip = new THREE.Mesh(new THREE.TorusGeometry(0.152, 0.015, 8, 22), chromeMat);
+      rimOuterLip.rotation.x = Math.PI / 2;
+      rimOuterLip.position.y = 0.078;
+      g.add(rimOuterLip);
+
+      g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.152, 0.152, 0.145, 20), darkMetal));
+
+      // 5 raios esportivos metálicos
+      for (let s = 0; s < 5; s++) {
+        const ang = (s * Math.PI * 2) / 5;
+        const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.022, 0.028), chromeMat);
+        spoke.position.set(Math.cos(ang) * 0.075, 0.068, Math.sin(ang) * 0.075);
+        spoke.rotation.y = -ang;
+        g.add(spoke);
+      }
+
+      // Cubo central (calota do centro)
+      g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.052, 0.172, 16), chromeMat));
+      g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.178, 12), darkMetal));
+
+      // 4 furos das porcas de roda
       [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2].forEach((a) => {
-        const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.18, 6), darkMetal);
+        const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.18, 6), darkMetal);
         hole.position.set(Math.cos(a) * 0.075, 0, Math.sin(a) * 0.075);
         g.add(hole);
       });
