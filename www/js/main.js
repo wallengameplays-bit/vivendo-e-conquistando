@@ -761,7 +761,11 @@
     }
     if (t.action === 'fillDiffOil' && G.holdingItem === 'diffOilBottle') {
       const lvl = (G.fluidBottleLevels && typeof G.fluidBottleLevels.diffOilBottle === 'number') ? G.fluidBottleLevels.diffOilBottle : 100;
-      if (lvl > 0 && (G.diffOil || 0) < 100) {
+      if (lvl <= 0) {
+        if (window.GameAudio) window.GameAudio.playClick(220, 0.08);
+        return;
+      }
+      if ((G.diffOil || 0) < 100) {
         const add = Math.min(25, lvl, 100 - (G.diffOil || 0));
         G.diffOil = Math.min(100, (G.diffOil || 0) + add);
         if (G.fluidBottleLevels) G.fluidBottleLevels.diffOilBottle = Math.max(0, lvl - add);
