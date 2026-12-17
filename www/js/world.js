@@ -14,9 +14,9 @@ window.buildWorld = function (scene) {
   const hFront = 3.6;
   const hBack = 5.0;
 
-  const benchX = 13.2;
+  const benchX = 13.7;
   const benchZ = shedZ - shedD / 2 + 0.62;
-  const benchW = 4.6;
+  const benchW = 5.6;
   const benchD = 1.05;
   const benchTopY = 0.96;
 
@@ -1259,11 +1259,11 @@ window.buildWorld = function (scene) {
 
   // Bancada de madeira
   addBox(benchW, 0.12, benchD, 0xc2410c, benchX, 0.90, benchZ, 0, 0, 0, true, true, true);
-  addBox(0.16, 0.88, 0.16, 0x7c2d12, benchX - 2.1, 0.44, benchZ - 0.4, 0, 0, 0, true, true, false);
-  addBox(0.16, 0.88, 0.16, 0x7c2d12, benchX + 2.1, 0.44, benchZ - 0.4, 0, 0, 0, true, true, false);
-  addBox(0.16, 0.88, 0.16, 0x7c2d12, benchX - 2.1, 0.44, benchZ + 0.4, 0, 0, 0, true, true, false);
-  addBox(0.16, 0.88, 0.16, 0x7c2d12, benchX + 2.1, 0.44, benchZ + 0.4, 0, 0, 0, true, true, false);
-  addBox(4.3, 0.08, 0.85, 0x9a3412, benchX, 0.32, benchZ, 0, 0, 0, false, true, false);
+  addBox(0.16, 0.88, 0.16, 0x7c2d12, benchX - 2.6, 0.44, benchZ - 0.4, 0, 0, 0, true, true, false);
+  addBox(0.16, 0.88, 0.16, 0x7c2d12, benchX + 2.6, 0.44, benchZ - 0.4, 0, 0, 0, true, true, false);
+  addBox(0.16, 0.88, 0.16, 0x7c2d12, benchX - 2.6, 0.44, benchZ + 0.4, 0, 0, 0, true, true, false);
+  addBox(0.16, 0.88, 0.16, 0x7c2d12, benchX + 2.6, 0.44, benchZ + 0.4, 0, 0, 0, true, true, false);
+  addBox(5.3, 0.08, 0.85, 0x9a3412, benchX, 0.32, benchZ, 0, 0, 0, false, true, false);
 
   // ==================== MOTOCA 99 (COM TANQUE INTERAGÍVEL E HITBOX AJUSTADO) ====================
   const motoGroup = new THREE.Group();
