@@ -1287,7 +1287,7 @@ window.buildWorld = function (scene) {
   };
   setInterval(() => {
     if (typeof G.syncPitGrates === 'function') G.syncPitGrates();
-  }, 50);
+  }, 150);
 
   addBox(shedW, hBack, 0.28, wallColor, shedX, hBack / 2, shedZ - shedD / 2 + 0.14, 0, 0, 0, true, true, true);
 
