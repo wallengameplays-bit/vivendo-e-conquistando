@@ -124,6 +124,11 @@ window.GameSave = (function () {
         hoistLift: G.hoistLift || 0,
         hoistEngineAttached: !!G.hoistEngineAttached,
         blockFlipped: !!G.blockFlipped,
+        pitGrates: Array.isArray(G.pitGrates) ? G.pitGrates.slice(0, 4) : [false, false, false, false],
+        pitGrateSlots: G.pitGrateMeshes ? G.pitGrateMeshes.map((gm) => ({
+          placedSlot: (gm && typeof gm.userData.placedSlot === 'number') ? gm.userData.placedSlot : -1,
+          pitPos: (gm && Array.isArray(gm.userData.pitPos)) ? gm.userData.pitPos.slice(0, 3) : null
+        })) : null,
         fluids: {
           fuel: G.fuel,
           jerrycanFuel: G.jerrycanFuel,
@@ -268,6 +273,24 @@ window.GameSave = (function () {
       G.hoistLift = data.hoistLift || 0;
       G.hoistEngineAttached = !!data.hoistEngineAttached;
       G.blockFlipped = !!data.blockFlipped;
+
+      if (Array.isArray(data.pitGrates) && data.pitGrates.length === 4) {
+        G.pitGrates = data.pitGrates.map((v) => !!v);
+      }
+      if (Array.isArray(data.pitGrateSlots) && G.pitGrateMeshes) {
+        data.pitGrateSlots.forEach((info, idx) => {
+          const gm = G.pitGrateMeshes[idx];
+          if (!gm || !info) return;
+          gm.userData.placedSlot = typeof info.placedSlot === 'number' ? info.placedSlot : -1;
+          if (Array.isArray(info.pitPos) && info.pitPos.length === 3) {
+            gm.userData.pitPos = info.pitPos.slice(0, 3);
+          }
+          if (gm.userData.placedSlot >= 0 && G.pitGrates && G.pitGrates[gm.userData.placedSlot] && Array.isArray(gm.userData.pitPos)) {
+            gm.position.set(gm.userData.pitPos[0], gm.userData.pitPos[1], gm.userData.pitPos[2]);
+          }
+        });
+      }
+      if (typeof G.syncPitGrates === 'function') G.syncPitGrates();
 
       if (data.fluids) {
         const f = data.fluids;
