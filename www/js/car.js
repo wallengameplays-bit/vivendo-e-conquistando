@@ -1733,6 +1733,108 @@ window.buildCar = function (scene) {
     G.interactables.push(oilFillHit);
   }
 
+  // ==================== SISTEMA DE IGNIÇÃO: DISTRIBUIDOR, VELAS E CABOS ====================
+  function createDistributorMesh() {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.026, 0.11, 12), castIron);
+    g.add(body);
+    const cap = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.036, 0.036, 0.045, 12),
+      new THREE.MeshLambertMaterial({ color: 0xb45309 })
+    );
+    cap.position.y = 0.07;
+    g.add(cap);
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2 + Math.PI / 4;
+      const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.009, 0.022, 8), new THREE.MeshLambertMaterial({ color: 0x92400e }));
+      tower.position.set(Math.cos(a) * 0.02, 0.096, Math.sin(a) * 0.02);
+      g.add(tower);
+    }
+    const centerTower = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.010, 0.026, 8), new THREE.MeshLambertMaterial({ color: 0x1f2937 }));
+    centerTower.position.y = 0.098;
+    g.add(centerTower);
+    return g;
+  }
+
+  function createSparkPlugMesh() {
+    const g = new THREE.Group();
+    const thread = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.022, 8), darkMetal);
+    thread.position.y = -0.014;
+    g.add(thread);
+    const hex = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.014, 6), chromeMat);
+    hex.position.y = 0.004;
+    g.add(hex);
+    const ceramic = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.009, 0.010, 0.032, 10),
+      new THREE.MeshLambertMaterial({ color: 0xf8fafc })
+    );
+    ceramic.position.y = 0.026;
+    g.add(ceramic);
+    const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.012, 8), chromeMat);
+    tip.position.y = 0.046;
+    g.add(tip);
+    return g;
+  }
+
+  function createSparkWiresMesh() {
+    const g = new THREE.Group();
+    const wireMat = new THREE.MeshLambertMaterial({ color: 0xdc2626 });
+    const bootMat = new THREE.MeshLambertMaterial({ color: 0x111827 });
+    const distPos = [-0.17, 0.145, -0.06];
+    const plugZs = [-0.145, -0.048, 0.048, 0.145];
+    plugZs.forEach((pz, idx) => {
+      const a = (idx * Math.PI) / 2 + Math.PI / 4;
+      const start = new THREE.Vector3(distPos[0] + Math.cos(a) * 0.02, distPos[1] + 0.098, distPos[2] + Math.sin(a) * 0.02);
+      const mid = new THREE.Vector3(-0.22, 0.21 + idx * 0.006, (distPos[2] + pz) * 0.5);
+      const end = new THREE.Vector3(-0.145, 0.155, pz);
+      const curve = new THREE.CatmullRomCurve3([start, mid, end]);
+      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.005, 8, false), wireMat);
+      g.add(tube);
+      const boot = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.024, 8), bootMat);
+      boot.position.copy(end);
+      g.add(boot);
+    });
+    return g;
+  }
+
+  registerEngineSubPart(
+    'distributor',
+    'Distribuidor',
+    [benchX + 0.58, benchTopY + 0.06, benchZ - 0.16],
+    createDistributorMesh,
+    [-0.17, 0.145, -0.06],
+    [0.10, 0.14, 0.10],
+    [
+      ['dist_b1', 0, -0.04, 0.036, 'Parafuso de Fixação do Distribuidor', 'y']
+    ]
+  );
+
+  const sparkPlugZs = [-0.145, -0.048, 0.048, 0.145];
+  sparkPlugZs.forEach((pz, i) => {
+    const idx = i + 1;
+    registerEngineSubPart(
+      'sparkPlug' + idx,
+      'Vela de Ignição ' + idx,
+      [benchX + 0.42 + i * 0.07, benchTopY + 0.025, benchZ + 0.16],
+      createSparkPlugMesh,
+      [-0.145, 0.145, pz],
+      [0.06, 0.09, 0.06],
+      [
+        ['sp' + idx + '_b1', 0, 0.004, 0, 'Porca da Vela ' + idx, 'y']
+      ]
+    );
+  });
+
+  registerEngineSubPart(
+    'sparkWires',
+    'Cabos de Vela',
+    [benchX + 0.72, benchTopY + 0.03, benchZ + 0.14],
+    createSparkWiresMesh,
+    [0, 0, 0],
+    [0.16, 0.12, 0.34],
+    []
+  );
+
   // Alternador em cima da bancada (X = 14.92, Z = -44.80)
   registerEngineSubPart(
     'alternator',
