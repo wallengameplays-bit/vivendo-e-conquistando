@@ -529,6 +529,14 @@
       if (window.GameAudio) window.GameAudio.playClick(410, 0.06);
       return;
     }
+    if (t.action === 'togglePitGrate' && typeof t.grateIndex === 'number') {
+      if (!Array.isArray(G.pitGrates)) G.pitGrates = [false, false, false];
+      G.pitGrates[t.grateIndex] = !G.pitGrates[t.grateIndex];
+      if (typeof G.syncPitGrates === 'function') G.syncPitGrates();
+      if (window.GameAudio) window.GameAudio.playClick(G.pitGrates[t.grateIndex] ? 520 : 340, 0.08);
+      return;
+    }
+
     if (t.action === 'installPart' && t.partId && G.holdingItem) {
       const matches = t.partId.startsWith('wheel')
         ? G.holdingItem.startsWith('wheel')
