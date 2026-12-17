@@ -279,6 +279,8 @@ window.GameSave = (function () {
         }
         G.oilChangeOdo = typeof f.oilChangeOdo === 'number' ? f.oilChangeOdo : null;
         G.nextOilChangeKm = typeof f.nextOilChangeKm === 'number' ? f.nextOilChangeKm : null;
+        G.diffOilChangeOdo = typeof f.diffOilChangeOdo === 'number' ? f.diffOilChangeOdo : null;
+        G.nextDiffOilChangeKm = typeof f.nextDiffOilChangeKm === 'number' ? f.nextDiffOilChangeKm : null;
         if (typeof f.brakeFluid === 'number') G.brakeFluid = f.brakeFluid;
         if (typeof f.diffOil === 'number') {
           G.diffOil = f.diffOil;
@@ -313,6 +315,7 @@ window.GameSave = (function () {
 
       if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
       if (typeof G.updateOilSticker === 'function') G.updateOilSticker();
+      if (typeof G.updateDiffOilSticker === 'function') G.updateDiffOilSticker();
       return true;
     } catch (e) {
       return false;
