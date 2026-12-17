@@ -286,6 +286,13 @@ window.buildCar = function (scene) {
     flywheel.position.z = -0.25;
     g.add(flywheel);
 
+    // Capas de mancal (traseira e dianteira) onde entram os 2 parafusos de cada lado
+    [-0.19, 0.19].forEach((mz) => {
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.032, 0.038), castIron);
+      cap.position.set(0, -0.012, mz);
+      g.add(cap);
+    });
+
     const crankSpecs = [
       { z: -0.15, dir: 1 },
       { z: -0.05, dir: -1 },
@@ -2585,6 +2592,10 @@ window.buildCar = function (scene) {
       let visible = !!partMounted;
       if (isEngineSubPart) {
         visible = !!partMounted && (blockInCar ? !isBenchBolt : isBenchBolt);
+        // Parafusos da capa da biela dos pistões só aparecem depois que o virabrequim estiver montado
+        if (b.partId && b.partId.startsWith('piston')) {
+          visible = visible && !!G.assembly.crankshaft;
+        }
       }
 
       if (b.partId === 'battery') {
