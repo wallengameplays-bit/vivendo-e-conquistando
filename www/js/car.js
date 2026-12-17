@@ -46,6 +46,7 @@ window.buildCar = function (scene) {
     'wheelFL', 'wheelFR', 'wheelRL', 'wheelRR',
     'block', 'crankshaft', 'piston1', 'piston2', 'piston3', 'piston4',
     'oilPan', 'head', 'valveCover', 'alternator', 'belt', 'carburetor', 'starter',
+    'distributor', 'sparkPlug1', 'sparkPlug2', 'sparkPlug3', 'sparkPlug4', 'sparkWires',
     'radiator', 'coolantTank', 'battery', 'brakeReservoir',
     'differential', 'driveshaft'
   ];
