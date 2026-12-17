@@ -175,6 +175,64 @@
       if (performance.now() - lastTapTime < 450) return;
       handleWorldTap();
     });
+
+    // ==================== BOTÕES DISCRETOS: AGACHAR E PULAR ====================
+    if (!document.getElementById('walk-action-btns')) {
+      const wrap = document.createElement('div');
+      wrap.id = 'walk-action-btns';
+      wrap.style.cssText = 'position:fixed;right:18px;bottom:28px;display:flex;flex-direction:column;gap:10px;z-index:900;user-select:none;-webkit-user-select:none;touch-action:none;';
+
+      const btnStyle = 'width:52px;height:52px;border-radius:50%;border:1.5px solid rgba(255,255,255,0.45);background:rgba(15,23,42,0.52);color:#f8fafc;font-size:11px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;backdrop-filter:blur(4px);line-height:1.05;';
+
+      const crouchBtn = document.createElement('button');
+      crouchBtn.id = 'btn-crouch';
+      crouchBtn.type = 'button';
+      crouchBtn.style.cssText = btnStyle;
+      crouchBtn.innerHTML = '<span style="font-size:16px">⤓</span><span>AGACH.</span>';
+
+      const jumpBtn = document.createElement('button');
+      jumpBtn.id = 'btn-jump';
+      jumpBtn.type = 'button';
+      jumpBtn.style.cssText = btnStyle;
+      jumpBtn.innerHTML = '<span style="font-size:16px">⤒</span><span>PULAR</span>';
+
+      const toggleCrouch = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        G.player.crouching = !G.player.crouching;
+        crouchBtn.style.background = G.player.crouching
+          ? 'rgba(34,197,94,0.68)'
+          : 'rgba(15,23,42,0.52)';
+        crouchBtn.style.borderColor = G.player.crouching
+          ? 'rgba(134,239,172,0.95)'
+          : 'rgba(255,255,255,0.45)';
+      };
+      crouchBtn.addEventListener('touchstart', toggleCrouch, { passive: false });
+      crouchBtn.addEventListener('click', toggleCrouch);
+
+      const triggerJump = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (G.mode !== 'walk') return;
+        G.player.crouching = false;
+        crouchBtn.style.background = 'rgba(15,23,42,0.52)';
+        crouchBtn.style.borderColor = 'rgba(255,255,255,0.45)';
+        if (G.player.onGround !== false) {
+          G.player.velY = 4.9;
+          G.player.onGround = false;
+        }
+      };
+      jumpBtn.addEventListener('touchstart', triggerJump, { passive: false });
+      jumpBtn.addEventListener('click', triggerJump);
+
+      wrap.appendChild(crouchBtn);
+      wrap.appendChild(jumpBtn);
+      document.body.appendChild(wrap);
+
+      setInterval(() => {
+        wrap.style.display = (G.started && G.mode === 'walk') ? 'flex' : 'none';
+      }, 150);
+    }
   }
 
   // ==================== IGNIÇÃO E SOM DE PARTIDA REALISTA ====================
