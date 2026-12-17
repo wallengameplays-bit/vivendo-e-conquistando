@@ -729,11 +729,16 @@
     }
 
     if (t.action === 'fillCoolant' && G.holdingItem === 'coolantBottle') {
-      const lvl = (G.fluidBottleLevels && typeof G.fluidBottleLevels.coolantBottle === 'number') ? G.fluidBottleLevels.coolantBottle : 100;
-      if (lvl > 0 && (G.coolant || 0) < 100) {
+      if (!G.fluidBottleLevels) G.fluidBottleLevels = {};
+      const lvl = typeof G.fluidBottleLevels.coolantBottle === 'number' ? G.fluidBottleLevels.coolantBottle : 100;
+      if (lvl <= 0) {
+        if (window.GameAudio) window.GameAudio.playClick(220, 0.08);
+        return;
+      }
+      if ((G.coolant || 0) < 100) {
         const add = Math.min(25, lvl, 100 - (G.coolant || 0));
         G.coolant = Math.min(100, (G.coolant || 0) + add);
-        if (G.fluidBottleLevels) G.fluidBottleLevels.coolantBottle = Math.max(0, lvl - add);
+        G.fluidBottleLevels.coolantBottle = Math.max(0, lvl - add);
         if (window.GameAudio) window.GameAudio.playClick(320, 0.09);
       }
       return;
