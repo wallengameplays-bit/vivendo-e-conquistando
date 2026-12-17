@@ -111,6 +111,24 @@
         touchState.lookMoved = false;
         G.isLookingCam = true;
         G.lastCamTouchTime = performance.now();
+
+        // Segurar 5s para retirar grelha encaixada na vala
+        if (G.currentTarget && G.currentTarget.action === 'pickupPitGrate' && typeof G.currentTarget.grateIndex === 'number') {
+          const gi = G.currentTarget.grateIndex;
+          const gm = G.pitGrateMeshes && G.pitGrateMeshes[gi];
+          const placedSlot = (gm && typeof gm.userData.placedSlot === 'number') ? gm.userData.placedSlot : (G.pitGrates && G.pitGrates[gi] ? gi : -1);
+          if (placedSlot >= 0 && G.pitGrates && G.pitGrates[placedSlot]) {
+            if (G._grateHoldTimer) clearTimeout(G._grateHoldTimer);
+            G._grateHoldTimer = setTimeout(() => {
+              if (!G.isLookingCam || G.holdingItem) return;
+              G.pitGrates[placedSlot] = false;
+              if (gm) gm.userData.placedSlot = undefined;
+              G.holdingItem = 'pitGrate' + gi;
+              if (typeof G.syncPitGrates === 'function') G.syncPitGrates();
+              if (window.GameAudio) window.GameAudio.playClick(620, 0.1);
+            }, 5000);
+          }
+        }
       }
     }, { passive: false });
 
@@ -162,6 +180,10 @@
           touchState.lookId = null;
           touchState.pinchDist = 0;
           G.isLookingCam = false;
+          if (G._grateHoldTimer) {
+            clearTimeout(G._grateHoldTimer);
+            G._grateHoldTimer = null;
+          }
           G.lastCamTouchTime = performance.now();
           break;
         }
@@ -553,22 +575,8 @@
       const gm = G.pitGrateMeshes && G.pitGrateMeshes[t.grateIndex];
       const placedSlot = (gm && typeof gm.userData.placedSlot === 'number') ? gm.userData.placedSlot : (G.pitGrates[t.grateIndex] ? t.grateIndex : -1);
       if (placedSlot >= 0 && G.pitGrates[placedSlot]) {
-        // Já está encaixada no fosso: exige segurar por 5 segundos para retirar
-        const now = performance.now();
-        if (!G._grateHoldState || G._grateHoldState.idx !== t.grateIndex || now - G._grateHoldState.last > 1200) {
-          G._grateHoldState = { idx: t.grateIndex, start: now, last: now };
-          if (window.GameAudio) window.GameAudio.playClick(260, 0.06);
-          return;
-        }
-        G._grateHoldState.last = now;
-        if (now - G._grateHoldState.start >= 5000) {
-          G.pitGrates[placedSlot] = false;
-          if (gm) gm.userData.placedSlot = undefined;
-          G.holdingItem = 'pitGrate' + t.grateIndex;
-          G._grateHoldState = null;
-          if (typeof G.syncPitGrates === 'function') G.syncPitGrates();
-          if (window.GameAudio) window.GameAudio.playClick(620, 0.1);
-        }
+        // Inicia contagem de 5 segundos ao segurar na grelha encaixada
+        if (window.GameAudio) window.GameAudio.playClick(260, 0.06);
         return;
       }
       // Solta no chão: 1 toque pega na mão para levar ou guardar onde quiser
