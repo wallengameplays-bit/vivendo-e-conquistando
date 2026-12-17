@@ -167,13 +167,13 @@ window.buildWorld = function (scene) {
       const isCarQuery = typeof currentY === 'object' && currentY !== null && currentY.isVehicle;
 
       if (!isCarQuery && Math.abs(x - pitCenterX) <= pitHalfW && z >= pitMinZ && z <= stairMaxZ) {
+        // Verifica se existe grelha colocada nesse quarto da vala (incluindo a escada)
+        const fullPitLen = stairMaxZ - pitMinZ;
+        const grateIdx = Math.max(0, Math.min(3, Math.floor(((z - pitMinZ) / fullPitLen) * 4)));
+        if (G.pitGrates && G.pitGrates[grateIdx]) {
+          return 0.04;
+        }
         if (z <= pitMaxZ) {
-          // Verifica se existe grelha colocada nesse terço da vala
-          const pitLenTmp = pitMaxZ - pitMinZ;
-          const grateIdx = Math.max(0, Math.min(2, Math.floor(((z - pitMinZ) / pitLenTmp) * 3)));
-          if (G.pitGrates && G.pitGrates[grateIdx]) {
-            return 0.04;
-          }
           return pitFloorY;
         }
         // Rampa/escada frontal de acesso à vala (Z de -38.15 até -36.55)
@@ -1183,16 +1183,26 @@ window.buildWorld = function (scene) {
     addBox(pitW - 0.06, 0.02, 0.05, 0xfacc15, pitX, stepY + 0.055, stepZ + 0.11, 0, 0, 0, false, false, false);
   }
 
-  // ==================== 3 GRELHAS MODULARES PARA COBRIR A VALA ====================
-  if (!Array.isArray(G.pitGrates)) {
-    G.pitGrates = [false, false, false];
+  // ==================== 4 GRELHAS MODULARES (COBRE A VALA INTEIRA + ESCADA) ====================
+  if (!Array.isArray(G.pitGrates) || G.pitGrates.length !== 4) {
+    G.pitGrates = [false, false, false, false];
   }
   G.pitGrateMeshes = [];
-  const grateLen = (pitLen / 3) - 0.03;
+  G.pitGrateGhosts = [];
+  const fullPitEndZ = -36.55;
+  const fullPitLen = fullPitEndZ - pitMinZ;
+  const grateStepZ = fullPitLen / 4;
+  const grateLen = grateStepZ - 0.03;
   const grateMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
   const grateBarMat = new THREE.MeshLambertMaterial({ color: 0x64748b });
+  const grateGhostMat = new THREE.MeshBasicMaterial({
+    color: 0x22c55e,
+    transparent: true,
+    opacity: 0.36,
+    wireframe: false
+  });
 
-  for (let gi = 0; gi < 3; gi++) {
+  for (let gi = 0; gi < 4; gi++) {
     const gGroup = new THREE.Group();
     const frame = new THREE.Mesh(new THREE.BoxGeometry(pitW + 0.14, 0.045, grateLen), grateMat);
     gGroup.add(frame);
@@ -1203,29 +1213,58 @@ window.buildWorld = function (scene) {
     }
 
     const yardGratePos = [8.4, 0.03 + gi * 0.06, -34.2];
-    const pitGrateZ = pitMinZ + (gi + 0.5) * (pitLen / 3);
+    const pitGrateZ = pitMinZ + (gi + 0.5) * grateStepZ;
+    const gId = 'pitGrate' + gi;
+
     gGroup.userData = {
-      action: 'togglePitGrate',
+      action: 'pickupPitGrate',
       grateIndex: gi,
+      partId: gId,
       yardPos: yardGratePos,
       pitPos: [pitX, 0.028, pitGrateZ],
-      label: `Grelha da Vala ${gi + 1}/3`
+      label: `Grelha da Vala ${gi + 1}/4`
     };
     const pos = G.pitGrates[gi] ? gGroup.userData.pitPos : yardGratePos;
     gGroup.position.set(pos[0], pos[1], pos[2]);
     scene.add(gGroup);
     G.pitGrateMeshes.push(gGroup);
+    if (G.looseMeshes) G.looseMeshes[gId] = gGroup;
     G.interactables.push(frame);
     frame.userData = gGroup.userData;
+
+    // Fantasma de encaixe sequencial (fundo -> escada)
+    const ghost = new THREE.Mesh(new THREE.BoxGeometry(pitW + 0.14, 0.05, grateLen), grateGhostMat);
+    ghost.position.set(pitX, 0.032, pitGrateZ);
+    ghost.visible = false;
+    ghost.userData = {
+      action: 'placePitGrate',
+      slotIndex: gi,
+      label: `Encaixar Grelha ${gi + 1}/4`
+    };
+    scene.add(ghost);
+    G.pitGrateGhosts.push(ghost);
+    G.interactables.push(ghost);
   }
 
   G.syncPitGrates = function () {
     if (!G.pitGrateMeshes) return;
+    const holdingGrate = typeof G.holdingItem === 'string' && G.holdingItem.startsWith('pitGrate');
+    const nextFreeSlot = G.pitGrates.findIndex((placed) => !placed);
     G.pitGrateMeshes.forEach((gm, idx) => {
-      const p = (G.pitGrates && G.pitGrates[idx]) ? gm.userData.pitPos : gm.userData.yardPos;
-      gm.position.set(p[0], p[1], p[2]);
+      if (G.pitGrates && G.pitGrates[idx]) {
+        const p = gm.userData.pitPos;
+        gm.position.set(p[0], p[1], p[2]);
+      }
     });
+    if (G.pitGrateGhosts) {
+      G.pitGrateGhosts.forEach((gh, idx) => {
+        gh.visible = holdingGrate && idx === nextFreeSlot;
+      });
+    }
   };
+  setInterval(() => {
+    if (typeof G.syncPitGrates === 'function') G.syncPitGrates();
+  }, 150);
 
   addBox(shedW, hBack, 0.28, wallColor, shedX, hBack / 2, shedZ - shedD / 2 + 0.14, 0, 0, 0, true, true, true);
 
