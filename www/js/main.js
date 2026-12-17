@@ -265,6 +265,71 @@
       flipBlockBtn.addEventListener('touchstart', triggerFlipBlock, { passive: false });
       flipBlockBtn.addEventListener('click', triggerFlipBlock);
 
+      // Botão que aparece ao tocar em uma grelha encaixada (segure 5s para remover)
+      const rmGrateBtn = document.createElement('button');
+      rmGrateBtn.id = 'btn-remove-grate';
+      rmGrateBtn.type = 'button';
+      rmGrateBtn.style.cssText = 'position:fixed;left:50%;bottom:118px;transform:translateX(-50%);padding:10px 18px;border-radius:14px;border:2px solid rgba(252,165,165,0.95);background:rgba(185,28,28,0.88);color:#fff;font-size:13px;font-weight:800;z-index:950;display:none;user-select:none;-webkit-user-select:none;touch-action:none;box-shadow:0 4px 12px rgba(0,0,0,0.4);';
+      rmGrateBtn.textContent = 'SEGURE 5s PARA REMOVER';
+      document.body.appendChild(rmGrateBtn);
+
+      let rmInterval = null;
+      let rmStart = 0;
+
+      const stopRmHold = (e) => {
+        if (e) { e.preventDefault(); e.stopPropagation(); }
+        if (rmInterval) { clearInterval(rmInterval); rmInterval = null; }
+        rmGrateBtn.textContent = 'SEGURE 5s PARA REMOVER';
+        rmGrateBtn.style.background = 'rgba(185,28,28,0.88)';
+      };
+
+      const startRmHold = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!G._pendingRemoveGrate || G.holdingItem) return;
+        rmStart = performance.now();
+        rmGrateBtn.style.background = 'rgba(234,88,12,0.95)';
+        if (rmInterval) clearInterval(rmInterval);
+        rmInterval = setInterval(() => {
+          const left = Math.max(0, 5 - (performance.now() - rmStart) / 1000);
+          rmGrateBtn.textContent = `REMOVENDO... ${Math.ceil(left)}s`;
+          if (left <= 0) {
+            clearInterval(rmInterval);
+            rmInterval = null;
+            const info = G._pendingRemoveGrate;
+            G._pendingRemoveGrate = null;
+            rmGrateBtn.style.display = 'none';
+            if (info && G.pitGrates && G.pitGrateMeshes && G.pitGrateMeshes[info.idx]) {
+              G.pitGrates[info.slot] = false;
+              G.pitGrateMeshes[info.idx].userData.placedSlot = -1;
+              G.holdingItem = 'pitGrate' + info.idx;
+              if (typeof G.syncPitGrates === 'function') G.syncPitGrates();
+              if (window.GameAudio) window.GameAudio.playClick(620, 0.1);
+            }
+          }
+        }, 100);
+      };
+
+      rmGrateBtn.addEventListener('touchstart', startRmHold, { passive: false });
+      rmGrateBtn.addEventListener('touchend', stopRmHold, { passive: false });
+      rmGrateBtn.addEventListener('touchcancel', stopRmHold, { passive: false });
+      rmGrateBtn.addEventListener('mousedown', startRmHold);
+      rmGrateBtn.addEventListener('mouseup', stopRmHold);
+      rmGrateBtn.addEventListener('mouseleave', stopRmHold);
+
+      G.showGrateRemoveBtn = function () {
+        rmGrateBtn.textContent = 'SEGURE 5s PARA REMOVER';
+        rmGrateBtn.style.background = 'rgba(185,28,28,0.88)';
+        rmGrateBtn.style.display = 'block';
+        if (G._hideRmBtnTimer) clearTimeout(G._hideRmBtnTimer);
+        G._hideRmBtnTimer = setTimeout(() => {
+          if (!rmInterval) {
+            rmGrateBtn.style.display = 'none';
+            G._pendingRemoveGrate = null;
+          }
+        }, 8000);
+      };
+
       wrap.appendChild(flipBlockBtn);
       wrap.appendChild(crouchBtn);
       wrap.appendChild(jumpBtn);
@@ -573,10 +638,14 @@
     if (t.action === 'pickupPitGrate' && typeof t.grateIndex === 'number') {
       if (!Array.isArray(G.pitGrates)) G.pitGrates = [false, false, false, false];
       const gm = G.pitGrateMeshes && G.pitGrateMeshes[t.grateIndex];
-      const placedSlot = (gm && typeof gm.userData.placedSlot === 'number') ? gm.userData.placedSlot : (G.pitGrates[t.grateIndex] ? t.grateIndex : -1);
+      const placedSlot = (gm && typeof gm.userData.placedSlot === 'number') ? gm.userData.placedSlot : -1;
       if (placedSlot >= 0 && G.pitGrates[placedSlot]) {
-        // Inicia contagem de 5 segundos ao segurar na grelha encaixada
-        if (window.GameAudio) window.GameAudio.playClick(260, 0.06);
+        // Mostra botão na tela: segurar 5 segundos para remover a grelha encaixada
+        G._pendingRemoveGrate = { idx: t.grateIndex, slot: placedSlot };
+        if (typeof G.showGrateRemoveBtn === 'function') {
+          G.showGrateRemoveBtn(t.grateIndex, placedSlot);
+        }
+        if (window.GameAudio) window.GameAudio.playClick(320, 0.06);
         return;
       }
       // Solta no chão: 1 toque pega na mão para levar ou guardar onde quiser
