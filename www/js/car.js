@@ -1601,8 +1601,10 @@ window.buildCar = function (scene) {
     [0, -0.055, 0],
     [0.24, 0.12, 0.54],
     [
-      ['crank_b1', 0, -0.025, -0.19, 'Mancal Traseiro Virabrequim', '-y'],
-      ['crank_b2', 0, -0.025,  0.19, 'Mancal Dianteiro Virabrequim', '-y']
+      ['crank_b1_l', -0.032, -0.025, -0.19, 'Parafuso Esq. Mancal Traseiro', '-y'],
+      ['crank_b1_r',  0.032, -0.025, -0.19, 'Parafuso Dir. Mancal Traseiro', '-y'],
+      ['crank_b2_l', -0.032, -0.025,  0.19, 'Parafuso Esq. Mancal Dianteiro', '-y'],
+      ['crank_b2_r',  0.032, -0.025,  0.19, 'Parafuso Dir. Mancal Dianteiro', '-y']
     ],
     [
       { size: [0.24, 0.24, 0.12], offset: [0, 0, -0.25] },
@@ -1624,7 +1626,8 @@ window.buildCar = function (scene) {
       [0, 0.045, pz],
       [0.085, 0.14, 0.085],
       [
-        [pid + '_b1', 0, -0.082, 0, 'Capa da Biela Pistão ' + num, '-y']
+        [pid + '_b1_l', -0.022, -0.082, 0, 'Parafuso Esq. Capa Biela Pistão ' + num, '-y'],
+        [pid + '_b1_r',  0.022, -0.082, 0, 'Parafuso Dir. Capa Biela Pistão ' + num, '-y']
       ],
       [
         { size: [0.095, 0.17, 0.090], offset: [0, 0, 0] }
