@@ -2328,7 +2328,9 @@ window.buildCar = function (scene) {
       }
       const bayWorld = new THREE.Vector3();
       G.mountedMeshes.block.getWorldPosition(bayWorld);
-      if (hookPos.distanceTo(bayWorld) < 1.35) {
+      const distBayXZ = Math.hypot(hookPos.x - bayWorld.x, hookPos.z - bayWorld.z);
+      const diffBayY = Math.abs(hookPos.y - bayWorld.y);
+      if (distBayXZ < 0.85 && diffBayY < 0.85) {
         G.assembly.block = false;
         G.hoistEngineAttached = true;
         G.blockFlipped = false;
@@ -2341,11 +2343,18 @@ window.buildCar = function (scene) {
 
     if (G.looseMeshes && G.looseMeshes.block && G.looseMeshes.block.visible) {
       const distLoose = hookPos.distanceTo(G.looseMeshes.block.position);
-      if (distLoose < 1.35) {
+      const looseWorld = new THREE.Vector3();
+      if (G.looseMeshes && G.looseMeshes.block) {
+        G.looseMeshes.block.getWorldPosition(looseWorld);
+      }
+      const diffLooseY = Math.abs(hookPos.y - looseWorld.y);
+      if (distLoose < 0.95 && diffLooseY < 0.72) {
         G.hoistEngineAttached = true;
         G.blockFlipped = false;
         if (G.holdingItem === 'block') G.holdingItem = null;
         if (window.GameAudio && typeof window.GameAudio.playClick === 'function') window.GameAudio.playClick(680, 0.09);
+      } else if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+        window.GameAudio.playClick(220, 0.08);
       }
     }
   };
