@@ -2477,7 +2477,69 @@ window.buildCar = function (scene) {
   registerRemovablePart('differential', 'Diferencial Traseiro', [11.1, 0.18, -43.2], car, [0, 0.28, -1.38], [1.42, 0.28, 0.30]);
   addBolt(diffGroup, 'differential', 'diff_b1',  0.42, 0.04, 0, 'Braçadeira Esq. Diferencial', 'y');
   addBolt(diffGroup, 'differential', 'diff_b2', -0.42, 0.04, 0, 'Braçadeira Dir. Diferencial', 'y');
+  // Bujão de drenagem do óleo do diferencial (laranja/latão) no fundo da carcaça
+  G.diffDrainPlugBolt = addBolt(
+    diffGroup,
+    'differential',
+    'diff_drain_plug',
+    0,
+    -0.135,
+    0,
+    'Bujão de Drenagem do Diferencial',
+    '-y',
+    0xea580c
+  );
   makeDetachHit(diffGroup, 'differential', 'Diferencial Traseiro', [0.34, 0.26, 0.30], [0, 0, 0]);
+
+  // ==================== SEGUNDA ETIQUETA AZUL NO PARA-BRISA (DIF. 90W) ====================
+  if (!G.diffStickerMesh && typeof document !== 'undefined') {
+    const diffCanvas = document.createElement('canvas');
+    diffCanvas.width = 256;
+    diffCanvas.height = 128;
+    const diffCtx = diffCanvas.getContext('2d');
+    const diffTex = new THREE.CanvasTexture(diffCanvas);
+
+    G.updateDiffOilSticker = function () {
+      const odo = typeof G.odometer === 'number' ? G.odometer : 0;
+      const nextKm = typeof G.nextDiffOilChangeKm === 'number'
+        ? G.nextDiffOilChangeKm
+        : (Math.floor(odo / 40000) * 40000 + 40000);
+      const isOverdue = odo >= nextKm;
+
+      diffCtx.fillStyle = isOverdue ? '#b91c1c' : '#1d4ed8';
+      diffCtx.fillRect(0, 0, 256, 128);
+      diffCtx.strokeStyle = '#dbeafe';
+      diffCtx.lineWidth = 6;
+      diffCtx.strokeRect(5, 5, 246, 118);
+
+      diffCtx.fillStyle = '#eff6ff';
+      diffCtx.font = 'bold 26px sans-serif';
+      diffCtx.textAlign = 'center';
+      diffCtx.fillText('DIF. 90W', 128, 38);
+
+      diffCtx.fillStyle = '#bfdbfe';
+      diffCtx.font = '18px sans-serif';
+      diffCtx.fillText(isOverdue ? 'TROCA VENCIDA!' : 'PRÓXIMA TROCA:', 128, 70);
+
+      diffCtx.fillStyle = '#ffffff';
+      diffCtx.font = 'bold 28px sans-serif';
+      diffCtx.fillText(`${Math.round(nextKm).toLocaleString('pt-BR')} km`, 128, 106);
+
+      diffTex.needsUpdate = true;
+    };
+
+    const diffStickerMat = new THREE.MeshBasicMaterial({ map: diffTex, side: THREE.DoubleSide });
+    const diffSticker = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.055), diffStickerMat);
+    diffSticker.position.set(0.46, 0.99, 0.77);
+    diffSticker.rotation.x = -0.35;
+    if (typeof sprung !== 'undefined' && sprung) {
+      sprung.add(diffSticker);
+    } else {
+      car.add(diffSticker);
+    }
+    G.diffStickerMesh = diffSticker;
+    G.updateDiffOilSticker();
+  }
 
   const driveshaftGroup = new THREE.Group();
   driveshaftGroup.position.set(0, 0.30, -0.32);
