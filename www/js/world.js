@@ -1267,6 +1267,16 @@ window.buildWorld = function (scene) {
         gm.rotation.set(0, 0, 0);
       } else {
         gm.rotation.set(0, 0, 0);
+        // Física de queda: desce suavemente até encostar no chão se não estiver na mão nem encaixada
+        const groundY = (typeof G.getSurfaceY === 'function')
+          ? G.getSurfaceY(gm.position.x, gm.position.z, gm.position.y)
+          : 0.0;
+        const targetY = groundY + 0.025;
+        if (gm.position.y > targetY + 0.01) {
+          gm.position.y = Math.max(targetY, gm.position.y - 0.24);
+        } else if (gm.position.y < targetY - 0.01) {
+          gm.position.y = targetY;
+        }
       }
     });
     if (G.pitGrateGhosts) {
