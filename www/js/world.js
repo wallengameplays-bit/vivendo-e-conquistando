@@ -1249,11 +1249,24 @@ window.buildWorld = function (scene) {
   G.syncPitGrates = function () {
     if (!G.pitGrateMeshes) return;
     const holdingGrate = typeof G.holdingItem === 'string' && G.holdingItem.startsWith('pitGrate');
+    const heldIdx = holdingGrate ? parseInt(G.holdingItem.replace('pitGrate', ''), 10) : -1;
     const nextFreeSlot = G.pitGrates.findIndex((placed) => !placed);
     G.pitGrateMeshes.forEach((gm, idx) => {
-      if (G.pitGrates && G.pitGrates[idx]) {
+      gm.visible = true;
+      if (idx === heldIdx && G.player) {
+        // Posiciona a grelha visível na frente do jogador enquanto está na mão
+        const yaw = G.player.yaw || 0;
+        const hx = G.player.x - Math.sin(yaw) * 1.15;
+        const hz = G.player.z - Math.cos(yaw) * 1.15;
+        const hy = Math.max(0.25, (G.player.y || 1.62) - 0.55);
+        gm.position.set(hx, hy, hz);
+        gm.rotation.set(0.18, yaw, 0);
+      } else if (G.pitGrates && G.pitGrates[idx]) {
         const p = gm.userData.pitPos;
         gm.position.set(p[0], p[1], p[2]);
+        gm.rotation.set(0, 0, 0);
+      } else {
+        gm.rotation.set(0, 0, 0);
       }
     });
     if (G.pitGrateGhosts) {
@@ -1264,7 +1277,7 @@ window.buildWorld = function (scene) {
   };
   setInterval(() => {
     if (typeof G.syncPitGrates === 'function') G.syncPitGrates();
-  }, 150);
+  }, 50);
 
   addBox(shedW, hBack, 0.28, wallColor, shedX, hBack / 2, shedZ - shedD / 2 + 0.14, 0, 0, 0, true, true, true);
 
