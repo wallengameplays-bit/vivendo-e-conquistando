@@ -2530,8 +2530,9 @@ window.buildCar = function (scene) {
 
     const diffStickerMat = new THREE.MeshBasicMaterial({ map: diffTex, side: THREE.DoubleSide });
     const diffSticker = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.055), diffStickerMat);
-    diffSticker.position.set(0.46, 0.99, 0.77);
-    diffSticker.rotation.x = -0.35;
+    diffSticker.position.set(0.46, 1.24, 0.62);
+    diffSticker.rotation.y = Math.PI;
+    diffSticker.rotation.x = 0.35;
     if (typeof sprung !== 'undefined' && sprung) {
       sprung.add(diffSticker);
     } else {
