@@ -2668,7 +2668,7 @@ window.buildCar = function (scene) {
       }
 
       if (b.partId === 'battery') {
-        visible = !!G.assembly.battery && b.tightness >= 1;
+        visible = !!G.assembly.battery;
       }
 
       b.screwGroup.parent.visible = visible;
