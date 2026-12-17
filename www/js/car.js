@@ -286,11 +286,16 @@ window.buildCar = function (scene) {
     flywheel.position.z = -0.25;
     g.add(flywheel);
 
-    // Capas de mancal (traseira e dianteira) onde entram os 2 parafusos de cada lado
+    // Capas de mancal (traseira e dianteira) sobrepondo o virabrequim com os 2 parafusos nas pontas
     [-0.19, 0.19].forEach((mz) => {
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.032, 0.038), castIron);
-      cap.position.set(0, -0.012, mz);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.026, 0.044), alloyMat);
+      cap.position.set(0, -0.020, mz);
       g.add(cap);
+
+      const capArch = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.030, 0.044, 12), alloyMat);
+      capArch.rotation.x = Math.PI / 2;
+      capArch.position.set(0, -0.008, mz);
+      g.add(capArch);
     });
 
     const crankSpecs = [
@@ -339,6 +344,11 @@ window.buildCar = function (scene) {
     bigEnd.rotation.x = Math.PI / 2;
     bigEnd.position.y = -0.062;
     g.add(bigEnd);
+
+    // Capa da biela sobrepondo o pino do virabrequim com os 2 parafusos nas pontas
+    const rodCap = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.020, 0.028), alloyMat);
+    rodCap.position.set(0, -0.074, 0);
+    g.add(rodCap);
     return g;
   }
 
