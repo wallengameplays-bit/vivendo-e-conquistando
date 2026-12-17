@@ -689,6 +689,21 @@
         G.assembly[t.partId] = true;
         if (t.partId === 'block') {
           G.hoistEngineAttached = false;
+          // Preserva o aperto dos parafusos da bancada (_bench) ao instalar o bloco no cofre
+          if (Array.isArray(G.bolts)) {
+            const benchTightness = {};
+            G.bolts.forEach((b) => {
+              if (b.boltKey && b.boltKey.endsWith('_bench')) {
+                const baseKey = b.boltKey.replace(/_bench$/, '');
+                benchTightness[baseKey] = b.tightness;
+              }
+            });
+            G.bolts.forEach((b) => {
+              if (b.boltKey && !b.boltKey.endsWith('_bench') && typeof benchTightness[b.boltKey] === 'number') {
+                b.tightness = benchTightness[b.boltKey];
+              }
+            });
+          }
         }
         G.holdingItem = null;
         if (window.GameAudio) window.GameAudio.playClick(580, 0.08);
