@@ -1205,7 +1205,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
           ? G.fluidBottleLevels.diffOilBottle
           : 100;
         if (lvl <= 0) {
-          hintEl.textContent = `Frasco 90W vazio! (Diferencial: ${dOil}%)`;
+          hintEl.textContent = `Óleo Diferencial 90W [Vazio] (Diferencial: ${dOil}%)`;
         } else if (dOil >= 100) {
           hintEl.textContent = `Diferencial 100% Cheio! [Frasco: ${lvl}%]`;
         } else {
