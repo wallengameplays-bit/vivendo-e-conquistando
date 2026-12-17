@@ -534,6 +534,10 @@
         ? G.holdingItem.startsWith('wheel')
         : (t.partId === G.holdingItem);
       if (matches && G.assembly) {
+        if (t.partId === 'block' && !G.hoistEngineAttached) {
+          if (window.GameAudio) window.GameAudio.playClick(220, 0.08);
+          return;
+        }
         if (t.partId.startsWith('wheel')) {
           const wheelCornerMap = { wheelFL: 'FL', wheelFR: 'FR', wheelRL: 'RL', wheelRR: 'RR' };
           const neededCorner = wheelCornerMap[t.partId];
