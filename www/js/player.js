@@ -1046,6 +1046,51 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     }
 
     if (u.action === 'detachPart') {
+      // Botão Olhômetro no topo da tela (cria uma única vez)
+      if (!G.olhometroBtn && typeof document !== 'undefined' && document.body) {
+        const btn = document.createElement('button');
+        btn.id = 'btn-olhometro';
+        btn.textContent = '👁️ Olhômetro: OFF';
+        btn.style.cssText = 'position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:9999;padding:8px 16px;border-radius:999px;border:2px solid #94a3b8;background:rgba(15,23,42,0.88);color:#f8fafc;font-weight:bold;font-size:14px;cursor:pointer;display:none;';
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          G.olhometroOn = !G.olhometroOn;
+          btn.textContent = G.olhometroOn ? '👁️ Olhômetro: ON' : '👁️ Olhômetro: OFF';
+          btn.style.borderColor = G.olhometroOn ? '#22c55e' : '#94a3b8';
+          btn.style.background = G.olhometroOn ? 'rgba(20,83,45,0.92)' : 'rgba(15,23,42,0.88)';
+          if (window.GameAudio) window.GameAudio.playClick(G.olhometroOn ? 620 : 420, 0.06);
+        });
+        document.body.appendChild(btn);
+        G.olhometroBtn = btn;
+      }
+
+      const engineParts = [
+        'block', 'head', 'valveCover', 'carburetor', 'alternator',
+        'starter', 'belt', 'radiator', 'battery', 'crankshaft',
+        'piston1', 'piston2', 'piston3', 'piston4', 'oilPan',
+        'differential', 'driveshaft'
+      ];
+      const hoodOpen = !!(G.parts && G.parts.hood && G.parts.hood.open);
+      const blockOut = !(G.assembly && G.assembly.block);
+      const isEnginePart = engineParts.indexOf(u.partId) !== -1;
+
+      if (G.olhometroBtn) {
+        G.olhometroBtn.style.display = (isEnginePart && (hoodOpen || blockOut)) ? 'block' : 'none';
+      }
+
+      if (G.olhometroOn && isEnginePart && (hoodOpen || blockOut)) {
+        const wearVal = (G.partWear && typeof G.partWear[u.partId] === 'number')
+          ? Math.round(G.partWear[u.partId])
+          : 100;
+        const status = wearVal <= 0 ? '❌ QUEBRADO' : (wearVal < 50 ? '⚠️ Desgastado' : '✅ Bom');
+        const extra = u.partId === 'battery'
+          ? ` | Carga: ${Math.round(typeof G.batteryCharge === 'number' ? G.batteryCharge : 100)}%`
+          : '';
+        hintEl.textContent = `👁️ ${u.label}: ${wearVal}% [${status}]${extra}`;
+        hintEl.classList.remove('hidden');
+        return;
+      }
+
       const blockInCar = !!(G.assembly && G.assembly.block);
       const anyTight = (G.bolts || []).some((b) => {
         if (b.partId !== u.partId || b.tightness <= 0) return false;
