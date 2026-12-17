@@ -329,32 +329,71 @@ window.GameAudio = (function () {
     if (!ctx) return;
     const now = ctx.currentTime;
 
-    const latchOsc = ctx.createOscillator();
-    const latchGain = ctx.createGain();
-    latchOsc.type = 'square';
-    latchOsc.frequency.setValueAtTime(isOpen ? 420 : 280, now);
-    latchOsc.frequency.exponentialRampToValueAtTime(isOpen ? 190 : 95, now + 0.07);
-    latchGain.gain.setValueAtTime(0.12, now);
-    latchGain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
-    latchOsc.connect(latchGain);
-    latchGain.connect(ctx.destination);
-    latchOsc.start(now);
-    latchOsc.stop(now + 0.08);
+    const noiseSrc = ctx.createBufferSource();
+    noiseSrc.buffer = getNoiseBuffer(ctx);
 
-    const creakOsc = ctx.createOscillator();
-    const creakGain = ctx.createGain();
-    creakOsc.type = 'sawtooth';
-    const startF = isOpen ? 150 : 210;
-    const endF = isOpen ? 235 : 115;
-    creakOsc.frequency.setValueAtTime(startF, now + 0.04);
-    creakOsc.frequency.linearRampToValueAtTime(endF, now + 0.24);
-    creakGain.gain.setValueAtTime(0.001, now + 0.04);
-    creakGain.gain.linearRampToValueAtTime(0.055, now + 0.08);
-    creakGain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
-    creakOsc.connect(creakGain);
-    creakGain.connect(ctx.destination);
-    creakOsc.start(now + 0.04);
-    creakOsc.stop(now + 0.27);
+    if (isOpen) {
+      // 1. Estalo seco da maçaneta/fechadura metálica
+      const latchFilter = ctx.createBiquadFilter();
+      latchFilter.type = 'bandpass';
+      latchFilter.frequency.setValueAtTime(1150, now);
+      latchFilter.Q.value = 2.4;
+
+      const latchGain = ctx.createGain();
+      latchGain.gain.setValueAtTime(0.001, now);
+      latchGain.gain.linearRampToValueAtTime(0.28, now + 0.008);
+      latchGain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+
+      noiseSrc.connect(latchFilter);
+      latchFilter.connect(latchGain);
+      latchGain.connect(ctx.destination);
+      noiseSrc.start(now);
+      noiseSrc.stop(now + 0.12);
+
+      // 2. Corpo metálico do trinco soltando
+      const clickOsc = ctx.createOscillator();
+      const clickGain = ctx.createGain();
+      clickOsc.type = 'triangle';
+      clickOsc.frequency.setValueAtTime(240, now + 0.01);
+      clickOsc.frequency.exponentialRampToValueAtTime(88, now + 0.065);
+      clickGain.gain.setValueAtTime(0.18, now + 0.01);
+      clickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+      clickOsc.connect(clickGain);
+      clickGain.connect(ctx.destination);
+      clickOsc.start(now + 0.01);
+      clickOsc.stop(now + 0.08);
+    } else {
+      // 1. Batida grave e encorpada da lataria ("tump")
+      const thudOsc = ctx.createOscillator();
+      const thudGain = ctx.createGain();
+      thudOsc.type = 'sine';
+      thudOsc.frequency.setValueAtTime(135, now);
+      thudOsc.frequency.exponentialRampToValueAtTime(42, now + 0.14);
+      thudGain.gain.setValueAtTime(0.001, now);
+      thudGain.gain.linearRampToValueAtTime(0.45, now + 0.006);
+      thudGain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+      thudOsc.connect(thudGain);
+      thudGain.connect(ctx.destination);
+      thudOsc.start(now);
+      thudOsc.stop(now + 0.18);
+
+      // 2. Impacto seco da borracha/lata + trava encaixando
+      const slamFilter = ctx.createBiquadFilter();
+      slamFilter.type = 'lowpass';
+      slamFilter.frequency.setValueAtTime(620, now);
+      slamFilter.Q.value = 1.4;
+
+      const slamGain = ctx.createGain();
+      slamGain.gain.setValueAtTime(0.001, now);
+      slamGain.gain.linearRampToValueAtTime(0.32, now + 0.005);
+      slamGain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+
+      noiseSrc.connect(slamFilter);
+      slamFilter.connect(slamGain);
+      slamGain.connect(ctx.destination);
+      noiseSrc.start(now);
+      noiseSrc.stop(now + 0.16);
+    }
   }
 
   function playWindowSound(isOpen) {
