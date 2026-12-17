@@ -363,36 +363,55 @@ window.GameAudio = (function () {
       clickOsc.start(now + 0.01);
       clickOsc.stop(now + 0.08);
     } else {
-      // 1. Batida grave e encorpada da lataria ("tump")
+      // 1. Sub-grave abafado da vedação de borracha (batida macia de carro novo)
       const thudOsc = ctx.createOscillator();
       const thudGain = ctx.createGain();
       thudOsc.type = 'sine';
-      thudOsc.frequency.setValueAtTime(135, now);
-      thudOsc.frequency.exponentialRampToValueAtTime(42, now + 0.14);
+      thudOsc.frequency.setValueAtTime(105, now);
+      thudOsc.frequency.exponentialRampToValueAtTime(34, now + 0.15);
       thudGain.gain.setValueAtTime(0.001, now);
-      thudGain.gain.linearRampToValueAtTime(0.45, now + 0.006);
-      thudGain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+      thudGain.gain.linearRampToValueAtTime(0.68, now + 0.008);
+      thudGain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
       thudOsc.connect(thudGain);
       thudGain.connect(ctx.destination);
       thudOsc.start(now);
-      thudOsc.stop(now + 0.18);
+      thudOsc.stop(now + 0.20);
 
-      // 2. Impacto seco da borracha/lata + trava encaixando
-      const slamFilter = ctx.createBiquadFilter();
-      slamFilter.type = 'lowpass';
-      slamFilter.frequency.setValueAtTime(620, now);
-      slamFilter.Q.value = 1.4;
+      // 2. Ar/borracha comprimindo (ruído bem abafado com corte em 360Hz)
+      const sealFilter = ctx.createBiquadFilter();
+      sealFilter.type = 'lowpass';
+      sealFilter.frequency.setValueAtTime(360, now);
+      sealFilter.Q.value = 1.2;
 
-      const slamGain = ctx.createGain();
-      slamGain.gain.setValueAtTime(0.001, now);
-      slamGain.gain.linearRampToValueAtTime(0.32, now + 0.005);
-      slamGain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      const sealGain = ctx.createGain();
+      sealGain.gain.setValueAtTime(0.001, now);
+      sealGain.gain.linearRampToValueAtTime(0.38, now + 0.010);
+      sealGain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
 
-      noiseSrc.connect(slamFilter);
-      slamFilter.connect(slamGain);
-      slamGain.connect(ctx.destination);
+      noiseSrc.connect(sealFilter);
+      sealFilter.connect(sealGain);
+      sealGain.connect(ctx.destination);
       noiseSrc.start(now);
-      noiseSrc.stop(now + 0.16);
+      noiseSrc.stop(now + 0.18);
+
+      // 3. Clique discreto da trava dupla encaixando logo após a batida
+      const latchSrc = ctx.createBufferSource();
+      latchSrc.buffer = getNoiseBuffer(ctx);
+      const latchFilter = ctx.createBiquadFilter();
+      latchFilter.type = 'bandpass';
+      latchFilter.frequency.setValueAtTime(820, now + 0.018);
+      latchFilter.Q.value = 2.0;
+
+      const latchGain = ctx.createGain();
+      latchGain.gain.setValueAtTime(0.001, now + 0.018);
+      latchGain.gain.linearRampToValueAtTime(0.18, now + 0.022);
+      latchGain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+
+      latchSrc.connect(latchFilter);
+      latchFilter.connect(latchGain);
+      latchGain.connect(ctx.destination);
+      latchSrc.start(now + 0.018);
+      latchSrc.stop(now + 0.09);
     }
   }
 
