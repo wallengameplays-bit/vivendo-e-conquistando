@@ -1369,9 +1369,21 @@ window.buildCar = function (scene) {
         podCtx.font = 'bold 21px monospace';
         podCtx.fillText(it.val, 80, y + 54);
         if (it.sub) {
-          podCtx.fillStyle = '#facc15';
-          podCtx.font = 'bold 13px monospace';
-          podCtx.fillText(it.sub, 80, y + 73);
+          const kmStr = (Math.max(0, G.odometer || 0) * 10).toFixed(0).padStart(6, '0').slice(-6);
+          const bx = 26;
+          const by = y + 61;
+          podCtx.fillStyle = '#0f172a';
+          podCtx.fillRect(bx - 2, by - 2, 112, 21);
+          for (let d = 0; d < 6; d++) {
+            const dx = bx + d * 18;
+            const isTenths = (d === 5);
+            podCtx.fillStyle = isTenths ? '#dc2626' : '#f8fafc';
+            podCtx.fillRect(dx, by, 16, 17);
+            podCtx.fillStyle = isTenths ? '#ffffff' : '#0f172a';
+            podCtx.font = 'bold 13px monospace';
+            podCtx.textAlign = 'center';
+            podCtx.fillText(kmStr[d], dx + 8, by + 13);
+          }
         }
       }
     });
