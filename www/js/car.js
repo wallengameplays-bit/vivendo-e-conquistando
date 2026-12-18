@@ -1821,7 +1821,10 @@ window.buildCar = function (scene) {
       [-0.145, 0.145, pz],
       [0.06, 0.09, 0.06],
       [
-        ['sp' + idx + '_b1', 0, 0.004, 0, 'Porca da Vela ' + idx, 'y']
+        ['sp' + idx + '_b1', 0, -0.014, 0, 'Porca da Vela ' + idx, 'y']
+      ],
+      [
+        { size: [0.075, 0.085, 0.075], offset: [0, 0.036, 0] }
       ]
     );
   });
