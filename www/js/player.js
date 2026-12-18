@@ -754,7 +754,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
         const obj = allHits[i].object;
         if (!obj.visible || (obj.userData && obj.userData.devLabel)) continue;
         const a = obj.userData && obj.userData.action;
-        if (a === 'toggleHandbrake' || a === 'doorL' || a === 'doorR' || a === 'ignition' || a === 'headlights' || a === 'hood') {
+        if (a === 'toggleHandbrake' || a === 'doorL' || a === 'doorR' || a === 'ignition' || a === 'headlights' || a === 'hood' || a === 'hoodLatch') {
           insideHit = obj;
           break;
         }
@@ -1127,7 +1127,13 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       } else if (u.action === 'doorR') {
         hintEl.textContent = isOpen ? 'Toque: Fechar Porta Dir.' : 'Toque: Abrir Porta Dir.';
       } else if (u.action === 'hood') {
-        hintEl.textContent = isOpen ? 'Toque: Fechar Capô' : 'Toque: Abrir Capô';
+        if (!isOpen && !G.hoodUnlocked) {
+          hintEl.textContent = '🔒 Capô travado! Puxe a alavanca debaixo do painel';
+        } else {
+          hintEl.textContent = isOpen ? 'Toque: Fechar Capô' : 'Toque: Abrir Capô';
+        }
+      } else if (u.action === 'hoodLatch') {
+        hintEl.textContent = G.hoodUnlocked ? 'Toque: Travar Alavanca do Capô' : 'Toque: Puxar Alavanca do Capô';
       } else if (u.action === 'trunk') {
         hintEl.textContent = isOpen ? 'Toque: Fechar Porta-Malas' : 'Toque: Abrir Porta-Malas';
       } else {
