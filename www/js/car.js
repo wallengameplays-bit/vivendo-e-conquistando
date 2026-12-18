@@ -2135,26 +2135,26 @@ window.buildCar = function (scene) {
   if (!G.parts.hood) G.parts.hood = { open: false, hingeOpen: false };
   if (typeof G.hoodUnlocked !== 'boolean') G.hoodUnlocked = false;
 
-  // Puxador do capô debaixo do painel (lado do motorista)
+  // Puxador do capô debaixo do painel (lado do motorista, bem visível perto da porta)
   const hoodLatchGroup = new THREE.Group();
-  hoodLatchGroup.position.set(0.50, 0.62, 0.72);
+  hoodLatchGroup.position.set(0.60, 0.56, 0.56);
   sprung.add(hoodLatchGroup);
 
-  const latchBracket = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.035, 0.06), darkMetal);
+  const latchBracket = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.04, 0.07), darkMetal);
   hoodLatchGroup.add(latchBracket);
 
-  const hoodLatchLever = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.018, 0.085), new THREE.MeshLambertMaterial({ color: 0xef4444 }));
-  hoodLatchLever.position.set(0, -0.022, -0.025);
+  const hoodLatchLever = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.024, 0.11), new THREE.MeshLambertMaterial({ color: 0xef4444 }));
+  hoodLatchLever.position.set(0, -0.028, -0.035);
   hoodLatchGroup.add(hoodLatchLever);
   G.hoodLatchLever = hoodLatchLever;
 
-  const latchCable = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.14, 8), darkMetal);
+  const latchCable = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.22, 8), darkMetal);
   latchCable.rotation.x = Math.PI / 2;
-  latchCable.position.set(0, -0.005, 0.08);
+  latchCable.position.set(0, -0.005, 0.11);
   hoodLatchGroup.add(latchCable);
 
-  const hoodLatchHit = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.16), new THREE.MeshBasicMaterial({ visible: false }));
-  hoodLatchHit.position.set(0, -0.015, -0.02);
+  const hoodLatchHit = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.20, 0.22), new THREE.MeshBasicMaterial({ visible: false }));
+  hoodLatchHit.position.set(0, -0.02, -0.03);
   hoodLatchHit.userData = { action: 'hoodLatch', label: 'Puxar Alavanca do Capô' };
   hoodLatchGroup.add(hoodLatchHit);
   G.interactables.push(hoodLatchHit);
