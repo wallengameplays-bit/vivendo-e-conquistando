@@ -268,7 +268,13 @@ window.updateCarPhysics = function (dt) {
         piston4: 0.032,
         oilPan: 0.015,
         differential: 0.022,
-        driveshaft: 0.02
+        driveshaft: 0.02,
+        distributor: 0.03,
+        sparkPlug1: 0.045,
+        sparkPlug2: 0.045,
+        sparkPlug3: 0.045,
+        sparkPlug4: 0.045,
+        sparkWires: 0.025
       };
       Object.keys(wearRates).forEach((k) => {
         if (typeof G.partWear[k] !== 'number') G.partWear[k] = 100;
