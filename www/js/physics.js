@@ -274,7 +274,7 @@ window.updateCarPhysics = function (dt) {
         sparkPlug2: 0.045,
         sparkPlug3: 0.045,
         sparkPlug4: 0.045,
-        sparkWires: 0.025
+        sparkWires: 0
       };
       Object.keys(wearRates).forEach((k) => {
         if (typeof G.partWear[k] !== 'number') G.partWear[k] = 100;
