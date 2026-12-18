@@ -238,7 +238,13 @@ window.updateCarPhysics = function (dt) {
         piston4: 100,
         oilPan: 100,
         differential: 100,
-        driveshaft: 100
+        driveshaft: 100,
+        distributor: 100,
+        sparkPlug1: 100,
+        sparkPlug2: 100,
+        sparkPlug3: 100,
+        sparkPlug4: 100,
+        sparkWires: 100
       };
     }
     if (typeof G.batteryCharge !== 'number') G.batteryCharge = 100;
