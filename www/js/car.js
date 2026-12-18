@@ -2918,6 +2918,11 @@ window.buildCar = function (scene) {
       G.handbrakePivot.rotation.x += (targetHbX - G.handbrakePivot.rotation.x) * Math.min(1, dt * 14);
     }
 
+    if (G.hoodLatchLever) {
+      const targetLatchZ = G.hoodUnlocked ? -0.065 : -0.025;
+      G.hoodLatchLever.position.z += (targetLatchZ - G.hoodLatchLever.position.z) * Math.min(1, dt * 14);
+    }
+
     const lift = G.jackLift || 0;
     const corner = G.jackCorner;
     if (G.jackArmPivot) {
