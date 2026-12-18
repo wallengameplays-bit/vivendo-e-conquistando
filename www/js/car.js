@@ -2133,6 +2133,32 @@ window.buildCar = function (scene) {
   createDoorAssembly(-1, 'doorR', ['doorR_b1', 'doorR_b2'], ['Dobradiça Sup. Porta Dir.', 'Dobradiça Inf. Porta Dir.'], [10.2, 0.07, -39.2]);
 
   if (!G.parts.hood) G.parts.hood = { open: false, hingeOpen: false };
+  if (typeof G.hoodUnlocked !== 'boolean') G.hoodUnlocked = false;
+
+  // Puxador do capô debaixo do painel (lado do motorista)
+  const hoodLatchGroup = new THREE.Group();
+  hoodLatchGroup.position.set(0.50, 0.62, 0.72);
+  sprung.add(hoodLatchGroup);
+
+  const latchBracket = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.035, 0.06), darkMetal);
+  hoodLatchGroup.add(latchBracket);
+
+  const hoodLatchLever = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.018, 0.085), new THREE.MeshLambertMaterial({ color: 0xef4444 }));
+  hoodLatchLever.position.set(0, -0.022, -0.025);
+  hoodLatchGroup.add(hoodLatchLever);
+  G.hoodLatchLever = hoodLatchLever;
+
+  const latchCable = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.14, 8), darkMetal);
+  latchCable.rotation.x = Math.PI / 2;
+  latchCable.position.set(0, -0.005, 0.08);
+  hoodLatchGroup.add(latchCable);
+
+  const hoodLatchHit = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.16), new THREE.MeshBasicMaterial({ visible: false }));
+  hoodLatchHit.position.set(0, -0.015, -0.02);
+  hoodLatchHit.userData = { action: 'hoodLatch', label: 'Puxar Alavanca do Capô' };
+  hoodLatchGroup.add(hoodLatchHit);
+  G.interactables.push(hoodLatchHit);
+
   const hoodPivot = new THREE.Group();
   hoodPivot.position.set(0, 0.74, 0.82);
   sprung.add(hoodPivot);
