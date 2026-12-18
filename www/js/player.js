@@ -1068,7 +1068,8 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
         'block', 'head', 'valveCover', 'carburetor', 'alternator',
         'starter', 'belt', 'radiator', 'battery', 'crankshaft',
         'piston1', 'piston2', 'piston3', 'piston4', 'oilPan',
-        'differential', 'driveshaft'
+        'differential', 'driveshaft',
+        'distributor', 'sparkPlug1', 'sparkPlug2', 'sparkPlug3', 'sparkPlug4', 'sparkWires'
       ];
       const hoodOpen = !!(G.parts && G.parts.hood && G.parts.hood.open);
       const blockOut = !(G.assembly && G.assembly.block);
