@@ -546,14 +546,33 @@
       return;
     }
 
+    if (t.action === 'hoodLatch') {
+      G.hoodUnlocked = !G.hoodUnlocked;
+      if (window.GameAudio) {
+        window.GameAudio.playClick(G.hoodUnlocked ? 520 : 300, 0.08);
+      }
+      return;
+    }
+
     if (G.parts && G.parts[t.action]) {
       const pObj = G.parts[t.action];
       const isAttached = !G.assembly || G.assembly[t.action] !== false;
-      if (isAttached) {
+
+      if (t.action === 'hood' && isAttached) {
+        if (!pObj.open && !G.hoodUnlocked) {
+          if (window.GameAudio) window.GameAudio.playClick(180, 0.07);
+          return;
+        }
+        pObj.open = !pObj.open;
+        if (!pObj.open) {
+          G.hoodUnlocked = false;
+        }
+      } else if (isAttached) {
         pObj.open = !pObj.open;
       } else {
         pObj.hingeOpen = !pObj.hingeOpen;
       }
+
       if (window.GameAudio && typeof window.GameAudio.playDoorSound === 'function') {
         window.GameAudio.playDoorSound(isAttached ? pObj.open : pObj.hingeOpen);
       }
