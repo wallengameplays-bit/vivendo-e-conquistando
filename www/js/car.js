@@ -1553,7 +1553,8 @@ window.buildCar = function (scene) {
   G.blockSubGhosts = {};
   const ENGINE_SUBPARTS = [
     'crankshaft', 'piston1', 'piston2', 'piston3', 'piston4',
-    'oilPan', 'head', 'valveCover', 'alternator', 'belt', 'carburetor', 'starter'
+    'oilPan', 'head', 'valveCover', 'alternator', 'belt', 'carburetor', 'starter',
+    'distributor', 'sparkPlug1', 'sparkPlug2', 'sparkPlug3', 'sparkPlug4', 'sparkWires'
   ];
 
   function registerEngineSubPart(partId, label, loosePos, buildFn, localPos, ghostSize, boltsSpec, detachHitsList) {
