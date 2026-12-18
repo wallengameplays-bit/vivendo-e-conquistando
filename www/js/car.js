@@ -2135,9 +2135,9 @@ window.buildCar = function (scene) {
   if (!G.parts.hood) G.parts.hood = { open: false, hingeOpen: false };
   if (typeof G.hoodUnlocked !== 'boolean') G.hoodUnlocked = false;
 
-  // Puxador do capô debaixo do painel (lado do motorista, bem visível perto da porta)
+  // Puxador do capô debaixo do painel (lado do motorista, bem visível abaixo da borda do painel)
   const hoodLatchGroup = new THREE.Group();
-  hoodLatchGroup.position.set(0.60, 0.56, 0.56);
+  hoodLatchGroup.position.set(0.62, 0.48, 0.48);
   sprung.add(hoodLatchGroup);
 
   const latchBracket = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.04, 0.07), darkMetal);
