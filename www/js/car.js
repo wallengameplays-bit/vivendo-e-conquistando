@@ -2730,10 +2730,12 @@ window.buildCar = function (scene) {
     const diffTex = new THREE.CanvasTexture(diffCanvas);
 
     G.updateDiffOilSticker = function () {
+      const hasDiffSticker = typeof G.nextDiffOilChangeKm === 'number' && !Number.isNaN(G.nextDiffOilChangeKm);
+      if (G.diffStickerMesh) G.diffStickerMesh.visible = hasDiffSticker;
+      if (!hasDiffSticker) return;
+
       const odo = typeof G.odometer === 'number' ? G.odometer : 0;
-      const nextKm = typeof G.nextDiffOilChangeKm === 'number'
-        ? G.nextDiffOilChangeKm
-        : (Math.floor(odo / 40000) * 40000 + 40000);
+      const nextKm = G.nextDiffOilChangeKm;
       const isOverdue = odo >= nextKm;
 
       diffCtx.fillStyle = isOverdue ? '#b91c1c' : '#1d4ed8';
