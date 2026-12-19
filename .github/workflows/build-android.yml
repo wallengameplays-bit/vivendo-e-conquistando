@@ -62,27 +62,7 @@ jobs:
           cp ~/.android/vivendo_fixed.keystore android/app/fixed.keystore
           sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/g" android/app/build.gradle
           sed -i 's/versionName "1.0"/versionName "1.0.${{ github.run_number }}"/g' android/app/build.gradle
-          cat <<EOF >> android/app/build.gradle
-
-android {
-    signingConfigs {
-        fixedSign {
-            storeFile file("fixed.keystore")
-            storePassword "$KEYSTORE_PASSWORD"
-            keyAlias "vivendokey"
-            keyPassword "$KEYSTORE_PASSWORD"
-        }
-    }
-    buildTypes {
-        debug {
-            signingConfig signingConfigs.fixedSign
-        }
-        release {
-            signingConfig signingConfigs.fixedSign
-        }
-    }
-}
-EOF
+          printf '\nandroid {\n    signingConfigs {\n        fixedSign {\n            storeFile file("fixed.keystore")\n            storePassword "%s"\n            keyAlias "vivendokey"\n            keyPassword "%s"\n        }\n    }\n    buildTypes {\n        debug {\n            signingConfig signingConfigs.fixedSign\n        }\n        release {\n            signingConfig signingConfigs.fixedSign\n        }\n    }\n}\n' "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" >> android/app/build.gradle
 
       - name: 8. Compilar APK de Teste
         run: |
