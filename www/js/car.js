@@ -1525,8 +1525,8 @@ window.buildCar = function (scene) {
 
   // Bloco do motor na ponta esquerda em cima da bancada (X = 11.45)
   const looseBlock = createDetailedEngineBlockMesh();
-  looseBlock.position.set(benchX - 1.75, benchTopY + 0.095, benchZ);
-  looseBlock.userData.defaultPos = [benchX - 1.75, benchTopY + 0.095, benchZ];
+  looseBlock.position.set(benchX - 1.75, benchTopY + 0.02, benchZ);
+  looseBlock.userData.defaultPos = [benchX - 1.75, benchTopY + 0.02, benchZ];
   scene.add(looseBlock);
   G.looseMeshes.block = looseBlock;
   G.looseMeshes.engineBlock = looseBlock;
