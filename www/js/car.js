@@ -2351,9 +2351,9 @@ window.buildCar = function (scene) {
   jackGroup.add(jackPumpHit);
   G.interactables.push(jackPumpHit);
 
-  // Girafa encostada na parede verde à esquerda da bancada, longe das rodas
+  // Girafa afastada da bancada, livre para manobrar
   const hoistGroup = new THREE.Group();
-  hoistGroup.position.set(10.15, 0.04, benchZ + 0.10);
+  hoistGroup.position.set(8.50, 0.04, benchZ + 0.40);
   hoistGroup.rotation.y = -Math.PI / 2;
   scene.add(hoistGroup);
   G.hoistMesh = hoistGroup;
