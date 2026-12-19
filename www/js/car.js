@@ -2665,12 +2665,12 @@ window.buildCar = function (scene) {
       'oilBottle' + i,
       `Óleo Motor 1L (${i}/4)`,
       () => createDwOilBottleMesh('motor'),
-      [benchX + 1.14 + (i - 1) * 0.16, benchLowSurfaceY, benchZ + 0.10]
+      [benchX + 1.24, benchLowSurfaceY, benchZ - 0.18 + (i - 1) * 0.13]
     );
   }
 
-  registerFluidBottleWithMesh('brakeBottle', 'Fluido de Freio DOT 4', createBrakeBottleMesh, [benchX + 1.90, benchLowSurfaceY, benchZ + 0.10]);
-  registerFluidBottleWithMesh('diffOilBottle', 'Óleo Diferencial 90W', () => createDwOilBottleMesh('diff'), [benchX + 2.14, benchLowSurfaceY, benchZ + 0.10]);
+  registerFluidBottleWithMesh('brakeBottle', 'Fluido de Freio DOT 4', createBrakeBottleMesh, [benchX + 1.54, benchLowSurfaceY, benchZ + 0.10]);
+  registerFluidBottleWithMesh('diffOilBottle', 'Óleo Diferencial 90W', () => createDwOilBottleMesh('diff'), [benchX + 1.78, benchLowSurfaceY, benchZ + 0.10]);
   registerFluidBottleWithMesh('oilDrainPan', 'Bacia Coletora de Óleo', createOilDrainPanMesh, [benchX - 2.12, benchLowSurfaceY, benchZ + 0.10]);
 
   // ==================== DIFERENCIAL TRASEIRO E EIXO CARDÃ ====================
