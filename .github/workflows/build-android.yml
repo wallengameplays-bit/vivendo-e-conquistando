@@ -52,15 +52,37 @@ jobs:
           key: vivendo-conquistando-keystore-v1
 
       - name: 7. Configurar assinatura fixa e versão
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           mkdir -p ~/.android
           if [ ! -f ~/.android/vivendo_fixed.keystore ]; then
-            keytool -genkeypair -v -keystore ~/.android/vivendo_fixed.keystore -alias vivendokey -keyalg RSA -keysize 2048 -validity 10000 -storepass vivendo123456 -keypass vivendo123456 -dname "CN=WallenGameplays, OU=Games, O=VivendoEConquistando, L=BrejoDoPiaui, S=PI, C=BR"
+            keytool -genkeypair -v -keystore ~/.android/vivendo_fixed.keystore -alias vivendokey -keyalg RSA -keysize 2048 -validity 10000 -storepass "$KEYSTORE_PASSWORD" -keypass "$KEYSTORE_PASSWORD" -dname "CN=WallenGameplays, OU=Games, O=VivendoEConquistando, L=BrejoDoPiaui, S=PI, C=BR"
           fi
           cp ~/.android/vivendo_fixed.keystore android/app/fixed.keystore
           sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/g" android/app/build.gradle
           sed -i 's/versionName "1.0"/versionName "1.0.${{ github.run_number }}"/g' android/app/build.gradle
-          printf '\nandroid {\n    signingConfigs {\n        fixedSign {\n            storeFile file("fixed.keystore")\n            storePassword "vivendo123456"\n            keyAlias "vivendokey"\n            keyPassword "vivendo123456"\n        }\n    }\n    buildTypes {\n        debug {\n            signingConfig signingConfigs.fixedSign\n        }\n        release {\n            signingConfig signingConfigs.fixedSign\n        }\n    }\n}\n' >> android/app/build.gradle
+          cat <<EOF >> android/app/build.gradle
+
+android {
+    signingConfigs {
+        fixedSign {
+            storeFile file("fixed.keystore")
+            storePassword "$KEYSTORE_PASSWORD"
+            keyAlias "vivendokey"
+            keyPassword "$KEYSTORE_PASSWORD"
+        }
+    }
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.fixedSign
+        }
+        release {
+            signingConfig signingConfigs.fixedSign
+        }
+    }
+}
+EOF
 
       - name: 8. Compilar APK de Teste
         run: |
