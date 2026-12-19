@@ -1455,71 +1455,267 @@ window.buildWorld = function (scene) {
   frontWheel.position.set(0, 0.33, 0.66);
   motoGroup.add(frontWheel);
 
-  [-0.075, 0.075].forEach((fx) => {
-    const forkTube = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.018, 0.68, 10), motoChrome);
-    forkTube.position.set(fx, 0.64, 0.56);
-    forkTube.rotation.x = -0.32;
+  const motoAlumMat = new THREE.MeshLambertMaterial({ color: 0x9ca3af });
+  const motoDarkAlumMat = new THREE.MeshLambertMaterial({ color: 0x4b5563 });
+  const motoSignalMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b });
+
+  // ==================== GARFO DIANTEIRO, MESAS E PARALAMA ====================
+  [-0.082, 0.082].forEach((fx) => {
+    const forkLower = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.022, 0.34, 10), motoAlumMat);
+    forkLower.position.set(fx, 0.45, 0.61);
+    forkLower.rotation.x = -0.30;
+    motoGroup.add(forkLower);
+
+    const forkTube = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.52, 10), motoChrome);
+    forkTube.position.set(fx, 0.72, 0.52);
+    forkTube.rotation.x = -0.30;
     motoGroup.add(forkTube);
   });
 
-  [-0.075, 0.075].forEach((sx) => {
-    const swingArm = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.036, 0.66), motoAlloyDark);
-    swingArm.position.set(sx, 0.36, -0.34);
-    swingArm.rotation.x = 0.08;
-    motoGroup.add(swingArm);
+  // Mesas superior e inferior do guidão
+  [0.82, 0.93].forEach((my, i) => {
+    const triple = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.024, 0.075), motoBlack);
+    triple.position.set(0, my, i === 0 ? 0.47 : 0.43);
+    triple.rotation.x = -0.30;
+    motoGroup.add(triple);
   });
 
-  const frameBar = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.24, 0.85), motoBlack);
-  frameBar.position.set(0, 0.58, 0.02);
-  frameBar.rotation.x = 0.25;
-  motoGroup.add(frameBar);
+  // Paralama dianteiro roxo arqueado
+  const frontFender = new THREE.Mesh(
+    new THREE.TorusGeometry(0.355, 0.048, 8, 18, Math.PI * 0.48),
+    motocaBluePurple
+  );
+  frontFender.rotation.y = Math.PI / 2;
+  frontFender.rotation.z = Math.PI * 0.28;
+  frontFender.scale.set(1, 1, 1.35);
+  frontFender.position.set(0, 0.34, 0.66);
+  motoGroup.add(frontFender);
 
-  const engineCase = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, 0.26), new THREE.MeshLambertMaterial({ color: 0x64748b }));
-  engineCase.position.set(0, 0.44, 0.10);
-  motoGroup.add(engineCase);
+  // ==================== BALANÇA TRASEIRA E AMORTECEDORES ====================
+  [-0.085, 0.085].forEach((sx) => {
+    const swingArm = new THREE.Mesh(new THREE.BoxGeometry(0.030, 0.042, 0.58), motoAlumMat);
+    swingArm.position.set(sx, 0.34, -0.34);
+    motoGroup.add(swingArm);
 
-  const exhaustPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.032, 0.92, 10), motoChrome);
-  exhaustPipe.rotation.x = Math.PI / 2 - 0.08;
-  exhaustPipe.position.set(-0.13, 0.38, -0.22);
-  motoGroup.add(exhaustPipe);
+    // Amortecedor traseiro inclinado
+    const shockPivot = new THREE.Group();
+    shockPivot.position.set(sx * 1.18, 0.52, -0.52);
+    shockPivot.rotation.x = -0.38;
+    const shockRod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.36, 8), motoChrome);
+    shockPivot.add(shockRod);
+    for (let r = -3; r <= 3; r++) {
+      const coil = new THREE.Mesh(new THREE.TorusGeometry(0.023, 0.0055, 6, 12), motoBlack);
+      coil.rotation.x = Math.PI / 2;
+      coil.position.y = r * 0.032 - 0.02;
+      shockPivot.add(coil);
+    }
+    motoGroup.add(shockPivot);
+  });
 
-  const tank = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.18, 0.46), motocaBluePurple);
-  tank.position.set(0, 0.78, 0.18);
+  // ==================== CHASSI TUBULAR ====================
+  const spine = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.72, 8), motoBlack);
+  spine.rotation.x = Math.PI / 2 - 0.12;
+  spine.position.set(0, 0.66, 0.16);
+  motoGroup.add(spine);
+
+  [-0.06, 0.06].forEach((cx) => {
+    const downTube = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.54, 8), motoAlumMat);
+    downTube.position.set(cx, 0.46, 0.31);
+    downTube.rotation.x = 0.48;
+    motoGroup.add(downTube);
+
+    const cradleBot = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.40, 8), motoAlumMat);
+    cradleBot.rotation.x = Math.PI / 2;
+    cradleBot.position.set(cx, 0.25, 0.04);
+    motoGroup.add(cradleBot);
+  });
+
+  // ==================== MOTOR ALETADO TITAN 125 ====================
+  const engineCore = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.17, 0.28), motoAlumMat);
+  engineCore.position.set(0, 0.37, 0.02);
+  motoGroup.add(engineCore);
+
+  // Tampas laterais (embreagem e estator)
+  [-0.105, 0.105].forEach((ex) => {
+    const sideCover = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.078, 0.045, 14), motoDarkAlumMat);
+    sideCover.rotation.z = Math.PI / 2;
+    sideCover.position.set(ex, 0.36, 0.01);
+    motoGroup.add(sideCover);
+  });
+
+  // Cilindro com aletas de refrigeração
+  const cylGroup = new THREE.Group();
+  cylGroup.position.set(0, 0.50, 0.09);
+  cylGroup.rotation.x = 0.18;
+  const cylBody = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.19, 12), motoAlumMat);
+  cylGroup.add(cylBody);
+  for (let f = -3; f <= 4; f++) {
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.165, 0.008, 0.155), motoDarkAlumMat);
+    fin.position.y = f * 0.022;
+    cylGroup.add(fin);
+  }
+  const headCap = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.045, 0.14), motoAlumMat);
+  headCap.position.y = 0.115;
+  cylGroup.add(headCap);
+  motoGroup.add(cylGroup);
+
+  // Pedaleiras e pedal de câmbio/freio
+  [-0.16, 0.16].forEach((px) => {
+    const peg = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.11, 8), motoBlack);
+    peg.rotation.z = Math.PI / 2;
+    peg.position.set(px, 0.28, -0.06);
+    motoGroup.add(peg);
+  });
+
+  // Pezinho (descanso lateral)
+  const kickstand = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.008, 0.30, 8), motoBlack);
+  kickstand.position.set(0.16, 0.16, -0.05);
+  kickstand.rotation.z = -0.32;
+  kickstand.rotation.x = 0.18;
+  motoGroup.add(kickstand);
+
+  // ==================== ESCAPAMENTO CROMADO ====================
+  const exhaustCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.04, 0.49, 0.18),
+    new THREE.Vector3(-0.11, 0.34, 0.22),
+    new THREE.Vector3(-0.14, 0.28, 0.02),
+    new THREE.Vector3(-0.15, 0.32, -0.22)
+  ]);
+  const exhaustHeader = new THREE.Mesh(new THREE.TubeGeometry(exhaustCurve, 16, 0.018, 8, false), motoChrome);
+  motoGroup.add(exhaustHeader);
+
+  const muffler = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.044, 0.56, 12), motoChrome);
+  muffler.rotation.x = Math.PI / 2 - 0.14;
+  muffler.position.set(-0.155, 0.36, -0.46);
+  motoGroup.add(muffler);
+
+  const mufflerGuard = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.045, 0.34), motoAlumMat);
+  mufflerGuard.rotation.x = -0.14;
+  mufflerGuard.position.set(-0.195, 0.37, -0.45);
+  motoGroup.add(mufflerGuard);
+
+  // ==================== TANQUE ESCULPIDO E CARENAGENS LATERAIS ====================
+  const tankShape = new THREE.Shape();
+  tankShape.moveTo(-0.24, -0.06);
+  tankShape.quadraticCurveTo(-0.08, -0.09, 0.12, -0.05);
+  tankShape.lineTo(0.24, 0.03);
+  tankShape.quadraticCurveTo(0.16, 0.15, -0.02, 0.14);
+  tankShape.quadraticCurveTo(-0.18, 0.12, -0.24, -0.06);
+
+  const tankGeo = new THREE.ExtrudeGeometry(tankShape, {
+    depth: 0.21,
+    bevelEnabled: true,
+    bevelThickness: 0.042,
+    bevelSize: 0.032,
+    bevelSegments: 2
+  });
+  tankGeo.center();
+  const tank = new THREE.Mesh(tankGeo, motocaBluePurple);
+  tank.rotation.y = Math.PI / 2;
+  tank.position.set(0, 0.80, 0.17);
   tank.userData = { action: 'refuelMoto', label: 'Abastecer Tanque da Motoca 99' };
   motoGroup.add(tank);
   G.interactables.push(tank);
 
-  const tankCap = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.02, 12), motoChrome);
-  tankCap.position.set(0, 0.88, 0.22);
+  const tankCap = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.022, 12), motoChrome);
+  tankCap.position.set(0, 0.915, 0.22);
   tankCap.userData = { action: 'refuelMoto', label: 'Abastecer Tanque da Motoca 99' };
   motoGroup.add(tankCap);
   G.interactables.push(tankCap);
 
-  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.10, 0.52), motoSeatMat);
-  seat.position.set(0, 0.74, -0.28);
-  motoGroup.add(seat);
+  // Tampas laterais roxas abaixo do banco
+  [-0.115, 0.115].forEach((tx) => {
+    const sidePanel = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.14, 0.24), motocaBluePurple);
+    sidePanel.position.set(tx, 0.62, -0.14);
+    sidePanel.rotation.x = 0.22;
+    motoGroup.add(sidePanel);
+  });
 
-  const rearTail = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.12, 0.26), motocaBluePurple);
-  rearTail.position.set(0, 0.75, -0.60);
+  // ==================== BANCO ANATÔMICO, RABETA E ALÇA DO GARUPA ====================
+  const seatMain = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.095, 0.42), motoSeatMat);
+  seatMain.position.set(0, 0.725, -0.22);
+  motoGroup.add(seatMain);
+
+  const seatRear = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.095, 0.22), motoSeatMat);
+  seatRear.position.set(0, 0.755, -0.46);
+  seatRear.rotation.x = 0.12;
+  motoGroup.add(seatRear);
+
+  const rearTail = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.095, 0.28), motocaBluePurple);
+  rearTail.position.set(0, 0.73, -0.58);
+  rearTail.rotation.x = 0.18;
   motoGroup.add(rearTail);
 
-  const tailLamp = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 0.04), new THREE.MeshBasicMaterial({ color: 0xdc2626 }));
-  tailLamp.position.set(0, 0.76, -0.74);
+  // Alça cromada do garupa
+  [-0.115, 0.115].forEach((gx) => {
+    const grabSide = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.28, 8), motoAlumMat);
+    grabSide.rotation.x = Math.PI / 2 - 0.16;
+    grabSide.position.set(gx, 0.80, -0.60);
+    motoGroup.add(grabSide);
+  });
+  const grabBack = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.24, 8), motoAlumMat);
+  grabBack.rotation.z = Math.PI / 2;
+  grabBack.position.set(0, 0.82, -0.73);
+  motoGroup.add(grabBack);
+
+  const tailLamp = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.055, 0.04), new THREE.MeshBasicMaterial({ color: 0xdc2626 }));
+  tailLamp.position.set(0, 0.73, -0.73);
   motoGroup.add(tailLamp);
 
-  const frontMask = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.14), motocaBluePurple);
-  frontMask.position.set(0, 0.90, 0.52);
-  frontMask.rotation.x = -0.25;
-  motoGroup.add(frontMask);
+  const rearFender = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.22, 0.03), motoBlack);
+  rearFender.position.set(0, 0.62, -0.75);
+  rearFender.rotation.x = 0.42;
+  motoGroup.add(rearFender);
 
-  const headlight = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.11, 0.05), motoHeadlampMat);
-  headlight.position.set(0, 0.91, 0.59);
-  headlight.rotation.x = -0.25;
+  // ==================== FAROL REDONDO, SETAS, GUIDÃO E RETROVISORES ====================
+  const hlBucket = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.072, 0.11, 16), motoBlack);
+  hlBucket.rotation.x = Math.PI / 2;
+  hlBucket.position.set(0, 0.90, 0.50);
+  motoGroup.add(hlBucket);
+
+  const headlight = new THREE.Mesh(new THREE.CylinderGeometry(0.084, 0.084, 0.025, 16), motoHeadlampMat);
+  headlight.rotation.x = Math.PI / 2;
+  headlight.position.set(0, 0.90, 0.555);
   motoGroup.add(headlight);
 
-  const handlebar = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.024, 0.024), motoChrome);
-  handlebar.position.set(0, 0.98, 0.42);
+  // Setas dianteiras laranja
+  [-0.14, 0.14].forEach((bx) => {
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.06, 6), motoBlack);
+    stem.rotation.z = Math.PI / 2;
+    stem.position.set(bx * 0.85, 0.90, 0.49);
+    motoGroup.add(stem);
+
+    const blinker = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.028, 0.028), motoSignalMat);
+    blinker.position.set(bx, 0.90, 0.49);
+    motoGroup.add(blinker);
+  });
+
+  // Guidão com manoplas e retrovisores
+  const handlebar = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.68, 10), motoChrome);
+  handlebar.rotation.z = Math.PI / 2;
+  handlebar.position.set(0, 1.00, 0.42);
   motoGroup.add(handlebar);
+
+  [-0.30, 0.30].forEach((gx) => {
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.12, 10), motoBlack);
+    grip.rotation.z = Math.PI / 2;
+    grip.position.set(gx, 1.00, 0.42);
+    motoGroup.add(grip);
+
+    const lever = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.010, 0.014), motoAlumMat);
+    lever.position.set(gx * 0.82, 0.99, 0.455);
+    motoGroup.add(lever);
+
+    // Haste e espelho do retrovisor
+    const mStem = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.18, 6), motoBlack);
+    mStem.position.set(gx * 0.88, 1.09, 0.42);
+    mStem.rotation.z = gx > 0 ? -0.22 : 0.22;
+    motoGroup.add(mStem);
+
+    const mHead = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.062, 0.016), motoBlack);
+    mHead.position.set(gx * 0.96, 1.18, 0.42);
+    motoGroup.add(mHead);
+  });
 
   // Hitbox da moto reduzido ao banco/chassi para não cobrir o tanque
   const motoHit = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.72, 0.92), new THREE.MeshBasicMaterial({ visible: false }));
