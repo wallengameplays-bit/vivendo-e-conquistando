@@ -520,7 +520,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
           const surfY = G.getSmartItemSurfaceY
             ? G.getSmartItemSurfaceY(lm.position.x, lm.position.z, lm.position.y)
             : (G.getSurfaceY ? G.getSurfaceY(lm.position.x, lm.position.z, lm.position.y) : 0);
-          let halfPartH = pid.startsWith('wheel') ? 0.17 : (pid === 'block' ? 0.22 : (pid === 'radiator' ? 0.16 : (pid === 'belt' ? 0.02 : (pid === 'battery' ? 0.09 : (pid === 'differential' ? 0.13 : (pid === 'driveshaft' ? 0.04 : 0.08))))));
+          let halfPartH = pid.startsWith('wheel') ? 0.17 : (pid === 'block' ? 0.095 : (pid === 'radiator' ? 0.16 : (pid === 'belt' ? 0.02 : (pid === 'battery' ? 0.09 : (pid === 'differential' ? 0.13 : (pid === 'driveshaft' ? 0.04 : 0.08))))));
           if (pid === 'block' && G.blockFlipped) {
             halfPartH = G.assembly && G.assembly.valveCover ? 0.25 : 0.21;
           }
