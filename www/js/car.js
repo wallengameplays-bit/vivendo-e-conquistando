@@ -2309,7 +2309,7 @@ window.buildCar = function (scene) {
 
   // ==================== MACACO E GIRAFA ENCOSTADOS PERTO DA BANCADA ====================
   const jackGroup = new THREE.Group();
-  jackGroup.position.set(8.65, 0.04, benchZ + 0.35);
+  jackGroup.position.set(7.20, 0.04, benchZ + 1.10);
   scene.add(jackGroup);
   G.jackMesh = jackGroup;
 
