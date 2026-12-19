@@ -1045,7 +1045,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       return;
     }
 
-    if (u.action === 'detachPart') {
+    if (u.action === 'detachPart' || u.action === 'pickupPart') {
       // Botão Olhômetro no topo da tela (cria uma única vez)
       if (!G.olhometroBtn && typeof document !== 'undefined' && document.body) {
         const btn = document.createElement('button');
@@ -1074,12 +1074,13 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       const hoodOpen = !!(G.parts && G.parts.hood && G.parts.hood.open);
       const blockOut = !(G.assembly && G.assembly.block);
       const isEnginePart = engineParts.indexOf(u.partId) !== -1;
+      const isLoose = u.action === 'pickupPart';
 
       if (G.olhometroBtn) {
-        G.olhometroBtn.style.display = (isEnginePart && (hoodOpen || blockOut)) ? 'block' : 'none';
+        G.olhometroBtn.style.display = (isEnginePart && (isLoose || hoodOpen || blockOut)) ? 'block' : 'none';
       }
 
-      if (G.olhometroOn && isEnginePart && (hoodOpen || blockOut)) {
+      if (G.olhometroOn && isEnginePart && (isLoose || hoodOpen || blockOut)) {
         const wearVal = (G.partWear && typeof G.partWear[u.partId] === 'number')
           ? Math.round(G.partWear[u.partId])
           : 100;
@@ -1088,6 +1089,12 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
           ? ` | Carga: ${Math.round(typeof G.batteryCharge === 'number' ? G.batteryCharge : 100)}%`
           : '';
         hintEl.textContent = `👁️ ${u.label}: ${wearVal}% [${status}]${extra}`;
+        hintEl.classList.remove('hidden');
+        return;
+      }
+
+      if (isLoose) {
+        hintEl.textContent = 'Toque: ' + u.label;
         hintEl.classList.remove('hidden');
         return;
       }
