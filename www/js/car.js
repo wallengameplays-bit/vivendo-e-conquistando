@@ -1844,7 +1844,7 @@ window.buildCar = function (scene) {
   registerEngineSubPart(
     'sparkWires',
     'Cabos de Vela',
-    [benchX - 1.85, benchTopY + 0.03, benchZ + 0.02],
+    [benchX - 2.45, benchTopY + 0.03, benchZ + 0.02],
     createSparkWiresMesh,
     [0, 0, 0],
     [0.16, 0.12, 0.34],
