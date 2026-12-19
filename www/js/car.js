@@ -1844,12 +1844,19 @@ window.buildCar = function (scene) {
   registerEngineSubPart(
     'sparkWires',
     'Cabos de Vela',
-    [benchX - 2.45, benchTopY + 0.03, benchZ + 0.02],
+    [benchX - 2.45, benchTopY + 0.06, benchZ + 0.02],
     createSparkWiresMesh,
     [0, 0, 0],
     [0.16, 0.12, 0.34],
     []
   );
+  if (G.looseMeshes && G.looseMeshes.sparkWires) {
+    G.looseMeshes.sparkWires.children.forEach((child) => {
+      if (!child.userData || child.userData.action !== 'pickupPart') {
+        child.position.y -= 0.18;
+      }
+    });
+  }
 
   // Alternador em cima da bancada (X = 14.92, Z = -44.80)
   registerEngineSubPart(
