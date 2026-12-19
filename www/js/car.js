@@ -2751,11 +2751,16 @@ window.buildCar = function (scene) {
       diffTex.needsUpdate = true;
     };
 
-    const diffStickerMat = new THREE.MeshBasicMaterial({ map: diffTex, side: THREE.DoubleSide });
-    const diffSticker = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.055), diffStickerMat);
-    diffSticker.position.set(0.46, 1.24, 0.62);
-    diffSticker.rotation.y = Math.PI;
-    diffSticker.rotation.x = 0.35;
+    const diffStickerMat = new THREE.MeshBasicMaterial({
+      map: diffTex,
+      side: THREE.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -6
+    });
+    const diffSticker = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.075), diffStickerMat);
+    diffSticker.position.set(0.31, 1.48, 0.485);
+    diffSticker.rotation.set(-0.32, Math.PI + 0.14, 0);
+    diffSticker.renderOrder = 4;
     if (typeof sprung !== 'undefined' && sprung) {
       sprung.add(diffSticker);
     } else {
