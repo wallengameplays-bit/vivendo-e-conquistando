@@ -1813,7 +1813,7 @@ window.buildCar = function (scene) {
   registerEngineSubPart(
     'distributor',
     'Distribuidor',
-    [benchX + 0.58, benchTopY + 0.06, benchZ - 0.16],
+    [benchX - 2.35, benchTopY + 0.06, benchZ - 0.14],
     createDistributorMesh,
     [-0.17, 0.145, -0.06],
     [0.10, 0.14, 0.10],
@@ -1828,7 +1828,7 @@ window.buildCar = function (scene) {
     registerEngineSubPart(
       'sparkPlug' + idx,
       'Vela de Ignição ' + idx,
-      [benchX + 0.42 + i * 0.07, benchTopY + 0.025, benchZ + 0.16],
+      [benchX - 2.35 + i * 0.10, benchTopY + 0.025, benchZ + 0.16],
       createSparkPlugMesh,
       [-0.145, 0.145, pz],
       [0.06, 0.09, 0.06],
@@ -1844,7 +1844,7 @@ window.buildCar = function (scene) {
   registerEngineSubPart(
     'sparkWires',
     'Cabos de Vela',
-    [benchX + 0.72, benchTopY + 0.03, benchZ + 0.14],
+    [benchX - 1.85, benchTopY + 0.03, benchZ + 0.02],
     createSparkWiresMesh,
     [0, 0, 0],
     [0.16, 0.12, 0.34],
