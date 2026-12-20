@@ -168,20 +168,40 @@ window.GameMoto = (function () {
     });
     G.motoGroup.add(oilFillCap);
 
-    // Parafuso de dreno no canto inferior esquerdo da caixa quadrada do motor (rumo à roda dianteira)
-    const oilDrainBolt = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.016, 0.016, 0.036, 6),
-      new THREE.MeshLambertMaterial({ color: 0xe5e7eb })
+    // Parafuso de dreno realista (sextavado + arruela) no canto inferior esquerdo do motor
+    const drainBoltGroup = new THREE.Group();
+    drainBoltGroup.name = 'motoca_drain_bolt';
+    drainBoltGroup.position.set(0.112, 0.295, 0.135);
+
+    const drainWasher = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.024, 0.024, 0.006, 12),
+      new THREE.MeshLambertMaterial({ color: 0x9ca3af })
     );
-    oilDrainBolt.name = 'motoca_drain_bolt';
-    oilDrainBolt.rotation.z = Math.PI / 2;
-    oilDrainBolt.position.set(0.112, 0.295, 0.135);
-    registerInteractable(oilDrainBolt, {
+    drainWasher.rotation.z = Math.PI / 2;
+    drainBoltGroup.add(drainWasher);
+
+    const drainHexHead = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.018, 0.018, 0.022, 6),
+      new THREE.MeshLambertMaterial({ color: 0xea580c })
+    );
+    drainHexHead.rotation.z = Math.PI / 2;
+    drainHexHead.position.x = 0.014;
+    drainBoltGroup.add(drainHexHead);
+
+    G.motoGroup.add(drainBoltGroup);
+
+    // Hitbox invisível maior para não conflitar com a hitbox do banco da moto
+    const drainHitMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.12, 0.12, 0.12),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    drainHitMesh.position.set(0.135, 0.295, 0.135);
+    registerInteractable(drainHitMesh, {
       action: 'drainMotoOil',
       label: 'Drenar Óleo da Motoca 99',
       devLabel: 'Dreno Óleo Motoca 99'
     });
-    G.motoGroup.add(oilDrainBolt);
+    G.motoGroup.add(drainHitMesh);
 
     // Jato de óleo escorrendo do bujão de dreno da moto
     const motoOilStream = new THREE.Mesh(
