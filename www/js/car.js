@@ -3049,6 +3049,9 @@ window.buildCar = function (scene) {
     if (G.updateOilSticker && !stickerMesh.visible && (G.engineOil || 0) > 10) {
       G.updateOilSticker();
     }
+    if (G.updateDiffOilSticker && !diffStickerMesh.visible && (G.diffOil || 0) > 10) {
+      G.updateDiffOilSticker();
+    }
   };
 
   G.syncAssemblyVisuals();
