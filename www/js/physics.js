@@ -399,6 +399,15 @@ window.updateCarPhysics = function (dt) {
       }
     }
   }
+  // Drena o óleo do diferencial automaticamente se o bujão de drenagem estiver folgado (0/3)
+  const diffDrainBolt = (G.bolts || []).find((b) =>
+    b.partId === 'differential' &&
+    ((b.boltKey && /drain|plug|bujao/i.test(b.boltKey)) || (b.label && /buj[aã]o|drenagem/i.test(b.label)))
+  );
+  if (diffDrainBolt && diffDrainBolt.tightness <= 0 && (G.diffOil || 0) > 0) {
+    G.diffOil = Math.max(0, (G.diffOil || 0) - 35 * safeDt);
+  }
+
   if (false) {
     if (drivetrainOk && Math.abs(G.speed) > 0.2) {
       G.diffOil = Math.max(0, (G.diffOil || 0) - 0.0025 * safeDt);
