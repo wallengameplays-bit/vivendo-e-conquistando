@@ -1594,31 +1594,36 @@ window.buildWorld = function (scene) {
   mufflerGuard.position.set(-0.195, 0.37, -0.45);
   motoGroup.add(mufflerGuard);
 
-  // ==================== TANQUE ESCULPIDO E CARENAGENS LATERAIS ====================
+  // ==================== TANQUE RETANGULAR AFUNILADO (ESTILO TITAN 99) ====================
   const tankShape = new THREE.Shape();
-  tankShape.moveTo(-0.24, -0.06);
-  tankShape.quadraticCurveTo(-0.08, -0.09, 0.12, -0.05);
-  tankShape.lineTo(0.24, 0.03);
-  tankShape.quadraticCurveTo(0.16, 0.15, -0.02, 0.14);
-  tankShape.quadraticCurveTo(-0.18, 0.12, -0.24, -0.06);
+  // Perfil lateral retangular mais baixo/estreito com cantos suavizados e topo levemente afunilado
+  tankShape.moveTo(-0.23, -0.06);
+  tankShape.lineTo(0.21, -0.06);
+  tankShape.quadraticCurveTo(0.24, -0.06, 0.24, -0.02);
+  tankShape.lineTo(0.23, 0.06);
+  tankShape.quadraticCurveTo(0.22, 0.095, 0.16, 0.095);
+  tankShape.lineTo(-0.18, 0.07);
+  tankShape.quadraticCurveTo(-0.24, 0.065, -0.24, 0.02);
+  tankShape.lineTo(-0.24, -0.03);
+  tankShape.quadraticCurveTo(-0.24, -0.06, -0.23, -0.06);
 
   const tankGeo = new THREE.ExtrudeGeometry(tankShape, {
-    depth: 0.21,
+    depth: 0.18,
     bevelEnabled: true,
-    bevelThickness: 0.042,
-    bevelSize: 0.032,
+    bevelThickness: 0.022,
+    bevelSize: 0.016,
     bevelSegments: 2
   });
   tankGeo.center();
   const tank = new THREE.Mesh(tankGeo, motocaBluePurple);
   tank.rotation.y = Math.PI / 2;
-  tank.position.set(0, 0.80, 0.17);
+  tank.position.set(0, 0.785, 0.17);
   tank.userData = { action: 'refuelMoto', label: 'Abastecer Tanque da Motoca 99' };
   motoGroup.add(tank);
   G.interactables.push(tank);
 
-  const tankCap = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.022, 12), motoChrome);
-  tankCap.position.set(0, 0.915, 0.22);
+  const tankCap = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.030, 0.020, 12), motoChrome);
+  tankCap.position.set(0, 0.875, 0.22);
   tankCap.userData = { action: 'refuelMoto', label: 'Abastecer Tanque da Motoca 99' };
   motoGroup.add(tankCap);
   G.interactables.push(tankCap);
