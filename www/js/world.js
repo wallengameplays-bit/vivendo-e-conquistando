@@ -1587,12 +1587,15 @@ window.buildWorld = function (scene) {
     motoGroup.add(peg);
   });
 
-  // Pezinho (descanso lateral)
+  // Pezinho (descanso lateral) com pivô no estribo para recolher ao andar
+  const kickstandPivot = new THREE.Group();
+  kickstandPivot.name = 'motoca_kickstand_pivot';
+  kickstandPivot.position.set(0.115, 0.28, -0.05);
   const kickstand = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.008, 0.30, 8), motoBlack);
-  kickstand.position.set(0.16, 0.16, -0.05);
-  kickstand.rotation.z = -0.32;
-  kickstand.rotation.x = 0.18;
-  motoGroup.add(kickstand);
+  kickstand.position.set(0.055, -0.14, 0.0);
+  kickstand.rotation.z = 0.36; // inclinado para fora da moto
+  kickstandPivot.add(kickstand);
+  motoGroup.add(kickstandPivot);
 
   // ==================== ESCAPAMENTO CROMADO (RETO E EMENDADO) ====================
   const exhaustCurve = new THREE.CatmullRomCurve3([
