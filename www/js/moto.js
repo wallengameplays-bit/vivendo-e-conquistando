@@ -154,13 +154,13 @@ window.GameMoto = (function () {
     });
     G.motoGroup.add(tankHitMesh);
 
-    // Bujão de enchimento de óleo (quina inferior do motor, inclinado para o jogador)
+    // Bujão de enchimento de óleo (em pé na parte de cima do lado do escapamento)
     const oilFillCap = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.022, 0.022, 0.025, 10),
+      new THREE.CylinderGeometry(0.020, 0.020, 0.028, 12),
       new THREE.MeshLambertMaterial({ color: 0xf59e0b })
     );
-    oilFillCap.rotation.set(0, 0, Math.PI / 2 - 0.35);
-    oilFillCap.position.set(-0.135, 0.35, -0.05);
+    oilFillCap.rotation.set(0, 0, 0);
+    oilFillCap.position.set(-0.115, 0.445, -0.04);
     registerInteractable(oilFillCap, {
       action: 'fillMotoOil',
       label: 'Completar Óleo da Motoca 99',
@@ -168,13 +168,13 @@ window.GameMoto = (function () {
     });
     G.motoGroup.add(oilFillCap);
 
-    // Parafuso de dreno na lateral do canto inferior do bloco (fácil acesso)
+    // Parafuso de dreno visível para fora no canto inferior esquerdo do bloco
     const oilDrainBolt = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.016, 0.016, 0.028, 6),
-      new THREE.MeshLambertMaterial({ color: 0xd1d5db })
+      new THREE.CylinderGeometry(0.016, 0.016, 0.036, 6),
+      new THREE.MeshLambertMaterial({ color: 0xe5e7eb })
     );
     oilDrainBolt.rotation.z = Math.PI / 2;
-    oilDrainBolt.position.set(-0.115, 0.295, 0.02);
+    oilDrainBolt.position.set(0.132, 0.295, 0.02);
     registerInteractable(oilDrainBolt, {
       action: 'drainMotoOil',
       label: 'Drenar Óleo da Motoca 99',
