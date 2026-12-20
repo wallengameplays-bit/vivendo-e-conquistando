@@ -416,6 +416,31 @@ window.GameMoto = (function () {
       kickPivot.rotation.x += (targetRotX - kickPivot.rotation.x) * Math.min(1, dt * 8);
     }
 
+    // Sistema de dreno de óleo com detecção da bacia coletora (oilDrainPan)
+    const oilStream = G.motoGroup.getObjectByName('motoca_oil_stream');
+    if (G.motoOilDraining && (G.motoOil || 0) > 0) {
+      G.motoOil = Math.max(0, (G.motoOil || 0) - dt * 28);
+      if (oilStream) oilStream.visible = true;
+
+      const panMesh = G.fluidMeshes && G.fluidMeshes.oilDrainPan;
+      if (panMesh && typeof THREE !== 'undefined') {
+        G.motoGroup.updateMatrixWorld(true);
+        const drainWorld = new THREE.Vector3(0.112, 0.295, 0.135).applyMatrix4(G.motoGroup.matrixWorld);
+        const distToPan = Math.hypot(panMesh.position.x - drainWorld.x, panMesh.position.z - drainWorld.z);
+        if (distToPan < 0.75 && G.usedOilPanLiquidMesh) {
+          G.usedOilPanLiquidMesh.visible = true;
+          G.usedOilPanFull = true;
+        }
+      }
+
+      if (G.motoOil <= 0) {
+        G.motoOilDraining = false;
+        if (oilStream) oilStream.visible = false;
+      }
+    } else if (oilStream) {
+      oilStream.visible = false;
+    }
+
     drawTitanDashboard(speedKmh, G.motoFuel, G.motoOdometer, Math.abs(G.motoSpeed || 0) < 0.25);
 
     if (!ridingMoto) {
