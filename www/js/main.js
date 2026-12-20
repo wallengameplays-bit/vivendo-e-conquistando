@@ -763,28 +763,39 @@
       return;
     }
     if (t.action === 'fillEngineOil' && G.holdingItem && G.holdingItem.startsWith('oilBottle')) {
-      const lvl = (G.oilBottleLevels && typeof G.oilBottleLevels[G.holdingItem] === 'number') ? G.oilBottleLevels[G.holdingItem] : 100;
-      if (lvl > 0 && (G.engineOil || 0) < 100) {
+      if (!G.oilBottleLevels) G.oilBottleLevels = {};
+      const lvl = typeof G.oilBottleLevels[G.holdingItem] === 'number' ? G.oilBottleLevels[G.holdingItem] : 100;
+      if (lvl <= 0) {
+        if (window.GameAudio) window.GameAudio.playClick(220, 0.08);
+        return;
+      }
+      if ((G.engineOil || 0) < 100) {
         const add = Math.min(25, 100 - (G.engineOil || 0));
         G.engineOil = Math.min(100, (G.engineOil || 0) + add);
-        if (G.oilBottleLevels) G.oilBottleLevels[G.holdingItem] = 0;
+        G.oilBottleLevels[G.holdingItem] = 0;
         if (window.GameAudio) window.GameAudio.playClick(300, 0.09);
         if (typeof G.updateOilSticker === 'function') G.updateOilSticker();
       }
       return;
     }
     if (t.action === 'fillBrakeFluid' && G.holdingItem === 'brakeBottle') {
-      const lvl = (G.fluidBottleLevels && typeof G.fluidBottleLevels.brakeBottle === 'number') ? G.fluidBottleLevels.brakeBottle : 100;
-      if (lvl > 0 && (G.brakeFluid || 0) < 100) {
+      if (!G.fluidBottleLevels) G.fluidBottleLevels = {};
+      const lvl = typeof G.fluidBottleLevels.brakeBottle === 'number' ? G.fluidBottleLevels.brakeBottle : 100;
+      if (lvl <= 0) {
+        if (window.GameAudio) window.GameAudio.playClick(220, 0.08);
+        return;
+      }
+      if ((G.brakeFluid || 0) < 100) {
         const add = Math.min(25, lvl, 100 - (G.brakeFluid || 0));
         G.brakeFluid = Math.min(100, (G.brakeFluid || 0) + add);
-        if (G.fluidBottleLevels) G.fluidBottleLevels.brakeBottle = Math.max(0, lvl - add);
+        G.fluidBottleLevels.brakeBottle = Math.max(0, lvl - add);
         if (window.GameAudio) window.GameAudio.playClick(330, 0.09);
       }
       return;
     }
     if (t.action === 'fillDiffOil' && G.holdingItem === 'diffOilBottle') {
-      const lvl = (G.fluidBottleLevels && typeof G.fluidBottleLevels.diffOilBottle === 'number') ? G.fluidBottleLevels.diffOilBottle : 100;
+      if (!G.fluidBottleLevels) G.fluidBottleLevels = {};
+      const lvl = typeof G.fluidBottleLevels.diffOilBottle === 'number' ? G.fluidBottleLevels.diffOilBottle : 100;
       if (lvl <= 0) {
         if (window.GameAudio) window.GameAudio.playClick(220, 0.08);
         return;
@@ -792,9 +803,20 @@
       if ((G.diffOil || 0) < 100) {
         const add = Math.min(25, lvl, 100 - (G.diffOil || 0));
         G.diffOil = Math.min(100, (G.diffOil || 0) + add);
-        if (G.fluidBottleLevels) G.fluidBottleLevels.diffOilBottle = Math.max(0, lvl - add);
+        G.fluidBottleLevels.diffOilBottle = Math.max(0, lvl - add);
         if (window.GameAudio) window.GameAudio.playClick(290, 0.09);
+        if (typeof G.updateDiffOilSticker === 'function') G.updateDiffOilSticker();
       }
+      return;
+    }
+    if (t.action === 'drainMotoOil' && window.GameMoto && typeof window.GameMoto.drainMotoOil === 'function') {
+      window.GameMoto.drainMotoOil();
+      if (window.GameAudio) window.GameAudio.playClick(360, 0.08);
+      return;
+    }
+    if (t.action === 'fillMotoOil' && window.GameMoto && typeof window.GameMoto.fillMotoOil === 'function') {
+      window.GameMoto.fillMotoOil();
+      if (window.GameAudio) window.GameAudio.playClick(300, 0.09);
       return;
     }
 
