@@ -3053,6 +3053,15 @@ window.buildCar = function (scene) {
     if (G.updateDiffOilSticker && !diffStickerMesh.visible && (G.diffOil || 0) > 10) {
       G.updateDiffOilSticker();
     }
+    if (G.coolantBottleLiquidMesh) {
+      const cLvl = (G.fluidBottleLevels && typeof G.fluidBottleLevels.coolantBottle === 'number')
+        ? G.fluidBottleLevels.coolantBottle
+        : 100;
+      G.coolantBottleLiquidMesh.visible = cLvl > 0;
+      const frac = Math.max(0.05, cLvl / 100);
+      G.coolantBottleLiquidMesh.scale.y = frac;
+      G.coolantBottleLiquidMesh.position.y = 0.09 * frac;
+    }
   };
 
   G.syncAssemblyVisuals();
