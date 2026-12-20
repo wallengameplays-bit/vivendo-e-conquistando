@@ -380,6 +380,13 @@ window.GameMoto = (function () {
     const ridingMoto = G.mode === 'moto' || (G.mode === 'drive' && G.activeVehicle === 'moto');
     const speedKmh = Math.abs(G.motoSpeed || 0) * 3.6;
 
+    // Animação automática do pezinho (recolhe ao andar, desce ao parar)
+    const kickPivot = G.motoGroup.getObjectByName('motoca_kickstand_pivot');
+    if (kickPivot) {
+      const targetRotX = speedKmh > 1.0 ? -1.48 : 0.0;
+      kickPivot.rotation.x += (targetRotX - kickPivot.rotation.x) * Math.min(1, dt * 8);
+    }
+
     drawTitanDashboard(speedKmh, G.motoFuel, G.motoOdometer, Math.abs(G.motoSpeed || 0) < 0.25);
 
     if (!ridingMoto) {
