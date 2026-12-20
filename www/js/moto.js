@@ -173,6 +173,7 @@ window.GameMoto = (function () {
       new THREE.CylinderGeometry(0.016, 0.016, 0.036, 6),
       new THREE.MeshLambertMaterial({ color: 0xe5e7eb })
     );
+    oilDrainBolt.name = 'motoca_drain_bolt';
     oilDrainBolt.rotation.z = Math.PI / 2;
     oilDrainBolt.position.set(0.112, 0.295, 0.135);
     registerInteractable(oilDrainBolt, {
@@ -182,12 +183,40 @@ window.GameMoto = (function () {
     });
     G.motoGroup.add(oilDrainBolt);
 
+    // Jato de óleo escorrendo do bujão de dreno da moto
+    const motoOilStream = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.006, 0.011, 0.28, 8),
+      new THREE.MeshBasicMaterial({ color: 0x1c1917 })
+    );
+    motoOilStream.name = 'motoca_oil_stream';
+    motoOilStream.position.set(0.112, 0.155, 0.135);
+    motoOilStream.visible = false;
+    G.motoGroup.add(motoOilStream);
+
     if (typeof G.motoOil !== 'number') G.motoOil = 100;
+    if (typeof G.motoOilDraining !== 'boolean') G.motoOilDraining = false;
     if (typeof G.motoNextOilKm !== 'number') {
       G.motoNextOilKm = Math.floor((G.motoOdometer || 0) / 1000) * 1000 + 1000;
     }
 
     syncMotoKeyVisual();
+  }
+
+  function drainMotoOil() {
+    if (!G || !G.motoGroup) return;
+    if ((G.motoOil || 0) <= 0) {
+      G.motoOilDraining = false;
+      return;
+    }
+    G.motoOilDraining = !G.motoOilDraining;
+  }
+
+  function fillMotoOil() {
+    if (!G || !G.motoGroup) return;
+    G.motoOilDraining = false;
+    G.motoOil = 100;
+    const baseOdo = Number((G.motoOdometer || 0).toFixed(1));
+    G.motoNextOilKm = Number((baseOdo + 1000).toFixed(1));
   }
 
   function syncMotoKeyVisual() {
