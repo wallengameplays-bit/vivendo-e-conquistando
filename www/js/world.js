@@ -1594,14 +1594,15 @@ window.buildWorld = function (scene) {
   kickstand.rotation.x = 0.18;
   motoGroup.add(kickstand);
 
-  // ==================== ESCAPAMENTO CROMADO ====================
+  // ==================== ESCAPAMENTO CROMADO (EMENDADO) ====================
   const exhaustCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(-0.04, 0.49, 0.18),
-    new THREE.Vector3(-0.11, 0.34, 0.22),
-    new THREE.Vector3(-0.14, 0.28, 0.02),
-    new THREE.Vector3(-0.15, 0.32, -0.22)
+    new THREE.Vector3(-0.115, 0.34, 0.22),
+    new THREE.Vector3(-0.145, 0.29, 0.02),
+    new THREE.Vector3(-0.155, 0.321, -0.185),
+    new THREE.Vector3(-0.155, 0.33, -0.25)
   ]);
-  const exhaustHeader = new THREE.Mesh(new THREE.TubeGeometry(exhaustCurve, 16, 0.018, 8, false), motoChrome);
+  const exhaustHeader = new THREE.Mesh(new THREE.TubeGeometry(exhaustCurve, 20, 0.019, 10, false), motoChrome);
   motoGroup.add(exhaustHeader);
 
   const muffler = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.044, 0.56, 12), motoChrome);
