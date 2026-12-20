@@ -1418,7 +1418,14 @@
         maximumFractionDigits: 2
       });
       if (isDriving) {
-        hudTitle.textContent = isMoto ? 'MOTOCA 99' : 'BARÃO 76';
+        if (isMoto && G.camMode !== 0 && typeof G.motoNextOilKm === 'number') {
+          const motoOdo = typeof G.motoOdometer === 'number' ? G.motoOdometer : 0;
+          const oilOverdue = motoOdo >= G.motoNextOilKm;
+          const tag = oilOverdue ? '⚠️ ÓLEO' : `Óleo ${Math.round(G.motoNextOilKm)} km`;
+          hudTitle.textContent = `MOTOCA 99 • ${tag}`;
+        } else {
+          hudTitle.textContent = isMoto ? 'MOTOCA 99' : 'BARÃO 76';
+        }
       } else {
         hudTitle.textContent = 'VIVENDO E CONQUISTANDO';
       }
