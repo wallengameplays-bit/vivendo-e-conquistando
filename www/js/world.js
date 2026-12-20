@@ -1600,19 +1600,19 @@ window.buildWorld = function (scene) {
     new THREE.Vector3(-0.115, 0.34, 0.22),
     new THREE.Vector3(-0.145, 0.31, 0.02),
     new THREE.Vector3(-0.155, 0.33, -0.16),
-    new THREE.Vector3(-0.155, 0.33, -0.26)
+    new THREE.Vector3(-0.155, 0.33, -0.32)
   ]);
   const exhaustHeader = new THREE.Mesh(new THREE.TubeGeometry(exhaustCurve, 20, 0.019, 10, false), motoChrome);
   motoGroup.add(exhaustHeader);
 
   const muffler = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.044, 0.56, 12), motoChrome);
   muffler.rotation.x = Math.PI / 2;
-  muffler.position.set(-0.155, 0.33, -0.48);
+  muffler.position.set(-0.155, 0.33, -0.50);
   motoGroup.add(muffler);
 
   const mufflerGuard = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.045, 0.34), motoAlumMat);
   mufflerGuard.rotation.x = 0;
-  mufflerGuard.position.set(-0.195, 0.34, -0.48);
+  mufflerGuard.position.set(-0.195, 0.34, -0.50);
   motoGroup.add(mufflerGuard);
 
   // ==================== TANQUE RETANGULAR AFUNILADO (ESTILO TITAN 99) ====================
