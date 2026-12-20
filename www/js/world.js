@@ -1677,7 +1677,8 @@ window.buildWorld = function (scene) {
     bevelSegments: 3
   });
   seatGeo.center();
-  const seatMesh = new THREE.Mesh(seatGeo, motoSeatMat);
+  const motoSeatBlackMat = new THREE.MeshLambertMaterial({ color: 0x18181b });
+  const seatMesh = new THREE.Mesh(seatGeo, motoSeatBlackMat);
   seatMesh.rotation.y = Math.PI / 2;
   seatMesh.position.set(0, 0.745, -0.32);
   motoGroup.add(seatMesh);
