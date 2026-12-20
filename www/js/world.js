@@ -1657,39 +1657,57 @@ window.buildWorld = function (scene) {
   });
 
   // ==================== BANCO ANATÔMICO, RABETA E ALÇA DO GARUPA ====================
-  const seatMain = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.095, 0.42), motoSeatMat);
-  seatMain.position.set(0, 0.725, -0.22);
-  motoGroup.add(seatMain);
+  // Perfil lateral curvo estilo banco de moto CG Titan 99
+  const seatShape = new THREE.Shape();
+  seatShape.moveTo(-0.30, -0.02);
+  seatShape.lineTo(0.26, -0.02);
+  seatShape.quadraticCurveTo(0.30, -0.01, 0.30, 0.04);
+  seatShape.lineTo(0.28, 0.075);
+  seatShape.quadraticCurveTo(0.18, 0.085, 0.04, 0.065);
+  seatShape.quadraticCurveTo(-0.10, 0.045, -0.26, 0.095);
+  seatShape.quadraticCurveTo(-0.31, 0.085, -0.31, 0.02);
+  seatShape.lineTo(-0.30, -0.02);
 
-  const seatRear = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.095, 0.22), motoSeatMat);
-  seatRear.position.set(0, 0.755, -0.46);
-  seatRear.rotation.x = 0.12;
-  motoGroup.add(seatRear);
+  const seatGeo = new THREE.ExtrudeGeometry(seatShape, {
+    depth: 0.19,
+    bevelEnabled: true,
+    bevelThickness: 0.026,
+    bevelSize: 0.018,
+    bevelSegments: 3
+  });
+  seatGeo.center();
+  const seatMesh = new THREE.Mesh(seatGeo, motoSeatMat);
+  seatMesh.rotation.y = Math.PI / 2;
+  seatMesh.position.set(0, 0.745, -0.32);
+  motoGroup.add(seatMesh);
 
-  const rearTail = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.095, 0.28), motocaBluePurple);
-  rearTail.position.set(0, 0.73, -0.58);
-  rearTail.rotation.x = 0.18;
+  // Rabeta roxa mais alta e afastada do pneu traseiro
+  const rearTail = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.075, 0.27), motocaBluePurple);
+  rearTail.position.set(0, 0.785, -0.60);
+  rearTail.rotation.x = 0.22;
   motoGroup.add(rearTail);
 
-  // Alça cromada do garupa
+  // Alça cromada do garupa acompanhando a rabeta
   [-0.115, 0.115].forEach((gx) => {
-    const grabSide = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.28, 8), motoAlumMat);
-    grabSide.rotation.x = Math.PI / 2 - 0.16;
-    grabSide.position.set(gx, 0.80, -0.60);
+    const grabSide = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.26, 8), motoAlumMat);
+    grabSide.rotation.x = Math.PI / 2 - 0.20;
+    grabSide.position.set(gx, 0.845, -0.61);
     motoGroup.add(grabSide);
   });
-  const grabBack = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.24, 8), motoAlumMat);
+  const grabBack = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.23, 8), motoAlumMat);
   grabBack.rotation.z = Math.PI / 2;
-  grabBack.position.set(0, 0.82, -0.73);
+  grabBack.position.set(0, 0.865, -0.735);
   motoGroup.add(grabBack);
 
-  const tailLamp = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.055, 0.04), new THREE.MeshBasicMaterial({ color: 0xdc2626 }));
-  tailLamp.position.set(0, 0.73, -0.73);
+  // Lanterna traseira acima do pneu
+  const tailLamp = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.052, 0.04), new THREE.MeshBasicMaterial({ color: 0xdc2626 }));
+  tailLamp.position.set(0, 0.785, -0.745);
   motoGroup.add(tailLamp);
 
-  const rearFender = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.22, 0.03), motoBlack);
-  rearFender.position.set(0, 0.62, -0.75);
-  rearFender.rotation.x = 0.42;
+  // Paralama traseiro mais curto e inclinado para fora da roda
+  const rearFender = new THREE.Mesh(new THREE.BoxGeometry(0.145, 0.18, 0.025), motoBlack);
+  rearFender.position.set(0, 0.695, -0.81);
+  rearFender.rotation.x = 0.58;
   motoGroup.add(rearFender);
 
   // ==================== FAROL QUADRADINHO, SETAS, GUIDÃO E RETROVISORES ====================
