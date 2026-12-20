@@ -1480,15 +1480,15 @@ window.buildWorld = function (scene) {
     motoGroup.add(triple);
   });
 
-  // Paralama dianteiro roxo arqueado
+  // Paralama dianteiro roxo bem curto estilo Titan 99
   const frontFender = new THREE.Mesh(
-    new THREE.TorusGeometry(0.355, 0.048, 8, 18, Math.PI * 0.48),
+    new THREE.TorusGeometry(0.345, 0.036, 8, 14, Math.PI * 0.28),
     motocaBluePurple
   );
   frontFender.rotation.y = Math.PI / 2;
-  frontFender.rotation.z = Math.PI * 0.28;
-  frontFender.scale.set(1, 1, 1.35);
-  frontFender.position.set(0, 0.34, 0.66);
+  frontFender.rotation.z = Math.PI * 0.36;
+  frontFender.scale.set(1, 1, 1.15);
+  frontFender.position.set(0, 0.35, 0.66);
   motoGroup.add(frontFender);
 
   // ==================== BALANÇA TRASEIRA E AMORTECEDORES ====================
