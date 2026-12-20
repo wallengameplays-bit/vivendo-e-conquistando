@@ -1396,52 +1396,72 @@ window.buildWorld = function (scene) {
     const wPivot = new THREE.Group();
     wPivot.name = isFront ? 'motoca_wheel_front' : 'motoca_wheel_rear';
 
-    const tire = new THREE.Mesh(new THREE.TorusGeometry(0.275, 0.055, 14, 28), motoBlack);
+    // Pneu vazado (sem miolo fechado, para enxergar através da roda)
+    const tire = new THREE.Mesh(new THREE.TorusGeometry(0.272, 0.058, 14, 32), motoBlack);
     tire.rotation.y = Math.PI / 2;
+    tire.scale.set(1, 1, 0.88);
     wPivot.add(tire);
 
-    const tireCore = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.095, 24), motoBlack);
-    tireCore.rotation.z = Math.PI / 2;
-    wPivot.add(tireCore);
-
-    const outerRim = new THREE.Mesh(new THREE.TorusGeometry(0.222, 0.016, 10, 28), motoAlloyMat);
+    // Aro externo prateado do rodão de liga leve
+    const outerRim = new THREE.Mesh(new THREE.TorusGeometry(0.218, 0.017, 10, 32), motoAlloyMat);
     outerRim.rotation.y = Math.PI / 2;
     wPivot.add(outerRim);
 
-    const innerLip = new THREE.Mesh(new THREE.CylinderGeometry(0.215, 0.215, 0.072, 24, 1, true), motoAlloyDark);
+    // Borda interna do aro (cilindro aberto nas pontas)
+    const innerLip = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.212, 0.212, 0.068, 28, 1, true),
+      new THREE.MeshLambertMaterial({ color: 0x6b7280, side: THREE.DoubleSide })
+    );
     innerLip.rotation.z = Math.PI / 2;
     wPivot.add(innerLip);
 
-    const spokeCount = 6;
+    // 5 raios duplos estilo rodão "pé de galinha" vazado
+    const spokeCount = 5;
     for (let s = 0; s < spokeCount; s++) {
       const ang = (s / spokeCount) * Math.PI * 2;
       const spokeHolder = new THREE.Group();
       spokeHolder.rotation.x = ang;
-      const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.165, 0.022), motoAlloyMat);
-      spoke.position.set(0, 0.125, 0.008);
-      spoke.rotation.x = 0.16;
-      spokeHolder.add(spoke);
+
+      const spokeA = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.162, 0.015), motoAlloyMat);
+      spokeA.position.set(0, 0.125, -0.012);
+      spokeA.rotation.x = 0.20;
+      spokeHolder.add(spokeA);
+
+      const spokeB = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.162, 0.015), motoAlloyMat);
+      spokeB.position.set(0, 0.125, 0.012);
+      spokeB.rotation.x = -0.20;
+      spokeHolder.add(spokeB);
+
       wPivot.add(spokeHolder);
     }
 
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.056, 0.105, 16), motoAlloyDark);
+    // Cubo central e eixo cromado
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.095, 16), motoAlloyDark);
     hub.rotation.z = Math.PI / 2;
     wPivot.add(hub);
 
-    const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.135, 12), motoChrome);
+    const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.135, 12), motoChrome);
     axle.rotation.z = Math.PI / 2;
     wPivot.add(axle);
 
     if (isFront) {
-      const brakeDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.125, 0.008, 22), motoChrome);
-      brakeDisc.rotation.z = Math.PI / 2;
-      brakeDisc.position.x = 0.056;
-      wPivot.add(brakeDisc);
+      // Disco de freio vazado (anel cromado)
+      const brakeRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.068, 0.122, 24),
+        new THREE.MeshLambertMaterial({ color: 0xd1d5db, side: THREE.DoubleSide })
+      );
+      brakeRing.rotation.y = Math.PI / 2;
+      brakeRing.position.x = 0.052;
+      wPivot.add(brakeRing);
     } else {
-      const sprocket = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.01, 20), motoAlloyMat);
-      sprocket.rotation.z = Math.PI / 2;
-      sprocket.position.x = -0.056;
-      wPivot.add(sprocket);
+      // Coroa traseira vazada
+      const sprocketRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.055, 0.102, 22),
+        new THREE.MeshLambertMaterial({ color: 0x9ca3af, side: THREE.DoubleSide })
+      );
+      sprocketRing.rotation.y = Math.PI / 2;
+      sprocketRing.position.x = -0.052;
+      wPivot.add(sprocketRing);
     }
 
     return wPivot;
