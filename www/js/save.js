@@ -333,6 +333,8 @@ window.GameSave = (function () {
       if (data.mode === 'moto' || data.activeVehicle === 'moto') {
         G.mode = 'moto';
         G.activeVehicle = 'moto';
+        G.camMode = 4;
+        G.extCamDist = 2.4;
         if (window.GameMoto && typeof window.GameMoto.ensureTitanDashboard === 'function') {
           window.GameMoto.ensureTitanDashboard();
         }
