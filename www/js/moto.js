@@ -168,13 +168,13 @@ window.GameMoto = (function () {
     });
     G.motoGroup.add(oilFillCap);
 
-    // Parafuso de dreno visível para fora no canto inferior esquerdo do bloco
+    // Parafuso de dreno no canto inferior esquerdo da caixa quadrada do motor (rumo à roda dianteira)
     const oilDrainBolt = new THREE.Mesh(
       new THREE.CylinderGeometry(0.016, 0.016, 0.036, 6),
       new THREE.MeshLambertMaterial({ color: 0xe5e7eb })
     );
     oilDrainBolt.rotation.z = Math.PI / 2;
-    oilDrainBolt.position.set(0.132, 0.295, 0.02);
+    oilDrainBolt.position.set(0.112, 0.295, 0.135);
     registerInteractable(oilDrainBolt, {
       action: 'drainMotoOil',
       label: 'Drenar Óleo da Motoca 99',
