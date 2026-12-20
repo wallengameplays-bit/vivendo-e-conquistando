@@ -591,8 +591,10 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
         }
 
         const totalAngle = G.player.yaw + G.motoCamSwing;
-        const dist = G.camMode === 1 ? (G.extCamDist || 4.5) : G.motoCamDist;
-        const camHeight = Math.max(0.95, Math.min(3.8, 1.58 + speedNorm * 0.25 - G.player.pitch * 1.6));
+        const dist = G.camMode === 1 ? 2.4 : G.motoCamDist;
+        const camHeight = G.camMode === 1
+          ? Math.max(0.65, Math.min(2.6, 1.18 - G.player.pitch * 1.2))
+          : Math.max(0.95, Math.min(3.8, 1.58 + speedNorm * 0.25 - G.player.pitch * 1.6));
 
         const yawOnly = activeVeh.rotation.y + totalAngle;
         cam.position.set(
@@ -602,9 +604,9 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
         );
         cam.up.set(0, 1, 0);
         cam.lookAt(
-          activeVeh.position.x + Math.sin(activeVeh.rotation.y) * 0.8,
-          activeVeh.position.y + 0.88,
-          activeVeh.position.z + Math.cos(activeVeh.rotation.y) * 0.8
+          activeVeh.position.x + (G.camMode === 1 ? 0 : Math.sin(activeVeh.rotation.y) * 0.8),
+          activeVeh.position.y + (G.camMode === 1 ? 0.68 : 0.88),
+          activeVeh.position.z + (G.camMode === 1 ? 0 : Math.cos(activeVeh.rotation.y) * 0.8)
         );
       }
     } else {
