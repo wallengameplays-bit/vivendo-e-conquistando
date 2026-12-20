@@ -1672,15 +1672,15 @@ window.buildWorld = function (scene) {
   rearFender.rotation.x = 0.42;
   motoGroup.add(rearFender);
 
-  // ==================== FAROL REDONDO, SETAS, GUIDÃO E RETROVISORES ====================
-  const hlBucket = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.072, 0.11, 16), motoBlack);
-  hlBucket.rotation.x = Math.PI / 2;
-  hlBucket.position.set(0, 0.90, 0.50);
-  motoGroup.add(hlBucket);
+  // ==================== FAROL QUADRADINHO, SETAS, GUIDÃO E RETROVISORES ====================
+  const frontMask = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.13), motocaBluePurple);
+  frontMask.position.set(0, 0.90, 0.52);
+  frontMask.rotation.x = -0.22;
+  motoGroup.add(frontMask);
 
-  const headlight = new THREE.Mesh(new THREE.CylinderGeometry(0.084, 0.084, 0.025, 16), motoHeadlampMat);
-  headlight.rotation.x = Math.PI / 2;
-  headlight.position.set(0, 0.90, 0.555);
+  const headlight = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.11, 0.045), motoHeadlampMat);
+  headlight.position.set(0, 0.905, 0.585);
+  headlight.rotation.x = -0.22;
   motoGroup.add(headlight);
 
   // Setas dianteiras laranja
