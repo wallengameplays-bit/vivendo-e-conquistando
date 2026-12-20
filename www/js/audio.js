@@ -683,21 +683,21 @@ window.GameAudio = (function () {
         const hasTurbo = !!(G.tuning && G.tuning.turboInstalled);
 
         const idleFlutter = rpm < 1200 ? Math.sin(now * 16) * 0.85 : 0;
-        const firingFreq = (rpm / 60) * 2 + idleFlutter;
+        const firingFreq = (rpm / 60) * 2.15 + idleFlutter;
 
-        oscPulse.frequency.setTargetAtTime(firingFreq * 0.5, now, 0.045);
-        oscCore1.frequency.setTargetAtTime(firingFreq, now, 0.045);
-        oscCore2.frequency.setTargetAtTime(firingFreq * 1.012 + 0.6, now, 0.045);
-        oscIntake.frequency.setTargetAtTime(firingFreq * 2.0, now, 0.045);
+        oscPulse.frequency.setTargetAtTime(firingFreq * 0.5, now, 0.04);
+        oscCore1.frequency.setTargetAtTime(firingFreq, now, 0.04);
+        oscCore2.frequency.setTargetAtTime(firingFreq * 1.015 + 0.8, now, 0.04);
+        oscIntake.frequency.setTargetAtTime(firingFreq * 2.0, now, 0.04);
 
-        const cutoff = 260 + rpmNorm * 680 + throttle * 340;
-        engineLowFilter.frequency.setTargetAtTime(cutoff, now, 0.05);
-        engineLowFilter.Q.setTargetAtTime(1.9 + throttle * 1.1, now, 0.06);
+        const cutoff = 380 + rpmNorm * 950 + throttle * 520;
+        engineLowFilter.frequency.setTargetAtTime(cutoff, now, 0.045);
+        engineLowFilter.Q.setTargetAtTime(2.2 + throttle * 1.4, now, 0.05);
 
-        engineExhaustBand.frequency.setTargetAtTime(115 + rpmNorm * 140, now, 0.06);
+        engineExhaustBand.frequency.setTargetAtTime(145 + rpmNorm * 210, now, 0.05);
 
-        engineNoiseFilter.frequency.setTargetAtTime(160 + rpmNorm * 520 + throttle * 220, now, 0.05);
-        engineNoiseGain.gain.setTargetAtTime(0.16 + rpmNorm * 0.24 + throttle * 0.22, now, 0.05);
+        engineNoiseFilter.frequency.setTargetAtTime(220 + rpmNorm * 680 + throttle * 320, now, 0.045);
+        engineNoiseGain.gain.setTargetAtTime(0.20 + rpmNorm * 0.28 + throttle * 0.28, now, 0.045);
 
         if (hasTurbo && rpm > 2400) {
           const turboBoost = Math.min(1, ((rpm - 2400) / 4200) * (0.35 + throttle * 0.65));
