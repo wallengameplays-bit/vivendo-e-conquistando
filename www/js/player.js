@@ -34,6 +34,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     G.mode = 'drive';
     G.activeVehicle = 'moto';
     G.camMode = 4;
+    G.extCamDist = 2.4;
     G.player.yaw = 0;
     G.player.pitch = 0;
     G.isRefueling = false;
