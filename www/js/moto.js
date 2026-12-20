@@ -400,7 +400,12 @@ window.GameMoto = (function () {
       if (odoEl.parentElement) odoEl.parentElement.classList.remove('hidden');
       odoEl.textContent = (G.motoOdometer || 0).toFixed(1) + ' km';
     }
-    [tempEl, oilEl, battEl].forEach((el) => {
+    if (oilEl) {
+      if (oilEl.parentElement) oilEl.parentElement.classList.remove('hidden');
+      const mOil = typeof G.motoOil === 'number' ? Math.round(G.motoOil) : 100;
+      oilEl.textContent = mOil <= 15 ? `⚠️ ${mOil}%` : `${mOil}%`;
+    }
+    [tempEl, battEl].forEach((el) => {
       if (el && el.parentElement) el.parentElement.classList.add('hidden');
     });
   }
