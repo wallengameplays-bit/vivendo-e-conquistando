@@ -515,6 +515,8 @@ window.GameMoto = (function () {
     ensureTitanDashboard,
     toggleMotoIgnition,
     syncMotoKeyVisual,
+    drainMotoOil,
+    fillMotoOil,
     update,
     syncTelemetry,
     restoreCarTelemetry
