@@ -1153,9 +1153,9 @@ window.buildWorld = function (scene) {
   const rightSlabW = shedRightX - (pitX + pitOuterW / 2);
   const backSlabD = pitOuterMinZ - shedBackZ;
 
-  addBox(leftSlabW, 0.04, shedD, 0xe2e8f0, shedLeftX + leftSlabW / 2, 0.02, shedZ, 0, 0, 0, false, true, false);
-  addBox(rightSlabW, 0.04, shedD, 0xe2e8f0, pitX + pitOuterW / 2 + rightSlabW / 2, 0.02, shedZ, 0, 0, 0, false, true, false);
-  addBox(pitOuterW, 0.04, backSlabD, 0xe2e8f0, pitX, 0.02, shedBackZ + backSlabD / 2, 0, 0, 0, false, true, false);
+  addBox(leftSlabW, 0.04, shedD, 0x64748b, shedLeftX + leftSlabW / 2, 0.02, shedZ, 0, 0, 0, false, true, false);
+  addBox(rightSlabW, 0.04, shedD, 0x64748b, pitX + pitOuterW / 2 + rightSlabW / 2, 0.02, shedZ, 0, 0, 0, false, true, false);
+  addBox(pitOuterW, 0.04, backSlabD, 0x64748b, pitX, 0.02, shedBackZ + backSlabD / 2, 0, 0, 0, false, true, false);
 
   // Estrutura 3D da Vala de Oficina (piso, paredes sem Z-fighting, borda amarela e escada frontal)
   const pitLen = pitMaxZ - pitMinZ;
