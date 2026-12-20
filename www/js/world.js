@@ -1594,25 +1594,25 @@ window.buildWorld = function (scene) {
   kickstand.rotation.x = 0.18;
   motoGroup.add(kickstand);
 
-  // ==================== ESCAPAMENTO CROMADO (EMENDADO) ====================
+  // ==================== ESCAPAMENTO CROMADO (RETO E EMENDADO) ====================
   const exhaustCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(-0.04, 0.49, 0.18),
     new THREE.Vector3(-0.115, 0.34, 0.22),
-    new THREE.Vector3(-0.145, 0.29, 0.02),
-    new THREE.Vector3(-0.155, 0.321, -0.185),
-    new THREE.Vector3(-0.155, 0.33, -0.25)
+    new THREE.Vector3(-0.145, 0.31, 0.02),
+    new THREE.Vector3(-0.155, 0.33, -0.16),
+    new THREE.Vector3(-0.155, 0.33, -0.26)
   ]);
   const exhaustHeader = new THREE.Mesh(new THREE.TubeGeometry(exhaustCurve, 20, 0.019, 10, false), motoChrome);
   motoGroup.add(exhaustHeader);
 
   const muffler = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.044, 0.56, 12), motoChrome);
-  muffler.rotation.x = Math.PI / 2 - 0.14;
-  muffler.position.set(-0.155, 0.36, -0.46);
+  muffler.rotation.x = Math.PI / 2;
+  muffler.position.set(-0.155, 0.33, -0.48);
   motoGroup.add(muffler);
 
   const mufflerGuard = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.045, 0.34), motoAlumMat);
-  mufflerGuard.rotation.x = -0.14;
-  mufflerGuard.position.set(-0.195, 0.37, -0.45);
+  mufflerGuard.rotation.x = 0;
+  mufflerGuard.position.set(-0.195, 0.34, -0.48);
   motoGroup.add(mufflerGuard);
 
   // ==================== TANQUE RETANGULAR AFUNILADO (ESTILO TITAN 99) ====================
