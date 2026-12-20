@@ -1205,6 +1205,61 @@ window.buildCar = function (scene) {
   };
   G.updateOilSticker();
 
+  // Etiqueta azul do óleo do diferencial ao lado da etiqueta do motor
+  const diffStickerCanvas = document.createElement('canvas');
+  diffStickerCanvas.width = 256;
+  diffStickerCanvas.height = 192;
+  const diffStickerCtx = diffStickerCanvas.getContext('2d');
+  const diffStickerTex = new THREE.CanvasTexture(diffStickerCanvas);
+  const diffStickerMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.16, 0.12),
+    new THREE.MeshBasicMaterial({ map: diffStickerTex, side: THREE.DoubleSide })
+  );
+  diffStickerMesh.position.set(stickerMesh.position.x - 0.19, stickerMesh.position.y, stickerMesh.position.z);
+  diffStickerMesh.rotation.copy(stickerMesh.rotation);
+  diffStickerMesh.renderOrder = stickerMesh.renderOrder || 5;
+  diffStickerMesh.visible = false;
+  if (stickerMesh.parent) stickerMesh.parent.add(diffStickerMesh);
+
+  G.updateDiffOilSticker = function () {
+    const hasDiffOil = (G.diffOil || 0) > 10;
+    if ((typeof G.nextDiffOilChangeKm !== 'number' || Number.isNaN(G.nextDiffOilChangeKm)) && hasDiffOil) {
+      const baseOdo = Number((G.odometer || 0).toFixed(1));
+      G.diffOilChangeOdo = baseOdo;
+      G.nextDiffOilChangeKm = Number((baseOdo + 1000).toFixed(1));
+    }
+    const hasSticker = typeof G.nextDiffOilChangeKm === 'number' && !Number.isNaN(G.nextDiffOilChangeKm);
+    diffStickerMesh.visible = hasSticker;
+    if (!hasSticker) return;
+
+    const overdue = (G.odometer || 0) >= G.nextDiffOilChangeKm;
+    diffStickerCtx.fillStyle = overdue ? '#fef2f2' : '#eff6ff';
+    diffStickerCtx.fillRect(0, 0, 256, 192);
+    diffStickerCtx.strokeStyle = overdue ? '#dc2626' : '#2563eb';
+    diffStickerCtx.lineWidth = 10;
+    diffStickerCtx.strokeRect(5, 5, 246, 182);
+    diffStickerCtx.fillStyle = overdue ? '#dc2626' : '#1d4ed8';
+    diffStickerCtx.fillRect(5, 5, 246, 42);
+    diffStickerCtx.fillStyle = '#ffffff';
+    diffStickerCtx.font = 'bold 20px sans-serif';
+    diffStickerCtx.textAlign = 'center';
+    diffStickerCtx.fillText(overdue ? 'DIF. VENCIDO!' : 'ÓLEO DIFERENCIAL', 128, 33);
+    diffStickerCtx.fillStyle = '#334155';
+    diffStickerCtx.font = 'bold 17px sans-serif';
+    diffStickerCtx.fillText(`Feita: ${(G.diffOilChangeOdo || 0).toFixed(1)} km`, 128, 72);
+    diffStickerCtx.fillStyle = '#0f172a';
+    diffStickerCtx.font = 'bold 15px sans-serif';
+    diffStickerCtx.fillText('PRÓXIMA TROCA (1000 KM):', 128, 102);
+    diffStickerCtx.fillStyle = overdue ? '#dc2626' : '#2563eb';
+    diffStickerCtx.font = 'bold 31px monospace';
+    diffStickerCtx.fillText(`${G.nextDiffOilChangeKm.toFixed(1)} km`, 128, 138);
+    diffStickerCtx.fillStyle = overdue ? '#b91c1c' : '#1d4ed8';
+    diffStickerCtx.font = 'bold 15px sans-serif';
+    diffStickerCtx.fillText(overdue ? 'TROCAR AGORA' : 'DENTRO DO PRAZO', 128, 170);
+    diffStickerTex.needsUpdate = true;
+  };
+  G.updateDiffOilSticker();
+
   const rearGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.26, 0.92), glassMat);
   rearGlass.position.set(0, 1.18, -0.89);
   rearGlass.rotation.x = Math.PI + 0.26;
