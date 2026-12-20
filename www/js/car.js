@@ -711,6 +711,7 @@ window.buildCar = function (scene) {
     const liquid = new THREE.Mesh(new THREE.BoxGeometry(0.124, 0.18, 0.084), new THREE.MeshBasicMaterial({ color: 0x06b6d4, transparent: true, opacity: 0.85 }));
     liquid.position.y = 0.09;
     g.add(liquid);
+    G.coolantBottleLiquidMesh = liquid;
 
     const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.04, 10), darkMetal);
     neck.position.y = 0.24;
