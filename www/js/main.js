@@ -1396,7 +1396,9 @@
       btnIgn.textContent = ign === 0 ? '🔑 OFF' : (ign === 1 ? '🔑 ACC' : '🔑 ON');
     }
     if (btnLights) {
-      btnLights.classList.toggle('hidden', !isDriving || isMoto);
+      const hideLights = !isDriving || (isMoto && G.camMode !== 4 && G.camMode !== 0);
+      btnLights.classList.toggle('hidden', hideLights);
+      btnLights.style.display = hideLights ? 'none' : '';
       btnLights.textContent = G.headlights ? '💡 ON' : '💡 OFF';
     }
 
