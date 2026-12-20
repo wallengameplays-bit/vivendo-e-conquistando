@@ -1517,11 +1517,11 @@ window.buildWorld = function (scene) {
     swingArm.position.set(sx, 0.34, -0.34);
     motoGroup.add(swingArm);
 
-    // Amortecedor traseiro inclinado
+    // Amortecedor traseiro inclinado para frente (base na balança, topo próximo à lateral/banco)
     const shockPivot = new THREE.Group();
-    shockPivot.position.set(sx * 1.18, 0.52, -0.52);
-    shockPivot.rotation.x = -0.38;
-    const shockRod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.36, 8), motoChrome);
+    shockPivot.position.set(sx * 1.18, 0.52, -0.49);
+    shockPivot.rotation.x = 0.46;
+    const shockRod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.38, 8), motoChrome);
     shockPivot.add(shockRod);
     for (let r = -3; r <= 3; r++) {
       const coil = new THREE.Mesh(new THREE.TorusGeometry(0.023, 0.0055, 6, 12), motoBlack);
