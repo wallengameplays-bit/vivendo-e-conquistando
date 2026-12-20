@@ -1709,6 +1709,18 @@ window.buildWorld = function (scene) {
   tailLamp.position.set(0, 0.785, -0.745);
   motoGroup.add(tailLamp);
 
+  // Setas traseiras laranja
+  [-0.135, 0.135].forEach((bx) => {
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.055, 6), motoBlack);
+    stem.rotation.z = Math.PI / 2;
+    stem.position.set(bx * 0.80, 0.785, -0.73);
+    motoGroup.add(stem);
+
+    const blinker = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.025, 0.025), motoSignalMat);
+    blinker.position.set(bx, 0.785, -0.73);
+    motoGroup.add(blinker);
+  });
+
   // Paralama traseiro mais curto e inclinado para fora da roda
   const rearFender = new THREE.Mesh(new THREE.BoxGeometry(0.145, 0.18, 0.025), motoBlack);
   rearFender.position.set(0, 0.695, -0.81);
