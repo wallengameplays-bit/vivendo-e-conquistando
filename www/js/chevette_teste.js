@@ -11,7 +11,10 @@
   const POS_Z = -20.0;
   const COR_CHEVETTE = 0x15803d; // Verde clássico metálico
 
+  const ATIVAR_CARROS_TESTE = false; // Mude para true quando quiser reativar os carros
+
   function buildChevetteTubarao76() {
+    if (!ATIVAR_CARROS_TESTE) return true;
     const G = window.G || window.Game;
     if (!window.THREE || !G || !G.scene) return false;
     if (G.chevetteTesteGroup) return true;
