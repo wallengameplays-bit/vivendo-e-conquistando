@@ -682,13 +682,13 @@ window.GameAudio = (function () {
         const throttle = G.mode === 'drive' && G.input && G.input.gas ? 1 : 0;
         const hasTurbo = !!(G.tuning && G.tuning.turboInstalled);
 
-        const limiterStart = maxRpm - 380;
+        const limiterStart = maxRpm - 420;
         const onLimiter = throttle > 0 && rpm >= limiterStart;
-        // Corte de giro ("ra-ta-ta-ta") ~14x por segundo quando encosta no limite
-        const limiterChop = onLimiter ? ((Math.sin(now * 88) > -0.15) ? 1.0 : 0.12) : 1.0;
+        // Corte de giro mais seco e nítido ("ra-ta-ta-ta") ~16x por segundo
+        const limiterChop = onLimiter ? ((Math.sin(now * 102) > 0.05) ? 1.0 : 0.06) : 1.0;
 
-        const idleFlutter = rpm < 1200 ? Math.sin(now * 18) * 1.35 : 0;
-        const firingFreq = (rpm / 60) * 2.35 + idleFlutter;
+        const idleFlutter = rpm < 1200 ? Math.sin(now * 19) * 1.5 : 0;
+        const firingFreq = (rpm / 60) * 2.45 + idleFlutter;
 
         oscPulse.frequency.setTargetAtTime(firingFreq * 0.5, now, 0.03);
         oscCore1.frequency.setTargetAtTime(firingFreq, now, 0.03);
