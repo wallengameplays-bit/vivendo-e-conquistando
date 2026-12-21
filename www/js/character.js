@@ -124,34 +124,43 @@ window.GameCharacter = (function () {
     const armL = makeArm(-1);
     const armR = makeArm(1);
 
-    // Pernas articuladas (calça cargo + tênis marrom c/ sola branca)
+    // Pernas articuladas com joelho (coxa + canela + tênis marrom c/ sola branca)
     function makeLeg(side) {
-      const pivot = new THREE.Group();
-      pivot.position.set(side * 0.11, 0.84, 0);
+      const hipPivot = new THREE.Group();
+      hipPivot.position.set(side * 0.11, 0.84, 0);
 
-      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.68, 0.17), pantsMat);
-      leg.position.y = -0.34;
-      pivot.add(leg);
+      const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.34, 0.17), pantsMat);
+      thigh.position.y = -0.17;
+      hipPivot.add(thigh);
 
-      // Bolso cargo lateral
+      // Bolso cargo lateral na coxa
       const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.14, 0.11), pantsMat);
-      pocket.position.set(side * 0.085, -0.26, 0);
-      pivot.add(pocket);
+      pocket.position.set(side * 0.085, -0.22, 0);
+      hipPivot.add(pocket);
+
+      // Pivô do joelho
+      const kneePivot = new THREE.Group();
+      kneePivot.position.set(0, -0.34, 0);
+      hipPivot.add(kneePivot);
+
+      const shin = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.34, 0.16), pantsMat);
+      shin.position.y = -0.17;
+      kneePivot.add(shin);
 
       const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.10, 0.25), shoeMat);
-      shoe.position.set(0, -0.73, 0.045);
-      pivot.add(shoe);
+      shoe.position.set(0, -0.39, 0.045);
+      kneePivot.add(shoe);
 
       const sole = new THREE.Mesh(new THREE.BoxGeometry(0.175, 0.03, 0.255), whiteMat);
-      sole.position.set(0, -0.79, 0.045);
-      pivot.add(sole);
+      sole.position.set(0, -0.45, 0.045);
+      kneePivot.add(sole);
 
-      root.add(pivot);
-      return pivot;
+      root.add(hipPivot);
+      return { hip: hipPivot, knee: kneePivot };
     }
 
-    const legL = makeLeg(-1);
-    const legR = makeLeg(1);
+    const legLObj = makeLeg(-1);
+    const legRObj = makeLeg(1);
 
     root.userData = {
       hips,
@@ -159,8 +168,10 @@ window.GameCharacter = (function () {
       head,
       armL,
       armR,
-      legL,
-      legR,
+      legL: legLObj.hip,
+      legR: legRObj.hip,
+      kneeL: legLObj.knee,
+      kneeR: legRObj.knee,
       mats: { skinMat, hairMat, shirtMat, pantsMat, shoeMat }
     };
 
