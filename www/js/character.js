@@ -216,18 +216,18 @@ window.GameCharacter = (function () {
       mesh.visible = (G.camMode !== 0);
       if (mesh.parent !== G.carGroup) G.carGroup.add(mesh);
       mesh.scale.set(0.76, 0.76, 0.76);
-      // Mais para frente para não atravessar o encosto do banco
-      mesh.position.set(0.38, -0.06, -0.14);
+      // Um pouco mais para frente para as mãos tocarem no volante
+      mesh.position.set(0.38, -0.06, -0.04);
       mesh.rotation.set(0, 0, 0);
-      u.torso.rotation.x = 0;
-      u.head.rotation.x = 0;
-      // Pose sentado com joelhos dobrados entrando debaixo do painel
-      u.legL.rotation.x = -1.45;
-      u.legR.rotation.x = -1.45;
-      if (u.kneeL) u.kneeL.rotation.x = 1.25;
-      if (u.kneeR) u.kneeR.rotation.x = 1.25;
-      u.armL.rotation.x = -1.08;
-      u.armR.rotation.x = -1.08;
+      u.torso.rotation.x = 0.08;
+      u.head.rotation.x = -0.05;
+      // Pernas levemente estiradas alcançando acelerador, freio e embreagem
+      u.legL.rotation.x = -1.18;
+      u.legR.rotation.x = -1.18;
+      if (u.kneeL) u.kneeL.rotation.x = 0.62;
+      if (u.kneeR) u.kneeR.rotation.x = 0.62;
+      u.armL.rotation.x = -1.15;
+      u.armR.rotation.x = -1.15;
       return;
     }
 
@@ -235,19 +235,19 @@ window.GameCharacter = (function () {
       mesh.visible = (G.camMode !== 0);
       if (mesh.parent !== G.motoGroup) G.motoGroup.add(mesh);
       mesh.scale.set(0.76, 0.76, 0.76);
-      // Mais baixo no banco da moto
-      mesh.position.set(0, 0.14, -0.20);
+      // Mais próximo do guidão
+      mesh.position.set(0, 0.14, -0.12);
       mesh.rotation.set(0, 0, 0);
-      // Tronco inclinado para frente alcançando o guidão e cabeça nivelada
-      u.torso.rotation.x = 0.28;
-      u.head.rotation.x = -0.18;
+      // Tronco mais inclinado para frente alcançando o guidão
+      u.torso.rotation.x = 0.50;
+      u.head.rotation.x = -0.36;
       // Joelhos flexionados
       u.legL.rotation.x = -0.95;
       u.legR.rotation.x = -0.95;
       if (u.kneeL) u.kneeL.rotation.x = 1.35;
       if (u.kneeR) u.kneeR.rotation.x = 1.35;
-      u.armL.rotation.x = -1.18;
-      u.armR.rotation.x = -1.18;
+      u.armL.rotation.x = -1.32;
+      u.armR.rotation.x = -1.32;
       return;
     }
 
