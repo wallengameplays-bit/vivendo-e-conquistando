@@ -876,6 +876,8 @@ window.GameAudio = (function () {
     playHandbrakeSound,
     playDoorSound,
     playWindowSound,
+    playHoodLatchSound,
+    playHoodSound,
     playStarter,
     playMotoMount,
     updateAmbient,
