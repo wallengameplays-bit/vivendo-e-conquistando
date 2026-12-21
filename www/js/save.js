@@ -129,6 +129,7 @@ window.GameSave = (function () {
           placedSlot: (gm && typeof gm.userData.placedSlot === 'number') ? gm.userData.placedSlot : -1,
           pitPos: (gm && Array.isArray(gm.userData.pitPos)) ? gm.userData.pitPos.slice(0, 3) : null
         })) : null,
+        characterConfig: G.characterConfig ? Object.assign({}, G.characterConfig) : null,
         fluids: {
           fuel: G.fuel,
           jerrycanFuel: G.jerrycanFuel,
