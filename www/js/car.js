@@ -2786,8 +2786,15 @@ window.buildCar = function (scene) {
     const diffTex = new THREE.CanvasTexture(diffCanvas);
 
     G.updateDiffOilSticker = function () {
+      const hasDiffOil = (G.diffOil || 0) > 10;
+      if ((typeof G.nextDiffOilChangeKm !== 'number' || Number.isNaN(G.nextDiffOilChangeKm)) && hasDiffOil) {
+        const baseOdo = Number((G.odometer || 0).toFixed(1));
+        G.diffOilChangeOdo = baseOdo;
+        G.nextDiffOilChangeKm = Number((baseOdo + 1000).toFixed(1));
+      }
       const hasDiffSticker = typeof G.nextDiffOilChangeKm === 'number' && !Number.isNaN(G.nextDiffOilChangeKm);
       if (G.diffStickerMesh) G.diffStickerMesh.visible = hasDiffSticker;
+      if (typeof diffStickerMesh !== 'undefined' && diffStickerMesh) diffStickerMesh.visible = hasDiffSticker;
       if (!hasDiffSticker) return;
 
       const odo = typeof G.odometer === 'number' ? G.odometer : 0;
