@@ -179,6 +179,20 @@ window.GameSave = (function () {
           window.GameCharacter.refreshColors();
         }
       }
+      // Compatibilidade com saves antigos: garante para-choques montados se não existiam no save
+      if (G.assembly) {
+        const savedAsm = (data.assembly && typeof data.assembly === 'object') ? data.assembly : {};
+        ['frontBumper', 'rearBumper'].forEach((pid) => {
+          if (savedAsm[pid] === undefined) {
+            G.assembly[pid] = true;
+            if (Array.isArray(G.bolts)) {
+              G.bolts.forEach((b) => {
+                if (b.partId === pid) b.tightness = 3;
+              });
+            }
+          }
+        });
+      }
 
       if (data.car && G.carGroup) {
         G.carGroup.position.set(data.car.x, data.car.y, data.car.z);
