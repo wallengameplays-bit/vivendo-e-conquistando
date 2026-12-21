@@ -312,12 +312,27 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       G.player.y += (groundEyeY - G.player.y) * Math.min(1, dt * 12);
     }
 
-    cam.position.set(G.player.x, G.player.y, G.player.z);
-    cam.up.set(0, 1, 0);
-    cam.rotation.order = 'YXZ';
-    cam.rotation.y = G.player.yaw;
-    cam.rotation.x = G.player.pitch;
-    cam.rotation.z = 0;
+    if (G.thirdPerson) {
+      const tpDist = 3.6;
+      const tpHeight = G.player.crouching ? 1.15 : 1.75;
+      const backX = Math.sin(G.player.yaw) * Math.cos(G.player.pitch) * tpDist;
+      const backZ = Math.cos(G.player.yaw) * Math.cos(G.player.pitch) * tpDist;
+      const backY = -Math.sin(G.player.pitch) * tpDist;
+      cam.position.set(
+        G.player.x + backX,
+        Math.max(baseTerrainY + 0.45, G.player.y + backY + 0.35),
+        G.player.z + backZ
+      );
+      cam.up.set(0, 1, 0);
+      cam.lookAt(G.player.x, baseTerrainY + tpHeight * 0.72, G.player.z);
+    } else {
+      cam.position.set(G.player.x, G.player.y, G.player.z);
+      cam.up.set(0, 1, 0);
+      cam.rotation.order = 'YXZ';
+      cam.rotation.y = G.player.yaw;
+      cam.rotation.x = G.player.pitch;
+      cam.rotation.z = 0;
+    }
 
     const frontX = G.player.x - Math.sin(G.player.yaw) * 0.92;
     const frontZ = G.player.z - Math.cos(G.player.yaw) * 0.92;
