@@ -886,7 +886,31 @@ window.buildCar = function (scene) {
     G.interactables.push(ghost);
     G.ghostMeshes[partId] = ghost;
 
-    const loose = buildLooseVisual(partId);
+    let loose;
+    if (partId === 'frontBumper' || partId === 'rearBumper') {
+      const dir = partId === 'frontBumper' ? 1 : -1;
+      loose = new THREE.Group();
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.068, 0.085), chromeMat);
+      loose.add(blade);
+      const rubberStrip = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.022, 0.016), darkMetal);
+      rubberStrip.position.set(0, 0, dir * 0.044);
+      loose.add(rubberStrip);
+      [-0.86, 0.86].forEach((sx) => {
+        const sideCap = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.066, 0.13), chromeMat);
+        sideCap.position.set(sx, 0, -dir * 0.032);
+        loose.add(sideCap);
+      });
+      [-0.44, 0.44].forEach((ox) => {
+        const overRider = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.135, 0.095), chromeMat);
+        overRider.position.set(ox, 0.01, dir * 0.018);
+        loose.add(overRider);
+        const pad = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.115, 0.02), darkMetal);
+        pad.position.set(ox, 0.01, dir * 0.068);
+        loose.add(pad);
+      });
+    } else {
+      loose = buildLooseVisual(partId);
+    }
     loose.position.set(loosePos[0], loosePos[1], loosePos[2]);
     loose.rotation.set(0, 0, 0);
     loose.userData.defaultPos = [loosePos[0], loosePos[1], loosePos[2]];
