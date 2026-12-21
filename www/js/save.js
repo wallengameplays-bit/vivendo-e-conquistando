@@ -173,6 +173,12 @@ window.GameSave = (function () {
         if (typeof G.setCarColor === 'function') G.setCarColor(data.carColor);
       }
       if (typeof data.money === 'number') G.money = data.money;
+      if (data.characterConfig && typeof data.characterConfig === 'object') {
+        G.characterConfig = Object.assign({}, data.characterConfig);
+        if (window.GameCharacter && typeof window.GameCharacter.refreshColors === 'function') {
+          window.GameCharacter.refreshColors();
+        }
+      }
 
       if (data.car && G.carGroup) {
         G.carGroup.position.set(data.car.x, data.car.y, data.car.z);
