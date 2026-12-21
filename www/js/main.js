@@ -1298,6 +1298,98 @@
       if (window.GameAudio) window.GameAudio.playClick(600, 0.06);
     });
 
+    const settingsModal = document.getElementById('settings-modal');
+    const devDotsMenuEl = document.getElementById('dev-dots-menu');
+
+    function syncCharSwatchesUI() {
+      if (!window.GameCharacter) return;
+      const cfg = window.GameCharacter.getConfig();
+      const gender = cfg.gender || 'male';
+      const hairStyle = cfg.hairStyle || (gender === 'female' ? 'long' : 'short');
+      const outfit = cfg.outfit || 'pants';
+
+      document.querySelectorAll('#settings-modal [data-char-gender]').forEach((b) => {
+        b.style.background = b.getAttribute('data-char-gender') === gender ? '#0284c7' : '#334155';
+      });
+      document.querySelectorAll('#settings-modal [data-char-hair]').forEach((b) => {
+        b.style.background = b.getAttribute('data-char-hair') === hairStyle ? '#16a34a' : '#334155';
+      });
+      document.querySelectorAll('#settings-modal [data-char-outfit]').forEach((b) => {
+        b.style.background = b.getAttribute('data-char-outfit') === outfit ? '#d97706' : '#334155';
+      });
+      document.querySelectorAll('#settings-modal .swatches[data-char-part]').forEach((group) => {
+        const part = group.getAttribute('data-char-part');
+        const currentVal = Number(cfg[part]);
+        group.querySelectorAll('.swatch').forEach((btn) => {
+          const btnVal = Number(btn.getAttribute('data-color'));
+          btn.classList.toggle('active', btnVal === currentVal);
+        });
+      });
+    }
+
+    bindInstantTap(document.getElementById('btn-open-settings'), () => {
+      if (devDotsMenuEl) devDotsMenuEl.classList.add('hidden');
+      syncCharSwatchesUI();
+      if (settingsModal) settingsModal.classList.remove('hidden');
+    });
+
+    bindInstantTap(document.getElementById('close-settings'), () => {
+      if (settingsModal) settingsModal.classList.add('hidden');
+      if (typeof window.saveGame === 'function') window.saveGame();
+    });
+
+    document.querySelectorAll('#settings-modal [data-char-gender]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!window.GameCharacter) return;
+        const g = btn.getAttribute('data-char-gender');
+        const cfg = window.GameCharacter.getConfig();
+        cfg.gender = g;
+        cfg.hairStyle = g === 'female' ? 'long' : 'short';
+        cfg.outfit = g === 'female' ? 'dress' : 'pants';
+        window.GameCharacter.refreshColors();
+        syncCharSwatchesUI();
+      });
+    });
+
+    document.querySelectorAll('#settings-modal [data-char-hair]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!window.GameCharacter) return;
+        const cfg = window.GameCharacter.getConfig();
+        cfg.hairStyle = btn.getAttribute('data-char-hair');
+        window.GameCharacter.refreshColors();
+        syncCharSwatchesUI();
+      });
+    });
+
+    document.querySelectorAll('#settings-modal [data-char-outfit]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!window.GameCharacter) return;
+        const cfg = window.GameCharacter.getConfig();
+        cfg.outfit = btn.getAttribute('data-char-outfit');
+        window.GameCharacter.refreshColors();
+        syncCharSwatchesUI();
+      });
+    });
+
+    document.querySelectorAll('#settings-modal .swatches[data-char-part] .swatch').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!window.GameCharacter) return;
+        const part = btn.parentElement.getAttribute('data-char-part');
+        const colorVal = Number(btn.getAttribute('data-color'));
+        const cfg = window.GameCharacter.getConfig();
+        cfg[part] = colorVal;
+        window.GameCharacter.refreshColors();
+        syncCharSwatchesUI();
+        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+          window.GameAudio.playClick(580, 0.05);
+        }
+      });
+    });
+
     bindInstantTap(document.getElementById('btn-third-person'), () => {
       G.thirdPerson = !G.thirdPerson;
       const btnTp = document.getElementById('btn-third-person');
