@@ -549,7 +549,11 @@
     if (t.action === 'hoodLatch') {
       G.hoodUnlocked = !G.hoodUnlocked;
       if (window.GameAudio) {
-        window.GameAudio.playClick(G.hoodUnlocked ? 520 : 300, 0.08);
+        if (typeof window.GameAudio.playHoodLatchSound === 'function') {
+          window.GameAudio.playHoodLatchSound();
+        } else {
+          window.GameAudio.playClick(G.hoodUnlocked ? 520 : 300, 0.08);
+        }
       }
       return;
     }
