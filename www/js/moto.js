@@ -122,6 +122,51 @@ window.GameMoto = (function () {
     keyVisualGroup.add(keyPivot);
     G.motoGroup.add(keyVisualGroup);
 
+    // Mesazinha + guidão curvado para trás alcançando as mãos do personagem
+    const oldRiser = G.motoGroup.getObjectByName('titan99_handlebar_swept');
+    if (oldRiser) G.motoGroup.remove(oldRiser);
+
+    const barGroup = new THREE.Group();
+    barGroup.name = 'titan99_handlebar_swept';
+    const chromeMat = new THREE.MeshLambertMaterial({ color: 0xd1d5db });
+    const riserMat = new THREE.MeshLambertMaterial({ color: 0x374151 });
+    const gripMat = new THREE.MeshLambertMaterial({ color: 0x111827 });
+
+    // Mesa superior + 2 suportes (risers)
+    const mesa = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.025, 0.065), riserMat);
+    mesa.position.set(0, 0.945, 0.34);
+    barGroup.add(mesa);
+
+    [-0.055, 0.055].forEach((rx) => {
+      const riser = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.065, 10), riserMat);
+      riser.position.set(rx, 0.985, 0.34);
+      barGroup.add(riser);
+    });
+
+    // Barra central do guidão
+    const centerBar = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.22, 10), chromeMat);
+    centerBar.rotation.z = Math.PI / 2;
+    centerBar.position.set(0, 1.02, 0.34);
+    barGroup.add(centerBar);
+
+    // Lados curvados para trás (pullback) até a altura das mãos do piloto
+    [-1, 1].forEach((side) => {
+      const sweepArm = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.25, 10), chromeMat);
+      sweepArm.rotation.z = Math.PI / 2;
+      sweepArm.rotation.y = side * 0.58;
+      sweepArm.position.set(side * 0.20, 1.01, 0.27);
+      barGroup.add(sweepArm);
+
+      // Manopla emborrachada voltada para as mãos do personagem
+      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.125, 10), gripMat);
+      grip.rotation.z = Math.PI / 2;
+      grip.rotation.y = side * 0.72;
+      grip.position.set(side * 0.31, 0.995, 0.20);
+      barGroup.add(grip);
+    });
+
+    G.motoGroup.add(barGroup);
+
     const hitMat = new THREE.MeshBasicMaterial({ visible: false });
 
     // Hitbox da chave de ignição alinhada com a nova posição
