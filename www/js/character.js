@@ -237,19 +237,19 @@ window.GameCharacter = (function () {
       mesh.scale.set(0.76, 0.76, 0.76);
       // Bumbum bem recuado no meio do banco (deixando o tanque livre)
       mesh.position.set(0, 0.15, -0.46);
-      // Inclina o corpo inteiro para frente em direção ao guidão (sem descolar a cintura)
-      mesh.rotation.set(0.28, 0, 0);
+      // Inclina mais o corpo inteiro para frente para alcançar o guidão original
+      mesh.rotation.set(0.42, 0, 0);
       u.torso.rotation.x = 0;
-      // Cabeça nivelada olhando para a estrada
-      u.head.rotation.x = -0.25;
+      // Cabeça compensada olhando reto para a estrada
+      u.head.rotation.x = -0.38;
       // Joelhos flexionados sem invadir o tanque
-      u.legL.rotation.x = -1.18;
-      u.legR.rotation.x = -1.18;
-      if (u.kneeL) u.kneeL.rotation.x = 1.30;
-      if (u.kneeR) u.kneeR.rotation.x = 1.30;
-      // Braços mais esticados para alcançar o guidão
-      u.armL.rotation.x = -1.45;
-      u.armR.rotation.x = -1.45;
+      u.legL.rotation.x = -1.32;
+      u.legR.rotation.x = -1.32;
+      if (u.kneeL) u.kneeL.rotation.x = 1.32;
+      if (u.kneeR) u.kneeR.rotation.x = 1.32;
+      // Braços esticados alcançando o guidão original
+      u.armL.rotation.x = -1.62;
+      u.armR.rotation.x = -1.62;
       return;
     }
 
