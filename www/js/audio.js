@@ -589,35 +589,42 @@ window.GameAudio = (function () {
     init();
     if (!ctx) return;
     const now = ctx.currentTime;
+    const noiseSrc = ctx.createBufferSource();
+    noiseSrc.buffer = getNoiseBuffer(ctx);
 
-    // 1. Estalo seco da alavanca/cabo metálico
-    const snapOsc = ctx.createOscillator();
-    const snapGain = ctx.createGain();
-    snapOsc.type = 'triangle';
-    snapOsc.frequency.setValueAtTime(1450, now);
-    snapOsc.frequency.exponentialRampToValueAtTime(280, now + 0.045);
-    snapGain.gain.setValueAtTime(0.001, now);
-    snapGain.gain.linearRampToValueAtTime(0.24, now + 0.004);
-    snapGain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
-    snapOsc.connect(snapGain);
-    snapGain.connect(ctx.destination);
-    snapOsc.start(now);
-    snapOsc.stop(now + 0.06);
+    // 1. Puxada curta do cabo de aço (ruído metálico seco)
+    const pullFilter = ctx.createBiquadFilter();
+    pullFilter.type = 'bandpass';
+    pullFilter.frequency.setValueAtTime(1600, now);
+    pullFilter.Q.value = 3.0;
+    const pullGain = ctx.createGain();
+    pullGain.gain.setValueAtTime(0.001, now);
+    pullGain.gain.linearRampToValueAtTime(0.22, now + 0.006);
+    pullGain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+    noiseSrc.connect(pullFilter);
+    pullFilter.connect(pullGain);
+    pullGain.connect(ctx.destination);
+    noiseSrc.start(now);
+    noiseSrc.stop(now + 0.07);
 
-    // 2. "Pop" da trava soltando o capô lá na frente
-    const popT = now + 0.055;
-    const popOsc = ctx.createOscillator();
-    const popGain = ctx.createGain();
-    popOsc.type = 'sine';
-    popOsc.frequency.setValueAtTime(210, popT);
-    popOsc.frequency.exponentialRampToValueAtTime(68, popT + 0.09);
-    popGain.gain.setValueAtTime(0.001, popT);
-    popGain.gain.linearRampToValueAtTime(0.32, popT + 0.006);
-    popGain.gain.exponentialRampToValueAtTime(0.001, popT + 0.11);
-    popOsc.connect(popGain);
-    popGain.connect(ctx.destination);
-    popOsc.start(popT);
-    popOsc.stop(popT + 0.12);
+    // 2. Destrave metálico rápido da mola do capô
+    const clackT = now + 0.045;
+    const clackOsc = ctx.createOscillator();
+    const clackGain = ctx.createGain();
+    clackOsc.type = 'square';
+    clackOsc.frequency.setValueAtTime(620, clackT);
+    clackOsc.frequency.exponentialRampToValueAtTime(140, clackT + 0.035);
+    const clackFilter = ctx.createBiquadFilter();
+    clackFilter.type = 'lowpass';
+    clackFilter.frequency.value = 1100;
+    clackGain.gain.setValueAtTime(0.001, clackT);
+    clackGain.gain.linearRampToValueAtTime(0.16, clackT + 0.003);
+    clackGain.gain.exponentialRampToValueAtTime(0.001, clackT + 0.045);
+    clackOsc.connect(clackFilter);
+    clackFilter.connect(clackGain);
+    clackGain.connect(ctx.destination);
+    clackOsc.start(clackT);
+    clackOsc.stop(clackT + 0.05);
   }
 
   function playHoodSound(isOpen) {
