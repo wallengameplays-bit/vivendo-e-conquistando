@@ -204,30 +204,33 @@ window.GameCharacter = (function () {
     if (isDrivingCar && G.carGroup) {
       mesh.visible = (G.camMode !== 0);
       if (mesh.parent !== G.carGroup) G.carGroup.add(mesh);
-      mesh.position.set(0.38, 0.08, -0.08);
+      mesh.scale.set(0.76, 0.76, 0.76);
+      mesh.position.set(0.38, -0.06, -0.26);
       mesh.rotation.set(0, 0, 0);
-      // Pose sentado com as mãos esticadas para o volante
-      u.legL.rotation.x = -1.35;
-      u.legR.rotation.x = -1.35;
-      u.armL.rotation.x = -1.05;
-      u.armR.rotation.x = -1.05;
+      // Pose sentado no banco com as mãos no volante
+      u.legL.rotation.x = -1.42;
+      u.legR.rotation.x = -1.42;
+      u.armL.rotation.x = -1.08;
+      u.armR.rotation.x = -1.08;
       return;
     }
 
     if (isRidingMoto && G.motoGroup) {
       mesh.visible = (G.camMode !== 0);
       if (mesh.parent !== G.motoGroup) G.motoGroup.add(mesh);
-      mesh.position.set(0, 0.34, -0.14);
+      mesh.scale.set(0.76, 0.76, 0.76);
+      mesh.position.set(0, 0.22, -0.24);
       mesh.rotation.set(0, 0, 0);
-      u.legL.rotation.x = -0.85;
-      u.legR.rotation.x = -0.85;
-      u.armL.rotation.x = -0.95;
-      u.armR.rotation.x = -0.95;
+      u.legL.rotation.x = -0.78;
+      u.legR.rotation.x = -0.78;
+      u.armL.rotation.x = -0.98;
+      u.armR.rotation.x = -0.98;
       return;
     }
 
     // A pé: volta para a cena global
     if (mesh.parent !== G.scene) G.scene.add(mesh);
+    mesh.scale.set(0.82, 0.82, 0.82);
     mesh.visible = !!G.thirdPerson;
 
     if (G.player) {
