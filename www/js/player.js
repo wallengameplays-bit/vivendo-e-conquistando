@@ -268,7 +268,8 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       resolveLocalDepenetration(0.26);
     }
 
-    const moveSpeed = 4.2;
+    const isRunning = !!(G.input && G.input.run);
+    const moveSpeed = isRunning ? 7.6 : 4.2;
     const sinY = Math.sin(G.player.yaw);
     const cosY = Math.cos(G.player.yaw);
 
