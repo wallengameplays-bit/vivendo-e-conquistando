@@ -682,35 +682,42 @@ window.GameAudio = (function () {
         const throttle = G.mode === 'drive' && G.input && G.input.gas ? 1 : 0;
         const hasTurbo = !!(G.tuning && G.tuning.turboInstalled);
 
-        const idleFlutter = rpm < 1200 ? Math.sin(now * 16) * 0.85 : 0;
-        const firingFreq = (rpm / 60) * 2.15 + idleFlutter;
+        const limiterStart = maxRpm - 380;
+        const onLimiter = throttle > 0 && rpm >= limiterStart;
+        // Corte de giro ("ra-ta-ta-ta") ~14x por segundo quando encosta no limite
+        const limiterChop = onLimiter ? ((Math.sin(now * 88) > -0.15) ? 1.0 : 0.12) : 1.0;
 
-        oscPulse.frequency.setTargetAtTime(firingFreq * 0.5, now, 0.04);
-        oscCore1.frequency.setTargetAtTime(firingFreq, now, 0.04);
-        oscCore2.frequency.setTargetAtTime(firingFreq * 1.015 + 0.8, now, 0.04);
-        oscIntake.frequency.setTargetAtTime(firingFreq * 2.0, now, 0.04);
+        const idleFlutter = rpm < 1200 ? Math.sin(now * 18) * 1.35 : 0;
+        const firingFreq = (rpm / 60) * 2.35 + idleFlutter;
 
-        const cutoff = 380 + rpmNorm * 950 + throttle * 520;
-        engineLowFilter.frequency.setTargetAtTime(cutoff, now, 0.045);
-        engineLowFilter.Q.setTargetAtTime(2.2 + throttle * 1.4, now, 0.05);
+        oscPulse.frequency.setTargetAtTime(firingFreq * 0.5, now, 0.03);
+        oscCore1.frequency.setTargetAtTime(firingFreq, now, 0.03);
+        oscCore2.frequency.setTargetAtTime(firingFreq * 1.018 + 1.2, now, 0.03);
+        oscIntake.frequency.setTargetAtTime(firingFreq * 2.02, now, 0.03);
 
-        engineExhaustBand.frequency.setTargetAtTime(145 + rpmNorm * 210, now, 0.05);
+        // Filtro mais aberto para tirar o som "abafado" e dar brilho ao escapamento
+        const cutoff = 560 + rpmNorm * 1650 + throttle * 780 + (onLimiter ? 350 * limiterChop : 0);
+        engineLowFilter.frequency.setTargetAtTime(cutoff, now, 0.035);
+        engineLowFilter.Q.setTargetAtTime(2.6 + throttle * 1.6, now, 0.04);
 
-        engineNoiseFilter.frequency.setTargetAtTime(220 + rpmNorm * 680 + throttle * 320, now, 0.045);
-        engineNoiseGain.gain.setTargetAtTime(0.20 + rpmNorm * 0.28 + throttle * 0.28, now, 0.045);
+        engineExhaustBand.frequency.setTargetAtTime(165 + rpmNorm * 290, now, 0.04);
+        engineExhaustBand.gain.setTargetAtTime(8.5 + throttle * 2.5, now, 0.04);
+
+        engineNoiseFilter.frequency.setTargetAtTime(320 + rpmNorm * 980 + throttle * 460, now, 0.035);
+        engineNoiseGain.gain.setTargetAtTime((0.24 + rpmNorm * 0.34 + throttle * 0.32) * (onLimiter ? (0.45 + 0.55 * limiterChop) : 1.0), now, 0.03);
 
         if (hasTurbo && rpm > 2400) {
           const turboBoost = Math.min(1, ((rpm - 2400) / 4200) * (0.35 + throttle * 0.65));
           turboWhistleOsc.frequency.setTargetAtTime(2100 + turboBoost * 2400, now, 0.06);
-          turboWhistleGain.gain.setTargetAtTime(turboBoost * 0.055, now, 0.06);
+          turboWhistleGain.gain.setTargetAtTime(turboBoost * 0.065, now, 0.06);
         } else {
           turboWhistleGain.gain.setTargetAtTime(0, now, 0.06);
         }
 
-        const targetVol = isDriving
-          ? (0.26 + rpmNorm * 0.14 + throttle * 0.12)
-          : (0.14 + rpmNorm * 0.08);
-        engineMasterGain.gain.setTargetAtTime(targetVol, now, 0.06);
+        const baseVol = isDriving
+          ? (0.30 + rpmNorm * 0.16 + throttle * 0.14)
+          : (0.16 + rpmNorm * 0.08);
+        engineMasterGain.gain.setTargetAtTime(baseVol * limiterChop, now, onLimiter ? 0.012 : 0.05);
       } else {
         engineMasterGain.gain.setTargetAtTime(0, now, 0.08);
         if (turboWhistleGain) {
