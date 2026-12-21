@@ -1298,6 +1298,17 @@
       if (window.GameAudio) window.GameAudio.playClick(600, 0.06);
     });
 
+    bindInstantTap(document.getElementById('btn-third-person'), () => {
+      G.thirdPerson = !G.thirdPerson;
+      const btnTp = document.getElementById('btn-third-person');
+      if (btnTp) {
+        btnTp.textContent = G.thirdPerson ? '👁️ 3ª Pess.' : '👁️ 1ª Pess.';
+      }
+      if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+        window.GameAudio.playClick(G.thirdPerson ? 560 : 420, 0.05);
+      }
+    });
+
     bindInstantTap(document.getElementById('btn-zoom'), () => {
       if (!G.camera) return;
       G.isZoomed = !G.isZoomed;
