@@ -584,6 +584,127 @@ window.GameAudio = (function () {
     }
   }
 
+  function playHoodLatchSound() {
+    if (!enabled) return;
+    init();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // 1. Estalo seco da alavanca/cabo metálico
+    const snapOsc = ctx.createOscillator();
+    const snapGain = ctx.createGain();
+    snapOsc.type = 'triangle';
+    snapOsc.frequency.setValueAtTime(1450, now);
+    snapOsc.frequency.exponentialRampToValueAtTime(280, now + 0.045);
+    snapGain.gain.setValueAtTime(0.001, now);
+    snapGain.gain.linearRampToValueAtTime(0.24, now + 0.004);
+    snapGain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+    snapOsc.connect(snapGain);
+    snapGain.connect(ctx.destination);
+    snapOsc.start(now);
+    snapOsc.stop(now + 0.06);
+
+    // 2. "Pop" da trava soltando o capô lá na frente
+    const popT = now + 0.055;
+    const popOsc = ctx.createOscillator();
+    const popGain = ctx.createGain();
+    popOsc.type = 'sine';
+    popOsc.frequency.setValueAtTime(210, popT);
+    popOsc.frequency.exponentialRampToValueAtTime(68, popT + 0.09);
+    popGain.gain.setValueAtTime(0.001, popT);
+    popGain.gain.linearRampToValueAtTime(0.32, popT + 0.006);
+    popGain.gain.exponentialRampToValueAtTime(0.001, popT + 0.11);
+    popOsc.connect(popGain);
+    popGain.connect(ctx.destination);
+    popOsc.start(popT);
+    popOsc.stop(popT + 0.12);
+  }
+
+  function playHoodSound(isOpen) {
+    if (!enabled) return;
+    init();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const noiseSrc = ctx.createBufferSource();
+    noiseSrc.buffer = getNoiseBuffer(ctx);
+
+    if (isOpen) {
+      // Destrave leve + ranger suave da dobradiça abrindo
+      const creak = ctx.createOscillator();
+      const creakGain = ctx.createGain();
+      creak.type = 'sawtooth';
+      creak.frequency.setValueAtTime(320, now);
+      creak.frequency.linearRampToValueAtTime(490, now + 0.18);
+      const creakFilter = ctx.createBiquadFilter();
+      creakFilter.type = 'bandpass';
+      creakFilter.frequency.value = 650;
+      creakFilter.Q.value = 3.5;
+
+      creakGain.gain.setValueAtTime(0.001, now);
+      creakGain.gain.linearRampToValueAtTime(0.055, now + 0.04);
+      creakGain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+
+      creak.connect(creakFilter);
+      creakFilter.connect(creakGain);
+      creakGain.connect(ctx.destination);
+      creak.start(now);
+      creak.stop(now + 0.24);
+
+      const clickOsc = ctx.createOscillator();
+      const clickGain = ctx.createGain();
+      clickOsc.type = 'triangle';
+      clickOsc.frequency.setValueAtTime(520, now);
+      clickOsc.frequency.exponentialRampToValueAtTime(160, now + 0.05);
+      clickGain.gain.setValueAtTime(0.14, now);
+      clickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+      clickOsc.connect(clickGain);
+      clickGain.connect(ctx.destination);
+      clickOsc.start(now);
+      clickOsc.stop(now + 0.06);
+    } else {
+      // Batida seca de lata pesada fechando e travando o capô
+      const thudOsc = ctx.createOscillator();
+      const thudGain = ctx.createGain();
+      thudOsc.type = 'sine';
+      thudOsc.frequency.setValueAtTime(145, now);
+      thudOsc.frequency.exponentialRampToValueAtTime(38, now + 0.12);
+      thudGain.gain.setValueAtTime(0.001, now);
+      thudGain.gain.linearRampToValueAtTime(0.75, now + 0.005);
+      thudGain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      thudOsc.connect(thudGain);
+      thudGain.connect(ctx.destination);
+      thudOsc.start(now);
+      thudOsc.stop(now + 0.18);
+
+      const slapFilter = ctx.createBiquadFilter();
+      slapFilter.type = 'bandpass';
+      slapFilter.frequency.setValueAtTime(540, now);
+      slapFilter.Q.value = 1.4;
+      const slapGain = ctx.createGain();
+      slapGain.gain.setValueAtTime(0.001, now);
+      slapGain.gain.linearRampToValueAtTime(0.45, now + 0.005);
+      slapGain.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
+      noiseSrc.connect(slapFilter);
+      slapFilter.connect(slapGain);
+      slapGain.connect(ctx.destination);
+      noiseSrc.start(now);
+      noiseSrc.stop(now + 0.12);
+
+      // Claque metálico da trava fechando logo após a batida
+      const lockOsc = ctx.createOscillator();
+      const lockGain = ctx.createGain();
+      lockOsc.type = 'triangle';
+      lockOsc.frequency.setValueAtTime(980, now + 0.015);
+      lockOsc.frequency.exponentialRampToValueAtTime(240, now + 0.065);
+      lockGain.gain.setValueAtTime(0.18, now + 0.015);
+      lockGain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+      lockOsc.connect(lockGain);
+      lockGain.connect(ctx.destination);
+      lockOsc.start(now + 0.015);
+      lockOsc.stop(now + 0.08);
+    }
+  }
+
   function playMotoMount() {
     init();
     if (!ctx || !enabled) return;
