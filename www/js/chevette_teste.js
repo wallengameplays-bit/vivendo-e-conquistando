@@ -10,10 +10,9 @@
   const COR_CHEVETTE = 0x15803d; // Verde clássico metálico (fácil de trocar depois)
 
   function buildChevetteTubarao76() {
-    if (!window.THREE || !window.G || !window.G.scene) return false;
-    if (window.G.chevetteTesteGroup) return true;
-
-    const G = window.G;
+    const G = window.G || window.Game;
+    if (!window.THREE || !G || !G.scene) return false;
+    if (G.chevetteTesteGroup) return true;
     const car = new THREE.Group();
     car.name = 'ChevetteTubarao76_Teste';
     car.position.set(POS_X, 0, POS_Z);
