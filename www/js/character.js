@@ -216,11 +216,16 @@ window.GameCharacter = (function () {
       mesh.visible = (G.camMode !== 0);
       if (mesh.parent !== G.carGroup) G.carGroup.add(mesh);
       mesh.scale.set(0.76, 0.76, 0.76);
-      mesh.position.set(0.38, -0.06, -0.26);
+      // Mais para frente para não atravessar o encosto do banco
+      mesh.position.set(0.38, -0.06, -0.14);
       mesh.rotation.set(0, 0, 0);
-      // Pose sentado no banco com as mãos no volante
-      u.legL.rotation.x = -1.42;
-      u.legR.rotation.x = -1.42;
+      u.torso.rotation.x = 0;
+      u.head.rotation.x = 0;
+      // Pose sentado com joelhos dobrados entrando debaixo do painel
+      u.legL.rotation.x = -1.45;
+      u.legR.rotation.x = -1.45;
+      if (u.kneeL) u.kneeL.rotation.x = 1.25;
+      if (u.kneeR) u.kneeR.rotation.x = 1.25;
       u.armL.rotation.x = -1.08;
       u.armR.rotation.x = -1.08;
       return;
@@ -230,12 +235,19 @@ window.GameCharacter = (function () {
       mesh.visible = (G.camMode !== 0);
       if (mesh.parent !== G.motoGroup) G.motoGroup.add(mesh);
       mesh.scale.set(0.76, 0.76, 0.76);
-      mesh.position.set(0, 0.22, -0.24);
+      // Mais baixo no banco da moto
+      mesh.position.set(0, 0.14, -0.20);
       mesh.rotation.set(0, 0, 0);
-      u.legL.rotation.x = -0.78;
-      u.legR.rotation.x = -0.78;
-      u.armL.rotation.x = -0.98;
-      u.armR.rotation.x = -0.98;
+      // Tronco inclinado para frente alcançando o guidão e cabeça nivelada
+      u.torso.rotation.x = 0.28;
+      u.head.rotation.x = -0.18;
+      // Joelhos flexionados
+      u.legL.rotation.x = -0.95;
+      u.legR.rotation.x = -0.95;
+      if (u.kneeL) u.kneeL.rotation.x = 1.35;
+      if (u.kneeR) u.kneeR.rotation.x = 1.35;
+      u.armL.rotation.x = -1.18;
+      u.armR.rotation.x = -1.18;
       return;
     }
 
@@ -243,6 +255,10 @@ window.GameCharacter = (function () {
     if (mesh.parent !== G.scene) G.scene.add(mesh);
     mesh.scale.set(0.82, 0.82, 0.82);
     mesh.visible = !!G.thirdPerson;
+    u.torso.rotation.x = 0;
+    u.head.rotation.x = 0;
+    if (u.kneeL) u.kneeL.rotation.x = 0;
+    if (u.kneeR) u.kneeR.rotation.x = 0;
 
     if (G.player) {
       const groundY = (G.player.y || 1.68) - 1.68;
