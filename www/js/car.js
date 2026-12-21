@@ -1073,19 +1073,48 @@ window.buildCar = function (scene) {
   sprung.add(headBeam);
   sprung.add(headBeam.target);
 
-  function buildCartoonBumper(zPos, dir) {
+  function buildSlimBumper(partId, label, zPos, dir, loosePos) {
     const grp = new THREE.Group();
     grp.position.set(0, 0.38, zPos);
-    grp.add(new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.11, 0.14), chromeMat));
-    [-0.44, 0.44].forEach((ox) => {
-      const overRider = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.21, 0.16), chromeMat);
-      overRider.position.set(ox, 0.02, dir * 0.02);
-      grp.add(overRider);
+
+    // Lâmina principal cromada mais fina e realista
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.068, 0.085), chromeMat);
+    grp.add(blade);
+
+    // Friso preto central de borracha
+    const rubberStrip = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.022, 0.016), darkMetal);
+    rubberStrip.position.set(0, 0, dir * 0.044);
+    grp.add(rubberStrip);
+
+    // Ponteiras dobradas para trás nas extremidades
+    [-0.86, 0.86].forEach((sx) => {
+      const sideCap = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.066, 0.13), chromeMat);
+      sideCap.position.set(sx, 0, -dir * 0.032);
+      grp.add(sideCap);
     });
+
+    // Batentes menores com face de borracha
+    [-0.44, 0.44].forEach((ox) => {
+      const overRider = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.135, 0.095), chromeMat);
+      overRider.position.set(ox, 0.01, dir * 0.018);
+      grp.add(overRider);
+
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.115, 0.02), darkMetal);
+      pad.position.set(ox, 0.01, dir * 0.068);
+      grp.add(pad);
+    });
+
+    // 2 parafusos de fixação (usando a Chave Catraca)
+    addBolt(grp, partId, `${partId}_b1`,  0.44, 0.0, dir * 0.052, `Parafuso Esq. (${label})`, dir > 0 ? '+z' : '-z');
+    addBolt(grp, partId, `${partId}_b2`, -0.44, 0.0, dir * 0.052, `Parafuso Dir. (${label})`, dir > 0 ? '+z' : '-z');
+
+    makeDetachHit(grp, partId, label, [1.56, 0.16, 0.18], [0, 0, dir * 0.02]);
     sprung.add(grp);
+    G.mountedMeshes[partId] = grp;
+    registerRemovablePart(partId, label, loosePos, sprung, [0, 0.38, zPos], [1.76, 0.14, 0.18]);
   }
-  buildCartoonBumper(2.13, 1);
-  buildCartoonBumper(-2.04, -1);
+  buildSlimBumper('frontBumper', 'Para-choque Dianteiro', 2.13, 1, [9.6, 0.065, -39.2]);
+  buildSlimBumper('rearBumper', 'Para-choque Traseiro', -2.04, -1, [10.6, 0.065, -39.2]);
 
   const rearPanel = makeBodyMesh(new THREE.BoxGeometry(1.70, 0.32, 0.14));
   rearPanel.position.set(0, 0.55, -1.94);
