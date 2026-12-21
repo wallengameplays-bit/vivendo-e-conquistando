@@ -1331,9 +1331,16 @@
       if (devDotsMenuEl) devDotsMenuEl.classList.add('hidden');
       syncCharSwatchesUI();
       if (settingsModal) settingsModal.classList.remove('hidden');
+      const prevCanvas = document.getElementById('char-preview-canvas');
+      if (prevCanvas && window.GameCharacter && typeof window.GameCharacter.initPreview === 'function') {
+        requestAnimationFrame(() => window.GameCharacter.initPreview(prevCanvas));
+      }
     });
 
     bindInstantTap(document.getElementById('close-settings'), () => {
+      if (window.GameCharacter && typeof window.GameCharacter.stopPreview === 'function') {
+        window.GameCharacter.stopPreview();
+      }
       if (settingsModal) settingsModal.classList.add('hidden');
       if (typeof window.saveGame === 'function') window.saveGame();
     });
