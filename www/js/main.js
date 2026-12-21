@@ -1225,6 +1225,8 @@
     bindHoldButton('btn-right', () => { G.input.right = true; }, () => { G.input.right = false; });
     bindHoldButton('btn-gas', () => { G.input.gas = true; }, () => { G.input.gas = false; });
     bindHoldButton('btn-brake', () => { G.input.brake = true; }, () => { G.input.brake = false; });
+    bindHoldButton('btn-run', () => { G.input.run = true; }, () => { G.input.run = false; });
+
     bindHoldButton(
       'btn-grau',
       () => {
