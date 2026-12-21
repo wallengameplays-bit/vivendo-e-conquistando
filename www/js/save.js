@@ -305,6 +305,9 @@ window.GameSave = (function () {
         if (f.oilBottleLevels && typeof f.oilBottleLevels === 'object') {
           G.oilBottleLevels = Object.assign({ oilBottle1: 100, oilBottle2: 100, oilBottle3: 100, oilBottle4: 100 }, f.oilBottleLevels);
         }
+        if (f.fluidBottleLevels && typeof f.fluidBottleLevels === 'object') {
+          G.fluidBottleLevels = Object.assign({ diffOilBottle: 100, brakeBottle: 100, coolantBottle: 100 }, f.fluidBottleLevels);
+        }
         G.oilChangeOdo = typeof f.oilChangeOdo === 'number' ? f.oilChangeOdo : null;
         G.nextOilChangeKm = typeof f.nextOilChangeKm === 'number' ? f.nextOilChangeKm : null;
         G.diffOilChangeOdo = typeof f.diffOilChangeOdo === 'number' ? f.diffOilChangeOdo : null;
