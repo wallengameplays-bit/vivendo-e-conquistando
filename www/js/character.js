@@ -1,0 +1,270 @@
+window.GameCharacter = (function () {
+  const DEFAULT_CONFIG = {
+    skin: 0xf1c27d,
+    hair: 0x3b2a1e,
+    shirt: 0x3b82f6,
+    pants: 0x334155,
+    shoes: 0x6b4423
+  };
+
+  function getConfig() {
+    const G = window.Game;
+    if (!G) return Object.assign({}, DEFAULT_CONFIG);
+    if (!G.characterConfig || typeof G.characterConfig !== 'object') {
+      G.characterConfig = Object.assign({}, DEFAULT_CONFIG);
+    }
+    return G.characterConfig;
+  }
+
+  function makeMat(color) {
+    return new THREE.MeshLambertMaterial({ color, flatShading: true });
+  }
+
+  function buildMesh(cfg) {
+    const c = cfg || getConfig();
+    const root = new THREE.Group();
+    root.name = 'PlayerCharacterLowPoly';
+
+    const skinMat = makeMat(c.skin);
+    const hairMat = makeMat(c.hair);
+    const shirtMat = makeMat(c.shirt);
+    const pantsMat = makeMat(c.pants);
+    const shoeMat = makeMat(c.shoes);
+    const whiteMat = makeMat(0xf1f5f9);
+    const darkMat = makeMat(0x1e293b);
+
+    // Quadril / base do tronco
+    const hips = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.14, 0.22), pantsMat);
+    hips.position.y = 0.88;
+    root.add(hips);
+
+    // Tronco (camiseta)
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.46, 0.24), shirtMat);
+    torso.position.y = 1.18;
+    root.add(torso);
+
+    // Pescoço
+    const neck = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.10, 0.14), skinMat);
+    neck.position.y = 1.44;
+    root.add(neck);
+
+    // Cabeça
+    const head = new THREE.Group();
+    head.position.y = 1.62;
+    root.add(head);
+
+    const headBox = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.30, 0.28), skinMat);
+    head.add(headBox);
+
+    // Cabelo low-poly facetado
+    const hairTop = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.10, 0.30), hairMat);
+    hairTop.position.set(0, 0.14, -0.01);
+    head.add(hairTop);
+
+    const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 0.08), hairMat);
+    hairBack.position.set(0, 0.04, -0.12);
+    head.add(hairBack);
+
+    const hairLeft = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.14, 0.16), hairMat);
+    hairLeft.position.set(-0.15, 0.06, -0.04);
+    head.add(hairLeft);
+
+    const hairRight = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.14, 0.16), hairMat);
+    hairRight.position.set(0.15, 0.06, -0.04);
+    head.add(hairRight);
+
+    // Olhos e sobrancelhas
+    [-0.075, 0.075].forEach((ex) => {
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.022, 0.02), hairMat);
+      brow.position.set(ex, 0.05, 0.142);
+      head.add(brow);
+
+      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.042, 0.02), darkMat);
+      eye.position.set(ex, 0.012, 0.142);
+      head.add(eye);
+    });
+
+    // Nariz e sorriso discreto
+    const nose = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.05, 0.04), skinMat);
+    nose.position.set(0, -0.015, 0.15);
+    head.add(nose);
+
+    const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.016, 0.02), darkMat);
+    mouth.position.set(0, -0.085, 0.142);
+    head.add(mouth);
+
+    // Braços articulados
+    function makeArm(side) {
+      const pivot = new THREE.Group();
+      pivot.position.set(side * 0.28, 1.36, 0);
+
+      const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.20, 0.15), shirtMat);
+      sleeve.position.y = -0.08;
+      pivot.add(sleeve);
+
+      const forearm = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.34, 0.11), skinMat);
+      forearm.position.y = -0.32;
+      pivot.add(forearm);
+
+      const hand = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.10, 0.10), skinMat);
+      hand.position.y = -0.52;
+      pivot.add(hand);
+
+      // Relógio no pulso esquerdo
+      if (side < 0) {
+        const watch = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.04, 0.125), darkMat);
+        watch.position.y = -0.44;
+        pivot.add(watch);
+      }
+
+      root.add(pivot);
+      return pivot;
+    }
+
+    const armL = makeArm(-1);
+    const armR = makeArm(1);
+
+    // Pernas articuladas (calça cargo + tênis marrom c/ sola branca)
+    function makeLeg(side) {
+      const pivot = new THREE.Group();
+      pivot.position.set(side * 0.11, 0.84, 0);
+
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.68, 0.17), pantsMat);
+      leg.position.y = -0.34;
+      pivot.add(leg);
+
+      // Bolso cargo lateral
+      const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.14, 0.11), pantsMat);
+      pocket.position.set(side * 0.085, -0.26, 0);
+      pivot.add(pocket);
+
+      const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.10, 0.25), shoeMat);
+      shoe.position.set(0, -0.73, 0.045);
+      pivot.add(shoe);
+
+      const sole = new THREE.Mesh(new THREE.BoxGeometry(0.175, 0.03, 0.255), whiteMat);
+      sole.position.set(0, -0.79, 0.045);
+      pivot.add(sole);
+
+      root.add(pivot);
+      return pivot;
+    }
+
+    const legL = makeLeg(-1);
+    const legR = makeLeg(1);
+
+    root.userData = {
+      hips,
+      torso,
+      head,
+      armL,
+      armR,
+      legL,
+      legR,
+      mats: { skinMat, hairMat, shirtMat, pantsMat, shoeMat }
+    };
+
+    return root;
+  }
+
+  function applyColors(mesh, cfg) {
+    if (!mesh || !mesh.userData || !mesh.userData.mats) return;
+    const c = cfg || getConfig();
+    const m = mesh.userData.mats;
+    m.skinMat.color.setHex(Number(c.skin));
+    m.hairMat.color.setHex(Number(c.hair));
+    m.shirtMat.color.setHex(Number(c.shirt));
+    m.pantsMat.color.setHex(Number(c.pants));
+    m.shoeMat.color.setHex(Number(c.shoes));
+  }
+
+  function ensureInScene() {
+    const G = window.Game;
+    if (!G || !G.scene || typeof THREE === 'undefined') return null;
+    if (!G.playerCharMesh) {
+      G.playerCharMesh = buildMesh(getConfig());
+      G.playerCharMesh.visible = false;
+      G.scene.add(G.playerCharMesh);
+    }
+    return G.playerCharMesh;
+  }
+
+  let walkPhase = 0;
+
+  function update(dt) {
+    const G = window.Game;
+    if (!G || !G.started) return;
+    const mesh = ensureInScene();
+    if (!mesh) return;
+
+    const u = mesh.userData;
+    const isDrivingCar = G.mode === 'drive' && G.activeVehicle !== 'moto';
+    const isRidingMoto = G.mode === 'moto' || (G.mode === 'drive' && G.activeVehicle === 'moto');
+
+    if (isDrivingCar && G.carGroup) {
+      mesh.visible = (G.camMode !== 0);
+      if (mesh.parent !== G.carGroup) G.carGroup.add(mesh);
+      mesh.position.set(0.38, 0.08, -0.08);
+      mesh.rotation.set(0, 0, 0);
+      // Pose sentado com as mãos esticadas para o volante
+      u.legL.rotation.x = -1.35;
+      u.legR.rotation.x = -1.35;
+      u.armL.rotation.x = -1.05;
+      u.armR.rotation.x = -1.05;
+      return;
+    }
+
+    if (isRidingMoto && G.motoGroup) {
+      mesh.visible = (G.camMode !== 0);
+      if (mesh.parent !== G.motoGroup) G.motoGroup.add(mesh);
+      mesh.position.set(0, 0.34, -0.14);
+      mesh.rotation.set(0, 0, 0);
+      u.legL.rotation.x = -0.85;
+      u.legR.rotation.x = -0.85;
+      u.armL.rotation.x = -0.95;
+      u.armR.rotation.x = -0.95;
+      return;
+    }
+
+    // A pé: volta para a cena global
+    if (mesh.parent !== G.scene) G.scene.add(mesh);
+    mesh.visible = !!G.thirdPerson;
+
+    if (G.player) {
+      const groundY = (G.player.y || 1.68) - 1.68;
+      mesh.position.set(G.player.x || 0, groundY, G.player.z || 0);
+      mesh.rotation.set(0, (G.player.yaw || 0) + Math.PI, 0);
+    }
+
+    const joyMag = Math.hypot((G.input && G.input.joyX) || 0, (G.input && G.input.joyY) || 0);
+    const isRunning = !!(G.input && G.input.run);
+    if (joyMag > 0.12) {
+      walkPhase += dt * (isRunning ? 13.0 : 8.2) * Math.min(1.2, joyMag);
+      const amp = isRunning ? 0.85 : 0.52;
+      u.legL.rotation.x = Math.sin(walkPhase) * amp;
+      u.legR.rotation.x = -Math.sin(walkPhase) * amp;
+      u.armL.rotation.x = -Math.sin(walkPhase) * amp * 0.85;
+      u.armR.rotation.x = Math.sin(walkPhase) * amp * 0.85;
+    } else {
+      u.legL.rotation.x *= 0.82;
+      u.legR.rotation.x *= 0.82;
+      u.armL.rotation.x *= 0.82;
+      u.armR.rotation.x *= 0.82;
+    }
+  }
+
+  function refreshColors() {
+    const G = window.Game;
+    if (G && G.playerCharMesh) applyColors(G.playerCharMesh, getConfig());
+  }
+
+  return {
+    DEFAULT_CONFIG,
+    getConfig,
+    buildMesh,
+    applyColors,
+    refreshColors,
+    ensureInScene,
+    update
+  };
+})();
