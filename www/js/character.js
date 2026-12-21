@@ -235,19 +235,19 @@ window.GameCharacter = (function () {
       mesh.visible = (G.camMode !== 0);
       if (mesh.parent !== G.motoGroup) G.motoGroup.add(mesh);
       mesh.scale.set(0.76, 0.76, 0.76);
-      // Mais próximo do guidão
-      mesh.position.set(0, 0.14, -0.12);
+      // Corpo inteiro mais próximo do tanque
+      mesh.position.set(0, 0.14, -0.02);
       mesh.rotation.set(0, 0, 0);
-      // Tronco mais inclinado para frente alcançando o guidão
-      u.torso.rotation.x = 0.50;
-      u.head.rotation.x = -0.36;
+      // Tronco quase reto (sem descolar das pernas) e cabeça olhando para frente
+      u.torso.rotation.x = 0.14;
+      u.head.rotation.x = -0.10;
       // Joelhos flexionados
       u.legL.rotation.x = -0.95;
       u.legR.rotation.x = -0.95;
       if (u.kneeL) u.kneeL.rotation.x = 1.35;
       if (u.kneeR) u.kneeR.rotation.x = 1.35;
-      u.armL.rotation.x = -1.32;
-      u.armR.rotation.x = -1.32;
+      u.armL.rotation.x = -1.18;
+      u.armR.rotation.x = -1.18;
       return;
     }
 
