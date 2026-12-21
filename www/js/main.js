@@ -1695,6 +1695,9 @@
       if (typeof window.updatePlayerAndCamera === 'function') {
         window.updatePlayerAndCamera(dt, raycaster);
       }
+      if (window.GameCharacter && typeof window.GameCharacter.update === 'function') {
+        window.GameCharacter.update(dt);
+      }
       updateHouseOpenables(dt);
       updateRefueling(dt);
       if (window.GameAudio && typeof window.GameAudio.updateEngineSound === 'function') {
