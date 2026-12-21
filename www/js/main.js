@@ -1019,12 +1019,12 @@
 
     if (G.assembly) {
       Object.keys(G.assembly).forEach((k) => {
-        G.assembly[k] = false;
+        G.assembly[k] = (k === 'frontBumper' || k === 'rearBumper');
       });
     }
     if (G.bolts) {
       G.bolts.forEach((b) => {
-        b.tightness = 0;
+        b.tightness = (b.partId === 'frontBumper' || b.partId === 'rearBumper') ? 3 : 0;
       });
     }
     if (G.looseMeshes) {
