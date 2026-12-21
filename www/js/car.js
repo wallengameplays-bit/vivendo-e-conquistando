@@ -2793,8 +2793,13 @@ window.buildCar = function (scene) {
         G.nextDiffOilChangeKm = Number((baseOdo + 1000).toFixed(1));
       }
       const hasDiffSticker = typeof G.nextDiffOilChangeKm === 'number' && !Number.isNaN(G.nextDiffOilChangeKm);
-      if (G.diffStickerMesh) G.diffStickerMesh.visible = hasDiffSticker;
-      if (typeof diffStickerMesh !== 'undefined' && diffStickerMesh) diffStickerMesh.visible = hasDiffSticker;
+      // Mantém apenas uma etiqueta (evita sobreposição preta/z-fighting)
+      if (typeof diffStickerMesh !== 'undefined' && diffStickerMesh) {
+        diffStickerMesh.visible = hasDiffSticker;
+        if (G.diffStickerMesh && G.diffStickerMesh !== diffStickerMesh) G.diffStickerMesh.visible = false;
+      } else if (G.diffStickerMesh) {
+        G.diffStickerMesh.visible = hasDiffSticker;
+      }
       if (!hasDiffSticker) return;
 
       const odo = typeof G.odometer === 'number' ? G.odometer : 0;
