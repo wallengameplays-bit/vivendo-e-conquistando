@@ -757,7 +757,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
         const obj = allHits[i].object;
         if (!obj.visible || (obj.userData && obj.userData.devLabel)) continue;
         const a = obj.userData && obj.userData.action;
-        if (a === 'toggleHandbrake' || a === 'doorL' || a === 'doorR' || a === 'ignition' || a === 'headlights' || a === 'hood' || a === 'hoodLatch') {
+        if (a === 'toggleHandbrake' || a === 'doorL' || a === 'doorR' || a === 'ignition' || a === 'headlights' || a === 'hoodLatch') {
           insideHit = obj;
           break;
         }
