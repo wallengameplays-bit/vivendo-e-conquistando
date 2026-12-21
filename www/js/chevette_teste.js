@@ -586,6 +586,58 @@
 
     G.scene.add(car);
     G.chevetteTesteGroup = car;
+
+    // ==================== SEGUNDO CARRO: BARÃO 76 (TETO BAIXO) ====================
+    // Clona o Barão 76 da garagem e coloca ao lado para comparar com o teto normal
+    const sourceCar = G.carGroup || (G.parts && G.parts.car && G.parts.car.group) || null;
+    if (sourceCar && !G.baraoTetoBaixoGroup) {
+      const baraoClone = sourceCar.clone(true);
+      baraoClone.name = 'Barao76_TetoBaixo_Teste';
+      baraoClone.position.set(POS_X + 3.0, 0, POS_Z);
+      baraoClone.rotation.y = Math.PI * 0.18;
+
+      // Abaixa o teto (1.62 -> 1.40), encurta colunas (0.94 -> 0.72) e vidros
+      const ROOF_DROP = 0.22;
+      const NEW_SCALE_Y = (0.94 - ROOF_DROP) / 0.94; // ~0.766
+
+      baraoClone.traverse((obj) => {
+        if (!obj.isMesh || !obj.geometry) return;
+        const params = obj.geometry.parameters || {};
+        const p = obj.position;
+
+        // 1. Teto principal (y ~ 1.62, largura 1.16, prof 1.24)
+        if (Math.abs(p.y - 1.62) < 0.04 && params.width && Math.abs(params.width - 1.16) < 0.05) {
+          p.y -= ROOF_DROP;
+        }
+        // 2. As 6 colunas (altura 0.94, centro y ~ 1.18)
+        else if (Math.abs(p.y - 1.18) < 0.04 && params.height && Math.abs(params.height - 0.94) < 0.05) {
+          obj.scale.y *= NEW_SCALE_Y;
+          p.y -= ROOF_DROP / 2;
+        }
+        // 3. Para-brisa e vigia traseiro (PlaneGeometry 1.26 x 0.94)
+        else if (Math.abs(p.y - 1.18) < 0.04 && obj.geometry.type === 'PlaneGeometry' && Math.abs((params.height || 0) - 0.94) < 0.05) {
+          obj.scale.y *= NEW_SCALE_Y;
+          p.y -= ROOF_DROP / 2;
+        }
+        // 4. Aletas de ventilação da coluna C (y entre 1.00 e 1.25)
+        else if (p.y >= 1.00 && p.y <= 1.26 && p.z < -0.80 && Math.abs(p.x) > 0.55) {
+          p.y -= ROOF_DROP * 0.45;
+        }
+        // 5. Moldura superior das portas (topBar em y ~ 0.88 local)
+        else if (Math.abs(p.y - 0.88) < 0.04 && params.depth && Math.abs(params.depth - 0.62) < 0.05) {
+          p.y -= ROOF_DROP * 0.85;
+        }
+        // 6. Postes da janela da porta (postF 0.92 e postR 0.88)
+        else if (Math.abs(p.y - 0.44) < 0.04 && params.height && params.height >= 0.84 && params.height <= 0.96) {
+          obj.scale.y *= NEW_SCALE_Y;
+          p.y -= ROOF_DROP * 0.42;
+        }
+      });
+
+      G.scene.add(baraoClone);
+      G.baraoTetoBaixoGroup = baraoClone;
+    }
+
     return true;
   }
 
