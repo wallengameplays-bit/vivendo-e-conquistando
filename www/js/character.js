@@ -1,5 +1,8 @@
 window.GameCharacter = (function () {
   const DEFAULT_CONFIG = {
+    gender: 'male',
+    hairStyle: 'short',
+    outfit: 'pants',
     skin: 0xf1c27d,
     hair: 0x3b2a1e,
     shirt: 0x3b82f6,
