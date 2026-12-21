@@ -200,15 +200,22 @@ window.updateCarPhysics = function (dt) {
 
   // ==================== RPM, TEMPERATURA E FLUIDOS ====================
   if (engineOn) {
+    const maxRpm = hasTurbo ? 6800 : 6200;
     let targetRpm = 920;
     if (inNeutral || handbrakeOn) {
-      targetRpm = 920 + gas * (hasTurbo ? 4800 : 4300);
+      targetRpm = 920 + gas * (maxRpm - 850);
     } else {
       const wheelRpm = Math.abs(G.speed) * 145 * spec.ratio;
-      targetRpm = Math.max(920, wheelRpm + gas * (hasTurbo ? 820 : 650));
+      targetRpm = Math.max(920, wheelRpm + gas * (hasTurbo ? 900 : 720));
     }
-    const maxRpm = hasTurbo ? 6800 : 6200;
-    G.rpm += (Math.min(maxRpm, targetRpm) - G.rpm) * Math.min(1, safeDt * 8);
+    const clampedRpm = Math.min(maxRpm, targetRpm);
+    const rpmResp = (inNeutral || handbrakeOn) ? 11.5 : 8.5;
+    G.rpm += (clampedRpm - G.rpm) * Math.min(1, safeDt * rpmResp);
+
+    // Pequena oscilação no ponteiro do conta-giros quando encosta no corte
+    if (gas > 0 && G.rpm >= maxRpm - 360) {
+      G.rpm = Math.min(maxRpm, G.rpm + Math.sin(performance.now() * 0.088) * 140);
+    }
 
     const prevKmTenths = Math.floor((G.odometer || 0) * 10);
     const kmDelta = (Math.abs(G.speed) * safeDt) / 1000;
