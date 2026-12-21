@@ -349,9 +349,116 @@ window.GameCharacter = (function () {
     }
   }
 
+  // ==================== PREVIEW 3D INTERATIVO (CONFIGURAÇÕES) ====================
+  let preview = null;
+
+  function initPreview(canvas) {
+    if (!canvas || typeof THREE === 'undefined') return;
+    if (preview && preview.canvas === canvas) {
+      preview.active = true;
+      resizePreview();
+      applyColors(preview.mesh, getConfig());
+      if (!preview.rafId) loopPreview();
+      return;
+    }
+
+    const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 20);
+    camera.position.set(0, 1.15, 3.0);
+    camera.lookAt(0, 0.92, 0);
+
+    const hemi = new THREE.HemisphereLight(0xffffff, 0x334155, 1.15);
+    scene.add(hemi);
+    const dir = new THREE.DirectionalLight(0xffffff, 0.85);
+    dir.position.set(2.2, 3.5, 2.8);
+    scene.add(dir);
+
+    const floor = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.65, 0.65, 0.05, 24),
+      new THREE.MeshLambertMaterial({ color: 0x334155 })
+    );
+    floor.position.y = -0.025;
+    scene.add(floor);
+
+    const mesh = buildMesh(getConfig());
+    mesh.position.set(0, 0, 0);
+    scene.add(mesh);
+
+    preview = {
+      canvas,
+      renderer,
+      scene,
+      camera,
+      mesh,
+      yaw: 0.35,
+      dragging: false,
+      lastX: 0,
+      active: true,
+      rafId: null
+    };
+
+    const onDown = (e) => {
+      preview.dragging = true;
+      preview.lastX = (e.touches && e.touches[0] ? e.touches[0].clientX : e.clientX) || 0;
+    };
+    const onMove = (e) => {
+      if (!preview || !preview.dragging) return;
+      const cx = (e.touches && e.touches[0] ? e.touches[0].clientX : e.clientX) || 0;
+      const dx = cx - preview.lastX;
+      preview.lastX = cx;
+      preview.yaw += dx * 0.014;
+    };
+    const onUp = () => {
+      if (preview) preview.dragging = false;
+    };
+
+    canvas.addEventListener('pointerdown', onDown);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    canvas.addEventListener('touchstart', onDown, { passive: true });
+    window.addEventListener('touchmove', onMove, { passive: true });
+    window.addEventListener('touchend', onUp);
+
+    resizePreview();
+    loopPreview();
+  }
+
+  function resizePreview() {
+    if (!preview || !preview.canvas) return;
+    const w = Math.max(120, preview.canvas.clientWidth || preview.canvas.parentElement.clientWidth || 260);
+    const h = Math.max(180, preview.canvas.clientHeight || preview.canvas.parentElement.clientHeight || 320);
+    preview.renderer.setSize(w, h, false);
+    preview.camera.aspect = w / h;
+    preview.camera.updateProjectionMatrix();
+  }
+
+  function loopPreview() {
+    if (!preview || !preview.active) {
+      if (preview) preview.rafId = null;
+      return;
+    }
+    preview.mesh.rotation.y = preview.yaw;
+    preview.renderer.render(preview.scene, preview.camera);
+    preview.rafId = requestAnimationFrame(loopPreview);
+  }
+
+  function stopPreview() {
+    if (!preview) return;
+    preview.active = false;
+    if (preview.rafId) {
+      cancelAnimationFrame(preview.rafId);
+      preview.rafId = null;
+    }
+  }
+
   function refreshColors() {
     const G = window.Game;
-    if (G && G.playerCharMesh) applyColors(G.playerCharMesh, getConfig());
+    const cfg = getConfig();
+    if (G && G.playerCharMesh) applyColors(G.playerCharMesh, cfg);
+    if (preview && preview.mesh) applyColors(preview.mesh, cfg);
   }
 
   return {
@@ -361,6 +468,8 @@ window.GameCharacter = (function () {
     applyColors,
     refreshColors,
     ensureInScene,
-    update
+    update,
+    initPreview,
+    stopPreview
   };
 })();
