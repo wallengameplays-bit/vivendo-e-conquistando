@@ -235,19 +235,21 @@ window.GameCharacter = (function () {
       mesh.visible = (G.camMode !== 0);
       if (mesh.parent !== G.motoGroup) G.motoGroup.add(mesh);
       mesh.scale.set(0.76, 0.76, 0.76);
-      // Corpo inteiro mais próximo do tanque
-      mesh.position.set(0, 0.14, -0.02);
-      mesh.rotation.set(0, 0, 0);
-      // Tronco quase reto (sem descolar das pernas) e cabeça olhando para frente
-      u.torso.rotation.x = 0.14;
-      u.head.rotation.x = -0.10;
-      // Joelhos flexionados
-      u.legL.rotation.x = -0.95;
-      u.legR.rotation.x = -0.95;
+      // Bumbum bem posicionado em cima do banco
+      mesh.position.set(0, 0.12, -0.26);
+      // Inclina o corpo inteiro para frente em direção ao guidão (sem descolar a cintura)
+      mesh.rotation.set(0.24, 0, 0);
+      u.torso.rotation.x = 0;
+      // Cabeça nivelada olhando para a estrada
+      u.head.rotation.x = -0.22;
+      // Joelhos flexionados abraçando o tanque
+      u.legL.rotation.x = -1.22;
+      u.legR.rotation.x = -1.22;
       if (u.kneeL) u.kneeL.rotation.x = 1.35;
       if (u.kneeR) u.kneeR.rotation.x = 1.35;
-      u.armL.rotation.x = -1.18;
-      u.armR.rotation.x = -1.18;
+      // Braços esticados alcançando o guidão
+      u.armL.rotation.x = -1.32;
+      u.armR.rotation.x = -1.32;
       return;
     }
 
@@ -255,6 +257,7 @@ window.GameCharacter = (function () {
     if (mesh.parent !== G.scene) G.scene.add(mesh);
     mesh.scale.set(0.82, 0.82, 0.82);
     mesh.visible = !!G.thirdPerson;
+    mesh.rotation.x = 0;
     u.torso.rotation.x = 0;
     u.head.rotation.x = 0;
     if (u.kneeL) u.kneeL.rotation.x = 0;
