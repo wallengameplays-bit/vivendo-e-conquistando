@@ -2793,12 +2793,12 @@ window.buildCar = function (scene) {
         G.nextDiffOilChangeKm = Number((baseOdo + 1000).toFixed(1));
       }
       const hasDiffSticker = typeof G.nextDiffOilChangeKm === 'number' && !Number.isNaN(G.nextDiffOilChangeKm);
-      // Mantém apenas uma etiqueta (evita sobreposição preta/z-fighting)
-      if (typeof diffStickerMesh !== 'undefined' && diffStickerMesh) {
-        diffStickerMesh.visible = hasDiffSticker;
-        if (G.diffStickerMesh && G.diffStickerMesh !== diffStickerMesh) G.diffStickerMesh.visible = false;
-      } else if (G.diffStickerMesh) {
+      // Usa G.diffStickerMesh (que recebe diffCtx/diffTex) e esconde a malha preta sem desenho
+      if (G.diffStickerMesh) {
         G.diffStickerMesh.visible = hasDiffSticker;
+      }
+      if (typeof diffStickerMesh !== 'undefined' && diffStickerMesh && diffStickerMesh !== G.diffStickerMesh) {
+        diffStickerMesh.visible = false;
       }
       if (!hasDiffSticker) return;
 
