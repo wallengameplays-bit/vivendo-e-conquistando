@@ -635,6 +635,83 @@
       </div>
     </div>
 
+    <!-- MODAL CONFIGURAÇÕES / PERSONAGEM -->
+    <div id="settings-modal" class="modal hidden">
+      <div class="modal-card" style="width:330px;max-height:88vh;overflow-y:auto;">
+        <h3>⚙️ Configurações — Personagem</h3>
+
+        <div style="text-align:left;font-size:11px;font-weight:700;color:#cbd5e1;margin-top:4px;">GÊNERO</div>
+        <div style="display:flex;gap:8px;margin-bottom:6px;">
+          <button class="btn btn-blue" data-char-gender="male" style="flex:1;padding:7px;font-size:12px;">👨 Homem</button>
+          <button class="btn" data-char-gender="female" style="flex:1;padding:7px;font-size:12px;background:#334155;">👩 Mulher</button>
+        </div>
+
+        <div style="text-align:left;font-size:11px;font-weight:700;color:#cbd5e1;">PENTEADO</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
+          <button class="btn" data-char-hair="short" style="padding:6px 10px;font-size:11px;background:#334155;">Curto</button>
+          <button class="btn" data-char-hair="quiff" style="padding:6px 10px;font-size:11px;background:#334155;">Topete</button>
+          <button class="btn" data-char-hair="long" style="padding:6px 10px;font-size:11px;background:#334155;">Longo</button>
+          <button class="btn" data-char-hair="ponytail" style="padding:6px 10px;font-size:11px;background:#334155;">Rabo</button>
+          <button class="btn" data-char-hair="bun" style="padding:6px 10px;font-size:11px;background:#334155;">Coque</button>
+        </div>
+
+        <div style="text-align:left;font-size:11px;font-weight:700;color:#cbd5e1;">ROUPA</div>
+        <div style="display:flex;gap:6px;margin-bottom:8px;">
+          <button class="btn" data-char-outfit="pants" style="flex:1;padding:6px;font-size:11px;background:#334155;">Camiseta + Calça</button>
+          <button class="btn" data-char-outfit="dress" style="flex:1;padding:6px;font-size:11px;background:#334155;">Vestido</button>
+        </div>
+
+        <div style="text-align:left;font-size:11px;font-weight:700;color:#cbd5e1;">PELE</div>
+        <div class="swatches" data-char-part="skin" style="margin-bottom:6px;gap:8px;">
+          <button class="swatch" data-color="0xfad5b8" style="background:#fad5b8;width:26px;height:26px;"></button>
+          <button class="swatch" data-color="0xf1c27d" style="background:#f1c27d;width:26px;height:26px;"></button>
+          <button class="swatch" data-color="0xd9a066" style="background:#d9a066;width:26px;height:26px;"></button>
+          <button class="swatch" data-color="0xa86f44" style="background:#a86f44;width:26px;height:26px;"></button>
+          <button class="swatch" data-color="0x6e4326" style="background:#6e4326;width:26px;height:26px;"></button>
+        </div>
+
+        <div style="text-align:left;font-size:11px;font-weight:700;color:#cbd5e1;">CABELO</div>
+        <div class="swatches" data-char-part="hair" style="margin-bottom:6px;gap:8px;">
+          <button class="swatch" data-color="0x111827" style="background:#111827;width:26px;height:26px;"></button>
+          <button class="swatch" data-color="0x3b2a1e" style="background:#3b2a1e;width:26px;height:26px;"></button>
+          <button class="swatch" data-color="0x78350f" style="background:#78350f;width:26px;height:26px;"></button>
+          <button class="swatch" data-color="0xd97706" style="background:#d97706;width:26px;height:26px;"></button>
+          <button class="swatch" data-color="0x94a3b8" style="background:#94a3b8;width:26px;height:26px;"></button>
+        </div>
+
+        <div style="text-align:left;font-size:11px;font-weight:700;color:#cbd5e1;">CAMISETA / VESTIDO</div>
+        <div class="swatches" data-char-part="shirt" style="margin-bottom:6px;gap:8px;">
+          <button class="swatch" data-color="0x3b82f6" style="background:#3b82f6;width:26px;height:26px;"></button>
+          <button class="swatch" data-color="0x22c55e" style="background:#22c55e;width:26px;height:26px;"></button>
+          <button class="swatch" data-color="0xdc2626" style="background:#dc2626;width:26px;height:26px;"></button>
+          <button class="swatch" data-color="0xec4899" style="background:#ec4899;width:26px;height:26px;"></button>
+          <button class="swatch" data-color="0xeab308" style="background:#eab308;width:26px;height:26px;"></button>
+          <button class="swatch" data-color="0x1e293b" style="background:#1e293b;width:26px;height:26px;"></button>
+          <button class="swatch" data-color="0xf8fafc" style="background:#f8fafc;width:26px;height:26px;"></button>
+        </div>
+
+        <div style="text-align:left;font-size:11px;font-weight:700;color:#cbd5e1;">CALÇA</div>
+        <div class="swatches" data-char-part="pants" style="margin-bottom:6px;gap:8px;">
+          <button class="swatch" data-color="0x334155" style="background:#334155;width:26px;height:26px;"></button>
+          <button class="swatch" data-color="0x1e3a8a" style="background:#1e3a8a;width:26px;height:26px;"></button>
+          <button class="swatch" data-color="0x111827" style="background:#111827;width:26px;height:26px;"></button>
+          <button class="swatch" data-color="0x57534e" style="background:#57534e;width:26px;height:26px;"></button>
+          <button class="swatch" data-color="0x713f12" style="background:#713f12;width:26px;height:26px;"></button>
+        </div>
+
+        <div style="text-align:left;font-size:11px;font-weight:700;color:#cbd5e1;">TÊNIS</div>
+        <div class="swatches" data-char-part="shoes" style="margin-bottom:10px;gap:8px;">
+          <button class="swatch" data-color="0x6b4423" style="background:#6b4423;width:26px;height:26px;"></button>
+          <button class="swatch" data-color="0x111827" style="background:#111827;width:26px;height:26px;"></button>
+          <button class="swatch" data-color="0xf8fafc" style="background:#f8fafc;width:26px;height:26px;"></button>
+          <button class="swatch" data-color="0xdc2626" style="background:#dc2626;width:26px;height:26px;"></button>
+          <button class="swatch" data-color="0x22c55e" style="background:#22c55e;width:26px;height:26px;"></button>
+        </div>
+
+        <button id="close-settings" class="btn btn-green">Salvar e Fechar</button>
+      </div>
+    </div>
+
     <!-- MODAL MALETA -->
     <div id="toolbox-modal" class="modal hidden">
       <div class="modal-card">
