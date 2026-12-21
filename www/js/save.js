@@ -136,6 +136,7 @@ window.GameSave = (function () {
           engineOil: G.engineOil,
           battery: typeof G.battery === 'number' ? G.battery : 12.6,
           oilBottleLevels: Object.assign({}, G.oilBottleLevels || { oilBottle1: 100, oilBottle2: 100, oilBottle3: 100, oilBottle4: 100 }),
+          fluidBottleLevels: Object.assign({}, G.fluidBottleLevels || { diffOilBottle: 100, brakeBottle: 100, coolantBottle: 100 }),
           oilChangeOdo: typeof G.oilChangeOdo === 'number' ? G.oilChangeOdo : null,
           nextOilChangeKm: typeof G.nextOilChangeKm === 'number' ? G.nextOilChangeKm : null,
           diffOilChangeOdo: typeof G.diffOilChangeOdo === 'number' ? G.diffOilChangeOdo : null,
