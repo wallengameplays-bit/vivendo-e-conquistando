@@ -179,11 +179,14 @@ window.GameSave = (function () {
           window.GameCharacter.refreshColors();
         }
       }
-      // Compatibilidade com saves antigos: garante para-choques montados se não existiam no save
+      // Garante que para-choques parafusados não caiam ao carregar o save
       if (G.assembly) {
         const savedAsm = (data.assembly && typeof data.assembly === 'object') ? data.assembly : {};
         ['frontBumper', 'rearBumper'].forEach((pid) => {
-          if (savedAsm[pid] === undefined) {
+          const allTight = Array.isArray(G.bolts) && G.bolts
+            .filter((b) => b.partId === pid)
+            .every((b) => b.tightness >= 3);
+          if (savedAsm[pid] === undefined || allTight) {
             G.assembly[pid] = true;
             if (Array.isArray(G.bolts)) {
               G.bolts.forEach((b) => {
