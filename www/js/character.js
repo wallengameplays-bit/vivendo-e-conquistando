@@ -196,6 +196,11 @@ window.GameCharacter = (function () {
     const legLObj = makeLeg(-1);
     const legRObj = makeLeg(1);
 
+    // Saia / Vestido opcional (usa a cor da camiseta no modo vestido)
+    const dressSkirt = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.30, 0.26), shirtMat);
+    dressSkirt.position.set(0, 0.78, 0);
+    root.add(dressSkirt);
+
     root.userData = {
       hips,
       torso,
@@ -206,21 +211,45 @@ window.GameCharacter = (function () {
       legR: legRObj.hip,
       kneeL: legLObj.knee,
       kneeR: legRObj.knee,
+      hairQuiff,
+      hairLongGroup,
+      hairPonytail,
+      hairBun,
+      dressSkirt,
       mats: { skinMat, hairMat, shirtMat, pantsMat, shoeMat }
     };
 
+    applyColors(root, c);
     return root;
   }
 
   function applyColors(mesh, cfg) {
     if (!mesh || !mesh.userData || !mesh.userData.mats) return;
     const c = cfg || getConfig();
-    const m = mesh.userData.mats;
+    const u = mesh.userData;
+    const m = u.mats;
+    const isFemale = c.gender === 'female';
+    const style = c.hairStyle || (isFemale ? 'long' : 'short');
+    const outfit = c.outfit || 'pants';
+
     m.skinMat.color.setHex(Number(c.skin));
     m.hairMat.color.setHex(Number(c.hair));
     m.shirtMat.color.setHex(Number(c.shirt));
     m.pantsMat.color.setHex(Number(c.pants));
     m.shoeMat.color.setHex(Number(c.shoes));
+
+    // Proporção leve para personagem feminina
+    if (u.torso) u.torso.scale.set(isFemale ? 0.90 : 1, 1, isFemale ? 0.92 : 1);
+    if (u.hips) u.hips.scale.set(isFemale ? 1.04 : 1, 1, 1);
+
+    // Visibilidade dos penteados
+    if (u.hairQuiff) u.hairQuiff.visible = (style === 'quiff');
+    if (u.hairLongGroup) u.hairLongGroup.visible = (style === 'long');
+    if (u.hairPonytail) u.hairPonytail.visible = (style === 'ponytail');
+    if (u.hairBun) u.hairBun.visible = (style === 'bun');
+
+    // Vestido
+    if (u.dressSkirt) u.dressSkirt.visible = (outfit === 'dress');
   }
 
   function ensureInScene() {
