@@ -1173,7 +1173,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
         hintEl.classList.remove('hidden');
         return;
       }
-      if (u.fluidId === 'coolantBottle' || u.fluidId === 'brakeBottle') {
+      if (u.fluidId === 'coolantBottle' || u.fluidId === 'brakeBottle' || u.fluidId === 'diffOilBottle') {
         const lvl = (G.fluidBottleLevels && typeof G.fluidBottleLevels[u.fluidId] === 'number')
           ? G.fluidBottleLevels[u.fluidId]
           : 100;
