@@ -568,6 +568,9 @@
           return;
         }
         pObj.open = !pObj.open;
+        if (window.GameAudio && typeof window.GameAudio.playHoodSound === 'function') {
+          window.GameAudio.playHoodSound(pObj.open);
+        }
         if (!pObj.open) {
           G.hoodUnlocked = false;
         }
