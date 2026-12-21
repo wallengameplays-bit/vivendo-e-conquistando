@@ -59,7 +59,7 @@ window.GameCharacter = (function () {
     const headBox = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.30, 0.28), skinMat);
     head.add(headBox);
 
-    // Cabelo low-poly facetado
+    // Cabelo low-poly base + penteados trocáveis
     const hairTop = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.10, 0.30), hairMat);
     hairTop.position.set(0, 0.14, -0.01);
     head.add(hairTop);
@@ -75,6 +75,37 @@ window.GameCharacter = (function () {
     const hairRight = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.14, 0.16), hairMat);
     hairRight.position.set(0.15, 0.06, -0.04);
     head.add(hairRight);
+
+    // Penteado: Topete (masculino)
+    const hairQuiff = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.09, 0.14), hairMat);
+    hairQuiff.position.set(0, 0.20, 0.08);
+    hairQuiff.rotation.x = -0.2;
+    head.add(hairQuiff);
+
+    // Penteado: Longo (feminino)
+    const hairLongGroup = new THREE.Group();
+    const longBack = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.42, 0.09), hairMat);
+    longBack.position.set(0, -0.14, -0.12);
+    hairLongGroup.add(longBack);
+    [-0.155, 0.155].forEach((lx) => {
+      const side = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.30, 0.14), hairMat);
+      side.position.set(lx, -0.08, -0.02);
+      hairLongGroup.add(side);
+    });
+    head.add(hairLongGroup);
+
+    // Penteado: Rabo de cavalo (feminino)
+    const hairPonytail = new THREE.Group();
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.32, 0.11), hairMat);
+    tail.position.set(0, -0.06, -0.20);
+    tail.rotation.x = 0.28;
+    hairPonytail.add(tail);
+    head.add(hairPonytail);
+
+    // Penteado: Coque (feminino)
+    const hairBun = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.15, 0.15), hairMat);
+    hairBun.position.set(0, 0.12, -0.18);
+    head.add(hairBun);
 
     // Olhos e sobrancelhas
     [-0.075, 0.075].forEach((ex) => {
