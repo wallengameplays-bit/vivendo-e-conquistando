@@ -1021,7 +1021,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
 
     if (u.action === 'toggleDetranDoor') {
       const isOpen = !!(G.detranDoors && G.detranDoors.open);
-      hintEl.textContent = isOpen ? '🚪 Toque: Fechar Porta do DETRAN' : '🚪 Toque: Abrir Porta do DETRAN';
+      hintEl.textContent = isOpen ? 'Toque: Fechar Porta do DETRAN' : 'Toque: Abrir Porta do DETRAN';
       hintEl.classList.remove('hidden');
       return;
     }
