@@ -2517,9 +2517,9 @@ window.buildWorld = function (scene) {
     curb.position.set(0, 0.13, -21.0);
     detranGroup.add(curb);
 
-    // Estacionamento asfaltado na frente com 10 vagas (2 fileiras x 5 vagas)
+    // Estacionamento asfaltado na frente com 10 vagas (mesma largura da calçada: 26m)
     const lot = new THREE.Mesh(
-      new THREE.BoxGeometry(24, 0.08, 12),
+      new THREE.BoxGeometry(26, 0.08, 12),
       new THREE.MeshLambertMaterial({ color: 0x374151 })
     );
     lot.position.set(0, 0.04, -12.0);
