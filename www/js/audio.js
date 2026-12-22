@@ -515,6 +515,21 @@ window.GameAudio = (function () {
     const G = window.Game;
     const willStart = G && typeof G.canEngineStart === 'function' ? G.canEngineStart() : true;
 
+    // Se o áudio real de partida já carregou, toca ele!
+    if (baraoBuffers.starter) {
+      const sSrc = ctx.createBufferSource();
+      sSrc.buffer = baraoBuffers.starter;
+      const sGain = ctx.createGain();
+      sGain.gain.value = 0.85;
+      sSrc.connect(sGain);
+      sGain.connect(ctx.destination);
+      sSrc.start(now);
+      if (willStart && G) {
+        G.rpm = 1650;
+      }
+      return;
+    }
+
     const clackOsc = ctx.createOscillator();
     const clackGain = ctx.createGain();
     clackOsc.type = 'triangle';
