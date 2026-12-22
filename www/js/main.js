@@ -1540,6 +1540,14 @@
         G.detranDoors.open = !G.detranDoors.open;
         G.detranDoors.pivotL.rotation.y = G.detranDoors.open ? -Math.PI / 2 : 0;
         G.detranDoors.pivotR.rotation.y = G.detranDoors.open ? Math.PI / 2 : 0;
+        if (G.detranDoorCollider && G.colliders) {
+          const idx = G.colliders.indexOf(G.detranDoorCollider);
+          if (G.detranDoors.open && idx !== -1) {
+            G.colliders.splice(idx, 1);
+          } else if (!G.detranDoors.open && idx === -1) {
+            G.colliders.push(G.detranDoorCollider);
+          }
+        }
       },
       openModal() {
         syncDetranUI();
