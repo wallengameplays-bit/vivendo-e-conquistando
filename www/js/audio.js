@@ -183,6 +183,8 @@ window.GameAudio = (function () {
     oscIntake.start();
     noiseSource.start();
     turboWhistleOsc.start();
+
+    loadBaraoBuffers();
   }
 
   function toggle() {
