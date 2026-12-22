@@ -1586,32 +1586,35 @@
       openModal() {
         syncDetranUI();
         const hour = (typeof G.gameHour === 'number') ? G.gameHour : new Date().getHours();
-        const saudacao = hour < 12 ? 'Bom dia' : (hour < 18 ? 'Boa tarde' : 'Boa noite');
-        const frase = `${saudacao}! Em que posso ajudar?`;
         const greetEl = document.getElementById('detran-greeting');
+
+        if (hour >= 17) {
+          if (greetEl) {
+            greetEl.textContent = '🔒 DETRAN fechado! Atendimento até às 17h.';
+          }
+          if (detranMsg) detranMsg.textContent = 'Volte amanhã a partir das 8h para emplacar.';
+          if (detranModal) detranModal.classList.remove('hidden');
+          return;
+        }
+
+        const isMorning = hour < 12;
+        const saudacao = isMorning ? 'Bom dia' : 'Boa tarde';
+        const audioPath = isMorning ? 'audio/bom_dia.mp3' : 'audio/boa_tarde.mp3';
+
         if (greetEl) {
-          greetEl.textContent = `👩‍💼 Atendente: ${frase}`;
+          greetEl.textContent = `👩‍💼 Atendente: ${saudacao}! Em que posso ajudar?`;
         }
-        if ('speechSynthesis' in window) {
-          try {
-            const synth = window.speechSynthesis;
-            synth.cancel();
-            synth.resume();
-            const utter = new SpeechSynthesisUtterance(frase);
-            utter.lang = 'pt-BR';
-            utter.volume = 1.0;
-            utter.rate = 1.0;
-            utter.pitch = 1.12;
-            const voices = synth.getVoices() || [];
-            const femPt = voices.find((v) => /pt[-_]br/i.test(v.lang) && /female|maria|luciana|francisca|leticia|google português|microsoft/i.test(v.name))
-              || voices.find((v) => /pt/i.test(v.lang));
-            if (femPt) utter.voice = femPt;
-            setTimeout(() => {
-              synth.resume();
-              synth.speak(utter);
-            }, 60);
-          } catch (_) {}
-        }
+
+        try {
+          if (G._detranAudio) {
+            G._detranAudio.pause();
+            G._detranAudio.currentTime = 0;
+          }
+          G._detranAudio = new Audio(audioPath);
+          G._detranAudio.volume = 1.0;
+          G._detranAudio.play().catch(() => {});
+        } catch (_) {}
+
         if (detranMsg) detranMsg.textContent = '';
         if (detranModal) detranModal.classList.remove('hidden');
       }
