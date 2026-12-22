@@ -1555,8 +1555,9 @@
       toggleDoor() {
         if (!G.detranDoors) return;
         G.detranDoors.open = !G.detranDoors.open;
-        G.detranDoors.pivotL.rotation.y = G.detranDoors.open ? -Math.PI / 2 : 0;
-        G.detranDoors.pivotR.rotation.y = G.detranDoors.open ? Math.PI / 2 : 0;
+        const targetL = G.detranDoors.open ? -Math.PI / 2 : 0;
+        const targetR = G.detranDoors.open ? Math.PI / 2 : 0;
+
         if (G.detranDoorCollider && G.colliders) {
           const idx = G.colliders.indexOf(G.detranDoorCollider);
           if (G.detranDoors.open && idx !== -1) {
@@ -1565,14 +1566,45 @@
             G.colliders.push(G.detranDoorCollider);
           }
         }
+
+        if (G.detranDoors._animId) cancelAnimationFrame(G.detranDoors._animId);
+        const step = () => {
+          const dL = targetL - G.detranDoors.pivotL.rotation.y;
+          const dR = targetR - G.detranDoors.pivotR.rotation.y;
+          if (Math.abs(dL) < 0.01 && Math.abs(dR) < 0.01) {
+            G.detranDoors.pivotL.rotation.y = targetL;
+            G.detranDoors.pivotR.rotation.y = targetR;
+            G.detranDoors._animId = null;
+            return;
+          }
+          G.detranDoors.pivotL.rotation.y += dL * 0.14;
+          G.detranDoors.pivotR.rotation.y += dR * 0.14;
+          G.detranDoors._animId = requestAnimationFrame(step);
+        };
+        G.detranDoors._animId = requestAnimationFrame(step);
       },
       openModal() {
         syncDetranUI();
+        const hour = (typeof G.gameHour === 'number') ? G.gameHour : new Date().getHours();
+        const saudacao = hour < 12 ? 'Bom dia' : (hour < 18 ? 'Boa tarde' : 'Boa noite');
+        const frase = `${saudacao}! Em que posso ajudar?`;
         const greetEl = document.getElementById('detran-greeting');
         if (greetEl) {
-          const hour = (typeof G.gameHour === 'number') ? G.gameHour : new Date().getHours();
-          const saudacao = hour < 12 ? 'Bom dia' : (hour < 18 ? 'Boa tarde' : 'Boa noite');
-          greetEl.textContent = `👩‍💼 Atendente: ${saudacao}! Em que posso ajudar?`;
+          greetEl.textContent = `👩‍💼 Atendente: ${frase}`;
+        }
+        if ('speechSynthesis' in window) {
+          try {
+            window.speechSynthesis.cancel();
+            const utter = new SpeechSynthesisUtterance(frase);
+            utter.lang = 'pt-BR';
+            utter.rate = 1.02;
+            utter.pitch = 1.12;
+            const voices = window.speechSynthesis.getVoices() || [];
+            const femPt = voices.find((v) => /pt[-_]br/i.test(v.lang) && /female|maria|luciana|francisca|leticia|google português|microsoft/i.test(v.name))
+              || voices.find((v) => /pt[-_]br/i.test(v.lang));
+            if (femPt) utter.voice = femPt;
+            window.speechSynthesis.speak(utter);
+          } catch (_) {}
         }
         if (detranMsg) detranMsg.textContent = '';
         if (detranModal) detranModal.classList.remove('hidden');
