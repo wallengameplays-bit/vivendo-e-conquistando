@@ -1338,13 +1338,64 @@ window.buildCar = function (scene) {
   });
 
   [-0.38, 0.38].forEach((bx) => {
-    const seatBase = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.12, 0.46), leatherMat);
-    seatBase.position.set(bx, 0.39, -0.02);
+    const bolsterMat = new THREE.MeshLambertMaterial({ color: 0x8d6342 });
+    const seamMat = new THREE.MeshLambertMaterial({ color: 0x6b4a30 });
+    const chromeRodMat = new THREE.MeshLambertMaterial({ color: 0xd1d5db });
+
+    // Base do assento dianteiro + abas laterais + borda frontal arredondada
+    const seatBase = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.11, 0.44), leatherMat);
+    seatBase.position.set(bx, 0.385, -0.02);
     sprung.add(seatBase);
-    const seatBack = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.52, 0.11), leatherMat);
-    seatBack.position.set(bx, 0.67, -0.23);
-    seatBack.rotation.x = -0.14;
-    sprung.add(seatBack);
+
+    [-0.20, 0.20].forEach((side) => {
+      const baseBolster = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, 0.45), bolsterMat);
+      baseBolster.position.set(bx + side, 0.40, -0.02);
+      sprung.add(baseBolster);
+    });
+
+    const seatFrontLip = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.48, 10), bolsterMat);
+    seatFrontLip.rotation.z = Math.PI / 2;
+    seatFrontLip.position.set(bx, 0.385, 0.20);
+    sprung.add(seatFrontLip);
+
+    // Gomos/costuras no assento
+    [-0.08, 0.04].forEach((gz) => {
+      const seam = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.012, 0.018), seamMat);
+      seam.position.set(bx, 0.441, gz);
+      sprung.add(seam);
+    });
+
+    // Encosto dianteiro inclinado com abas laterais + gomos + encosto de cabeça
+    const backGroup = new THREE.Group();
+    backGroup.position.set(bx, 0.67, -0.23);
+    backGroup.rotation.x = -0.18;
+
+    const seatBack = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.50, 0.10), leatherMat);
+    backGroup.add(seatBack);
+
+    [-0.19, 0.19].forEach((side) => {
+      const backBolster = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.48, 0.13), bolsterMat);
+      backBolster.position.set(side, -0.01, 0.015);
+      backGroup.add(backBolster);
+    });
+
+    [-0.12, 0.0, 0.12].forEach((gy) => {
+      const backSeam = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.016, 0.012), seamMat);
+      backSeam.position.set(0, gy, 0.051);
+      backGroup.add(backSeam);
+    });
+
+    // Hastes cromadas + encosto de cabeça
+    [-0.07, 0.07].forEach((rx) => {
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.12, 8), chromeRodMat);
+      rod.position.set(rx, 0.29, 0);
+      backGroup.add(rod);
+    });
+    const headRest = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.09), bolsterMat);
+    headRest.position.set(0, 0.37, 0.01);
+    backGroup.add(headRest);
+
+    sprung.add(backGroup);
 
     if (bx > 0) {
       const seatHit = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.58, 0.52), new THREE.MeshBasicMaterial({ visible: false }));
@@ -1355,9 +1406,36 @@ window.buildCar = function (scene) {
     }
   });
 
-  const rearSeat = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.14, 0.46), leatherMat);
+  // Banco traseiro anatômico com encostos de cabeça e costuras
+  const rearBolsterMat = new THREE.MeshLambertMaterial({ color: 0x8d6342 });
+  const rearSeamMat = new THREE.MeshLambertMaterial({ color: 0x6b4a30 });
+  const rearChromeMat = new THREE.MeshLambertMaterial({ color: 0xd1d5db });
+
+  const rearSeat = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.13, 0.44), leatherMat);
   rearSeat.position.set(0, 0.39, -0.60);
   sprung.add(rearSeat);
+
+  const rearLip = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.36, 10), rearBolsterMat);
+  rearLip.rotation.z = Math.PI / 2;
+  rearLip.position.set(0, 0.39, -0.38);
+  sprung.add(rearLip);
+
+  [-0.45, 0, 0.45].forEach((hx) => {
+    const div = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.012, 0.42), rearSeamMat);
+    div.position.set(hx, 0.456, -0.60);
+    sprung.add(div);
+
+    if (hx !== 0) {
+      [-0.06, 0.06].forEach((rx) => {
+        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.10, 8), rearChromeMat);
+        rod.position.set(hx + rx, 0.90, -0.82);
+        sprung.add(rod);
+      });
+      const rHead = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.13, 0.085), rearBolsterMat);
+      rHead.position.set(hx, 0.97, -0.82);
+      sprung.add(rHead);
+    }
+  });
   const rearBack = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.50, 0.12), leatherMat);
   rearBack.position.set(0, 0.67, -0.81);
   sprung.add(rearBack);
