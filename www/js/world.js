@@ -2351,7 +2351,7 @@ window.buildWorld = function (scene) {
   // ==================== PRÉDIO DO DETRAN + ESTACIONAMENTO (10 VAGAS) ====================
   (function buildDetran() {
     const dx = -4485;
-    const dz = 22;
+    const dz = 30;
     const detranGroup = new THREE.Group();
     detranGroup.position.set(dx, cityY, dz);
 
