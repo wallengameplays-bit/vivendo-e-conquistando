@@ -1337,12 +1337,114 @@
       }
     });
 
-    bindInstantTap(document.getElementById('close-settings'), () => {
+    function closeSettingsModal() {
       if (window.GameCharacter && typeof window.GameCharacter.stopPreview === 'function') {
         window.GameCharacter.stopPreview();
       }
       if (settingsModal) settingsModal.classList.add('hidden');
       if (typeof window.saveGame === 'function') window.saveGame();
+    }
+
+    bindInstantTap(document.getElementById('close-settings'), closeSettingsModal);
+    bindInstantTap(document.getElementById('close-settings-x'), closeSettingsModal);
+
+    // Abas: Personagem / Calculadora
+    const tabCharBtn = document.getElementById('tab-char-btn');
+    const tabCalcBtn = document.getElementById('tab-calc-btn');
+    const tabCharContent = document.getElementById('tab-char-content');
+    const tabCalcContent = document.getElementById('tab-calc-content');
+
+    function switchSettingsTab(tab) {
+      const isCalc = tab === 'calc';
+      if (tabCharContent) tabCharContent.classList.toggle('hidden', isCalc);
+      if (tabCalcContent) tabCalcContent.classList.toggle('hidden', !isCalc);
+      if (tabCharBtn) tabCharBtn.style.background = isCalc ? '#334155' : '#0284c7';
+      if (tabCalcBtn) tabCalcBtn.style.background = isCalc ? '#0284c7' : '#334155';
+    }
+    bindInstantTap(tabCharBtn, () => switchSettingsTab('char'));
+    bindInstantTap(tabCalcBtn, () => switchSettingsTab('calc'));
+
+    // Calculadora + desbloqueio secreto do Modo Administrador
+    const calcDisplay = document.getElementById('calc-display');
+    const adminSecBox = document.getElementById('admin-sec-box');
+    const adminSecInput = document.getElementById('admin-sec-input');
+    const adminSecMsg = document.getElementById('admin-sec-msg');
+    const adminPanel = document.getElementById('admin-panel');
+    let calcExpr = '';
+
+    document.querySelectorAll('#calc-keys [data-calc]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const key = btn.getAttribute('data-calc');
+        if (key === 'C') {
+          calcExpr = '';
+          if (calcDisplay) calcDisplay.textContent = '0';
+          return;
+        }
+        if (key === '=') {
+          if (calcExpr.trim() === '704907') {
+            calcExpr = '';
+            if (calcDisplay) calcDisplay.textContent = '🔒 ADMIN?';
+            if (adminSecBox) adminSecBox.classList.remove('hidden');
+            if (adminSecMsg) adminSecMsg.textContent = '';
+            if (adminSecInput) adminSecInput.value = '';
+            return;
+          }
+          try {
+            const safe = calcExpr.replace(/[^0-9+\-*/.]/g, '');
+            const res = safe ? Function('"use strict";return (' + safe + ')')() : 0;
+            calcExpr = String(Number.isFinite(res) ? res : 0);
+            if (calcDisplay) calcDisplay.textContent = calcExpr;
+          } catch (_) {
+            calcExpr = '';
+            if (calcDisplay) calcDisplay.textContent = 'Erro';
+          }
+          return;
+        }
+        calcExpr += key;
+        if (calcDisplay) calcDisplay.textContent = calcExpr;
+      });
+    });
+
+    bindInstantTap(document.getElementById('admin-sec-cancel'), () => {
+      if (adminSecBox) adminSecBox.classList.add('hidden');
+      if (calcDisplay) calcDisplay.textContent = '0';
+    });
+
+    bindInstantTap(document.getElementById('admin-sec-submit'), () => {
+      const ans = (adminSecInput ? adminSecInput.value : '').toLowerCase().replace(/\s+/g, '');
+      if (ans === '70x7=490') {
+        G.adminUnlocked = true;
+        if (adminSecBox) adminSecBox.classList.add('hidden');
+        if (adminPanel) adminPanel.classList.remove('hidden');
+        if (calcDisplay) calcDisplay.textContent = '✅ ADMIN';
+        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+          window.GameAudio.playClick(740, 0.08);
+        }
+      } else {
+        if (adminSecMsg) adminSecMsg.textContent = 'Resposta incorreta!';
+      }
+    });
+
+    // Ações do Modo Administrador
+    bindInstantTap(document.getElementById('adm-money-add1k'), () => { G.money = (G.money || 0) + 1000; });
+    bindInstantTap(document.getElementById('adm-money-add10k'), () => { G.money = (G.money || 0) + 10000; });
+    bindInstantTap(document.getElementById('adm-money-zero'), () => { G.money = 0; });
+
+    bindInstantTap(document.getElementById('adm-car-fuel-10'), () => { G.fuel = 10; });
+    bindInstantTap(document.getElementById('adm-car-fuel-50'), () => { G.fuel = 50; });
+    bindInstantTap(document.getElementById('adm-car-fuel-100'), () => { G.fuel = 100; });
+
+    bindInstantTap(document.getElementById('adm-moto-fuel-10'), () => { G.motoFuel = 10; });
+    bindInstantTap(document.getElementById('adm-moto-fuel-50'), () => { G.motoFuel = 50; });
+    bindInstantTap(document.getElementById('adm-moto-fuel-100'), () => { G.motoFuel = 100; });
+
+    bindInstantTap(document.getElementById('adm-level-set'), () => {
+      const el = document.getElementById('adm-level-input');
+      G.playerLevel = Math.max(1, parseInt(el ? el.value : '1', 10) || 1);
+      if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+        window.GameAudio.playClick(620, 0.06);
+      }
     });
 
     document.querySelectorAll('#settings-modal [data-char-gender]').forEach((btn) => {
