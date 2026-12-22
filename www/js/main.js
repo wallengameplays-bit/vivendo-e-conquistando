@@ -586,6 +586,23 @@
       return;
     }
 
+    if (t.action === 'toggleDetranDoor') {
+      if (window.GameDetran && typeof window.GameDetran.toggleDoor === 'function') {
+        window.GameDetran.toggleDoor();
+      }
+      if (window.GameAudio && typeof window.GameAudio.playDoorSound === 'function') {
+        window.GameAudio.playDoorSound(!!(G.detranDoors && G.detranDoors.open));
+      }
+      return;
+    }
+
+    if (t.action === 'openDetranModal') {
+      if (window.GameDetran && typeof window.GameDetran.openModal === 'function') {
+        window.GameDetran.openModal();
+      }
+      return;
+    }
+
     if (t.action === 'toggleHouseOpenable' && t.openable) {
       t.openable.open = !t.openable.open;
       if (window.GameAudio && typeof window.GameAudio.playDoorSound === 'function') {
