@@ -848,6 +848,8 @@ window.GameAudio = (function () {
 
     // 1. Som realista monocilíndrico 125/150cc da Motoca 99
     if (isRidingMoto) {
+      if (baraoIdleGain) baraoIdleGain.gain.setTargetAtTime(0, now, 0.06);
+      if (baraoHighGain) baraoHighGain.gain.setTargetAtTime(0, now, 0.06);
       const motoKeyOn = G.motoIgnition !== false && (typeof G.motoFuel === 'number' ? G.motoFuel : 100) > 0;
       if (!motoKeyOn) {
         engineMasterGain.gain.setTargetAtTime(0, now, 0.06);
