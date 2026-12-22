@@ -2355,7 +2355,8 @@ window.buildWorld = function (scene) {
     const detranGroup = new THREE.Group();
     detranGroup.position.set(dx, cityY, dz);
 
-    const wallMat = new THREE.MeshLambertMaterial({ color: 0xf1f5f9 });
+    const wallMat = new THREE.MeshLambertMaterial({ color: 0xcbd5e1 });
+    const plinthMat = new THREE.MeshLambertMaterial({ color: 0x64748b });
     const blueMat = new THREE.MeshLambertMaterial({ color: 0x1d4ed8 });
     const darkBlueMat = new THREE.MeshLambertMaterial({ color: 0x1e3a8a });
     const roofMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
