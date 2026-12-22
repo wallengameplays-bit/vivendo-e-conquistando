@@ -2336,8 +2336,7 @@ window.buildWorld = function (scene) {
     { name: 'Prédio Lote 05 (Sul)',   x: -4350, z: 22,  w: 16, h: 10, d: 12, color: 0xf87171 },
     { name: 'Prédio Lote 06 (Sul)',   x: -4382, z: 22,  w: 18, h: 8,  d: 12, color: 0x4ade80 },
     { name: 'Prédio Lote 07 (Sul)',   x: -4416, z: 22,  w: 15, h: 13, d: 12, color: 0xe2e8f0 },
-    { name: 'Prédio Lote 08 (Sul)',   x: -4450, z: 22,  w: 20, h: 9,  d: 12, color: 0xfb923c },
-    { name: 'Prédio Lote 09 (Sul)',   x: -4485, z: 22,  w: 16, h: 11, d: 12, color: 0xa78bfa }
+    { name: 'Prédio Lote 08 (Sul)',   x: -4450, z: 22,  w: 20, h: 9,  d: 12, color: 0xfb923c }
   ];
 
   for (let b = 0; b < cityBuildings.length; b++) {
