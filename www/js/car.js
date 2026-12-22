@@ -1140,6 +1140,47 @@ window.buildCar = function (scene) {
   buildSlimBumper('frontBumper', 'Para-choque Dianteiro', 2.13, 1, [9.6, 0.065, -39.2]);
   buildSlimBumper('rearBumper', 'Para-choque Traseiro', -2.04, -1, [10.6, 0.065, -39.2]);
 
+  // Placas Mercosul 3D (dianteira e traseira) — só aparecem após emplacar no DETRAN
+  const plateCanvas = document.createElement('canvas');
+  plateCanvas.width = 256;
+  plateCanvas.height = 96;
+  const plateCtx = plateCanvas.getContext('2d');
+  const plateTex = new THREE.CanvasTexture(plateCanvas);
+  const plateMat = new THREE.MeshBasicMaterial({ map: plateTex });
+
+  const frontPlate = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.16, 0.02), plateMat);
+  frontPlate.position.set(0, 0.41, 2.21);
+  frontPlate.visible = false;
+  sprung.add(frontPlate);
+
+  const rearPlate = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.16, 0.02), plateMat);
+  rearPlate.position.set(0, 0.41, -2.12);
+  rearPlate.rotation.y = Math.PI;
+  rearPlate.visible = false;
+  sprung.add(rearPlate);
+
+  G.updateCarPlateVisual = function (text, visible) {
+    const show = !!visible;
+    frontPlate.visible = show;
+    rearPlate.visible = show;
+    if (!show) return;
+    plateCtx.fillStyle = '#f8fafc';
+    plateCtx.fillRect(0, 0, 256, 96);
+    plateCtx.fillStyle = '#1d4ed8';
+    plateCtx.fillRect(0, 0, 256, 26);
+    plateCtx.fillStyle = '#ffffff';
+    plateCtx.font = 'bold 16px sans-serif';
+    plateCtx.textAlign = 'center';
+    plateCtx.fillText('BRASIL', 128, 19);
+    plateCtx.fillStyle = '#0f172a';
+    plateCtx.font = 'bold 42px monospace';
+    plateCtx.fillText(String(text || 'ABC1D23').toUpperCase().slice(0, 8), 128, 72);
+    plateCtx.strokeStyle = '#0f172a';
+    plateCtx.lineWidth = 4;
+    plateCtx.strokeRect(2, 2, 252, 92);
+    plateTex.needsUpdate = true;
+  };
+
   const rearPanel = makeBodyMesh(new THREE.BoxGeometry(1.70, 0.32, 0.14));
   rearPanel.position.set(0, 0.55, -1.94);
   sprung.add(rearPanel);
