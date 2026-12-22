@@ -1019,6 +1019,19 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       return;
     }
 
+    if (u.action === 'toggleDetranDoor') {
+      const isOpen = !!(G.detranDoors && G.detranDoors.open);
+      hintEl.textContent = isOpen ? '🚪 Toque: Fechar Porta do DETRAN' : '🚪 Toque: Abrir Porta do DETRAN';
+      hintEl.classList.remove('hidden');
+      return;
+    }
+
+    if (u.action === 'openDetranModal') {
+      hintEl.textContent = '👩‍💼 Toque: Falar com a Atendente do DETRAN';
+      hintEl.classList.remove('hidden');
+      return;
+    }
+
     if (u.action === 'toggleHouseOpenable' && u.openable) {
       const stateTxt = u.openable.open ? 'Fechar' : 'Abrir';
       hintEl.textContent = `🏠 Toque: ${stateTxt} (${u.label.replace(/^Abrir\/Fechar\s*/i, '')})`;
