@@ -16,6 +16,60 @@ window.GameAudio = (function () {
   let turboWhistleOsc = null;
   let turboWhistleGain = null;
 
+  // Áudios reais do Barão 76 (MP3 em www/audio/)
+  const baraoBuffers = { idle: null, high: null, starter: null };
+  let baraoLoading = false;
+  let baraoIdleSrc = null;
+  let baraoHighSrc = null;
+  let baraoIdleGain = null;
+  let baraoHighGain = null;
+  let baraoStarted = false;
+
+  function loadBaraoBuffers() {
+    if (!ctx || baraoLoading) return;
+    baraoLoading = true;
+    const files = [
+      ['idle', 'audio/motor_lenta_barao.mp3'],
+      ['high', 'audio/motor_alto_barao.mp3'],
+      ['starter', 'audio/partida_barao.mp3']
+    ];
+    files.forEach(([key, url]) => {
+      fetch(url)
+        .then((r) => (r.ok ? r.arrayBuffer() : null))
+        .then((arr) => (arr && ctx ? ctx.decodeAudioData(arr) : null))
+        .then((buf) => {
+          if (buf) baraoBuffers[key] = buf;
+          ensureBaraoLoops();
+        })
+        .catch(() => {});
+    });
+  }
+
+  function ensureBaraoLoops() {
+    if (!ctx || baraoStarted || !baraoBuffers.idle || !baraoBuffers.high) return;
+    baraoStarted = true;
+
+    baraoIdleGain = ctx.createGain();
+    baraoIdleGain.gain.value = 0;
+    baraoIdleGain.connect(ctx.destination);
+
+    baraoHighGain = ctx.createGain();
+    baraoHighGain.gain.value = 0;
+    baraoHighGain.connect(ctx.destination);
+
+    baraoIdleSrc = ctx.createBufferSource();
+    baraoIdleSrc.buffer = baraoBuffers.idle;
+    baraoIdleSrc.loop = true;
+    baraoIdleSrc.connect(baraoIdleGain);
+    baraoIdleSrc.start(0);
+
+    baraoHighSrc = ctx.createBufferSource();
+    baraoHighSrc.buffer = baraoBuffers.high;
+    baraoHighSrc.loop = true;
+    baraoHighSrc.connect(baraoHighGain);
+    baraoHighSrc.start(0);
+  }
+
   function getNoiseBuffer(audioCtx) {
     if (sharedNoiseBuffer && sharedNoiseBuffer.sampleRate === audioCtx.sampleRate) {
       return sharedNoiseBuffer;
