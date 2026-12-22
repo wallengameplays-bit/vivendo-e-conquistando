@@ -189,8 +189,10 @@ window.GameAudio = (function () {
 
   function toggle() {
     enabled = !enabled;
-    if (!enabled && engineMasterGain && ctx) {
-      engineMasterGain.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+    if (!enabled && ctx) {
+      if (engineMasterGain) engineMasterGain.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+      if (baraoIdleGain) baraoIdleGain.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+      if (baraoHighGain) baraoHighGain.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
     }
     return enabled;
   }
@@ -202,8 +204,10 @@ window.GameAudio = (function () {
 
   function setMuted(muted) {
     enabled = !muted;
-    if (!enabled && engineMasterGain && ctx) {
-      engineMasterGain.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+    if (!enabled && ctx) {
+      if (engineMasterGain) engineMasterGain.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+      if (baraoIdleGain) baraoIdleGain.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+      if (baraoHighGain) baraoHighGain.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
     }
   }
 
