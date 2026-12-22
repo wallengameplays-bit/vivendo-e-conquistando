@@ -354,15 +354,17 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
         G.heldPump.nozzleGroup.rotation.set(-0.45, G.motoGroup.rotation.y, 0);
         G.heldPump.syncHose();
       } else if (G.isRefueling && G.refuelNeckWorldPos) {
-        const targetFiller = new THREE.Vector3(1.02, 0.64, -1.68).applyMatrix4(car.matrixWorld);
+        const targetFiller = new THREE.Vector3(1.06, 0.72, -1.68).applyMatrix4(car.matrixWorld);
         G.heldPump.nozzleGroup.position.lerp(targetFiller, 1 - Math.exp(-18 * dt));
-        G.heldPump.nozzleGroup.rotation.set(0.68, car.rotation.y - Math.PI / 2, 0);
+        G.heldPump.nozzleGroup.rotation.set(0.25, car.rotation.y - Math.PI / 2, 0);
+        if (G.heldPump.nozzleGroup.children[2]) G.heldPump.nozzleGroup.children[2].visible = false;
         G.heldPump.syncHose();
       } else {
         cam.updateMatrixWorld(true);
         const nPos = new THREE.Vector3(0.26, -0.22, -0.58).applyMatrix4(cam.matrixWorld);
         G.heldPump.nozzleGroup.position.lerp(nPos, 1 - Math.exp(-16 * dt));
         G.heldPump.nozzleGroup.rotation.set(0, G.player.yaw, 0);
+        if (G.heldPump.nozzleGroup.children[2]) G.heldPump.nozzleGroup.children[2].visible = true;
         G.heldPump.syncHose();
       }
     }
