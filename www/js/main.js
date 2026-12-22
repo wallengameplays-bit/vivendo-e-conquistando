@@ -1510,6 +1510,89 @@
       });
     });
 
+    // ==================== DETRAN: PORTAS + MODAL DE EMPLACAMENTO ====================
+    const detranModal = document.getElementById('detran-modal');
+    const detranStatus = document.getElementById('detran-status');
+    const detranMsg = document.getElementById('detran-msg');
+    const detranInput = document.getElementById('detran-custom-input');
+
+    function syncDetranUI() {
+      if (detranStatus) {
+        detranStatus.textContent = G.carPlated
+          ? `Barão 76: Emplacado (${G.carPlateText || 'ABC1D23'})`
+          : 'Barão 76: Sem placa (sujeito a blitz!)';
+      }
+      if (typeof G.updateCarPlateVisual === 'function') {
+        G.updateCarPlateVisual(G.carPlateText || 'ABC1D23', !!G.carPlated);
+      }
+    }
+
+    function generateRandomPlate() {
+      const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+      const N = '0123456789';
+      const r = (s) => s[Math.floor(Math.random() * s.length)];
+      return r(L) + r(L) + r(L) + r(N) + r(L) + r(N) + r(N);
+    }
+
+    window.GameDetran = {
+      toggleDoor() {
+        if (!G.detranDoors) return;
+        G.detranDoors.open = !G.detranDoors.open;
+        G.detranDoors.pivotL.rotation.y = G.detranDoors.open ? -Math.PI / 2 : 0;
+        G.detranDoors.pivotR.rotation.y = G.detranDoors.open ? Math.PI / 2 : 0;
+      },
+      openModal() {
+        syncDetranUI();
+        if (detranMsg) detranMsg.textContent = '';
+        if (detranModal) detranModal.classList.remove('hidden');
+      }
+    };
+
+    bindInstantTap(document.getElementById('close-detran-x'), () => {
+      if (detranModal) detranModal.classList.add('hidden');
+    });
+
+    bindInstantTap(document.getElementById('detran-btn-common'), () => {
+      if ((G.money || 0) < 520) {
+        if (detranMsg) { detranMsg.style.color = '#f87171'; detranMsg.textContent = 'Dinheiro insuficiente (precisa R$ 520,00)!'; }
+        return;
+      }
+      G.money -= 520;
+      G.carPlated = true;
+      G.carPlateText = generateRandomPlate();
+      syncDetranUI();
+      if (detranMsg) { detranMsg.style.color = '#4ade80'; detranMsg.textContent = `✅ Emplacado! Placa: ${G.carPlateText}`; }
+      if (typeof window.saveGame === 'function') window.saveGame();
+    });
+
+    bindInstantTap(document.getElementById('detran-btn-custom'), () => {
+      const txt = (detranInput ? detranInput.value : '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 7);
+      if (txt.length < 3) {
+        if (detranMsg) { detranMsg.style.color = '#f87171'; detranMsg.textContent = 'Digite pelo menos 3 letras/números!'; }
+        return;
+      }
+      if ((G.money || 0) < 10520) {
+        if (detranMsg) { detranMsg.style.color = '#f87171'; detranMsg.textContent = 'Dinheiro insuficiente (precisa R$ 10.520,00)!'; }
+        return;
+      }
+      G.money -= 10520;
+      G.carPlated = true;
+      G.carPlateText = txt;
+      syncDetranUI();
+      if (detranMsg) { detranMsg.style.color = '#4ade80'; detranMsg.textContent = `✅ Placa personalizada aplicada: ${txt}`; }
+      if (typeof window.saveGame === 'function') window.saveGame();
+    });
+
+    bindInstantTap(document.getElementById('detran-btn-iap'), () => {
+      if (detranMsg) {
+        detranMsg.style.color = '#fbbf24';
+        detranMsg.textContent = '💎 Compra de R$ 2,00 (Google Play) pronta para ativar na publicação!';
+      }
+    });
+
+    // Restaura placas 3D se já estiver emplacado no save
+    syncDetranUI();
+
     bindInstantTap(document.getElementById('btn-third-person'), () => {
       G.thirdPerson = !G.thirdPerson;
       const btnTp = document.getElementById('btn-third-person');
