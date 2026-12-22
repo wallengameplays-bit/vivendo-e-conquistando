@@ -1426,6 +1426,17 @@
       }
     });
 
+    // Animação visual garantida no toque para todos os botões de Configurações / Admin
+    document.querySelectorAll('#settings-modal .btn').forEach((btn) => {
+      const triggerPress = () => {
+        btn.classList.add('btn-pressed');
+        clearTimeout(btn._pressTimer);
+        btn._pressTimer = setTimeout(() => btn.classList.remove('btn-pressed'), 140);
+      };
+      btn.addEventListener('touchstart', triggerPress, { passive: true });
+      btn.addEventListener('pointerdown', triggerPress);
+    });
+
     // Ações do Modo Administrador
     bindInstantTap(document.getElementById('adm-money-add1k'), () => { G.money = (G.money || 0) + 1000; });
     bindInstantTap(document.getElementById('adm-money-add10k'), () => { G.money = (G.money || 0) + 10000; });
