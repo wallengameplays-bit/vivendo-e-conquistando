@@ -922,9 +922,29 @@ window.GameAudio = (function () {
         const baseVol = isDriving
           ? (0.30 + rpmNorm * 0.16 + throttle * 0.14)
           : (0.16 + rpmNorm * 0.08);
-        engineMasterGain.gain.setTargetAtTime(baseVol * limiterChop, now, onLimiter ? 0.012 : 0.05);
+
+        if (baraoStarted && baraoIdleSrc && baraoHighSrc && baraoIdleGain && baraoHighGain) {
+          // Desliga o som sintético e usa os MP3 reais do Barão 76 com mistura gradual pelo RPM
+          engineMasterGain.gain.setTargetAtTime(0, now, 0.06);
+
+          const idleRate = 0.85 + rpmNorm * 0.95;
+          const highRate = 0.62 + rpmNorm * 0.90;
+          baraoIdleSrc.playbackRate.setTargetAtTime(idleRate, now, 0.05);
+          baraoHighSrc.playbackRate.setTargetAtTime(highRate, now, 0.05);
+
+          const distFactor = isDriving ? 1.0 : 0.48;
+          const idleWeight = Math.max(0, 1 - rpmNorm * 1.45);
+          const highWeight = Math.min(1, Math.max(0, (rpmNorm - 0.12) * 1.35 + throttle * 0.25));
+
+          baraoIdleGain.gain.setTargetAtTime(idleWeight * 0.52 * distFactor * limiterChop, now, onLimiter ? 0.015 : 0.06);
+          baraoHighGain.gain.setTargetAtTime(highWeight * 0.58 * distFactor * limiterChop, now, onLimiter ? 0.015 : 0.06);
+        } else {
+          engineMasterGain.gain.setTargetAtTime(baseVol * limiterChop, now, onLimiter ? 0.012 : 0.05);
+        }
       } else {
         engineMasterGain.gain.setTargetAtTime(0, now, 0.08);
+        if (baraoIdleGain) baraoIdleGain.gain.setTargetAtTime(0, now, 0.08);
+        if (baraoHighGain) baraoHighGain.gain.setTargetAtTime(0, now, 0.08);
         if (turboWhistleGain) {
           turboWhistleGain.gain.setTargetAtTime(0, now, 0.08);
         }
