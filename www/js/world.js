@@ -2449,20 +2449,20 @@ window.buildWorld = function (scene) {
 
     G.detranDoors = { open: false, pivotL: doorPivotL, pivotR: doorPivotR };
 
-    // Balcão de atendimento lá dentro
-    const desk = new THREE.Mesh(new THREE.BoxGeometry(6.5, 1.15, 1.1), deskMat);
-    desk.position.set(0, 0.72, 2.2);
+    // Balcão de atendimento lá dentro (mais baixo)
+    const desk = new THREE.Mesh(new THREE.BoxGeometry(6.5, 0.90, 1.1), deskMat);
+    desk.position.set(0, 0.60, 2.2);
     desk.userData = { action: 'openDetranModal', label: 'Atendimento DETRAN — Emplacar Veículo', devLabel: 'Balcão DETRAN' };
     G.interactables.push(desk);
     detranGroup.add(desk);
 
     const deskTop = new THREE.Mesh(new THREE.BoxGeometry(6.7, 0.12, 1.3), darkBlueMat);
-    deskTop.position.set(0, 1.32, 2.2);
+    deskTop.position.set(0, 1.08, 2.2);
     deskTop.userData = { action: 'openDetranModal', label: 'Atendimento DETRAN — Emplacar Veículo' };
     G.interactables.push(deskTop);
     detranGroup.add(deskTop);
 
-    // Atendente 3D atrás do balcão
+    // Atendente 3D atrás do balcão (com braços e rosto)
     const attendant = new THREE.Group();
     attendant.position.set(0, 0.2, 3.25);
 
@@ -2470,6 +2470,8 @@ window.buildWorld = function (scene) {
     const hairMat = new THREE.MeshLambertMaterial({ color: 0x1f2937 });
     const shirtMat = new THREE.MeshLambertMaterial({ color: 0x2563eb });
     const pantsMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+    const mouthMat = new THREE.MeshBasicMaterial({ color: 0xb91c1c });
 
     const aLegs = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.78, 0.24), pantsMat);
     aLegs.position.set(0, 0.39, 0);
@@ -2478,6 +2480,17 @@ window.buildWorld = function (scene) {
     const aTorso = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.62, 0.26), shirtMat);
     aTorso.position.set(0, 1.08, 0);
     attendant.add(aTorso);
+
+    // Braços (ombro/manga + antebraço/mão)
+    [-0.31, 0.31].forEach((ax) => {
+      const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.26, 0.16), shirtMat);
+      sleeve.position.set(ax, 1.24, 0);
+      attendant.add(sleeve);
+
+      const forearm = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.34, 0.12), skinMat);
+      forearm.position.set(ax, 0.96, -0.02);
+      attendant.add(forearm);
+    });
 
     // Crachá
     const badge = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.06, 0.02), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
@@ -2496,6 +2509,25 @@ window.buildWorld = function (scene) {
     const aHairBack = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.42, 0.12), hairMat);
     aHairBack.position.set(0, 1.52, 0.14);
     attendant.add(aHairBack);
+
+    // Rosto (virado para -Z, de frente para o jogador)
+    [-0.07, 0.07].forEach((ex) => {
+      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.045, 0.02), eyeMat);
+      eye.position.set(ex, 1.58, -0.155);
+      attendant.add(eye);
+
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.016, 0.02), hairMat);
+      brow.position.set(ex, 1.625, -0.155);
+      attendant.add(brow);
+    });
+
+    const nose = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.055, 0.035), new THREE.MeshLambertMaterial({ color: 0xdca563 }));
+    nose.position.set(0, 1.535, -0.165);
+    attendant.add(nose);
+
+    const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.024, 0.02), mouthMat);
+    mouth.position.set(0, 1.48, -0.155);
+    attendant.add(mouth);
 
     const aHit = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.9, 0.8), new THREE.MeshBasicMaterial({ visible: false }));
     aHit.position.set(0, 1.0, 0);
