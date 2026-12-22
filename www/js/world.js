@@ -2682,10 +2682,12 @@ window.buildWorld = function (scene) {
 
     scene.add(detranGroup);
 
-    // Colisões nas paredes laterais, fundo, balcão e porta de vidro (quando fechada)
+    // Colisões nas paredes laterais, fundo, frente (esquerda/direita da porta), balcão e porta de vidro
     G.colliders.push({ minX: dx - 8.1, maxX: dx - 7.5, minZ: dz - 6.1, maxZ: dz + 6.1 });
     G.colliders.push({ minX: dx + 7.5, maxX: dx + 8.1, minZ: dz - 6.1, maxZ: dz + 6.1 });
     G.colliders.push({ minX: dx - 8.1, maxX: dx + 8.1, minZ: dz + 5.5, maxZ: dz + 6.1 });
+    G.colliders.push({ minX: dx - 8.1, maxX: dx - 2.0, minZ: dz - 6.1, maxZ: dz - 5.5 });
+    G.colliders.push({ minX: dx + 2.0, maxX: dx + 8.1, minZ: dz - 6.1, maxZ: dz - 5.5 });
     G.colliders.push({ minX: dx - 3.3, maxX: dx + 3.3, minZ: dz + 1.5, maxZ: dz + 2.9 });
 
     G.detranDoorCollider = { minX: dx - 2.0, maxX: dx + 2.0, minZ: dz - 6.0, maxZ: dz - 5.6 };
