@@ -2462,6 +2462,49 @@ window.buildWorld = function (scene) {
     G.interactables.push(deskTop);
     detranGroup.add(deskTop);
 
+    // Atendente 3D atrás do balcão
+    const attendant = new THREE.Group();
+    attendant.position.set(0, 0.2, 3.25);
+
+    const skinMat = new THREE.MeshLambertMaterial({ color: 0xf1c27d });
+    const hairMat = new THREE.MeshLambertMaterial({ color: 0x1f2937 });
+    const shirtMat = new THREE.MeshLambertMaterial({ color: 0x2563eb });
+    const pantsMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+
+    const aLegs = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.78, 0.24), pantsMat);
+    aLegs.position.set(0, 0.39, 0);
+    attendant.add(aLegs);
+
+    const aTorso = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.62, 0.26), shirtMat);
+    aTorso.position.set(0, 1.08, 0);
+    attendant.add(aTorso);
+
+    // Crachá
+    const badge = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.06, 0.02), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+    badge.position.set(0.11, 1.18, -0.14);
+    attendant.add(badge);
+
+    // Cabeça + cabelo
+    const aHead = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.34, 0.30), skinMat);
+    aHead.position.set(0, 1.56, 0);
+    attendant.add(aHead);
+
+    const aHairTop = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.14, 0.33), hairMat);
+    aHairTop.position.set(0, 1.72, 0.01);
+    attendant.add(aHairTop);
+
+    const aHairBack = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.42, 0.12), hairMat);
+    aHairBack.position.set(0, 1.52, 0.14);
+    attendant.add(aHairBack);
+
+    const aHit = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.9, 0.8), new THREE.MeshBasicMaterial({ visible: false }));
+    aHit.position.set(0, 1.0, 0);
+    aHit.userData = { action: 'openDetranModal', label: 'Falar com a Atendente do DETRAN' };
+    attendant.add(aHit);
+    G.interactables.push(aHit);
+
+    detranGroup.add(attendant);
+
     // Rodapé cinza escuro dividido nas laterais (deixando o vão da porta totalmente livre)
     const plinthFrontL = new THREE.Mesh(new THREE.BoxGeometry(6.1, 0.75, 0.55), plinthMat);
     plinthFrontL.position.set(-5.05, 0.375, -5.82);
