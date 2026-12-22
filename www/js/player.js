@@ -354,9 +354,9 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
         G.heldPump.nozzleGroup.rotation.set(-0.45, G.motoGroup.rotation.y, 0);
         G.heldPump.syncHose();
       } else if (G.isRefueling && G.refuelNeckWorldPos) {
-        const targetFiller = new THREE.Vector3(1.04, 0.72, -1.68).applyMatrix4(car.matrixWorld);
+        const targetFiller = new THREE.Vector3(0.94, 0.56, -1.68).applyMatrix4(car.matrixWorld);
         G.heldPump.nozzleGroup.position.lerp(targetFiller, 1 - Math.exp(-18 * dt));
-        G.heldPump.nozzleGroup.rotation.set(0, car.rotation.y - Math.PI / 2, 0.42);
+        G.heldPump.nozzleGroup.rotation.set(0, car.rotation.y - Math.PI / 2, -0.20);
         G.heldPump.syncHose();
       } else {
         cam.updateMatrixWorld(true);
