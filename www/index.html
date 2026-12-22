@@ -764,12 +764,14 @@
 
             <style>
               #settings-modal .btn {
-                transition: transform 0.08s ease, filter 0.08s ease, box-shadow 0.08s ease;
+                transition: transform 0.09s ease, filter 0.09s ease, box-shadow 0.09s ease;
+                -webkit-tap-highlight-color: transparent;
               }
+              #settings-modal .btn.btn-pressed,
               #settings-modal .btn:active {
-                transform: scale(0.92);
-                filter: brightness(1.32);
-                box-shadow: 0 0 10px rgba(74, 222, 128, 0.55);
+                transform: scale(0.90) !important;
+                filter: brightness(1.45) !important;
+                box-shadow: 0 0 12px rgba(74, 222, 128, 0.75) !important;
               }
             </style>
 
