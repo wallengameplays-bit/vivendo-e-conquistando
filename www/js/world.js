@@ -2348,6 +2348,149 @@ window.buildWorld = function (scene) {
     G.interactables.push(bMesh);
   }
 
+  // ==================== PRÉDIO DO DETRAN + ESTACIONAMENTO (10 VAGAS) ====================
+  (function buildDetran() {
+    const dx = -4485;
+    const dz = 22;
+    const detranGroup = new THREE.Group();
+    detranGroup.position.set(dx, cityY, dz);
+
+    const wallMat = new THREE.MeshLambertMaterial({ color: 0xf1f5f9 });
+    const blueMat = new THREE.MeshLambertMaterial({ color: 0x1d4ed8 });
+    const darkBlueMat = new THREE.MeshLambertMaterial({ color: 0x1e3a8a });
+    const roofMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
+    const deskMat = new THREE.MeshLambertMaterial({ color: 0x92400e });
+    const glassMat = new THREE.MeshLambertMaterial({ color: 0x93c5fd, transparent: true, opacity: 0.65 });
+
+    // Piso interno
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(16, 0.2, 12), new THREE.MeshLambertMaterial({ color: 0xe2e8f0 }));
+    floor.position.set(0, 0.1, 0);
+    floor.receiveShadow = true;
+    detranGroup.add(floor);
+
+    // Paredes (fundo, esquerda, direita, teto)
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(16, 6.2, 0.4), wallMat);
+    backWall.position.set(0, 3.1, 5.8);
+    detranGroup.add(backWall);
+
+    const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 6.2, 12), wallMat);
+    leftWall.position.set(-7.8, 3.1, 0);
+    detranGroup.add(leftWall);
+
+    const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 6.2, 12), wallMat);
+    rightWall.position.set(7.8, 3.1, 0);
+    detranGroup.add(rightWall);
+
+    // Frente com vão central para as portas (z = -5.8)
+    const frontL = new THREE.Mesh(new THREE.BoxGeometry(6.0, 6.2, 0.4), wallMat);
+    frontL.position.set(-5.0, 3.1, -5.8);
+    detranGroup.add(frontL);
+
+    const frontR = new THREE.Mesh(new THREE.BoxGeometry(6.0, 6.2, 0.4), wallMat);
+    frontR.position.set(5.0, 3.1, -5.8);
+    detranGroup.add(frontR);
+
+    const frontTop = new THREE.Mesh(new THREE.BoxGeometry(4.0, 3.0, 0.4), wallMat);
+    frontTop.position.set(0, 4.7, -5.8);
+    detranGroup.add(frontTop);
+
+    // Faixa azul e teto
+    const fascia = new THREE.Mesh(new THREE.BoxGeometry(16.6, 1.4, 12.6), blueMat);
+    fascia.position.set(0, 6.4, 0);
+    detranGroup.add(fascia);
+
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(16.2, 0.3, 12.2), roofMat);
+    roof.position.set(0, 7.1, 0);
+    detranGroup.add(roof);
+
+    // Letreiro DETRAN
+    const signCanvas = document.createElement('canvas');
+    signCanvas.width = 512;
+    signCanvas.height = 128;
+    const sCtx = signCanvas.getContext('2d');
+    sCtx.fillStyle = '#1e3a8a';
+    sCtx.fillRect(0, 0, 512, 128);
+    sCtx.strokeStyle = '#facc15';
+    sCtx.lineWidth = 8;
+    sCtx.strokeRect(8, 8, 496, 112);
+    sCtx.fillStyle = '#ffffff';
+    sCtx.font = 'bold 72px sans-serif';
+    sCtx.textAlign = 'center';
+    sCtx.textBaseline = 'middle';
+    sCtx.fillText('DETRAN', 256, 66);
+    const signTex = new THREE.CanvasTexture(signCanvas);
+    const signPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(7.2, 1.6),
+      new THREE.MeshBasicMaterial({ map: signTex })
+    );
+    signPlane.position.set(0, 6.4, -6.35);
+    signPlane.rotation.y = Math.PI;
+    detranGroup.add(signPlane);
+
+    // Portas duplas que abrem ao tocar
+    const doorPivotL = new THREE.Group();
+    doorPivotL.position.set(-2.0, 0.2, -5.8);
+    const doorMeshL = new THREE.Mesh(new THREE.BoxGeometry(2.0, 3.0, 0.14), glassMat);
+    doorMeshL.position.set(1.0, 1.5, 0);
+    doorMeshL.userData = { action: 'toggleDetranDoor', label: 'Abrir/Fechar Porta do DETRAN' };
+    G.interactables.push(doorMeshL);
+    doorPivotL.add(doorMeshL);
+    detranGroup.add(doorPivotL);
+
+    const doorPivotR = new THREE.Group();
+    doorPivotR.position.set(2.0, 0.2, -5.8);
+    const doorMeshR = new THREE.Mesh(new THREE.BoxGeometry(2.0, 3.0, 0.14), glassMat);
+    doorMeshR.position.set(-1.0, 1.5, 0);
+    doorMeshR.userData = { action: 'toggleDetranDoor', label: 'Abrir/Fechar Porta do DETRAN' };
+    G.interactables.push(doorMeshR);
+    doorPivotR.add(doorMeshR);
+    detranGroup.add(doorPivotR);
+
+    G.detranDoors = { open: false, pivotL: doorPivotL, pivotR: doorPivotR };
+
+    // Balcão de atendimento lá dentro
+    const desk = new THREE.Mesh(new THREE.BoxGeometry(6.5, 1.15, 1.1), deskMat);
+    desk.position.set(0, 0.72, 2.2);
+    desk.userData = { action: 'openDetranModal', label: 'Atendimento DETRAN — Emplacar Veículo', devLabel: 'Balcão DETRAN' };
+    G.interactables.push(desk);
+    detranGroup.add(desk);
+
+    const deskTop = new THREE.Mesh(new THREE.BoxGeometry(6.7, 0.12, 1.3), darkBlueMat);
+    deskTop.position.set(0, 1.32, 2.2);
+    deskTop.userData = { action: 'openDetranModal', label: 'Atendimento DETRAN — Emplacar Veículo' };
+    G.interactables.push(deskTop);
+    detranGroup.add(deskTop);
+
+    // Estacionamento asfaltado na frente com 10 vagas (2 fileiras x 5 vagas)
+    const lot = new THREE.Mesh(
+      new THREE.BoxGeometry(24, 0.08, 12),
+      new THREE.MeshLambertMaterial({ color: 0x374151 })
+    );
+    lot.position.set(0, 0.04, -12.0);
+    lot.receiveShadow = true;
+    detranGroup.add(lot);
+
+    const lineMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+    for (let i = 0; i <= 5; i++) {
+      const lx = -10 + i * 4.0;
+      const line = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.02, 4.6), lineMat);
+      line.position.set(lx, 0.09, -9.2);
+      detranGroup.add(line);
+
+      const line2 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.02, 4.6), lineMat);
+      line2.position.set(lx, 0.09, -15.2);
+      detranGroup.add(line2);
+    }
+
+    scene.add(detranGroup);
+
+    // Colisões apenas nas paredes laterais e fundo (deixando entrar pela porta!)
+    G.colliders.push({ minX: dx - 8.1, maxX: dx - 7.5, minZ: dz - 6.1, maxZ: dz + 6.1 });
+    G.colliders.push({ minX: dx + 7.5, maxX: dx + 8.1, minZ: dz - 6.1, maxZ: dz + 6.1 });
+    G.colliders.push({ minX: dx - 8.1, maxX: dx + 8.1, minZ: dz + 5.5, maxZ: dz + 6.1 });
+    G.colliders.push({ minX: dx - 3.3, maxX: dx + 3.3, minZ: dz + 1.5, maxZ: dz + 2.9 });
+  })();
+
   // ==================== PORTAL E CIDADE WALL CITY (2 KM / +2000M) ====================
   function buildWallCityPortal(px, py, pz) {
     const portalGroup = new THREE.Group();
