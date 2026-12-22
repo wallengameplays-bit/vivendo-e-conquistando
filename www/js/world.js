@@ -2462,14 +2462,31 @@ window.buildWorld = function (scene) {
     G.interactables.push(deskTop);
     detranGroup.add(deskTop);
 
-    // Rodapé cinza escuro + 4 pilares de concreto (visual limpo da referência)
-    const basePlinth = new THREE.Mesh(new THREE.BoxGeometry(16.2, 0.75, 12.2), plinthMat);
-    basePlinth.position.set(0, 0.375, 0);
-    detranGroup.add(basePlinth);
+    // Rodapé cinza escuro dividido nas laterais (deixando o vão da porta totalmente livre)
+    const plinthFrontL = new THREE.Mesh(new THREE.BoxGeometry(6.1, 0.75, 0.55), plinthMat);
+    plinthFrontL.position.set(-5.05, 0.375, -5.82);
+    detranGroup.add(plinthFrontL);
 
+    const plinthFrontR = new THREE.Mesh(new THREE.BoxGeometry(6.1, 0.75, 0.55), plinthMat);
+    plinthFrontR.position.set(5.05, 0.375, -5.82);
+    detranGroup.add(plinthFrontR);
+
+    const plinthBack = new THREE.Mesh(new THREE.BoxGeometry(16.2, 0.75, 0.55), plinthMat);
+    plinthBack.position.set(0, 0.375, 5.82);
+    detranGroup.add(plinthBack);
+
+    const plinthSideL = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.75, 12.2), plinthMat);
+    plinthSideL.position.set(-7.82, 0.375, 0);
+    detranGroup.add(plinthSideL);
+
+    const plinthSideR = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.75, 12.2), plinthMat);
+    plinthSideR.position.set(7.82, 0.375, 0);
+    detranGroup.add(plinthSideR);
+
+    // 4 pilares de concreto terminando exatamente por baixo da faixa azul (y = 5.7)
     [-7.8, -2.2, 2.2, 7.8].forEach((px) => {
-      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.65, 6.2, 0.65), plinthMat);
-      pillar.position.set(px, 3.1, -6.02);
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.65, 5.7, 0.65), plinthMat);
+      pillar.position.set(px, 2.85, -6.02);
       detranGroup.add(pillar);
     });
 
