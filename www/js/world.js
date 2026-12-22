@@ -2462,6 +2462,44 @@ window.buildWorld = function (scene) {
     G.interactables.push(deskTop);
     detranGroup.add(deskTop);
 
+    // Rodapé cinza escuro + 4 pilares de concreto (visual limpo da referência)
+    const basePlinth = new THREE.Mesh(new THREE.BoxGeometry(16.2, 0.75, 12.2), plinthMat);
+    basePlinth.position.set(0, 0.375, 0);
+    detranGroup.add(basePlinth);
+
+    [-7.8, -2.2, 2.2, 7.8].forEach((px) => {
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.65, 6.2, 0.65), plinthMat);
+      pillar.position.set(px, 3.1, -6.02);
+      detranGroup.add(pillar);
+    });
+
+    // Cadeiras de espera lá dentro (ao lado direito do balcão)
+    const chairMat = new THREE.MeshLambertMaterial({ color: 0x475569 });
+    [3.8, 4.9, 6.0].forEach((cx) => {
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.08, 0.6), chairMat);
+      seat.position.set(cx, 0.55, 0.2);
+      detranGroup.add(seat);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.08), chairMat);
+      back.position.set(cx, 0.85, 0.48);
+      detranGroup.add(back);
+    });
+
+    // Calçada frontal antes do estacionamento (logo após o acostamento)
+    const sidewalk = new THREE.Mesh(
+      new THREE.BoxGeometry(26, 0.22, 3.0),
+      new THREE.MeshLambertMaterial({ color: 0xcbd5e1 })
+    );
+    sidewalk.position.set(0, 0.11, -19.5);
+    sidewalk.receiveShadow = true;
+    detranGroup.add(sidewalk);
+
+    const curb = new THREE.Mesh(
+      new THREE.BoxGeometry(26, 0.26, 0.28),
+      new THREE.MeshLambertMaterial({ color: 0x94a3b8 })
+    );
+    curb.position.set(0, 0.13, -21.0);
+    detranGroup.add(curb);
+
     // Estacionamento asfaltado na frente com 10 vagas (2 fileiras x 5 vagas)
     const lot = new THREE.Mesh(
       new THREE.BoxGeometry(24, 0.08, 12),
@@ -2482,6 +2520,50 @@ window.buildWorld = function (scene) {
       line2.position.set(lx, 0.09, -15.2);
       detranGroup.add(line2);
     }
+
+    // Arborização: pés de coco (coqueiros) low-poly
+    function addCoconutTree(tx, tz) {
+      const tree = new THREE.Group();
+      tree.position.set(tx, 0.2, tz);
+      const trunkMat = new THREE.MeshLambertMaterial({ color: 0x8d6e63 });
+      const leafMat = new THREE.MeshLambertMaterial({ color: 0x16a34a });
+      const cocoMat = new THREE.MeshLambertMaterial({ color: 0x6b4423 });
+
+      let curX = 0;
+      let curY = 0;
+      for (let s = 0; s < 5; s++) {
+        const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.16 - s * 0.015, 0.20 - s * 0.015, 0.95, 7), trunkMat);
+        curX += 0.06;
+        curY += 0.85;
+        seg.position.set(curX, curY, 0);
+        seg.rotation.z = -0.09;
+        tree.add(seg);
+      }
+
+      const topY = curY + 0.45;
+      for (let f = 0; f < 6; f++) {
+        const ang = (f / 6) * Math.PI * 2;
+        const frond = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.08, 1.85), leafMat);
+        frond.position.set(curX + Math.sin(ang) * 0.78, topY - 0.12, Math.cos(ang) * 0.78);
+        frond.rotation.y = ang;
+        frond.rotation.x = 0.35;
+        tree.add(frond);
+      }
+
+      for (let c = 0; c < 3; c++) {
+        const ang = (c / 3) * Math.PI * 2;
+        const coco = new THREE.Mesh(new THREE.SphereGeometry(0.11, 7, 7), cocoMat);
+        coco.position.set(curX + Math.sin(ang) * 0.18, topY - 0.25, Math.cos(ang) * 0.18);
+        tree.add(coco);
+      }
+
+      detranGroup.add(tree);
+    }
+
+    addCoconutTree(-11.2, -19.4);
+    addCoconutTree(11.2, -19.4);
+    addCoconutTree(-10.2, -3.5);
+    addCoconutTree(10.2, -3.5);
 
     scene.add(detranGroup);
 
