@@ -2587,31 +2587,31 @@ window.buildWorld = function (scene) {
       });
     });
 
-    // Calçada frontal recuada (rente ao acostamento, sem passar por cima) com REBAIXO CENTRAL de 8m
+    // Calçada frontal encostada no acostamento (sem faixa verde) com REBAIXO CENTRAL rente à guia
     const swMat = new THREE.MeshLambertMaterial({ color: 0xcbd5e1 });
     const curbMat = new THREE.MeshLambertMaterial({ color: 0x94a3b8 });
 
     // Lado esquerdo da calçada + meio-fio
-    const swL = new THREE.Mesh(new THREE.BoxGeometry(9.0, 0.22, 3.6), swMat);
-    swL.position.set(-8.5, 0.11, -19.8);
+    const swL = new THREE.Mesh(new THREE.BoxGeometry(9.0, 0.22, 6.2), swMat);
+    swL.position.set(-8.5, 0.11, -21.1);
     swL.receiveShadow = true;
     detranGroup.add(swL);
     const curbL = new THREE.Mesh(new THREE.BoxGeometry(9.0, 0.26, 0.30), curbMat);
-    curbL.position.set(-8.5, 0.13, -21.6);
+    curbL.position.set(-8.5, 0.13, -24.05);
     detranGroup.add(curbL);
 
     // Lado direito da calçada + meio-fio
-    const swR = new THREE.Mesh(new THREE.BoxGeometry(9.0, 0.22, 3.6), swMat);
-    swR.position.set(8.5, 0.11, -19.8);
+    const swR = new THREE.Mesh(new THREE.BoxGeometry(9.0, 0.22, 6.2), swMat);
+    swR.position.set(8.5, 0.11, -21.1);
     swR.receiveShadow = true;
     detranGroup.add(swR);
     const curbR = new THREE.Mesh(new THREE.BoxGeometry(9.0, 0.26, 0.30), curbMat);
-    curbR.position.set(8.5, 0.13, -21.6);
+    curbR.position.set(8.5, 0.13, -24.05);
     detranGroup.add(curbR);
 
-    // Centro rebaixado (rampa suave de acesso para o carro entrar no estacionamento)
-    const ramp = new THREE.Mesh(new THREE.BoxGeometry(8.0, 0.08, 3.6), swMat);
-    ramp.position.set(0, 0.04, -19.8);
+    // Centro rebaixado rente à guia (rampa de acesso para o carro entrar no estacionamento)
+    const ramp = new THREE.Mesh(new THREE.BoxGeometry(8.0, 0.08, 6.2), swMat);
+    ramp.position.set(0, 0.04, -21.1);
     ramp.receiveShadow = true;
     detranGroup.add(ramp);
 
