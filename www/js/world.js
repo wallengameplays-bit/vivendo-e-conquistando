@@ -2544,21 +2544,33 @@ window.buildWorld = function (scene) {
       detranGroup.add(back);
     });
 
-    // Calçada frontal antes do estacionamento (logo após o acostamento)
-    const sidewalk = new THREE.Mesh(
-      new THREE.BoxGeometry(26, 0.22, 3.0),
-      new THREE.MeshLambertMaterial({ color: 0xcbd5e1 })
-    );
-    sidewalk.position.set(0, 0.11, -19.5);
-    sidewalk.receiveShadow = true;
-    detranGroup.add(sidewalk);
+    // Calçada frontal encostada no acostamento (z local de -18.0 até -23.6) com REBAIXO CENTRAL de 8m para o carro entrar
+    const swMat = new THREE.MeshLambertMaterial({ color: 0xcbd5e1 });
+    const curbMat = new THREE.MeshLambertMaterial({ color: 0x94a3b8 });
 
-    const curb = new THREE.Mesh(
-      new THREE.BoxGeometry(26, 0.26, 0.28),
-      new THREE.MeshLambertMaterial({ color: 0x94a3b8 })
-    );
-    curb.position.set(0, 0.13, -21.0);
-    detranGroup.add(curb);
+    // Lado esquerdo da calçada + meio-fio
+    const swL = new THREE.Mesh(new THREE.BoxGeometry(9.0, 0.22, 5.6), swMat);
+    swL.position.set(-8.5, 0.11, -20.8);
+    swL.receiveShadow = true;
+    detranGroup.add(swL);
+    const curbL = new THREE.Mesh(new THREE.BoxGeometry(9.0, 0.26, 0.30), curbMat);
+    curbL.position.set(-8.5, 0.13, -23.6);
+    detranGroup.add(curbL);
+
+    // Lado direito da calçada + meio-fio
+    const swR = new THREE.Mesh(new THREE.BoxGeometry(9.0, 0.22, 5.6), swMat);
+    swR.position.set(8.5, 0.11, -20.8);
+    swR.receiveShadow = true;
+    detranGroup.add(swR);
+    const curbR = new THREE.Mesh(new THREE.BoxGeometry(9.0, 0.26, 0.30), curbMat);
+    curbR.position.set(8.5, 0.13, -23.6);
+    detranGroup.add(curbR);
+
+    // Centro rebaixado (rampa suave de acesso para o carro entrar no estacionamento)
+    const ramp = new THREE.Mesh(new THREE.BoxGeometry(8.0, 0.08, 5.6), swMat);
+    ramp.position.set(0, 0.04, -20.8);
+    ramp.receiveShadow = true;
+    detranGroup.add(ramp);
 
     // Estacionamento asfaltado na frente com 10 vagas (mesma largura da calçada: 26m)
     const lot = new THREE.Mesh(
