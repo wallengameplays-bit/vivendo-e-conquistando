@@ -1543,6 +1543,12 @@
       },
       openModal() {
         syncDetranUI();
+        const greetEl = document.getElementById('detran-greeting');
+        if (greetEl) {
+          const hour = (typeof G.gameHour === 'number') ? G.gameHour : new Date().getHours();
+          const saudacao = hour < 12 ? 'Bom dia' : (hour < 18 ? 'Boa tarde' : 'Boa noite');
+          greetEl.textContent = `👩‍💼 Atendente: ${saudacao}! Em que posso ajudar?`;
+        }
         if (detranMsg) detranMsg.textContent = '';
         if (detranModal) detranModal.classList.remove('hidden');
       }
