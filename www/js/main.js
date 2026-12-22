@@ -1594,16 +1594,22 @@
         }
         if ('speechSynthesis' in window) {
           try {
-            window.speechSynthesis.cancel();
+            const synth = window.speechSynthesis;
+            synth.cancel();
+            synth.resume();
             const utter = new SpeechSynthesisUtterance(frase);
             utter.lang = 'pt-BR';
-            utter.rate = 1.02;
+            utter.volume = 1.0;
+            utter.rate = 1.0;
             utter.pitch = 1.12;
-            const voices = window.speechSynthesis.getVoices() || [];
+            const voices = synth.getVoices() || [];
             const femPt = voices.find((v) => /pt[-_]br/i.test(v.lang) && /female|maria|luciana|francisca|leticia|google português|microsoft/i.test(v.name))
-              || voices.find((v) => /pt[-_]br/i.test(v.lang));
+              || voices.find((v) => /pt/i.test(v.lang));
             if (femPt) utter.voice = femPt;
-            window.speechSynthesis.speak(utter);
+            setTimeout(() => {
+              synth.resume();
+              synth.speak(utter);
+            }, 60);
           } catch (_) {}
         }
         if (detranMsg) detranMsg.textContent = '';
