@@ -883,6 +883,14 @@
       let routeTarget = null;
       let lastClockTs = Date.now();
       let fullMapOpen = false;
+      let fullZoom = 0.11;
+      let fullCenterX = -2200;
+      let fullCenterZ = 0;
+      let isDraggingMap = false;
+      let dragMoved = false;
+      let lastTouchX = 0;
+      let lastTouchY = 0;
+      let lastPinchDist = 0;
 
       function updateClockAndHud() {
         const G = window.Game;
