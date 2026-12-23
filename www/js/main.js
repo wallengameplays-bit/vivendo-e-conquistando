@@ -1585,7 +1585,15 @@
       },
       openModal() {
         syncDetranUI();
-        const hour = (typeof G.gameHour === 'number') ? G.gameHour : new Date().getHours();
+        let hour = (typeof G.gameHour === 'number') ? G.gameHour : null;
+        if (hour === null) {
+          const clk = document.getElementById('hud-clock');
+          if (clk && /^\d{1,2}:/.test(clk.textContent)) {
+            hour = parseInt(clk.textContent.split(':')[0], 10);
+          } else {
+            hour = 8;
+          }
+        }
         const greetEl = document.getElementById('detran-greeting');
 
         if (hour >= 17) {
