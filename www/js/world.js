@@ -3514,19 +3514,122 @@ window.buildWorld = function (scene) {
         requestAnimationFrame(step);
       }
 
+      // Copo de café colocado no mundo ou dentro do carro (porta-malas / assoalho)
+      let placedCupMesh = null;
+      let placedCupInCar = false;
+
+      function createPlacedCupCopy() {
+        const g = new THREE.Group();
+        const outer = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.052, 0.036, 0.125, 16, 1, true),
+          new THREE.MeshLambertMaterial({ color: 0xf8fafc, side: THREE.DoubleSide })
+        );
+        g.add(outer);
+        const base = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.036, 0.036, 0.01, 16),
+          new THREE.MeshLambertMaterial({ color: 0xe2e8f0 })
+        );
+        base.position.y = -0.06;
+        g.add(base);
+        const rim = new THREE.Mesh(
+          new THREE.TorusGeometry(0.052, 0.0045, 8, 18),
+          new THREE.MeshLambertMaterial({ color: 0xffffff })
+        );
+        rim.rotation.x = Math.PI / 2;
+        rim.position.y = 0.062;
+        g.add(rim);
+        const liq = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.047, 0.036, 0.10, 14),
+          new THREE.MeshLambertMaterial({ color: 0x3b1f0e })
+        );
+        liq.position.y = -0.005;
+        g.add(liq);
+
+        // Permite mirar e pegar o copo de volta
+        outer.userData = { action: 'pickupCoffeeCup', label: 'Pegar Copo de Café' };
+        base.userData = { action: 'pickupCoffeeCup', label: 'Pegar Copo de Café' };
+        liq.userData = { action: 'pickupCoffeeCup', label: 'Pegar Copo de Café' };
+        if (Array.isArray(G.interactables)) {
+          G.interactables.push(outer, base, liq);
+        }
+        return g;
+      }
+
+      function placeCoffeeCup() {
+        if (G.holdingItem !== 'coffeeCupFull') return;
+        if (!placedCupMesh) placedCupMesh = createPlacedCupCopy();
+
+        // Verifica se o jogador está perto do carro (até 3.8m)
+        const carObj = G.carMesh || G.car;
+        const pPos = G.player ? new THREE.Vector3(G.player.x, G.player.y || 0, G.player.z) : null;
+        let putInCar = false;
+
+        if (carObj && pPos && carObj.position) {
+          const distCar = pPos.distanceTo(carObj.position);
+          if (distCar < 3.8) {
+            putInCar = true;
+          }
+        }
+
+        if (putInCar && carObj) {
+          // Coloca dentro do carro (se porta-malas estiver aberto, vai na área traseira; senão no assoalho)
+          carObj.add(placedCupMesh);
+          placedCupMesh.position.set(0.32, 0.42, -0.95);
+          placedCupInCar = true;
+          showCoffeeMsg('🚗 Café guardado no carro! Você pode levar pra casa.');
+        } else {
+          // Solta na frente do jogador no mundo
+          scene.add(placedCupMesh);
+          const dir = new THREE.Vector3(0, 0, -1);
+          if (G.camera) dir.applyQuaternion(G.camera.quaternion);
+          dir.y = 0;
+          dir.normalize();
+          const basePos = G.camera ? G.camera.position.clone() : new THREE.Vector3(0, 1, 0);
+          const tx = basePos.x + dir.x * 0.9;
+          const tz = basePos.z + dir.z * 0.9;
+          const ty = ((typeof G.getSurfaceY === 'function') ? G.getSurfaceY(tx, tz) : (basePos.y - 1.5)) + 0.065;
+          placedCupMesh.position.set(tx, ty, tz);
+          placedCupInCar = false;
+          showCoffeeMsg('☕ Copo apoiado! Mire nele para pegar de volta.');
+        }
+
+        placedCupMesh.visible = true;
+        handCup.visible = false;
+        G.holdingItem = null;
+        syncDrinkButton();
+      }
+
+      G.pickupCoffeeCup = function () {
+        if (!placedCupMesh || !placedCupMesh.visible) return;
+        placedCupMesh.visible = false;
+        if (placedCupMesh.parent) placedCupMesh.parent.remove(placedCupMesh);
+        attachHandCup();
+        G.holdingItem = 'coffeeCupFull';
+        handCup.visible = true;
+        coffeeLiquid.visible = true;
+        coffeeLiquid.scale.y = 1;
+        coffeeLiquid.position.y = -0.005;
+        showCoffeeMsg('☕ Você pegou seu café de volta!');
+        syncDrinkButton();
+      };
+
       function syncDrinkButton() {
-        let btn = document.getElementById('btn-drink-coffee');
+        let wrap = document.getElementById('coffee-action-wrap');
         if (G.holdingItem === 'coffeeCupFull') {
-          if (!btn) {
-            btn = document.createElement('button');
-            btn.id = 'btn-drink-coffee';
-            btn.type = 'button';
-            btn.style.cssText = 'position:fixed;left:50%;bottom:120px;transform:translateX(-50%);padding:10px 18px;border-radius:12px;border:2px solid #fbbf24;background:#451a03;color:#fef3c7;font-size:14px;font-weight:800;z-index:1100;cursor:pointer;';
-            btn.textContent = '☕ Beber Café';
-            btn.addEventListener('click', (e) => {
+          if (!wrap) {
+            wrap = document.createElement('div');
+            wrap.id = 'coffee-action-wrap';
+            wrap.style.cssText = 'position:fixed;left:50%;bottom:118px;transform:translateX(-50%);display:flex;gap:8px;z-index:1100;';
+
+            const btnDrink = document.createElement('button');
+            btnDrink.id = 'btn-drink-coffee';
+            btnDrink.type = 'button';
+            btnDrink.style.cssText = 'padding:10px 16px;border-radius:12px;border:2px solid #fbbf24;background:#451a03;color:#fef3c7;font-size:13px;font-weight:800;cursor:pointer;';
+            btnDrink.textContent = '☕ Beber';
+            btnDrink.addEventListener('click', (e) => {
               e.stopPropagation();
               if (coffeeBusy) return;
-              btn.style.display = 'none';
+              wrap.style.display = 'none';
               animateCoffeeDrink(() => {
                 G.holdingItem = null;
                 G.playerSleep = Math.max(0, (G.playerSleep || 0) - 15);
@@ -3536,11 +3639,25 @@ window.buildWorld = function (scene) {
                 }
               });
             });
-            document.body.appendChild(btn);
+
+            const btnPlace = document.createElement('button');
+            btnPlace.id = 'btn-place-coffee';
+            btnPlace.type = 'button';
+            btnPlace.style.cssText = 'padding:10px 16px;border-radius:12px;border:2px solid #38bdf8;background:#0f172a;color:#e0f2fe;font-size:13px;font-weight:800;cursor:pointer;';
+            btnPlace.textContent = '📦 Soltar / Carro';
+            btnPlace.addEventListener('click', (e) => {
+              e.stopPropagation();
+              if (coffeeBusy) return;
+              placeCoffeeCup();
+            });
+
+            wrap.appendChild(btnDrink);
+            wrap.appendChild(btnPlace);
+            document.body.appendChild(wrap);
           }
-          btn.style.display = 'block';
-        } else if (btn) {
-          btn.style.display = 'none';
+          wrap.style.display = 'flex';
+        } else if (wrap) {
+          wrap.style.display = 'none';
         }
       }
 
