@@ -2699,6 +2699,7 @@ window.buildWorld = function (scene) {
     addCoconutTree(10.2, -3.5);
 
     scene.add(detranGroup);
+    G.detranGroup = detranGroup;
 
     // Colisões nas paredes laterais, fundo, frente (esquerda/direita da porta), balcão e porta de vidro
     G.colliders.push({ minX: dx - 8.1, maxX: dx - 7.5, minZ: dz - 6.1, maxZ: dz + 6.1 });
