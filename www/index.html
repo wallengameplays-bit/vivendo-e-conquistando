@@ -1093,7 +1093,55 @@
           });
         }
         if (fullCanvas) {
+          const getPinchDist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+
+          fullCanvas.addEventListener('touchstart', (e) => {
+            if (e.touches.length === 1) {
+              isDraggingMap = true;
+              dragMoved = false;
+              lastTouchX = e.touches[0].clientX;
+              lastTouchY = e.touches[0].clientY;
+            } else if (e.touches.length === 2) {
+              isDraggingMap = false;
+              dragMoved = true;
+              lastPinchDist = getPinchDist(e.touches);
+            }
+          }, { passive: true });
+
+          fullCanvas.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            const rect = fullCanvas.getBoundingClientRect();
+            if (e.touches.length === 1 && isDraggingMap) {
+              const dx = e.touches[0].clientX - lastTouchX;
+              const dy = e.touches[0].clientY - lastTouchY;
+              if (Math.abs(dx) > 3 || Math.abs(dy) > 3) dragMoved = true;
+              const scaleX = fullCanvas.width / rect.width;
+              const scaleY = fullCanvas.height / rect.height;
+              fullCenterX -= (dx * scaleX) / fullZoom;
+              fullCenterZ -= (dy * scaleY) / fullZoom;
+              lastTouchX = e.touches[0].clientX;
+              lastTouchY = e.touches[0].clientY;
+              drawMapOnCanvas(fullCanvas, true);
+            } else if (e.touches.length === 2) {
+              const dist = getPinchDist(e.touches);
+              if (lastPinchDist > 0) {
+                const factor = dist / lastPinchDist;
+                fullZoom = Math.max(0.04, Math.min(2.5, fullZoom * factor));
+                drawMapOnCanvas(fullCanvas, true);
+              }
+              lastPinchDist = dist;
+            }
+          }, { passive: false });
+
+          fullCanvas.addEventListener('touchend', (e) => {
+            if (e.touches.length === 0) {
+              isDraggingMap = false;
+              lastPinchDist = 0;
+            }
+          }, { passive: true });
+
           fullCanvas.addEventListener('click', (e) => {
+            if (dragMoved) { dragMoved = false; return; }
             const st = fullCanvas._mapState;
             if (!st) return;
             const rect = fullCanvas.getBoundingClientRect();
