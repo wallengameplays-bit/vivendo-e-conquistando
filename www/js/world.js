@@ -2749,24 +2749,106 @@ window.buildWorld = function (scene) {
       soilMesh.position.y = boxH + 0.045;
       pGroup.add(soilMesh);
 
-      // 4 moitas de Pingo de Ouro podadas em formato quadrado com cantos arredondados
-      const goldLeafA = new THREE.MeshLambertMaterial({ color: 0xa3e635 }); // verde-ouro vivo
-      const goldLeafB = new THREE.MeshLambertMaterial({ color: 0x84cc16 }); // verde-limão
+      // Textura procedural de folhas de Pingo de Ouro (camadas de sombra, verde-limão e pontas douradas)
+      const leafCv = document.createElement('canvas');
+      leafCv.width = 256;
+      leafCv.height = 256;
+      const lCtx = leafCv.getContext('2d');
+      lCtx.fillStyle = '#3f6212'; // fundo escuro para dar profundidade entre as folhas
+      lCtx.fillRect(0, 0, 256, 256);
+
+      const leafPalette = ['#4d7c0f', '#65a30d', '#84cc16', '#a3e635', '#bef264', '#d9f99d'];
+      for (let lf = 0; lf < 520; lf++) {
+        const lx = Math.random() * 256;
+        const ly = Math.random() * 256;
+        const rx = 5 + Math.random() * 7;
+        const ry = 3 + Math.random() * 4;
+        const rot = Math.random() * Math.PI * 2;
+        lCtx.save();
+        lCtx.translate(lx, ly);
+        lCtx.rotate(rot);
+        lCtx.fillStyle = leafPalette[Math.floor(Math.random() * leafPalette.length)];
+        lCtx.beginPath();
+        lCtx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+        lCtx.fill();
+        lCtx.restore();
+      }
+      const leafTex = new THREE.CanvasTexture(leafCv);
+      leafTex.wrapS = THREE.RepeatWrapping;
+      leafTex.wrapT = THREE.RepeatWrapping;
+      leafTex.repeat.set(2, 1.5);
+
+      const bushMatMain = new THREE.MeshLambertMaterial({ map: leafTex, color: 0xf7fee7 });
+      const bushMatDark = new THREE.MeshLambertMaterial({ map: leafTex, color: 0xd9f99d });
+      const branchMat = new THREE.MeshLambertMaterial({ color: 0x5c3a21 });
+      const tuftMats = [
+        new THREE.MeshLambertMaterial({ color: 0x84cc16 }),
+        new THREE.MeshLambertMaterial({ color: 0xa3e635 }),
+        new THREE.MeshLambertMaterial({ color: 0xbef264 }),
+        new THREE.MeshLambertMaterial({ color: 0x65a30d })
+      ];
+
+      // 4 moitas de Pingo de Ouro podadas em formato quadrado arredondado, com galhos e tufos de folhas
       const count = 4;
       const gap = 0.16;
       const usableW = lengthX - 0.44;
       const bushW = (usableW - gap * (count - 1)) / count;
       const bushD = Math.min(0.76, depthZ - 0.24);
-      const bushH = 0.62;
+      const bushH = 0.56;
       const startX = -usableW / 2 + bushW / 2;
       const bushGeo = createRoundedHedgeGeo(bushW, bushH, bushD, 0.18);
+      const tuftGeo = new THREE.DodecahedronGeometry(0.11, 0);
 
       for (let i = 0; i < count; i++) {
-        const bush = new THREE.Mesh(bushGeo, i % 2 === 0 ? goldLeafA : goldLeafB);
-        bush.position.set(startX + i * (bushW + gap), boxH + 0.08, 0);
-        bush.castShadow = true;
-        bush.receiveShadow = true;
-        pGroup.add(bush);
+        const bx = startX + i * (bushW + gap);
+        const moita = new THREE.Group();
+        moita.position.set(bx, boxH + 0.05, 0);
+
+        // Galhos lenhosos saindo da terra até a base da folhagem
+        for (let b = 0; b < 5; b++) {
+          const ang = (b / 5) * Math.PI * 2 + i * 0.7;
+          const trunk = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.018, 0.028, 0.24, 6),
+            branchMat
+          );
+          trunk.position.set(Math.cos(ang) * 0.14, 0.10, Math.sin(ang) * 0.12);
+          trunk.rotation.z = Math.cos(ang) * 0.35;
+          trunk.rotation.x = Math.sin(ang) * 0.35;
+          moita.add(trunk);
+        }
+
+        // Corpo podado do Pingo de Ouro (elevado levemente para mostrar os galhos na base)
+        const core = new THREE.Mesh(bushGeo, i % 2 === 0 ? bushMatMain : bushMatDark);
+        core.position.y = 0.12;
+        core.castShadow = true;
+        core.receiveShadow = true;
+        moita.add(core);
+
+        // Tufos de folhas em relevo nas bordas e no topo (quebra o visual reto/liso)
+        for (let t = 0; t < 20; t++) {
+          const tuft = new THREE.Mesh(tuftGeo, tuftMats[(t + i) % tuftMats.length]);
+          const side = t % 5;
+          if (side === 0) {
+            // Topo
+            tuft.position.set((Math.random() - 0.5) * (bushW * 0.88), 0.12 + bushH + 0.08, (Math.random() - 0.5) * (bushD * 0.85));
+          } else if (side === 1) {
+            // Frente
+            tuft.position.set((Math.random() - 0.5) * (bushW * 0.88), 0.16 + Math.random() * bushH, bushD * 0.5 + 0.05);
+          } else if (side === 2) {
+            // Trás
+            tuft.position.set((Math.random() - 0.5) * (bushW * 0.88), 0.16 + Math.random() * bushH, -bushD * 0.5 - 0.05);
+          } else {
+            // Laterais
+            const sgn = side === 3 ? 1 : -1;
+            tuft.position.set(sgn * (bushW * 0.5 + 0.05), 0.16 + Math.random() * bushH, (Math.random() - 0.5) * (bushD * 0.78));
+          }
+          const sc = 0.75 + Math.random() * 0.55;
+          tuft.scale.set(sc, sc * 0.75, sc);
+          tuft.rotation.set(Math.random() * 2, Math.random() * 2, Math.random() * 2);
+          moita.add(tuft);
+        }
+
+        pGroup.add(moita);
       }
 
       detranGroup.add(pGroup);
