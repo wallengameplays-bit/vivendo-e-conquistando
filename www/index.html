@@ -1575,6 +1575,66 @@
     })();
   </script>
   <script>
+    (function () {
+      const MINIMAP_KEY = 'vivendo_minimap_enabled';
+
+      function isMinimapEnabled() {
+        const v = localStorage.getItem(MINIMAP_KEY);
+        return v === null ? true : v === '1';
+      }
+
+      function applyMinimapVisibility(enabled) {
+        const wrap = document.getElementById('minimap-wrap');
+        if (wrap) wrap.style.display = enabled ? 'block' : 'none';
+        const badge = document.getElementById('minimap-state-badge');
+        if (badge) {
+          badge.textContent = enabled ? 'ON' : 'OFF';
+          badge.style.color = enabled ? '#4ade80' : '#94a3b8';
+        }
+        localStorage.setItem(MINIMAP_KEY, enabled ? '1' : '0');
+      }
+
+      function setupMinimapToggle() {
+        const menu = document.getElementById('dev-dots-menu');
+        const gpsBtn = document.getElementById('btn-toggle-dev-gps');
+        if (!menu || document.getElementById('btn-toggle-minimap')) return;
+
+        const btn = document.createElement('button');
+        btn.id = 'btn-toggle-minimap';
+        btn.type = 'button';
+        btn.className = gpsBtn ? gpsBtn.className : '';
+        btn.style.cssText = 'width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;background:transparent;border:none;color:#f8fafc;font-size:14px;font-weight:600;cursor:pointer;text-align:left;';
+        btn.innerHTML = '<span>🗺️ Mini mapa</span><span id="minimap-state-badge" style="font-size:12px;font-weight:800;">ON</span>';
+
+        if (gpsBtn && gpsBtn.nextSibling) {
+          menu.insertBefore(btn, gpsBtn.nextSibling);
+        } else {
+          menu.appendChild(btn);
+        }
+
+        const handleToggle = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const next = !isMinimapEnabled();
+          applyMinimapVisibility(next);
+          if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+            window.GameAudio.playClick(next ? 640 : 380, 0.06);
+          }
+        };
+
+        btn.addEventListener('touchstart', handleToggle, { passive: false });
+        btn.addEventListener('click', handleToggle);
+
+        applyMinimapVisibility(isMinimapEnabled());
+      }
+
+      document.addEventListener('DOMContentLoaded', () => {
+        setupMinimapToggle();
+        applyMinimapVisibility(isMinimapEnabled());
+      });
+    })();
+  </script>
+  <script>
     window.Window = window;
     window.onerror = function (msg, url, line) {
       const box = document.createElement('div');
