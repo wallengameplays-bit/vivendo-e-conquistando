@@ -2867,6 +2867,82 @@ window.buildWorld = function (scene) {
     addPlanterPingoDeOuro(-10.5625, -5.42, 4.875, 1.12);
     addPlanterPingoDeOuro(10.5625, -5.42, 4.875, 1.12);
 
+    // Vasos redondos afunilados (~1m) com Pinheiro (~1,5m) em frente às 2 colunas centrais da entrada (total ~2,5m)
+    function addColumnPinePlanter(centerX, centerZ) {
+      const group = new THREE.Group();
+      // Apoiado sobre o piso do estacionamento (y = 0.08)
+      group.position.set(centerX, 0.08, centerZ);
+
+      // Vaso redondo afunilado (base estreita, boca larga) com 1,0m de altura
+      const potH = 1.0;
+      const potBody = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.42, 0.26, potH, 16),
+        wallMat
+      );
+      potBody.position.y = potH / 2;
+      potBody.castShadow = true;
+      potBody.receiveShadow = true;
+      group.add(potBody);
+
+      // Borda superior do vaso
+      const potRim = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.46, 0.43, 0.10, 16),
+        plinthMat
+      );
+      potRim.position.y = potH - 0.02;
+      group.add(potRim);
+
+      // Terra escura dentro da boca do vaso
+      const potSoil = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.39, 0.39, 0.04, 16),
+        new THREE.MeshLambertMaterial({ color: 0x4b3621 })
+      );
+      potSoil.position.y = potH + 0.01;
+      group.add(potSoil);
+
+      // Tronco do pinheiro
+      const pineTrunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.055, 0.075, 0.42, 8),
+        new THREE.MeshLambertMaterial({ color: 0x5c3a21 })
+      );
+      pineTrunk.position.y = potH + 0.18;
+      group.add(pineTrunk);
+
+      // Copa do pinheiro (5 camadas estilo árvore de Natal, indo de 1.18m até ~2.52m no topo)
+      const pineTiers = [
+        { r: 0.48, h: 0.48, y: potH + 0.44, c: 0x14532d },
+        { r: 0.40, h: 0.46, y: potH + 0.68, c: 0x166534 },
+        { r: 0.32, h: 0.44, y: potH + 0.90, c: 0x15803d },
+        { r: 0.23, h: 0.40, y: potH + 1.12, c: 0x16a34a },
+        { r: 0.14, h: 0.36, y: potH + 1.32, c: 0x22c55e }
+      ];
+
+      pineTiers.forEach((tier) => {
+        const cone = new THREE.Mesh(
+          new THREE.ConeGeometry(tier.r, tier.h, 12),
+          new THREE.MeshLambertMaterial({ color: tier.c })
+        );
+        cone.position.y = tier.y;
+        cone.castShadow = true;
+        cone.receiveShadow = true;
+        group.add(cone);
+      });
+
+      detranGroup.add(group);
+
+      // Colisão do vaso no mundo
+      G.colliders.push({
+        minX: dx + centerX - 0.46,
+        maxX: dx + centerX + 0.46,
+        minZ: dz + centerZ - 0.46,
+        maxZ: dz + centerZ + 0.46
+      });
+    }
+
+    // Colunas centrais ficam em x = -2.2 e x = 2.2 (z local = -6.02); vasos posicionados logo à frente em z = -6.92
+    addColumnPinePlanter(-2.2, -6.92);
+    addColumnPinePlanter(2.2, -6.92);
+
     scene.add(detranGroup);
     G.detranGroup = detranGroup;
 
