@@ -1028,8 +1028,8 @@
 
         // Jogador (seta verde neon)
         const yaw = (G.mode === 'drive' && G.activeVehicle === 'moto' && G.motoGroup)
-          ? (G.motoGroup.rotation.y || 0)
-          : ((G.mode === 'drive' && G.carGroup) ? (G.carGroup.rotation.y || 0) : (G.player ? (G.player.yaw || 0) : 0));
+          ? ((G.motoGroup.rotation.y || 0) + Math.PI)
+          : ((G.mode === 'drive' && G.carGroup) ? ((G.carGroup.rotation.y || 0) + Math.PI) : (G.player ? (G.player.yaw || 0) : 0));
         c.save();
         c.translate(toX(px), toY(pz));
         c.rotate(-yaw);
