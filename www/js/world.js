@@ -3607,14 +3607,16 @@ window.buildWorld = function (scene) {
         if (G.holdingItem !== 'coffeeCupFull') return;
         if (!placedCupMesh) placedCupMesh = createPlacedCupCopy();
 
-        // Verifica se o jogador está perto do carro (até 3.8m)
-        const carObj = G.carMesh || G.car;
+        // Verifica se o jogador está perto do carro (até 4.5m)
+        const carObj = G.carGroup || G.carMesh || G.carObj || G.car;
         const pPos = G.player ? new THREE.Vector3(G.player.x, G.player.y || 0, G.player.z) : null;
         let putInCar = false;
 
         if (carObj && pPos && carObj.position) {
-          const distCar = pPos.distanceTo(carObj.position);
-          if (distCar < 3.8) {
+          const dx = pPos.x - carObj.position.x;
+          const dz = pPos.z - carObj.position.z;
+          const distCarXZ = Math.hypot(dx, dz);
+          if (distCarXZ < 4.5) {
             putInCar = true;
           }
         }
