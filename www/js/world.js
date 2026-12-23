@@ -204,14 +204,14 @@ window.buildWorld = function (scene) {
       const lx = x - dx;
       const lz = z - dz;
       const baseY = G.detranGroup.position.y || 0;
-      if (lx >= -14.0 && lx <= 14.0 && lz >= -23.5 && lz <= -17.5) {
-        if (Math.abs(lx) <= 4.2) {
-          bestY = Math.max(bestY, baseY + 0.14); // Rampa central rebaixada (pneu apoiado em cima)
+      if (lx >= -13.0 && lx <= 13.0 && lz >= -23.0 && lz <= -18.0) {
+        if (Math.abs(lx) <= 4.0) {
+          bestY = Math.max(bestY, baseY + 0.08); // Rampa central rebaixada
         } else {
-          bestY = Math.max(bestY, baseY + 0.28); // Calçada elevada
+          bestY = Math.max(bestY, baseY + 0.22); // Calçada elevada
         }
-      } else if (lx >= -14.0 && lx <= 14.0 && lz > -17.5 && lz <= 6.8) {
-        bestY = Math.max(bestY, baseY + 0.10); // Pátio / estacionamento
+      } else if (lx >= -13.0 && lx <= 13.0 && lz > -18.0 && lz <= -6.0) {
+        bestY = Math.max(bestY, baseY + 0.085); // Pátio / estacionamento
       }
     }
 
