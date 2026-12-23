@@ -2581,6 +2581,7 @@ window.buildWorld = function (scene) {
       new THREE.MeshBasicMaterial({ map: openSignTex, side: THREE.DoubleSide })
     );
     detranStatusSign.position.set(1.0, 1.85, -0.09); // presa no vidro da porta esquerda
+    detranStatusSign.rotation.y = Math.PI; // vira a frente do texto para fora (evita ficar espelhado)
     doorPivotL.add(detranStatusSign);
 
     // Expediente do DETRAN: Atendente e portas funcionam somente das 08:00 às 18:00
