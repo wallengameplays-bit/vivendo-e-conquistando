@@ -2889,15 +2889,15 @@ window.buildWorld = function (scene) {
         new THREE.CylinderGeometry(0.46, 0.43, 0.10, 16),
         plinthMat
       );
-      potRim.position.y = potH - 0.02;
+      potRim.position.y = potH - 0.035;
       group.add(potRim);
 
-      // Terra escura dentro da boca do vaso
+      // Terra escura dentro da boca do vaso (levemente acima da borda para evitar conflito visual)
       const potSoil = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.39, 0.39, 0.04, 16),
+        new THREE.CylinderGeometry(0.40, 0.40, 0.04, 16),
         new THREE.MeshLambertMaterial({ color: 0x4b3621 })
       );
-      potSoil.position.y = potH + 0.01;
+      potSoil.position.y = potH + 0.025;
       group.add(potSoil);
 
       // Tronco do pinheiro
