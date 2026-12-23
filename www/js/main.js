@@ -1164,6 +1164,11 @@
           if (typeof G.updateCarPlateVisual === 'function') {
             G.updateCarPlateVisual(G.carPlateText || 'ABC1D23', !!G.carPlated);
           }
+          // Desbuga o personagem se ele tiver salvo dentro do Cantinho do Café
+          if (G.player && Math.abs(G.player.x - (-4492.2)) < 1.2 && Math.abs(G.player.z - 24.8) < 1.5) {
+            G.player.x = -4490.2;
+            G.player.z = 23.2;
+          }
           G.started = true;
           showGameHUD();
         }
