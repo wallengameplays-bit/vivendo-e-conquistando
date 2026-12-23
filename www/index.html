@@ -929,33 +929,86 @@
           ? G.motoGroup.position.z
           : ((G.mode === 'drive' && G.carGroup) ? G.carGroup.position.z : (G.player ? G.player.z : 0));
 
-        const scale = isFull ? 0.08 : 0.65;
-        const centerX = isFull ? -2200 : px;
-        const centerZ = isFull ? 0 : pz;
+        const scale = isFull ? fullZoom : 0.72;
+        const centerX = isFull ? fullCenterX : px;
+        const centerZ = isFull ? fullCenterZ : pz;
 
         const toX = (wx) => w / 2 + (wx - centerX) * scale;
         const toY = (wz) => h / 2 + (wz - centerZ) * scale;
 
-        // Rodovia principal
-        c.fillStyle = '#334155';
-        c.fillRect(toX(-4650), toY(-7.2), (3050 + 4650) * scale, Math.max(2, 14.4 * scale));
+        // Fundo de grama suave + grade de mapa
+        c.fillStyle = isFull ? '#0f1f17' : 'rgba(10,24,18,0.72)';
+        c.fillRect(0, 0, w, h);
+
+        c.strokeStyle = 'rgba(148,163,184,0.12)';
+        c.lineWidth = 1;
+        const gridStep = isFull ? 250 : 25;
+        const gxStart = Math.floor((centerX - w / (2 * scale)) / gridStep) * gridStep;
+        const gxEnd = centerX + w / (2 * scale);
+        for (let gx = gxStart; gx <= gxEnd; gx += gridStep) {
+          const sx = toX(gx);
+          c.beginPath(); c.moveTo(sx, 0); c.lineTo(sx, h); c.stroke();
+        }
+        const gzStart = Math.floor((centerZ - h / (2 * scale)) / gridStep) * gridStep;
+        const gzEnd = centerZ + h / (2 * scale);
+        for (let gz = gzStart; gz <= gzEnd; gz += gridStep) {
+          const sy = toY(gz);
+          c.beginPath(); c.moveTo(0, sy); c.lineTo(w, sy); c.stroke();
+        }
+
+        // Acostamento da rodovia
+        c.fillStyle = '#475569';
+        c.fillRect(toX(-4650), toY(-7.8), (3050 + 4650) * scale, Math.max(3, 15.6 * scale));
+
+        // Asfalto da rodovia principal
+        c.fillStyle = '#1e293b';
+        c.fillRect(toX(-4650), toY(-5.4), (3050 + 4650) * scale, Math.max(2, 10.8 * scale));
+
+        // Faixa amarela central pontilhada
+        c.strokeStyle = 'rgba(250,204,21,0.7)';
+        c.lineWidth = isFull ? 1.5 : 1;
+        c.setLineDash([isFull ? 8 : 4, isFull ? 8 : 4]);
+        c.beginPath();
+        c.moveTo(toX(-4650), toY(0));
+        c.lineTo(toX(3050), toY(0));
+        c.stroke();
+        c.setLineDash([]);
 
         // Todas as construções registradas automaticamente em G.colliders
         c.fillStyle = '#64748b';
+        c.strokeStyle = '#94a3b8';
+        c.lineWidth = 0.8;
         if (Array.isArray(G.colliders)) {
           for (let i = 0; i < G.colliders.length; i++) {
             const b = G.colliders[i];
             if (!b) continue;
-            const bw = Math.max(2, (b.maxX - b.minX) * scale);
-            const bh = Math.max(2, (b.maxZ - b.minZ) * scale);
-            c.fillRect(toX(b.minX), toY(b.minZ), bw, bh);
+            const bx = toX(b.minX);
+            const by = toY(b.minZ);
+            const bw = Math.max(2.5, (b.maxX - b.minX) * scale);
+            const bh = Math.max(2.5, (b.maxZ - b.minZ) * scale);
+            c.fillRect(bx, by, bw, bh);
+            if (isFull && bw > 4 && bh > 4) c.strokeRect(bx, by, bw, bh);
           }
         }
 
-        // DETRAN em azul
+        // DETRAN em azul + rótulo
         if (G.detranGroup && G.detranGroup.position) {
-          c.fillStyle = '#3b82f6';
-          c.fillRect(toX(G.detranGroup.position.x - 10), toY(G.detranGroup.position.z - 10), Math.max(4, 20 * scale), Math.max(4, 20 * scale));
+          const dx = G.detranGroup.position.x;
+          const dz = G.detranGroup.position.z;
+          c.fillStyle = '#2563eb';
+          c.fillRect(toX(dx - 13), toY(dz - 18), Math.max(5, 26 * scale), Math.max(5, 24 * scale));
+          if (isFull) {
+            c.fillStyle = '#bfdbfe';
+            c.font = 'bold 11px sans-serif';
+            c.fillText('DETRAN', toX(dx) - 20, toY(dz - 22));
+          }
+        }
+
+        // Rótulos de referência no mapa grande
+        if (isFull) {
+          c.fillStyle = '#fde047';
+          c.font = 'bold 11px sans-serif';
+          c.fillText('OFICINA', toX(0) - 22, toY(-48));
         }
 
         // Rota verde até o destino
@@ -973,11 +1026,26 @@
           c.fill();
         }
 
-        // Jogador (ponto verde neon)
+        // Jogador (seta verde neon)
+        const yaw = (G.mode === 'drive' && G.activeVehicle === 'moto' && G.motoGroup)
+          ? (G.motoGroup.rotation.y || 0)
+          : ((G.mode === 'drive' && G.carGroup) ? (G.carGroup.rotation.y || 0) : (G.player ? (G.player.yaw || 0) : 0));
+        c.save();
+        c.translate(toX(px), toY(pz));
+        c.rotate(-yaw);
         c.fillStyle = '#4ade80';
+        c.strokeStyle = '#052e16';
+        c.lineWidth = 1.5;
         c.beginPath();
-        c.arc(toX(px), toY(pz), isFull ? 5 : 4, 0, Math.PI * 2);
+        const r = isFull ? 7 : 5;
+        c.moveTo(0, -r * 1.2);
+        c.lineTo(r * 0.85, r);
+        c.lineTo(0, r * 0.45);
+        c.lineTo(-r * 0.85, r);
+        c.closePath();
         c.fill();
+        c.stroke();
+        c.restore();
 
         canvas._mapState = { centerX, centerZ, scale, w, h };
       }
