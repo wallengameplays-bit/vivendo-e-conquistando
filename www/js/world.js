@@ -3095,6 +3095,9 @@ window.buildWorld = function (scene) {
       dBase.position.y = 0.02;
       dBase.userData = { action: 'coffeeCupDispenser', label: 'Pegar Copinho Descartável' };
       disp.add(dBase);
+      if (Array.isArray(G.interactables)) {
+        G.interactables.push(dTube, dBase);
+      }
       ccGroup.add(disp);
 
       // Decoração: pratinhos, xícara e jarrinho de flor
