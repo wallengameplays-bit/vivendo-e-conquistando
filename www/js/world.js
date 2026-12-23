@@ -3209,32 +3209,80 @@ window.buildWorld = function (scene) {
       signMesh.position.set(0, 1.98, -cabD / 2 - 0.14);
       ccGroup.add(signMesh);
 
-      // Garrafa térmica grande de café (interativa)
+      // Garrafa térmica de pressão (modelo bomba que aperta em cima e sai café pelo bico da frente)
       const thermos = new THREE.Group();
       thermos.position.set(-0.28, topY, 0.02);
+
       const tBody = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.11, 0.13, 0.42, 16),
+        new THREE.CylinderGeometry(0.11, 0.125, 0.36, 16),
         new THREE.MeshLambertMaterial({ color: 0x1e293b })
       );
-      tBody.position.y = 0.21;
+      tBody.position.y = 0.18;
       tBody.userData = { action: 'coffeeThermos', label: 'Garrafa de Café (20 copos/dia)' };
       thermos.add(tBody);
-      const tTop = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.10, 0.11, 0.08, 16),
+
+      // Base plástica da garrafa
+      const tBase = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.128, 0.132, 0.04, 16),
         new THREE.MeshLambertMaterial({ color: 0x0f172a })
       );
-      tTop.position.y = 0.46;
+      tBase.position.y = 0.02;
+      thermos.add(tBase);
+
+      // Cabeça / tampa superior com extensão para o bico
+      const tTop = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.112, 0.112, 0.08, 16),
+        new THREE.MeshLambertMaterial({ color: 0x0f172a })
+      );
+      tTop.position.y = 0.40;
       tTop.userData = { action: 'coffeeThermos', label: 'Garrafa de Café (20 copos/dia)' };
       thermos.add(tTop);
-      if (Array.isArray(G.interactables)) {
-        G.interactables.push(tBody, tTop);
-      }
-      const tHandle = new THREE.Mesh(
-        new THREE.BoxGeometry(0.03, 0.22, 0.08),
+
+      // Pescoço frontal do bico dosador
+      const tSpoutArm = new THREE.Mesh(
+        new THREE.BoxGeometry(0.065, 0.055, 0.15),
+        new THREE.MeshLambertMaterial({ color: 0x0f172a })
+      );
+      tSpoutArm.position.set(0, 0.39, 0.13);
+      thermos.add(tSpoutArm);
+
+      // Biquinho por onde o café desce
+      const tSpoutTip = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.018, 0.014, 0.06, 10),
         new THREE.MeshLambertMaterial({ color: 0x334155 })
       );
-      tHandle.position.set(-0.13, 0.25, 0);
+      tSpoutTip.position.set(0, 0.345, 0.195);
+      thermos.add(tSpoutTip);
+
+      // Botão de pressão no topo (afunda na animação de servir)
+      const tPumpBtn = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.068, 0.072, 0.045, 14),
+        new THREE.MeshLambertMaterial({ color: 0x475569 })
+      );
+      tPumpBtn.position.y = 0.46;
+      tPumpBtn.userData = { action: 'coffeeThermos', label: 'Garrafa de Café (20 copos/dia)' };
+      thermos.add(tPumpBtn);
+
+      // Alça superior/traseira
+      const tHandle = new THREE.Mesh(
+        new THREE.BoxGeometry(0.028, 0.20, 0.06),
+        new THREE.MeshLambertMaterial({ color: 0x334155 })
+      );
+      tHandle.position.set(0, 0.24, -0.135);
       thermos.add(tHandle);
+
+      // Fio de café saindo exatamente do bico da garrafa até o copo
+      const spoutStream = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.008, 0.011, 0.22, 10),
+        new THREE.MeshBasicMaterial({ color: 0x451a03 })
+      );
+      spoutStream.position.set(0, 0.21, 0.195);
+      spoutStream.visible = false;
+      thermos.add(spoutStream);
+
+      if (Array.isArray(G.interactables)) {
+        G.interactables.push(tBody, tTop, tPumpBtn);
+      }
       ccGroup.add(thermos);
 
       // Centro / dispensador de copinhos descartáveis (interativo)
