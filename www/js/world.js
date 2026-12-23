@@ -2698,6 +2698,93 @@ window.buildWorld = function (scene) {
     addCoconutTree(-10.2, -3.5);
     addCoconutTree(10.2, -3.5);
 
+    // Vasos retangulares de cimento (cor da parede) com Pingo de Ouro podado quadrado/arredondado
+    function createRoundedHedgeGeo(w, h, d, r) {
+      const shape = new THREE.Shape();
+      const hw = w / 2;
+      const hd = d / 2;
+      const cr = Math.min(r, hw * 0.45, hd * 0.45);
+      shape.moveTo(-hw + cr, -hd);
+      shape.lineTo(hw - cr, -hd);
+      shape.quadraticCurveTo(hw, -hd, hw, -hd + cr);
+      shape.lineTo(hw, hd - cr);
+      shape.quadraticCurveTo(hw, hd, hw - cr, hd);
+      shape.lineTo(-hw + cr, hd);
+      shape.quadraticCurveTo(-hw, hd, -hw, hd - cr);
+      shape.lineTo(-hw, -hd + cr);
+      shape.quadraticCurveTo(-hw, -hd, -hw + cr, -hd);
+      const geo = new THREE.ExtrudeGeometry(shape, {
+        depth: h,
+        bevelEnabled: true,
+        bevelThickness: 0.14,
+        bevelSize: 0.10,
+        bevelSegments: 2
+      });
+      geo.rotateX(-Math.PI / 2);
+      return geo;
+    }
+
+    function addPlanterPingoDeOuro(centerX, centerZ, lengthX, depthZ) {
+      const pGroup = new THREE.Group();
+      pGroup.position.set(centerX, 0, centerZ);
+
+      // Vaso retangular de cimento na cor da parede (sobreposto na parte verde)
+      const boxH = 0.56;
+      const boxMesh = new THREE.Mesh(new THREE.BoxGeometry(lengthX, boxH, depthZ), wallMat);
+      boxMesh.position.y = boxH / 2;
+      boxMesh.castShadow = true;
+      boxMesh.receiveShadow = true;
+      pGroup.add(boxMesh);
+
+      // Borda/acabamento superior do vaso
+      const rimMesh = new THREE.Mesh(new THREE.BoxGeometry(lengthX + 0.12, 0.08, depthZ + 0.12), plinthMat);
+      rimMesh.position.y = boxH + 0.02;
+      pGroup.add(rimMesh);
+
+      // Terra escura dentro da jardineira
+      const soilMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(lengthX - 0.18, 0.04, depthZ - 0.18),
+        new THREE.MeshLambertMaterial({ color: 0x4b3621 })
+      );
+      soilMesh.position.y = boxH + 0.045;
+      pGroup.add(soilMesh);
+
+      // 4 moitas de Pingo de Ouro podadas em formato quadrado com cantos arredondados
+      const goldLeafA = new THREE.MeshLambertMaterial({ color: 0xa3e635 }); // verde-ouro vivo
+      const goldLeafB = new THREE.MeshLambertMaterial({ color: 0x84cc16 }); // verde-limão
+      const count = 4;
+      const gap = 0.16;
+      const usableW = lengthX - 0.44;
+      const bushW = (usableW - gap * (count - 1)) / count;
+      const bushD = Math.min(0.76, depthZ - 0.24);
+      const bushH = 0.62;
+      const startX = -usableW / 2 + bushW / 2;
+      const bushGeo = createRoundedHedgeGeo(bushW, bushH, bushD, 0.18);
+
+      for (let i = 0; i < count; i++) {
+        const bush = new THREE.Mesh(bushGeo, i % 2 === 0 ? goldLeafA : goldLeafB);
+        bush.position.set(startX + i * (bushW + gap), boxH + 0.08, 0);
+        bush.castShadow = true;
+        bush.receiveShadow = true;
+        pGroup.add(bush);
+      }
+
+      detranGroup.add(pGroup);
+
+      // Colisão da jardineira no mundo
+      G.colliders.push({
+        minX: dx + centerX - lengthX / 2,
+        maxX: dx + centerX + lengthX / 2,
+        minZ: dz + centerZ - depthZ / 2,
+        maxZ: dz + centerZ + depthZ / 2
+      });
+    }
+
+    // Da face externa da coluna (±8.125) até o final do estacionamento (±13.0) = 4.875m
+    // Posicionado na parte verde (Z local = -5.42, logo atrás do estacionamento que termina em -6.0)
+    addPlanterPingoDeOuro(-10.5625, -5.42, 4.875, 1.12);
+    addPlanterPingoDeOuro(10.5625, -5.42, 4.875, 1.12);
+
     scene.add(detranGroup);
     G.detranGroup = detranGroup;
 
