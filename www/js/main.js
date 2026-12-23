@@ -608,6 +608,11 @@
       return;
     }
 
+    if (t.action === 'pickupCoffeeCup' && typeof G.pickupCoffeeCup === 'function') {
+      G.pickupCoffeeCup();
+      return;
+    }
+
     if (t.action === 'toggleHouseOpenable' && t.openable) {
       t.openable.open = !t.openable.open;
       if (window.GameAudio && typeof window.GameAudio.playDoorSound === 'function') {
