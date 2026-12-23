@@ -2946,8 +2946,12 @@ window.buildWorld = function (scene) {
     // ==================== CANTINHO DO CAFÉ (INTERIOR DO DETRAN) ====================
     (function buildCoffeeCorner() {
       const ccGroup = new THREE.Group();
-      // Posicionado no canto interno direito do DETRAN (ajustável facilmente depois)
-      ccGroup.position.set(5.9, 0.22, -20.9);
+      // Posicionado exatamente no canto mostrado pelo GPS desenvolvedor (X: -4492.2, Z: 24.8)
+      const ccWorldX = -4492.2;
+      const ccWorldZ = 24.8;
+      const ccWorldY = (typeof G.getSurfaceY === 'function') ? G.getSurfaceY(ccWorldX, ccWorldZ) : 47.92;
+      ccGroup.position.set(ccWorldX, ccWorldY, ccWorldZ);
+      ccGroup.rotation.y = Math.PI / 2; // Virado para o centro da sala (se precisar girar, troque para 0, -Math.PI/2 ou Math.PI)
 
       // Estado diário da garrafa de café e do sono do personagem (preparado para o sistema de sono)
       if (typeof G.coffeeCupsLeft !== 'number') G.coffeeCupsLeft = 20;
