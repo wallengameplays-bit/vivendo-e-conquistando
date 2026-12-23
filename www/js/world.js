@@ -2943,6 +2943,113 @@ window.buildWorld = function (scene) {
     addColumnPinePlanter(-2.2, -6.92);
     addColumnPinePlanter(2.2, -6.92);
 
+    // ==================== LUMINÁRIAS DE PAREDE (3 EM CADA PAREDE FRONTAL) ====================
+    (function buildDetranWallSconces() {
+      const sconceWhiteMat = new THREE.MeshLambertMaterial({ color: 0xf8fafc });
+      const glowParts = [];
+      const beamParts = [];
+      const pointLights = [];
+
+      // Textura da frente com cortes inclinados iluminados (desenho vazado)
+      function makeSlitMaterial(slitCount) {
+        const cv = document.createElement('canvas');
+        cv.width = 128;
+        cv.height = 128;
+        const ctx = cv.getContext('2d');
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(0, 0, 128, 128);
+        ctx.strokeStyle = '#fde68a';
+        ctx.lineWidth = 10;
+        ctx.lineCap = 'round';
+        const step = slitCount === 2 ? 34 : 26;
+        const startX = slitCount === 2 ? 36 : 26;
+        for (let i = 0; i < slitCount; i++) {
+          const sx = startX + i * step;
+          ctx.beginPath();
+          ctx.moveTo(sx - 10, 96);
+          ctx.lineTo(sx + 18, 32);
+          ctx.stroke();
+        }
+        const tex = new THREE.CanvasTexture(cv);
+        return new THREE.MeshBasicMaterial({ map: tex });
+      }
+
+      const slitMat2 = makeSlitMaterial(2);
+      const slitMat3 = makeSlitMaterial(3);
+
+      const beamGeo = new THREE.ConeGeometry(0.42, 1.35, 12, 1, true);
+      const beamMat = new THREE.MeshBasicMaterial({
+        color: 0xfef08a,
+        transparent: true,
+        opacity: 0.28,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+
+      function addSconce(lx, ly, lz, slitCount) {
+        const sGroup = new THREE.Group();
+        sGroup.position.set(lx, ly, lz);
+
+        // Corpo quadrado branco da luminária
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.36, 0.16), sconceWhiteMat);
+        body.castShadow = true;
+        sGroup.add(body);
+
+        // Frente com os cortes inclinados que acendem
+        const frontSlit = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.30, 0.34),
+          slitCount === 2 ? slitMat2 : slitMat3
+        );
+        frontSlit.position.z = -0.082;
+        frontSlit.rotation.y = Math.PI;
+        sGroup.add(frontSlit);
+        glowParts.push(frontSlit);
+
+        // Foco de luz para CIMA
+        const upBeam = new THREE.Mesh(beamGeo, beamMat);
+        upBeam.position.set(0, 0.85, -0.02);
+        upBeam.rotation.x = Math.PI; // abre para cima
+        sGroup.add(upBeam);
+        beamParts.push(upBeam);
+
+        // Foco de luz para BAIXO
+        const downBeam = new THREE.Mesh(beamGeo, beamMat);
+        downBeam.position.set(0, -0.85, -0.02);
+        sGroup.add(downBeam);
+        beamParts.push(downBeam);
+
+        // Luz suave na parede (apenas 1 PointLight central por luminária para manter FPS leve)
+        const pLight = new THREE.PointLight(0xffe4a0, 0, 6.5);
+        pLight.position.set(0, 0, -0.35);
+        sGroup.add(pLight);
+        pointLights.push(pLight);
+
+        detranGroup.add(sGroup);
+      }
+
+      // 3 luminárias na parede frontal esquerda e 3 na direita
+      const wallY = 2.65;
+      const wallZ = -6.22;
+      [-6.8, -5.0, -3.2].forEach((x, idx) => addSconce(x, wallY, wallZ, idx % 2 === 0 ? 3 : 2));
+      [3.2, 5.0, 6.8].forEach((x, idx) => addSconce(x, wallY, wallZ, idx % 2 === 0 ? 2 : 3));
+
+      // Liga ao anoitecer (17h30) e apaga ao amanhecer (6h)
+      function syncDetranSconces() {
+        const h = (typeof G.gameHour === 'number') ? ((G.gameHour % 24) + 24) % 24 : 12;
+        const isNight = (h >= 17.5 || h < 6.0);
+        beamParts.forEach((b) => { b.visible = isNight; });
+        pointLights.forEach((l) => { l.intensity = isNight ? 1.15 : 0; });
+        glowParts.forEach((g) => {
+          if (g.material && g.material.color) {
+            g.material.color.setHex(isNight ? 0xffffff : 0x94a3b8);
+          }
+        });
+      }
+
+      setInterval(syncDetranSconces, 500);
+      syncDetranSconces();
+    })();
+
     // ==================== CANTINHO DO CAFÉ (INTERIOR DO DETRAN) ====================
     (function buildCoffeeCorner() {
       const ccGroup = new THREE.Group();
