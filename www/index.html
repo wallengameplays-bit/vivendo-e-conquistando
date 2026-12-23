@@ -1161,6 +1161,263 @@
     })();
   </script>
   <script>
+    (function () {
+      let skyReady = false;
+      let skyGroup = null;
+      let sunMesh = null;
+      let moonMesh = null;
+      let starsPoints = null;
+      let cloudsGroup = null;
+      let sunLight = null;
+      let hemiLight = null;
+      let cloudList = [];
+
+      function lerp(a, b, t) {
+        return a + (b - a) * Math.max(0, Math.min(1, t));
+      }
+
+      function lerpColor(hexA, hexB, t) {
+        const k = Math.max(0, Math.min(1, t));
+        const rA = (hexA >> 16) & 255, gA = (hexA >> 8) & 255, bA = hexA & 255;
+        const rB = (hexB >> 16) & 255, gB = (hexB >> 8) & 255, bB = hexB & 255;
+        const r = Math.round(rA + (rB - rA) * k);
+        const g = Math.round(gA + (gB - gA) * k);
+        const b = Math.round(bA + (bB - bA) * k);
+        return (r << 16) | (g << 8) | b;
+      }
+
+      function initSkySystem() {
+        const G = window.Game;
+        if (skyReady || !G || !G.scene || typeof THREE === 'undefined') return;
+        const scene = G.scene;
+
+        // Procura as luzes existentes da cena para ajustá-las junto com o horário
+        scene.traverse((obj) => {
+          if (obj.isDirectionalLight && !sunLight) sunLight = obj;
+          if (obj.isHemisphereLight && !hemiLight) hemiLight = obj;
+        });
+
+        skyGroup = new THREE.Group();
+        skyGroup.name = 'day_night_sky_group';
+
+        // SOL (esfera brilhante + halo suave)
+        sunMesh = new THREE.Group();
+        const sunCore = new THREE.Mesh(
+          new THREE.SphereGeometry(22, 16, 16),
+          new THREE.MeshBasicMaterial({ color: 0xfff59d, fog: false })
+        );
+        const sunHalo = new THREE.Mesh(
+          new THREE.SphereGeometry(32, 16, 16),
+          new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.28, fog: false })
+        );
+        sunMesh.add(sunCore);
+        sunMesh.add(sunHalo);
+        skyGroup.add(sunMesh);
+
+        // LUA (esfera cinza-azulada clara)
+        moonMesh = new THREE.Group();
+        const moonCore = new THREE.Mesh(
+          new THREE.SphereGeometry(16, 16, 16),
+          new THREE.MeshBasicMaterial({ color: 0xe2e8f0, fog: false })
+        );
+        const moonHalo = new THREE.Mesh(
+          new THREE.SphereGeometry(24, 16, 16),
+          new THREE.MeshBasicMaterial({ color: 0x93c5fd, transparent: true, opacity: 0.18, fog: false })
+        );
+        moonMesh.add(moonCore);
+        moonMesh.add(moonHalo);
+        skyGroup.add(moonMesh);
+
+        // ESTRELAS (visíveis à noite)
+        const starCount = 260;
+        const starPos = new Float32Array(starCount * 3);
+        for (let i = 0; i < starCount; i++) {
+          const theta = Math.random() * Math.PI * 2;
+          const phi = Math.random() * (Math.PI * 0.44);
+          const dist = 520;
+          starPos[i * 3] = Math.cos(theta) * Math.sin(phi) * dist;
+          starPos[i * 3 + 1] = Math.cos(phi) * dist + 40;
+          starPos[i * 3 + 2] = Math.sin(theta) * Math.sin(phi) * dist;
+        }
+        const starGeo = new THREE.BufferGeometry();
+        starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+        const starMat = new THREE.PointsMaterial({
+          color: 0xffffff,
+          size: 3.2,
+          transparent: true,
+          opacity: 0,
+          fog: false,
+          sizeAttenuation: true
+        });
+        starsPoints = new THREE.Points(starGeo, starMat);
+        skyGroup.add(starsPoints);
+
+        // NUVENS FOFINHAS (visíveis de dia e no nascer/pôr do sol)
+        cloudsGroup = new THREE.Group();
+        const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, fog: false });
+        for (let c = 0; c < 18; c++) {
+          const cl = new THREE.Group();
+          const puffs = 3 + (c % 2);
+          for (let p = 0; p < puffs; p++) {
+            const puff = new THREE.Mesh(
+              new THREE.SphereGeometry(14 + Math.random() * 10, 8, 8),
+              cloudMat
+            );
+            puff.position.set((p - 1) * 18, Math.random() * 6, (Math.random() - 0.5) * 10);
+            puff.scale.set(1.4, 0.65, 1.0);
+            cl.add(puff);
+          }
+          const cx = -380 + Math.random() * 760;
+          const cy = 125 + Math.random() * 65;
+          const cz = -380 + Math.random() * 760;
+          cl.position.set(cx, cy, cz);
+          cloudsGroup.add(cl);
+          cloudList.push({ mesh: cl, speed: 0.08 + Math.random() * 0.12 });
+        }
+        skyGroup.add(cloudsGroup);
+
+        scene.add(skyGroup);
+        skyReady = true;
+      }
+
+      function updateSkySystem() {
+        const G = window.Game;
+        if (!G || !G.started || !G.scene) return;
+        if (!skyReady) initSkySystem();
+        if (!skyReady) return;
+
+        const hour = (typeof G.gameHour === 'number') ? ((G.gameHour % 24) + 24) % 24 : 9.0;
+
+        // Mantém o céu (sol, lua, estrelas, nuvens) sempre centralizado no jogador/carro
+        const px = (G.mode === 'drive' && G.activeVehicle === 'moto' && G.motoGroup)
+          ? G.motoGroup.position.x
+          : ((G.mode === 'drive' && G.carGroup) ? G.carGroup.position.x : (G.player ? G.player.x : 0));
+        const py = (G.mode === 'drive' && G.activeVehicle === 'moto' && G.motoGroup)
+          ? G.motoGroup.position.y
+          : ((G.mode === 'drive' && G.carGroup) ? G.carGroup.position.y : (G.player ? G.player.y : 0));
+        const pz = (G.mode === 'drive' && G.activeVehicle === 'moto' && G.motoGroup)
+          ? G.motoGroup.position.z
+          : ((G.mode === 'drive' && G.carGroup) ? G.carGroup.position.z : (G.player ? G.player.z : 0));
+
+        skyGroup.position.set(px, py, pz);
+
+        // Movimento suave das nuvens
+        for (let i = 0; i < cloudList.length; i++) {
+          const item = cloudList[i];
+          item.mesh.position.x += item.speed;
+          if (item.mesh.position.x > 420) item.mesh.position.x = -420;
+        }
+
+        // Cores do céu por período do dia
+        const DAY_SKY = 0x5cb3ff;     // Azulzinho bonito
+        const DAWN_SKY = 0xfb923c;    // Nascer do sol alaranjado
+        const DUSK_SKY = 0xf97316;    // Pôr do sol alaranjado/quente
+        const NIGHT_SKY = 0x0b1120;   // Azul bem escuro de noite
+
+        let skyColorHex = DAY_SKY;
+        let sunIntensity = 1.0;
+        let starOpacity = 0.0;
+        let cloudOpacity = 0.92;
+
+        if (hour >= 7 && hour < 16.5) {
+          // Dia pleno
+          skyColorHex = DAY_SKY;
+          sunIntensity = 1.05;
+          starOpacity = 0.0;
+          cloudOpacity = 0.92;
+        } else if (hour >= 5 && hour < 7) {
+          // Nascer do sol
+          if (hour < 6) {
+            const t = hour - 5;
+            skyColorHex = lerpColor(NIGHT_SKY, DAWN_SKY, t);
+            sunIntensity = lerp(0.18, 0.55, t);
+            starOpacity = lerp(0.95, 0.25, t);
+            cloudOpacity = lerp(0.15, 0.72, t);
+          } else {
+            const t = hour - 6;
+            skyColorHex = lerpColor(DAWN_SKY, DAY_SKY, t);
+            sunIntensity = lerp(0.55, 1.05, t);
+            starOpacity = lerp(0.25, 0.0, t);
+            cloudOpacity = lerp(0.72, 0.92, t);
+          }
+        } else if (hour >= 16.5 && hour < 18.5) {
+          // Pôr do sol
+          if (hour < 17.5) {
+            const t = hour - 16.5;
+            skyColorHex = lerpColor(DAY_SKY, DUSK_SKY, t);
+            sunIntensity = lerp(1.05, 0.55, t);
+            starOpacity = lerp(0.0, 0.3, t);
+            cloudOpacity = lerp(0.92, 0.70, t);
+          } else {
+            const t = hour - 17.5;
+            skyColorHex = lerpColor(DUSK_SKY, NIGHT_SKY, t);
+            sunIntensity = lerp(0.55, 0.18, t);
+            starOpacity = lerp(0.3, 0.95, t);
+            cloudOpacity = lerp(0.70, 0.12, t);
+          }
+        } else {
+          // Noite
+          skyColorHex = NIGHT_SKY;
+          sunIntensity = 0.18;
+          starOpacity = 0.95;
+          cloudOpacity = 0.10;
+        }
+
+        // Aplica cor do céu e da neblina (se existir)
+        if (G.scene.background && typeof G.scene.background.setHex === 'function') {
+          G.scene.background.setHex(skyColorHex);
+        } else {
+          G.scene.background = new THREE.Color(skyColorHex);
+        }
+        if (G.scene.fog && G.scene.fog.color) {
+          G.scene.fog.color.setHex(skyColorHex);
+        }
+
+        // Posição do SOL no arco celeste (nasce às 5h30, pino às 12h, se põe às 18h30)
+        const sunAngle = ((hour - 6) / 12) * Math.PI;
+        const sunDist = 420;
+        const sx = Math.cos(sunAngle) * sunDist;
+        const sy = Math.sin(sunAngle) * sunDist;
+        sunMesh.position.set(sx, sy, -140);
+        sunMesh.visible = sy > -35;
+
+        // Posição da LUA (oposta ao sol)
+        const mx = -sx;
+        const my = -sy;
+        moonMesh.position.set(mx, my, -140);
+        moonMesh.visible = my > -30;
+
+        // Opacidade das estrelas e nuvens
+        if (starsPoints && starsPoints.material) {
+          starsPoints.material.opacity = starOpacity;
+          starsPoints.visible = starOpacity > 0.02;
+        }
+        if (cloudsGroup) {
+          cloudsGroup.children.forEach((cl) => {
+            cl.children.forEach((puff) => {
+              if (puff.material) puff.material.opacity = cloudOpacity;
+            });
+          });
+          cloudsGroup.visible = cloudOpacity > 0.08;
+        }
+
+        // Ajusta a iluminação da cena
+        if (sunLight) {
+          sunLight.intensity = sunIntensity;
+          if (hour >= 5 && hour < 7) sunLight.color.setHex(0xffd2a1);
+          else if (hour >= 16.5 && hour < 18.5) sunLight.color.setHex(0xffb380);
+          else if (hour >= 7 && hour < 16.5) sunLight.color.setHex(0xffffff);
+          else sunLight.color.setHex(0x64748b);
+        }
+        if (hemiLight) {
+          hemiLight.intensity = lerp(0.28, 0.78, (sunIntensity - 0.18) / 0.87);
+        }
+      }
+
+      setInterval(updateSkySystem, 120);
+    })();
+  </script>
+  <script>
     window.Window = window;
     window.onerror = function (msg, url, line) {
       const box = document.createElement('div');
