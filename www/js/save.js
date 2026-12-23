@@ -176,6 +176,9 @@ window.GameSave = (function () {
         if (typeof G.setCarColor === 'function') G.setCarColor(data.carColor);
       }
       if (typeof data.money === 'number') G.money = data.money;
+      if (typeof data.gameHour === 'number') G.gameHour = data.gameHour;
+      if (typeof data.plate === 'string' && data.plate) G.plate = data.plate;
+      if (typeof data.detranPlated === 'boolean') G.detranPlated = data.detranPlated;
       if (data.characterConfig && typeof data.characterConfig === 'object') {
         G.characterConfig = Object.assign({}, data.characterConfig);
         if (window.GameCharacter && typeof window.GameCharacter.refreshColors === 'function') {
