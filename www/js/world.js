@@ -3352,6 +3352,10 @@ window.buildWorld = function (scene) {
 
       function attachHandCup() {
         if (!handAttached && G.camera) {
+          // Obrigatório no Three.js: a câmera precisa estar na scene para renderizar filhos (o copo 3D)
+          if (!G.camera.parent && typeof scene !== 'undefined') {
+            scene.add(G.camera);
+          }
           G.camera.add(handCup);
           handAttached = true;
         }
