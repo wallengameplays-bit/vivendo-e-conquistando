@@ -1418,6 +1418,163 @@
     })();
   </script>
   <script>
+    (function () {
+      const STORAGE_KEY = 'vivendo_graphics_quality';
+
+      function getSavedQuality() {
+        const q = localStorage.getItem(STORAGE_KEY);
+        return (q === 'low' || q === 'medium' || q === 'high') ? q : 'medium';
+      }
+
+      function applyGraphicsQuality(level) {
+        const G = window.Game;
+        if (!G || !G.renderer) return;
+
+        const renderer = G.renderer;
+        const sun = G.sunLight;
+        const cam = G.camera;
+        const fog = G.scene ? G.scene.fog : null;
+
+        if (level === 'low') {
+          renderer.setPixelRatio(0.75);
+          renderer.shadowMap.enabled = false;
+          if (sun) sun.castShadow = false;
+          if (cam) { cam.far = 360; cam.updateProjectionMatrix(); }
+          if (fog) { fog.near = 75; fog.far = 260; }
+        } else if (level === 'high') {
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          renderer.shadowMap.enabled = true;
+          if (sun) {
+            sun.castShadow = true;
+            if (sun.shadow && sun.shadow.mapSize) {
+              sun.shadow.mapSize.set(2048, 2048);
+              if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+            }
+          }
+          if (cam) { cam.far = 900; cam.updateProjectionMatrix(); }
+          if (fog) { fog.near = 160; fog.far = 620; }
+        } else {
+          // medium
+          renderer.setPixelRatio(1);
+          renderer.shadowMap.enabled = true;
+          if (sun) {
+            sun.castShadow = true;
+            if (sun.shadow && sun.shadow.mapSize) {
+              sun.shadow.mapSize.set(1024, 1024);
+              if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+            }
+          }
+          if (cam) { cam.far = 650; cam.updateProjectionMatrix(); }
+          if (fog) { fog.near = 110; fog.far = 460; }
+        }
+
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        localStorage.setItem(STORAGE_KEY, level);
+        updateQualityButtonsUI(level);
+      }
+
+      function updateQualityButtonsUI(active) {
+        const map = {
+          low: document.getElementById('gfx-btn-low'),
+          medium: document.getElementById('gfx-btn-medium'),
+          high: document.getElementById('gfx-btn-high')
+        };
+        const desc = document.getElementById('gfx-desc');
+        Object.keys(map).forEach((k) => {
+          const btn = map[k];
+          if (!btn) return;
+          btn.style.background = (k === active) ? '#16a34a' : '#334155';
+          btn.style.border = (k === active) ? '2px solid #86efac' : '1px solid rgba(255,255,255,0.12)';
+        });
+        if (desc) {
+          if (active === 'low') desc.textContent = 'Baixa: sombras desligadas e resolução reduzida para máximo desempenho (FPS).';
+          else if (active === 'high') desc.textContent = 'Alta: sombras suaves em alta resolução, máxima nitidez e horizonte mais longe.';
+          else desc.textContent = 'Média: equilíbrio entre visual bonito e fluidez no celular.';
+        }
+      }
+
+      function setupGraphicsTab() {
+        const tabCharBtn = document.getElementById('tab-char-btn');
+        const tabCalcBtn = document.getElementById('tab-calc-btn');
+        const tabCharContent = document.getElementById('tab-char-content');
+        const tabCalcContent = document.getElementById('tab-calc-content');
+
+        if (!tabCharBtn || !tabCalcBtn || !tabCharContent || document.getElementById('tab-gfx-btn')) return;
+
+        // Cria o botão da aba "Gráficos" ao lado de "Calculadora"
+        const tabGfxBtn = document.createElement('button');
+        tabGfxBtn.id = 'tab-gfx-btn';
+        tabGfxBtn.type = 'button';
+        tabGfxBtn.className = tabCalcBtn.className;
+        tabGfxBtn.style.cssText = tabCalcBtn.style.cssText + ';background:#334155;';
+        tabGfxBtn.textContent = '🖥️ Gráficos';
+        tabCalcBtn.parentElement.appendChild(tabGfxBtn);
+
+        // Cria o painel de escolha Baixa / Média / Alta
+        const tabGfxContent = document.createElement('div');
+        tabGfxContent.id = 'tab-gfx-content';
+        tabGfxContent.className = 'hidden';
+        tabGfxContent.style.cssText = 'display:flex;flex-direction:column;gap:10px;padding:12px 0;';
+        tabGfxContent.innerHTML =
+          '<div style="font-size:12px;font-weight:700;color:#cbd5e1;letter-spacing:0.5px;">QUALIDADE GRÁFICA</div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+          '  <button id="gfx-btn-low" type="button" class="btn" style="flex:1;padding:10px;border-radius:10px;background:#334155;color:#fff;font-weight:700;cursor:pointer;">Baixa</button>' +
+          '  <button id="gfx-btn-medium" type="button" class="btn" style="flex:1;padding:10px;border-radius:10px;background:#334155;color:#fff;font-weight:700;cursor:pointer;">Média</button>' +
+          '  <button id="gfx-btn-high" type="button" class="btn" style="flex:1;padding:10px;border-radius:10px;background:#334155;color:#fff;font-weight:700;cursor:pointer;">Alta</button>' +
+          '</div>' +
+          '<div id="gfx-desc" style="font-size:12px;color:#94a3b8;line-height:1.4;background:rgba(15,23,42,0.55);padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);"></div>';
+
+        tabCharContent.parentElement.appendChild(tabGfxContent);
+
+        function showGfxTab(e) {
+          if (e) e.stopPropagation();
+          tabCharContent.classList.add('hidden');
+          if (tabCalcContent) tabCalcContent.classList.add('hidden');
+          tabGfxContent.classList.remove('hidden');
+          tabCharBtn.style.background = '#334155';
+          tabCalcBtn.style.background = '#334155';
+          tabGfxBtn.style.background = '#0284c7';
+          updateQualityButtonsUI(getSavedQuality());
+        }
+
+        function hideGfxTab() {
+          tabGfxContent.classList.add('hidden');
+          tabGfxBtn.style.background = '#334155';
+        }
+
+        tabGfxBtn.addEventListener('click', showGfxTab);
+        tabCharBtn.addEventListener('click', hideGfxTab);
+        tabCalcBtn.addEventListener('click', hideGfxTab);
+
+        ['low', 'medium', 'high'].forEach((lvl) => {
+          const b = document.getElementById('gfx-btn-' + lvl);
+          if (b) {
+            b.addEventListener('click', (e) => {
+              e.stopPropagation();
+              applyGraphicsQuality(lvl);
+              if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+                window.GameAudio.playClick(600, 0.06);
+              }
+            });
+          }
+        });
+
+        updateQualityButtonsUI(getSavedQuality());
+      }
+
+      document.addEventListener('DOMContentLoaded', () => {
+        setupGraphicsTab();
+        // Aplica a qualidade salva assim que o renderer 3D estiver pronto
+        const bootTimer = setInterval(() => {
+          if (window.Game && window.Game.renderer) {
+            applyGraphicsQuality(getSavedQuality());
+            clearInterval(bootTimer);
+          }
+        }, 250);
+      });
+    })();
+  </script>
+  <script>
     window.Window = window;
     window.onerror = function (msg, url, line) {
       const box = document.createElement('div');
