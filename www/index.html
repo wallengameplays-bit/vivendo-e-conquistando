@@ -540,9 +540,20 @@
   <!-- HUD PRINCIPAL -->
   <div id="hud" class="hidden">
     <div class="hud-top-left">
-      <div class="status-pill">
-        <strong id="hud-title">BARÃO 76</strong>
-        <span id="hud-location">Dinheiro • R$ 500,00</span>
+      <div class="status-pill" style="background:rgba(15,23,42,0.52);backdrop-filter:blur(4px);border:1px solid rgba(255,255,255,0.16);border-radius:10px;padding:6px 10px;display:flex;flex-direction:column;gap:4px;min-width:190px;pointer-events:auto;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <strong id="hud-title" style="font-size:12px;">BARÃO 76</strong>
+          <span id="hud-clock" style="font-family:monospace;font-size:12px;font-weight:bold;color:#4ade80;background:rgba(2,6,23,0.55);padding:1px 6px;border-radius:5px;">08:00</span>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+          <span id="hud-location" style="font-size:12px;color:#e2e8f0;">Dinheiro • R$ 500,00</span>
+          <button id="btn-free-money" type="button" style="background:#16a34a;color:#fff;border:none;border-radius:6px;padding:2px 7px;font-size:10px;font-weight:bold;cursor:pointer;white-space:nowrap;">+ Dinheiro Grátis</button>
+        </div>
+      </div>
+
+      <!-- MINIMAPA AUTOMÁTICO (CLIQUE PARA TELA CHEIA) -->
+      <div id="minimap-wrap" style="position:relative;width:132px;height:132px;border-radius:10px;overflow:hidden;border:1px solid rgba(34,197,94,0.55);background:rgba(2,6,23,0.45);margin-top:4px;pointer-events:auto;cursor:pointer;">
+        <canvas id="minimap-canvas" width="132" height="132" style="width:100%;height:100%;display:block;"></canvas>
       </div>
 
       <!-- MENU TRÊS PONTINHOS ABAIXO DO DINHEIRO -->
