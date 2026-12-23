@@ -2749,6 +2749,57 @@ window.buildWorld = function (scene) {
       soilMesh.position.y = boxH + 0.045;
       pGroup.add(soilMesh);
 
+      // --- [OPCIONAL] BARRA DE LED INTERNA DOS VASOS (acende ao anoitecer / apaga ao amanhecer) ---
+      // Para desativar facilmente se não gostar, basta mudar true para false abaixo:
+      const ENABLE_PLANTER_LEDS = true;
+      if (ENABLE_PLANTER_LEDS) {
+        const ledGroup = new THREE.Group();
+        ledGroup.name = 'planterLedStrip';
+        const ledY = boxH + 0.072; // logo acima da terra, por debaixo do Pingo de Ouro
+        const ledThick = 0.032;
+        const ledH = 0.022;
+        const innerW = lengthX - 0.22;
+        const innerD = depthZ - 0.22;
+
+        // Cor verde-neon (ou troque para 0xfef08a se preferir branco-quente/amarelo)
+        const ledMat = new THREE.MeshBasicMaterial({ color: 0x4ade80 });
+        const ledBars = [];
+
+        const frontBar = new THREE.Mesh(new THREE.BoxGeometry(innerW, ledH, ledThick), ledMat);
+        frontBar.position.set(0, ledY, innerD / 2);
+        const backBar = new THREE.Mesh(new THREE.BoxGeometry(innerW, ledH, ledThick), ledMat);
+        backBar.position.set(0, ledY, -innerD / 2);
+        const leftBar = new THREE.Mesh(new THREE.BoxGeometry(ledThick, ledH, innerD), ledMat);
+        leftBar.position.set(-innerW / 2, ledY, 0);
+        const rightBar = new THREE.Mesh(new THREE.BoxGeometry(ledThick, ledH, innerD), ledMat);
+        rightBar.position.set(innerW / 2, ledY, 0);
+
+        ledBars.push(frontBar, backBar, leftBar, rightBar);
+        ledBars.forEach((bar) => ledGroup.add(bar));
+
+        // Luz suave de preenchimento iluminando os galhos e folhas de baixo para cima
+        const ledLights = [];
+        [-innerW * 0.28, innerW * 0.28].forEach((lx) => {
+          const pLight = new THREE.PointLight(0x86efac, 0, 3.8);
+          pLight.position.set(lx, ledY + 0.14, 0);
+          ledGroup.add(pLight);
+          ledLights.push(pLight);
+        });
+
+        pGroup.add(ledGroup);
+
+        const syncPlanterLed = () => {
+          const h = (typeof G.gameHour === 'number') ? ((G.gameHour % 24) + 24) % 24 : 12;
+          const isNight = (h >= 17.5 || h < 6.0);
+          ledBars.forEach((b) => { b.visible = isNight; });
+          ledLights.forEach((l) => { l.intensity = isNight ? 0.95 : 0; });
+        };
+
+        setInterval(syncPlanterLed, 500);
+        syncPlanterLed();
+      }
+      // --- FIM BARRA DE LED INTERNA ---
+
       // Textura procedural de folhas de Pingo de Ouro (camadas de sombra, verde-limão e pontas douradas)
       const leafCv = document.createElement('canvas');
       leafCv.width = 256;
