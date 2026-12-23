@@ -1156,6 +1156,9 @@
           if (typeof G.setCarColor === 'function' && typeof G.carColor === 'number') {
             G.setCarColor(G.carColor);
           }
+          if (typeof G.updateCarPlateVisual === 'function') {
+            G.updateCarPlateVisual(G.carPlateText || 'ABC1D23', !!G.carPlated);
+          }
           G.started = true;
           showGameHUD();
         }
