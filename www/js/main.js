@@ -603,6 +603,11 @@
       return;
     }
 
+    if ((t.action === 'coffeeCupDispenser' || t.action === 'coffeeThermos') && typeof G.handleCoffeeAction === 'function') {
+      G.handleCoffeeAction(t.action);
+      return;
+    }
+
     if (t.action === 'toggleHouseOpenable' && t.openable) {
       t.openable.open = !t.openable.open;
       if (window.GameAudio && typeof window.GameAudio.playDoorSound === 'function') {
