@@ -2555,12 +2555,50 @@ window.buildWorld = function (scene) {
 
     detranGroup.add(attendant);
 
-    // Expediente do DETRAN: Atendente aparece somente das 08:00 às 18:00
+    // Plaquinha ABERTO (verde) / FECHADO (vermelho) na porta de vidro do DETRAN
+    function makeOpenSignTex(isOpen) {
+      const cv = document.createElement('canvas');
+      cv.width = 256;
+      cv.height = 128;
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = isOpen ? '#15803d' : '#b91c1c';
+      ctx.fillRect(0, 0, 256, 128);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(8, 8, 240, 112);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 42px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(isOpen ? 'ABERTO' : 'FECHADO', 128, 66);
+      return new THREE.CanvasTexture(cv);
+    }
+
+    const openSignTex = makeOpenSignTex(true);
+    const closedSignTex = makeOpenSignTex(false);
+    const detranStatusSign = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.95, 0.48),
+      new THREE.MeshBasicMaterial({ map: openSignTex, side: THREE.DoubleSide })
+    );
+    detranStatusSign.position.set(1.0, 1.85, -0.09); // presa no vidro da porta esquerda
+    doorPivotL.add(detranStatusSign);
+
+    // Expediente do DETRAN: Atendente e portas funcionam somente das 08:00 às 18:00
     function syncDetranHours() {
       const h = (typeof G.gameHour === 'number') ? ((G.gameHour % 24) + 24) % 24 : 12;
       const isOpen = (h >= 8.0 && h < 18.0);
+      G.detranIsOpen = isOpen;
       attendant.visible = isOpen;
       aHit.visible = false;
+      detranStatusSign.material.map = isOpen ? openSignTex : closedSignTex;
+      detranStatusSign.material.needsUpdate = true;
+
+      // Se fechou e as portas estavam abertas, fecha automaticamente
+      if (!isOpen && G.detranDoors && G.detranDoors.open) {
+        G.detranDoors.open = false;
+        G.detranDoors.pivotL.rotation.y = 0;
+        G.detranDoors.pivotR.rotation.y = 0;
+      }
     }
     setInterval(syncDetranHours, 500);
     syncDetranHours();
