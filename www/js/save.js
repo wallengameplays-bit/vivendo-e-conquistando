@@ -74,8 +74,8 @@ window.GameSave = (function () {
         carColor: G.carColor,
         money: G.money,
         gameHour: typeof G.gameHour === 'number' ? G.gameHour : 8,
-        plate: G.plate || null,
-        detranPlated: !!G.detranPlated,
+        carPlateText: G.carPlateText || null,
+        carPlated: !!G.carPlated,
         mode: currentMode,
         activeVehicle,
         player: G.player ? {
