@@ -879,6 +879,168 @@
   </div>
 
   <script>
+    (function () {
+      let routeTarget = null;
+      let lastClockTs = Date.now();
+      let fullMapOpen = false;
+
+      function updateClockAndHud() {
+        const G = window.Game;
+        if (!G || !G.started) return;
+        const now = Date.now();
+        const dtSec = (now - lastClockTs) / 1000;
+        lastClockTs = now;
+        // 1 hora real = 12h no jogo (2 horas reais = ciclo completo de 24h)
+        if (typeof G.gameHour !== 'number') G.gameHour = 8.0;
+        G.gameHour = (G.gameHour + (dtSec * 12) / 3600) % 24;
+
+        const clockEl = document.getElementById('hud-clock');
+        if (clockEl) {
+          const hh = String(Math.floor(G.gameHour)).padStart(2, '0');
+          const mm = String(Math.floor((G.gameHour % 1) * 60)).padStart(2, '0');
+          clockEl.textContent = hh + ':' + mm;
+        }
+      }
+
+      function drawMapOnCanvas(canvas, isFull) {
+        const G = window.Game;
+        if (!canvas || !G || !G.started) return;
+        const c = canvas.getContext('2d');
+        const w = canvas.width;
+        const h = canvas.height;
+        c.clearRect(0, 0, w, h);
+
+        // Fundo
+        c.fillStyle = isFull ? '#0b1220' : 'rgba(2,6,23,0.55)';
+        c.fillRect(0, 0, w, h);
+
+        const px = (G.mode === 'drive' && G.activeVehicle === 'moto' && G.motoGroup)
+          ? G.motoGroup.position.x
+          : ((G.mode === 'drive' && G.carGroup) ? G.carGroup.position.x : (G.player ? G.player.x : 0));
+        const pz = (G.mode === 'drive' && G.activeVehicle === 'moto' && G.motoGroup)
+          ? G.motoGroup.position.z
+          : ((G.mode === 'drive' && G.carGroup) ? G.carGroup.position.z : (G.player ? G.player.z : 0));
+
+        const scale = isFull ? 0.08 : 0.65;
+        const centerX = isFull ? -2200 : px;
+        const centerZ = isFull ? 0 : pz;
+
+        const toX = (wx) => w / 2 + (wx - centerX) * scale;
+        const toY = (wz) => h / 2 + (wz - centerZ) * scale;
+
+        // Rodovia principal
+        c.fillStyle = '#334155';
+        c.fillRect(toX(-4650), toY(-7.2), (3050 + 4650) * scale, Math.max(2, 14.4 * scale));
+
+        // Todas as construções registradas automaticamente em G.colliders
+        c.fillStyle = '#64748b';
+        if (Array.isArray(G.colliders)) {
+          for (let i = 0; i < G.colliders.length; i++) {
+            const b = G.colliders[i];
+            if (!b) continue;
+            const bw = Math.max(2, (b.maxX - b.minX) * scale);
+            const bh = Math.max(2, (b.maxZ - b.minZ) * scale);
+            c.fillRect(toX(b.minX), toY(b.minZ), bw, bh);
+          }
+        }
+
+        // DETRAN em azul
+        if (G.detranGroup && G.detranGroup.position) {
+          c.fillStyle = '#3b82f6';
+          c.fillRect(toX(G.detranGroup.position.x - 10), toY(G.detranGroup.position.z - 10), Math.max(4, 20 * scale), Math.max(4, 20 * scale));
+        }
+
+        // Rota verde até o destino
+        if (routeTarget) {
+          c.strokeStyle = '#22c55e';
+          c.lineWidth = isFull ? 3 : 2;
+          c.beginPath();
+          c.moveTo(toX(px), toY(pz));
+          c.lineTo(toX(routeTarget.x), toY(routeTarget.z));
+          c.stroke();
+
+          c.fillStyle = '#22c55e';
+          c.beginPath();
+          c.arc(toX(routeTarget.x), toY(routeTarget.z), isFull ? 6 : 3.5, 0, Math.PI * 2);
+          c.fill();
+        }
+
+        // Jogador (ponto verde neon)
+        c.fillStyle = '#4ade80';
+        c.beginPath();
+        c.arc(toX(px), toY(pz), isFull ? 5 : 4, 0, Math.PI * 2);
+        c.fill();
+
+        canvas._mapState = { centerX, centerZ, scale, w, h };
+      }
+
+      document.addEventListener('DOMContentLoaded', () => {
+        const freeBtn = document.getElementById('btn-free-money');
+        if (freeBtn) {
+          freeBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const G = window.Game;
+            if (!G) return;
+            G.money = (G.money || 0) + 100;
+            const loc = document.getElementById('hud-location');
+            if (loc) loc.textContent = 'Dinheiro • R$ ' + G.money.toFixed(2).replace('.', ',');
+            if (window.GameSave && typeof window.GameSave.save === 'function') window.GameSave.save();
+          });
+        }
+
+        const miniWrap = document.getElementById('minimap-wrap');
+        const fullModal = document.getElementById('fullmap-modal');
+        const fullCanvas = document.getElementById('fullmap-canvas');
+        const closeFull = document.getElementById('close-fullmap-x');
+        const clearRoute = document.getElementById('btn-clear-route');
+        const infoEl = document.getElementById('fullmap-info');
+
+        if (miniWrap && fullModal) {
+          miniWrap.addEventListener('click', (e) => {
+            e.stopPropagation();
+            fullMapOpen = true;
+            fullModal.classList.remove('hidden');
+            drawMapOnCanvas(fullCanvas, true);
+          });
+        }
+        if (closeFull && fullModal) {
+          closeFull.addEventListener('click', () => {
+            fullMapOpen = false;
+            fullModal.classList.add('hidden');
+          });
+        }
+        if (clearRoute) {
+          clearRoute.addEventListener('click', () => {
+            routeTarget = null;
+            if (infoEl) infoEl.textContent = 'Rota removida. Toque no mapa para traçar outra.';
+            drawMapOnCanvas(fullCanvas, true);
+          });
+        }
+        if (fullCanvas) {
+          fullCanvas.addEventListener('click', (e) => {
+            const st = fullCanvas._mapState;
+            if (!st) return;
+            const rect = fullCanvas.getBoundingClientRect();
+            const cx = ((e.clientX - rect.left) / rect.width) * st.w;
+            const cy = ((e.clientY - rect.top) / rect.height) * st.h;
+            const wx = (cx - st.w / 2) / st.scale + st.centerX;
+            const wz = (cy - st.h / 2) / st.scale + st.centerZ;
+            routeTarget = { x: wx, z: wz };
+            if (infoEl) infoEl.textContent = `Rota verde marcada em X: ${wx.toFixed(0)} | Z: ${wz.toFixed(0)}`;
+            drawMapOnCanvas(fullCanvas, true);
+          });
+        }
+
+        setInterval(() => {
+          updateClockAndHud();
+          const miniCanvas = document.getElementById('minimap-canvas');
+          if (miniCanvas) drawMapOnCanvas(miniCanvas, false);
+          if (fullMapOpen && fullCanvas) drawMapOnCanvas(fullCanvas, true);
+        }, 120);
+      });
+    })();
+  </script>
+  <script>
     window.Window = window;
     window.onerror = function (msg, url, line) {
       const box = document.createElement('div');
