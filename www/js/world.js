@@ -3302,6 +3302,126 @@ window.buildWorld = function (scene) {
         el._t = setTimeout(() => { el.style.display = 'none'; }, 2800);
       }
 
+      // Copinho 3D preso na câmera (primeira pessoa) com animação de encher e beber
+      const handCup = new THREE.Group();
+      handCup.visible = false;
+      handCup.position.set(0.24, -0.22, -0.44);
+      handCup.rotation.set(0.18, -0.25, 0.04);
+
+      const cupOuter = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.052, 0.036, 0.125, 16, 1, true),
+        new THREE.MeshLambertMaterial({ color: 0xf8fafc, side: THREE.DoubleSide })
+      );
+      handCup.add(cupOuter);
+
+      const cupBase = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.036, 0.036, 0.01, 16),
+        new THREE.MeshLambertMaterial({ color: 0xe2e8f0 })
+      );
+      cupBase.position.y = -0.06;
+      handCup.add(cupBase);
+
+      const cupRim = new THREE.Mesh(
+        new THREE.TorusGeometry(0.052, 0.0045, 8, 18),
+        new THREE.MeshLambertMaterial({ color: 0xffffff })
+      );
+      cupRim.rotation.x = Math.PI / 2;
+      cupRim.position.y = 0.062;
+      handCup.add(cupRim);
+
+      const coffeeLiquid = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.047, 0.036, 0.10, 14),
+        new THREE.MeshLambertMaterial({ color: 0x3b1f0e })
+      );
+      coffeeLiquid.position.y = -0.055;
+      coffeeLiquid.scale.y = 0.001;
+      coffeeLiquid.visible = false;
+      handCup.add(coffeeLiquid);
+
+      const pourStream = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.008, 0.011, 0.36, 10),
+        new THREE.MeshBasicMaterial({ color: 0x451a03 })
+      );
+      pourStream.position.set(0, 0.21, 0);
+      pourStream.visible = false;
+      handCup.add(pourStream);
+
+      let handAttached = false;
+      let coffeeBusy = false;
+
+      function attachHandCup() {
+        if (!handAttached && G.camera) {
+          G.camera.add(handCup);
+          handAttached = true;
+        }
+      }
+
+      function animateCoffeeFill(onDone) {
+        attachHandCup();
+        coffeeBusy = true;
+        handCup.visible = true;
+        coffeeLiquid.visible = true;
+        pourStream.visible = true;
+        const t0 = performance.now();
+        const dur = 1100;
+
+        function step(now) {
+          const p = Math.min(1, (now - t0) / dur);
+          coffeeLiquid.scale.y = Math.max(0.001, p);
+          coffeeLiquid.position.y = -0.055 + p * 0.05;
+          handCup.position.set(0.24 - Math.sin(p * Math.PI) * 0.04, -0.22 - Math.sin(p * Math.PI) * 0.02, -0.44);
+          if (p < 1) {
+            requestAnimationFrame(step);
+          } else {
+            pourStream.visible = false;
+            handCup.position.set(0.24, -0.22, -0.44);
+            coffeeBusy = false;
+            if (onDone) onDone();
+          }
+        }
+        requestAnimationFrame(step);
+      }
+
+      function animateCoffeeDrink(onDone) {
+        attachHandCup();
+        coffeeBusy = true;
+        handCup.visible = true;
+        coffeeLiquid.visible = true;
+        const t0 = performance.now();
+        const dur = 1350;
+
+        function step(now) {
+          const p = Math.min(1, (now - t0) / dur);
+          // Fase 1: sobe e emborca em direção à câmera / Fase 2: retorna
+          const tilt = p < 0.72 ? Math.sin((p / 0.72) * (Math.PI / 2)) : Math.cos(((p - 0.72) / 0.28) * (Math.PI / 2));
+          handCup.position.set(
+            0.24 * (1 - tilt * 0.85),
+            -0.22 + tilt * 0.14,
+            -0.44 + tilt * 0.16
+          );
+          handCup.rotation.set(
+            0.18 + tilt * 1.18,
+            -0.25 * (1 - tilt),
+            0.04
+          );
+          const left = Math.max(0.001, 1 - Math.max(0, (p - 0.15) / 0.65));
+          coffeeLiquid.scale.y = left;
+          coffeeLiquid.position.y = -0.055 + left * 0.05;
+
+          if (p < 1) {
+            requestAnimationFrame(step);
+          } else {
+            handCup.visible = false;
+            coffeeLiquid.visible = false;
+            handCup.position.set(0.24, -0.22, -0.44);
+            handCup.rotation.set(0.18, -0.25, 0.04);
+            coffeeBusy = false;
+            if (onDone) onDone();
+          }
+        }
+        requestAnimationFrame(step);
+      }
+
       function syncDrinkButton() {
         let btn = document.getElementById('btn-drink-coffee');
         if (G.holdingItem === 'coffeeCupFull') {
@@ -3313,13 +3433,16 @@ window.buildWorld = function (scene) {
             btn.textContent = '☕ Beber Café';
             btn.addEventListener('click', (e) => {
               e.stopPropagation();
-              G.holdingItem = null;
-              G.playerSleep = Math.max(0, (G.playerSleep || 0) - 15);
+              if (coffeeBusy) return;
               btn.style.display = 'none';
-              showCoffeeMsg('☕ Você bebeu o café! Sono reduzido.');
-              if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
-                window.GameAudio.playClick(640, 0.08);
-              }
+              animateCoffeeDrink(() => {
+                G.holdingItem = null;
+                G.playerSleep = Math.max(0, (G.playerSleep || 0) - 15);
+                showCoffeeMsg('☕ Você bebeu o café! Sono reduzido.');
+                if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+                  window.GameAudio.playClick(640, 0.08);
+                }
+              });
             });
             document.body.appendChild(btn);
           }
@@ -3331,13 +3454,18 @@ window.buildWorld = function (scene) {
 
       // Expõe ação global para ser chamada pelo toque na mira
       G.handleCoffeeAction = function (action) {
+        if (coffeeBusy) return true;
         const curDay = Math.floor((G.gameHour || 0) / 24);
         if (curDay !== G.coffeeLastDay) {
           G.coffeeLastDay = curDay;
           G.coffeeCupsLeft = 20;
         }
         if (action === 'coffeeCupDispenser') {
+          attachHandCup();
           G.holdingItem = 'coffeeCupEmpty';
+          handCup.visible = true;
+          coffeeLiquid.visible = false;
+          pourStream.visible = false;
           showCoffeeMsg('🥤 Copinho descartável na mão! Toque na garrafa para encher.');
           syncDrinkButton();
           return true;
@@ -3352,9 +3480,11 @@ window.buildWorld = function (scene) {
             return true;
           }
           G.coffeeCupsLeft--;
-          G.holdingItem = 'coffeeCupFull';
-          showCoffeeMsg(`☕ Café servido! Restam ${G.coffeeCupsLeft}/20 copinhos hoje.`);
-          syncDrinkButton();
+          showCoffeeMsg(`☕ Enchendo o copo... (${G.coffeeCupsLeft}/20 restantes hoje)`);
+          animateCoffeeFill(() => {
+            G.holdingItem = 'coffeeCupFull';
+            syncDrinkButton();
+          });
           return true;
         }
         return false;
