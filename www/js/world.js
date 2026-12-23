@@ -3414,20 +3414,59 @@ window.buildWorld = function (scene) {
         coffeeBusy = true;
         handCup.visible = true;
         coffeeLiquid.visible = true;
-        pourStream.visible = true;
+        pourStream.visible = false;
+
+        // Coloca o copo no espaço do mundo para ir exatamente até debaixo do bico da garrafa
+        ccGroup.updateMatrixWorld(true);
+        const startWorldPos = new THREE.Vector3();
+        handCup.getWorldPosition(startWorldPos);
+
+        const targetLocal = new THREE.Vector3(0, 0.068, 0.195); // debaixo do bico da garrafa
+        const targetWorldPos = targetLocal.clone().applyMatrix4(thermos.matrixWorld);
+
+        scene.add(handCup);
+        handCup.position.copy(startWorldPos);
+        handCup.rotation.set(0, 0, 0);
+
         const t0 = performance.now();
-        const dur = 1100;
+        const dur = 2100;
 
         function step(now) {
           const p = Math.min(1, (now - t0) / dur);
-          coffeeLiquid.scale.y = Math.max(0.001, p);
-          coffeeLiquid.position.y = -0.055 + p * 0.05;
-          handCup.position.set(0.24 - Math.sin(p * Math.PI) * 0.04, -0.22 - Math.sin(p * Math.PI) * 0.02, -0.44);
+
+          if (p < 0.25) {
+            // Fase 1: estende a mão levando o copinho até debaixo do bico
+            const k = Math.sin((p / 0.25) * (Math.PI / 2));
+            handCup.position.lerpVectors(startWorldPos, targetWorldPos, k);
+            spoutStream.visible = false;
+            tPumpBtn.position.y = 0.46;
+          } else if (p < 0.78) {
+            // Fase 2: bomba pressiona no topo e café sai do bico enchendo o copo
+            const f = (p - 0.25) / 0.53;
+            handCup.position.copy(targetWorldPos);
+            spoutStream.visible = true;
+            // 2 apertadas suaves no botão da garrafa
+            tPumpBtn.position.y = 0.46 - Math.abs(Math.sin(f * Math.PI * 2)) * 0.028;
+            coffeeLiquid.scale.y = Math.max(0.001, f);
+            coffeeLiquid.position.y = -0.055 + f * 0.05;
+          } else {
+            // Fase 3: para de sair café e o copo cheio volta para a mão do jogador
+            const b = (p - 0.78) / 0.22;
+            const k = Math.sin(b * (Math.PI / 2));
+            spoutStream.visible = false;
+            tPumpBtn.position.y = 0.46;
+            const camHandWorld = new THREE.Vector3(0.24, -0.22, -0.44).applyMatrix4(G.camera.matrixWorld);
+            handCup.position.lerpVectors(targetWorldPos, camHandWorld, k);
+          }
+
           if (p < 1) {
             requestAnimationFrame(step);
           } else {
-            pourStream.visible = false;
+            spoutStream.visible = false;
+            tPumpBtn.position.y = 0.46;
+            G.camera.add(handCup);
             handCup.position.set(0.24, -0.22, -0.44);
+            handCup.rotation.set(0.18, -0.25, 0.04);
             coffeeBusy = false;
             if (onDone) onDone();
           }
