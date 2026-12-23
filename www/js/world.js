@@ -3648,7 +3648,41 @@ window.buildWorld = function (scene) {
         handCup.visible = false;
         G.holdingItem = null;
         syncDrinkButton();
+
+        // Salva a posição do copinho para continuar lá ao sair e entrar de novo
+        try {
+          localStorage.setItem('vivendo_placed_coffee', JSON.stringify({
+            inCar: placedCupInCar,
+            x: placedCupMesh.position.x,
+            y: placedCupMesh.position.y,
+            z: placedCupMesh.position.z
+          }));
+        } catch (e) {}
       }
+
+      // Restaura o copinho salvo caso o jogador tenha deixado ele no chão ou no carro
+      try {
+        const savedCupRaw = localStorage.getItem('vivendo_placed_coffee');
+        if (savedCupRaw) {
+          const sc = JSON.parse(savedCupRaw);
+          if (sc && typeof sc.x === 'number') {
+            setTimeout(() => {
+              if (!placedCupMesh) placedCupMesh = createPlacedCupCopy();
+              const carObj = G.carGroup || G.carMesh || G.carObj || G.car;
+              if (sc.inCar && carObj) {
+                carObj.add(placedCupMesh);
+                placedCupMesh.position.set(sc.x, sc.y, sc.z);
+                placedCupInCar = true;
+              } else {
+                scene.add(placedCupMesh);
+                placedCupMesh.position.set(sc.x, sc.y, sc.z);
+                placedCupInCar = false;
+              }
+              placedCupMesh.visible = true;
+            }, 600);
+          }
+        }
+      } catch (e) {}
 
       G.pickupCoffeeCup = function () {
         if (!placedCupMesh || !placedCupMesh.visible) return;
@@ -3660,6 +3694,7 @@ window.buildWorld = function (scene) {
         coffeeLiquid.visible = true;
         coffeeLiquid.scale.y = 1;
         coffeeLiquid.position.y = -0.005;
+        try { localStorage.removeItem('vivendo_placed_coffee'); } catch (e) {}
         showCoffeeMsg('☕ Você pegou seu café de volta!');
         syncDrinkButton();
       };
