@@ -3053,9 +3053,9 @@ window.buildWorld = function (scene) {
     // ==================== CANTINHO DO CAFÉ (INTERIOR DO DETRAN) ====================
     (function buildCoffeeCorner() {
       const ccGroup = new THREE.Group();
-      // Deslocado para dentro da sala para não atravessar a parede externa (-4492.2)
+      // Deslocado para dentro da sala (X e Z) para não atravessar a parede lateral nem a frontal
       const ccWorldX = -4491.68;
-      const ccWorldZ = 24.8;
+      const ccWorldZ = 24.05;
       const ccWorldY = (typeof G.getSurfaceY === 'function') ? G.getSurfaceY(ccWorldX, ccWorldZ) : 47.92;
       ccGroup.position.set(ccWorldX, ccWorldY, ccWorldZ);
       ccGroup.rotation.y = Math.PI / 2;
