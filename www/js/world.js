@@ -3196,14 +3196,14 @@ window.buildWorld = function (scene) {
         return false;
       };
 
-      detranGroup.add(ccGroup);
+      scene.add(ccGroup);
 
-      // Colisão do armário
+      // Colisão do armário no mundo
       G.colliders.push({
-        minX: dx + 5.9 - cabW / 2,
-        maxX: dx + 5.9 + cabW / 2,
-        minZ: dz - 20.9 - cabD / 2,
-        maxZ: dz - 20.9 + cabD / 2
+        minX: ccWorldX - cabD / 2,
+        maxX: ccWorldX + cabD / 2,
+        minZ: ccWorldZ - cabW / 2,
+        maxZ: ccWorldZ + cabW / 2
       });
     })();
 
