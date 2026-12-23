@@ -2943,6 +2943,266 @@ window.buildWorld = function (scene) {
     addColumnPinePlanter(-2.2, -6.92);
     addColumnPinePlanter(2.2, -6.92);
 
+    // ==================== CANTINHO DO CAFÉ (INTERIOR DO DETRAN) ====================
+    (function buildCoffeeCorner() {
+      const ccGroup = new THREE.Group();
+      // Posicionado no canto interno direito do DETRAN (ajustável facilmente depois)
+      ccGroup.position.set(5.9, 0.22, -20.9);
+
+      // Estado diário da garrafa de café e do sono do personagem (preparado para o sistema de sono)
+      if (typeof G.coffeeCupsLeft !== 'number') G.coffeeCupsLeft = 20;
+      if (typeof G.coffeeLastDay !== 'number') G.coffeeLastDay = Math.floor((G.gameHour || 0) / 24);
+      if (typeof G.playerSleep !== 'number') G.playerSleep = 0;
+
+      // Textura procedural de mármore branco com veios cinza
+      const marbleCv = document.createElement('canvas');
+      marbleCv.width = 256;
+      marbleCv.height = 128;
+      const mCtx = marbleCv.getContext('2d');
+      mCtx.fillStyle = '#f8fafc';
+      mCtx.fillRect(0, 0, 256, 128);
+      mCtx.strokeStyle = 'rgba(100,116,139,0.28)';
+      mCtx.lineWidth = 2;
+      for (let v = 0; v < 14; v++) {
+        mCtx.beginPath();
+        let vx = Math.random() * 256;
+        let vy = Math.random() * 128;
+        mCtx.moveTo(vx, vy);
+        for (let s = 0; s < 6; s++) {
+          vx += (Math.random() - 0.35) * 44;
+          vy += (Math.random() - 0.45) * 24;
+          mCtx.lineTo(vx, vy);
+        }
+        mCtx.stroke();
+      }
+      const marbleTex = new THREE.CanvasTexture(marbleCv);
+      const whiteWoodMat = new THREE.MeshLambertMaterial({ color: 0xf8fafc });
+      const handleMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
+      const marbleMat = new THREE.MeshLambertMaterial({ map: marbleTex });
+
+      // Armário branco (2.0m x 0.88m x 0.62m)
+      const cabW = 2.0, cabH = 0.88, cabD = 0.62;
+      const cabinet = new THREE.Mesh(new THREE.BoxGeometry(cabW, cabH, cabD), whiteWoodMat);
+      cabinet.position.y = cabH / 2;
+      cabinet.castShadow = true;
+      cabinet.receiveShadow = true;
+      ccGroup.add(cabinet);
+
+      // Divisórias frontais: 2 portas à esquerda + 3 gavetas à direita
+      const seamMat = new THREE.MeshLambertMaterial({ color: 0xcbd5e1 });
+      // Portas
+      [-0.68, -0.22].forEach((px) => {
+        const door = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.72, 0.03), seamMat);
+        door.position.set(px, 0.44, cabD / 2 + 0.005);
+        ccGroup.add(door);
+      });
+      // Puxadores das portas
+      [-0.52, -0.38].forEach((hx) => {
+        const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.04, 8), handleMat);
+        knob.rotation.x = Math.PI / 2;
+        knob.position.set(hx, 0.52, cabD / 2 + 0.03);
+        ccGroup.add(knob);
+      });
+      // 3 gavetas à direita
+      [0.20, 0.44, 0.68].forEach((gy) => {
+        const drawer = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.20, 0.03), seamMat);
+        drawer.position.set(0.46, gy, cabD / 2 + 0.005);
+        ccGroup.add(drawer);
+        const pull = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.025, 0.035), handleMat);
+        pull.position.set(0.46, gy, cabD / 2 + 0.03);
+        ccGroup.add(pull);
+      });
+
+      // Tampo de mármore
+      const counterTop = new THREE.Mesh(new THREE.BoxGeometry(cabW + 0.08, 0.06, cabD + 0.08), marbleMat);
+      counterTop.position.y = cabH + 0.03;
+      counterTop.castShadow = true;
+      counterTop.receiveShadow = true;
+      ccGroup.add(counterTop);
+      const topY = cabH + 0.06;
+
+      // Quadro decorado "Cantinho do Café" com seta apontando para baixo
+      const signCv = document.createElement('canvas');
+      signCv.width = 512;
+      signCv.height = 256;
+      const sCtx = signCv.getContext('2d');
+      sCtx.fillStyle = '#3b2416';
+      sCtx.fillRect(0, 0, 512, 256);
+      sCtx.strokeStyle = '#fbbf24';
+      sCtx.lineWidth = 10;
+      sCtx.strokeRect(14, 14, 484, 228);
+      sCtx.fillStyle = '#fef3c7';
+      sCtx.font = 'bold 48px sans-serif';
+      sCtx.textAlign = 'center';
+      sCtx.fillText('☕ Cantinho do Café', 256, 98);
+      sCtx.fillStyle = '#fbbf24';
+      sCtx.font = 'bold 78px sans-serif';
+      sCtx.fillText('↓', 256, 198);
+      const signTex = new THREE.CanvasTexture(signCv);
+      const signMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(1.55, 0.78, 0.05),
+        new THREE.MeshBasicMaterial({ map: signTex })
+      );
+      signMesh.position.set(0, 1.98, -cabD / 2 + 0.05);
+      ccGroup.add(signMesh);
+
+      // Garrafa térmica grande de café (interativa)
+      const thermos = new THREE.Group();
+      thermos.position.set(-0.28, topY, 0.02);
+      const tBody = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.11, 0.13, 0.42, 16),
+        new THREE.MeshLambertMaterial({ color: 0x1e293b })
+      );
+      tBody.position.y = 0.21;
+      tBody.userData = { action: 'coffeeThermos', label: 'Garrafa de Café (20 copos/dia)' };
+      thermos.add(tBody);
+      const tTop = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.10, 0.11, 0.08, 16),
+        new THREE.MeshLambertMaterial({ color: 0x0f172a })
+      );
+      tTop.position.y = 0.46;
+      tTop.userData = { action: 'coffeeThermos', label: 'Garrafa de Café (20 copos/dia)' };
+      thermos.add(tTop);
+      const tHandle = new THREE.Mesh(
+        new THREE.BoxGeometry(0.03, 0.22, 0.08),
+        new THREE.MeshLambertMaterial({ color: 0x334155 })
+      );
+      tHandle.position.set(-0.13, 0.25, 0);
+      thermos.add(tHandle);
+      ccGroup.add(thermos);
+
+      // Centro / dispensador de copinhos descartáveis (interativo)
+      const disp = new THREE.Group();
+      disp.position.set(0.14, topY, 0.04);
+      const dTube = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.055, 0.055, 0.34, 14),
+        new THREE.MeshLambertMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.85 })
+      );
+      dTube.position.y = 0.17;
+      dTube.userData = { action: 'coffeeCupDispenser', label: 'Pegar Copinho Descartável' };
+      disp.add(dTube);
+      const dBase = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.075, 0.075, 0.04, 14),
+        new THREE.MeshLambertMaterial({ color: 0x475569 })
+      );
+      dBase.position.y = 0.02;
+      dBase.userData = { action: 'coffeeCupDispenser', label: 'Pegar Copinho Descartável' };
+      disp.add(dBase);
+      ccGroup.add(disp);
+
+      // Decoração: pratinhos, xícara e jarrinho de flor
+      const plateMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+      [-0.72, -0.66].forEach((px, idx) => {
+        const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.08, 0.018, 14), plateMat);
+        plate.position.set(px, topY + 0.01 + idx * 0.02, -0.06);
+        ccGroup.add(plate);
+      });
+      const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.038, 0.08, 12), plateMat);
+      mug.position.set(-0.62, topY + 0.04, 0.14);
+      ccGroup.add(mug);
+
+      // Jarrinho de flor à direita
+      const vase = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.07, 0.05, 0.18, 12),
+        new THREE.MeshLambertMaterial({ color: 0x94a3b8 })
+      );
+      vase.position.set(0.68, topY + 0.09, -0.04);
+      ccGroup.add(vase);
+      const flowerColors = [0xf43f5e, 0xfbbf24, 0xfb7185];
+      flowerColors.forEach((fc, idx) => {
+        const ang = (idx / 3) * Math.PI * 2;
+        const fl = new THREE.Mesh(
+          new THREE.SphereGeometry(0.045, 8, 8),
+          new THREE.MeshLambertMaterial({ color: fc })
+        );
+        fl.position.set(0.68 + Math.cos(ang) * 0.04, topY + 0.24, -0.04 + Math.sin(ang) * 0.04);
+        ccGroup.add(fl);
+      });
+
+      // Toast e botão rápido de beber café
+      function showCoffeeMsg(msg) {
+        let el = document.getElementById('coffee-toast');
+        if (!el) {
+          el = document.createElement('div');
+          el.id = 'coffee-toast';
+          el.style.cssText = 'position:fixed;top:76px;left:50%;transform:translateX(-50%);background:rgba(15,23,42,0.9);color:#fef3c7;padding:8px 16px;border-radius:10px;border:1px solid #fbbf24;font-size:13px;font-weight:700;z-index:1200;pointer-events:none;';
+          document.body.appendChild(el);
+        }
+        el.textContent = msg;
+        el.style.display = 'block';
+        clearTimeout(el._t);
+        el._t = setTimeout(() => { el.style.display = 'none'; }, 2800);
+      }
+
+      function syncDrinkButton() {
+        let btn = document.getElementById('btn-drink-coffee');
+        if (G.holdingItem === 'coffeeCupFull') {
+          if (!btn) {
+            btn = document.createElement('button');
+            btn.id = 'btn-drink-coffee';
+            btn.type = 'button';
+            btn.style.cssText = 'position:fixed;left:50%;bottom:120px;transform:translateX(-50%);padding:10px 18px;border-radius:12px;border:2px solid #fbbf24;background:#451a03;color:#fef3c7;font-size:14px;font-weight:800;z-index:1100;cursor:pointer;';
+            btn.textContent = '☕ Beber Café';
+            btn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              G.holdingItem = null;
+              G.playerSleep = Math.max(0, (G.playerSleep || 0) - 15);
+              btn.style.display = 'none';
+              showCoffeeMsg('☕ Você bebeu o café! Sono reduzido.');
+              if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+                window.GameAudio.playClick(640, 0.08);
+              }
+            });
+            document.body.appendChild(btn);
+          }
+          btn.style.display = 'block';
+        } else if (btn) {
+          btn.style.display = 'none';
+        }
+      }
+
+      // Expõe ação global para ser chamada pelo toque na mira
+      G.handleCoffeeAction = function (action) {
+        const curDay = Math.floor((G.gameHour || 0) / 24);
+        if (curDay !== G.coffeeLastDay) {
+          G.coffeeLastDay = curDay;
+          G.coffeeCupsLeft = 20;
+        }
+        if (action === 'coffeeCupDispenser') {
+          G.holdingItem = 'coffeeCupEmpty';
+          showCoffeeMsg('🥤 Copinho descartável na mão! Toque na garrafa para encher.');
+          syncDrinkButton();
+          return true;
+        }
+        if (action === 'coffeeThermos') {
+          if (G.holdingItem !== 'coffeeCupEmpty') {
+            showCoffeeMsg('Pegue primeiro um copinho descartável ao lado!');
+            return true;
+          }
+          if (G.coffeeCupsLeft <= 0) {
+            showCoffeeMsg('☕ Acabou o café! A garrafa só será reposta amanhã.');
+            return true;
+          }
+          G.coffeeCupsLeft--;
+          G.holdingItem = 'coffeeCupFull';
+          showCoffeeMsg(`☕ Café servido! Restam ${G.coffeeCupsLeft}/20 copinhos hoje.`);
+          syncDrinkButton();
+          return true;
+        }
+        return false;
+      };
+
+      detranGroup.add(ccGroup);
+
+      // Colisão do armário
+      G.colliders.push({
+        minX: dx + 5.9 - cabW / 2,
+        maxX: dx + 5.9 + cabW / 2,
+        minZ: dz - 20.9 - cabD / 2,
+        maxZ: dz - 20.9 + cabD / 2
+      });
+    })();
+
     scene.add(detranGroup);
     G.detranGroup = detranGroup;
 
