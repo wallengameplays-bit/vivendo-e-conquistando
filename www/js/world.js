@@ -3205,7 +3205,8 @@ window.buildWorld = function (scene) {
         new THREE.BoxGeometry(1.55, 0.78, 0.05),
         new THREE.MeshBasicMaterial({ map: signTex })
       );
-      signMesh.position.set(0, 1.98, -cabD / 2 + 0.05);
+      // Recuado para encostar diretamente na parede em vez de ficar flutuando sobre o balcão
+      signMesh.position.set(0, 1.98, -cabD / 2 - 0.14);
       ccGroup.add(signMesh);
 
       // Garrafa térmica grande de café (interativa)
