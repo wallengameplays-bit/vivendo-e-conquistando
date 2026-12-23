@@ -3067,6 +3067,9 @@ window.buildWorld = function (scene) {
       tTop.position.y = 0.46;
       tTop.userData = { action: 'coffeeThermos', label: 'Garrafa de Café (20 copos/dia)' };
       thermos.add(tTop);
+      if (Array.isArray(G.interactables)) {
+        G.interactables.push(tBody, tTop);
+      }
       const tHandle = new THREE.Mesh(
         new THREE.BoxGeometry(0.03, 0.22, 0.08),
         new THREE.MeshLambertMaterial({ color: 0x334155 })
