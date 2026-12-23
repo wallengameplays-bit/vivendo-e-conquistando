@@ -587,6 +587,12 @@
     }
 
     if (t.action === 'toggleDetranDoor') {
+      if (G.detranIsOpen === false) {
+        if (typeof showNotification === 'function') {
+          showNotification('🔒 DETRAN fechado! Horário: 08:00 às 18:00.');
+        }
+        return;
+      }
       if (window.GameDetran && typeof window.GameDetran.toggleDoor === 'function') {
         window.GameDetran.toggleDoor();
       }
