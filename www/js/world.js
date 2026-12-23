@@ -197,6 +197,24 @@ window.buildWorld = function (scene) {
       bestY = Math.max(bestY, cityY + 0.045);
     }
 
+    // Superfície do DETRAN (estacionamento, calçada e rampa central)
+    if (G.detranGroup && G.detranGroup.position) {
+      const dx = G.detranGroup.position.x;
+      const dz = G.detranGroup.position.z;
+      const lx = x - dx;
+      const lz = z - dz;
+      const baseY = G.detranGroup.position.y || 0;
+      if (lx >= -13.5 && lx <= 13.5 && lz >= -23.1 && lz <= -18.0) {
+        if (Math.abs(lx) <= 4.0) {
+          bestY = Math.max(bestY, baseY + 0.08); // Rampa central rebaixada
+        } else {
+          bestY = Math.max(bestY, baseY + 0.22); // Calçada elevada
+        }
+      } else if (lx >= -13.5 && lx <= 13.5 && lz > -18.0 && lz <= 6.2) {
+        bestY = Math.max(bestY, baseY + 0.045); // Pátio / estacionamento
+      }
+    }
+
     return bestY;
   };
 
