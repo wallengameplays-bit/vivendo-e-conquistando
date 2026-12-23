@@ -2555,6 +2555,16 @@ window.buildWorld = function (scene) {
 
     detranGroup.add(attendant);
 
+    // Expediente do DETRAN: Atendente aparece somente das 08:00 às 18:00
+    function syncDetranHours() {
+      const h = (typeof G.gameHour === 'number') ? ((G.gameHour % 24) + 24) % 24 : 12;
+      const isOpen = (h >= 8.0 && h < 18.0);
+      attendant.visible = isOpen;
+      aHit.visible = false;
+    }
+    setInterval(syncDetranHours, 500);
+    syncDetranHours();
+
     // Rodapé cinza escuro dividido nas laterais (deixando o vão da porta totalmente livre)
     const plinthFrontL = new THREE.Mesh(new THREE.BoxGeometry(6.1, 0.75, 0.55), plinthMat);
     plinthFrontL.position.set(-5.05, 0.375, -5.82);
