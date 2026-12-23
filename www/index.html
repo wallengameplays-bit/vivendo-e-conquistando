@@ -1055,12 +1055,8 @@
         if (freeBtn) {
           freeBtn.addEventListener('click', (e) => {
             e.stopPropagation();
-            const G = window.Game;
-            if (!G) return;
-            G.money = (G.money || 0) + 100;
-            const loc = document.getElementById('hud-location');
-            if (loc) loc.textContent = 'Dinheiro • R$ ' + G.money.toFixed(2).replace('.', ',');
-            if (window.GameSave && typeof window.GameSave.save === 'function') window.GameSave.save();
+            // Desativado até a publicação na Play Store com anúncio premiado (AdMob).
+            // Quando a monetização estiver ativa, chamar o anúncio aqui e só somar +100 ao concluir.
           });
         }
 
