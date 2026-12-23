@@ -3104,8 +3104,8 @@ window.buildWorld = function (scene) {
     // ==================== CANTINHO DO CAFÉ (INTERIOR DO DETRAN) ====================
     (function buildCoffeeCorner() {
       const ccGroup = new THREE.Group();
-      // Encostado na parede (-4491.96) e elevado (+0.22) para não afundar a gaveta/porta no piso
-      const ccWorldX = -4491.96;
+      // Mais encostado na parede (-4492.04) sem atravessar e elevado (+0.22) para não afundar no piso
+      const ccWorldX = -4492.04;
       const ccWorldZ = 26.45;
       const ccWorldY = ((typeof G.getSurfaceY === 'function') ? G.getSurfaceY(ccWorldX, ccWorldZ) : 47.92) + 0.22;
       ccGroup.position.set(ccWorldX, ccWorldY, ccWorldZ);
