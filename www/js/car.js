@@ -2342,6 +2342,26 @@ window.buildCar = function (scene) {
 
     winFrame.add(createSideGlass(-0.02, -0.91, -0.32, -0.91, 0.86));
 
+    // Retrovisor externo (abre e fecha junto com a porta)
+    const extMirrorGroup = new THREE.Group();
+    extMirrorGroup.position.set(sideSign * 0.05, 0.43, -0.18);
+    const extStem = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.032, 0.045), darkMetal);
+    extStem.position.set(sideSign * 0.045, 0, 0);
+    extMirrorGroup.add(extStem);
+    const extHousing = makeBodyMesh(new THREE.BoxGeometry(0.16, 0.10, 0.055));
+    extHousing.position.set(sideSign * 0.12, 0.015, -0.012);
+    extMirrorGroup.add(extHousing);
+    const extGlass = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.135, 0.078),
+      new THREE.MeshBasicMaterial({ color: 0x94a3b8 })
+    );
+    extGlass.position.set(sideSign * 0.12, 0.015, -0.041);
+    extGlass.rotation.y = Math.PI;
+    extMirrorGroup.add(extGlass);
+    doorPivot.add(extMirrorGroup);
+    if (sideSign > 0) G.mirrorGlassL = extGlass;
+    else G.mirrorGlassR = extGlass;
+
     const handle = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.025, 0.11), chromeMat);
     handle.position.set(sideSign * 0.04, 0.31, -0.78);
     doorPivot.add(handle);
