@@ -318,17 +318,18 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       const tpDist = 3.6;
       const tpHeight = G.player.crouching ? 1.15 : 1.75;
       const orbitYaw = G.player.yaw + G.camOrbitYaw;
-      const orbitPitch = Math.max(-0.85, Math.min(0.85, G.player.pitch + G.camOrbitPitch));
+      const orbitPitch = Math.max(-1.35, Math.min(1.35, G.player.pitch + G.camOrbitPitch));
       const backX = Math.sin(orbitYaw) * Math.cos(orbitPitch) * tpDist;
       const backZ = Math.cos(orbitYaw) * Math.cos(orbitPitch) * tpDist;
       const backY = -Math.sin(orbitPitch) * tpDist;
+      const pivotY = baseTerrainY + tpHeight * 0.72;
       cam.position.set(
         G.player.x + backX,
-        Math.max(baseTerrainY + 0.45, G.player.y + backY + 0.35),
+        Math.max(baseTerrainY + 0.18, pivotY + backY),
         G.player.z + backZ
       );
       cam.up.set(0, 1, 0);
-      cam.lookAt(G.player.x, baseTerrainY + tpHeight * 0.72, G.player.z);
+      cam.lookAt(G.player.x, pivotY, G.player.z);
     } else {
       cam.position.set(G.player.x, G.player.y, G.player.z);
       cam.up.set(0, 1, 0);
