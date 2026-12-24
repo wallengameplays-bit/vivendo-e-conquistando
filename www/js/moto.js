@@ -413,9 +413,10 @@ window.GameMoto = (function () {
     ctx.font = 'bold 18px sans-serif';
     ctx.fillText('N', 341, 38);
 
-    ctx.fillStyle = powered ? '#2563eb' : '#1e3a8a';
+    const hlOn = powered && !!G.motoHeadlights;
+    ctx.fillStyle = hlOn ? '#3b82f6' : (powered ? '#1e3a8a' : '#0f172a');
     ctx.fillRect(384, 22, 46, 30);
-    ctx.fillStyle = powered ? '#ffffff' : '#64748b';
+    ctx.fillStyle = hlOn ? '#ffffff' : '#64748b';
     ctx.font = 'bold 14px sans-serif';
     ctx.fillText('≡D', 407, 38);
 
