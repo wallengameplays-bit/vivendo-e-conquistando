@@ -167,7 +167,7 @@
           const isCenterOrbit = G.mode === 'walk' && G.thirdPerson && touchState.lookStartX < window.innerWidth * 0.72;
           if (isCenterOrbit) {
             G.camOrbitYaw = (G.camOrbitYaw || 0) - dx * sens;
-            G.camOrbitPitch = Math.max(-0.85, Math.min(0.85, (G.camOrbitPitch || 0) - dy * sens));
+            G.camOrbitPitch = Math.max(-1.35, Math.min(1.35, (G.camOrbitPitch || 0) - dy * sens));
           } else {
             G.player.yaw -= dx * sens;
             G.player.pitch = Math.max(-1.25, Math.min(1.25, (G.player.pitch || 0) - dy * sens));
