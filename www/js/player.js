@@ -313,11 +313,15 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     }
 
     if (G.thirdPerson) {
+      if (typeof G.camOrbitYaw !== 'number') G.camOrbitYaw = 0;
+      if (typeof G.camOrbitPitch !== 'number') G.camOrbitPitch = 0;
       const tpDist = 3.6;
       const tpHeight = G.player.crouching ? 1.15 : 1.75;
-      const backX = Math.sin(G.player.yaw) * Math.cos(G.player.pitch) * tpDist;
-      const backZ = Math.cos(G.player.yaw) * Math.cos(G.player.pitch) * tpDist;
-      const backY = -Math.sin(G.player.pitch) * tpDist;
+      const orbitYaw = G.player.yaw + G.camOrbitYaw;
+      const orbitPitch = Math.max(-0.85, Math.min(0.85, G.player.pitch + G.camOrbitPitch));
+      const backX = Math.sin(orbitYaw) * Math.cos(orbitPitch) * tpDist;
+      const backZ = Math.cos(orbitYaw) * Math.cos(orbitPitch) * tpDist;
+      const backY = -Math.sin(orbitPitch) * tpDist;
       cam.position.set(
         G.player.x + backX,
         Math.max(baseTerrainY + 0.45, G.player.y + backY + 0.35),
