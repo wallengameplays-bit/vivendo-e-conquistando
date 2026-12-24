@@ -1228,6 +1228,25 @@ window.buildCar = function (scene) {
   windshield.renderOrder = 2;
   sprung.add(windshield);
 
+  // Retrovisor interno (preso no topo do para-brisa)
+  const intMirrorGroup = new THREE.Group();
+  intMirrorGroup.position.set(0, 1.46, 0.43);
+  const intStem = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.09, 6), darkMetal);
+  intStem.position.set(0, 0.045, 0.03);
+  intStem.rotation.x = 0.35;
+  intMirrorGroup.add(intStem);
+  const intHousing = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.068, 0.025), darkMetal);
+  intMirrorGroup.add(intHousing);
+  const intGlass = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.22, 0.052),
+    new THREE.MeshBasicMaterial({ color: 0x94a3b8 })
+  );
+  intGlass.position.set(0, 0, -0.014);
+  intGlass.rotation.y = Math.PI;
+  intMirrorGroup.add(intGlass);
+  sprung.add(intMirrorGroup);
+  G.mirrorGlassCenter = intGlass;
+
   const stickerCanvas = document.createElement('canvas');
   stickerCanvas.width = 256;
   stickerCanvas.height = 192;
