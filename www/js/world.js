@@ -306,15 +306,18 @@ window.buildWorld = function (scene) {
   buildRibbon(4.85, 5.05, 0.07, 0xf8fafc, false);
   buildRibbon(-0.14, 0.14, 0.07, 0xfacc15, false);
 
-  // ==================== SISTEMA AUTOMÁTICO DE POSTES DE RUA ====================
+  // ==================== SISTEMA AUTOMÁTICO DE POSTES E REDE ELÉTRICA ====================
   G.streetLightBulbs = [];
   G.streetLightPoints = [];
 
-  const poleMat = new THREE.MeshLambertMaterial({ color: 0x475569 });
-  const poleBaseMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
-  const lampHeadMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
-  const lampGlowOffMat = new THREE.MeshBasicMaterial({ color: 0x94a3b8 });
+  const poleMat = new THREE.MeshLambertMaterial({ color: 0x64748b });      // Concreto cinza
+  const poleBaseMat = new THREE.MeshLambertMaterial({ color: 0x475569 });  // Base do poste
+  const crossArmMat = new THREE.MeshLambertMaterial({ color: 0x334155 });  // Cruzeta
+  const insulatorMat = new THREE.MeshLambertMaterial({ color: 0x1e293b }); // Isoladores
+  const lampHeadMat = new THREE.MeshLambertMaterial({ color: 0x94a3b8 });  // Luminária metálica
+  const lampGlowOffMat = new THREE.MeshBasicMaterial({ color: 0xcbd5e1 });
   const lampGlowOnMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+  const wireMat = new THREE.LineBasicMaterial({ color: 0x111827 });        // Fios escuros
 
   function createSingleStreetLight(px, pz, rotY, addPointLight) {
     const baseY = G.getTerrainHeight(px, pz);
@@ -322,32 +325,70 @@ window.buildWorld = function (scene) {
     poleGroup.position.set(px, baseY, pz);
     poleGroup.rotation.y = rotY;
 
-    const footing = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.35, 8), poleBaseMat);
-    footing.position.y = 0.175;
+    // Base de concreto reforçada
+    const footing = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.25, 0.4, 8), poleBaseMat);
+    footing.position.y = 0.2;
     poleGroup.add(footing);
 
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.13, 6.2, 8), poleMat);
-    shaft.position.y = 3.25;
+    // Poste principal de concreto (7.6m de altura)
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.16, 7.6, 8), poleMat);
+    shaft.position.y = 3.8;
     shaft.castShadow = true;
     poleGroup.add(shaft);
 
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.10, 1.85), poleMat);
-    arm.position.set(0, 6.22, 0.85);
-    arm.rotation.x = -0.08;
+    // Cruzeta no topo (perpendicular ao braço da luminária, acompanhando a rua)
+    const crossArmY = 7.35;
+    const crossArm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 2.2), crossArmMat);
+    crossArm.position.set(0, crossArmY, 0);
+    poleGroup.add(crossArm);
+
+    // Mãos francesas (suportes diagonais em V abaixo da cruzeta)
+    const braceGeo = new THREE.BoxGeometry(0.05, 0.05, 0.92);
+    const braceL = new THREE.Mesh(braceGeo, crossArmMat);
+    braceL.position.set(0, crossArmY - 0.34, -0.34);
+    braceL.rotation.x = Math.PI / 4;
+    poleGroup.add(braceL);
+
+    const braceR = new THREE.Mesh(braceGeo, crossArmMat);
+    braceR.position.set(0, crossArmY - 0.34, 0.34);
+    braceR.rotation.x = -Math.PI / 4;
+    poleGroup.add(braceR);
+
+    // 3 Isoladores de porcelana em cima da cruzeta
+    const insulatorOffsetsZ = [-0.95, 0, 0.95];
+    insulatorOffsetsZ.forEach((iz) => {
+      const ins = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.075, 0.22, 6), insulatorMat);
+      ins.position.set(0, crossArmY + 0.18, iz);
+      poleGroup.add(ins);
+    });
+
+    // Braço inclinado da luminária (apontado para +Z local, que é o centro da rua)
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.04, 2.75, 6), crossArmMat);
+    arm.position.set(0, 5.85, 1.02);
+    arm.rotation.x = 0.88;
     poleGroup.add(arm);
 
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 0.62), lampHeadMat);
-    head.position.set(0, 6.28, 1.65);
+    // Ponta curvada para frente segurando a luminária
+    const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, 0.72, 6), crossArmMat);
+    tip.position.set(0, 6.68, 2.28);
+    tip.rotation.x = 1.42;
+    poleGroup.add(tip);
+
+    // Luminária oval estilo rede pública
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.18, 0.62), lampHeadMat);
+    head.position.set(0, 6.72, 2.55);
     poleGroup.add(head);
 
-    const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.06, 0.46), lampGlowOffMat);
-    bulb.position.set(0, 6.19, 1.65);
+    // Lâmpada (acende à noite)
+    const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.08, 0.44), lampGlowOffMat);
+    bulb.position.set(0, 6.62, 2.55);
     poleGroup.add(bulb);
     G.streetLightBulbs.push(bulb);
 
+    // Luz real otimizada (1 a cada 2 postes para não pesar no FPS)
     if (addPointLight) {
-      const pLight = new THREE.PointLight(0xfef3c7, 0, 26);
-      pLight.position.set(0, 5.8, 1.65);
+      const pLight = new THREE.PointLight(0xfef3c7, 0, 28);
+      pLight.position.set(0, 6.1, 2.55);
       poleGroup.add(pLight);
       G.streetLightPoints.push(pLight);
     }
@@ -355,17 +396,41 @@ window.buildWorld = function (scene) {
     scene.add(poleGroup);
 
     G.colliders.push({
-      minX: px - 0.22,
-      maxX: px + 0.22,
-      minZ: pz - 0.22,
-      maxZ: pz + 0.22
+      minX: px - 0.24,
+      maxX: px + 0.24,
+      minZ: pz - 0.24,
+      maxZ: pz + 0.24
     });
+
+    // Retorna os pontos de conexão dos fios no mundo (para ligar até o próximo poste)
+    const worldY = baseY + crossArmY + 0.22;
+    const cosR = Math.cos(rotY);
+    const sinR = Math.sin(rotY);
+    const toWorld = (lx, ly, lz) => new THREE.Vector3(
+      px + lx * cosR + lz * sinR,
+      ly,
+      pz - lx * sinR + lz * cosR
+    );
+
+    return {
+      topWires: insulatorOffsetsZ.map((iz) => toWorld(0, worldY, iz)),
+      lowWire: toWorld(0, baseY + 5.1, 0)
+    };
+  }
+
+  // Cria um fio com leve barriga natural (catenária) entre dois pontos
+  function connectWire(pA, pB, sag) {
+    const mid = new THREE.Vector3().addVectors(pA, pB).multiplyScalar(0.5);
+    mid.y -= sag;
+    const curve = new THREE.QuadraticBezierCurve3(pA, mid, pB);
+    const geo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(6));
+    scene.add(new THREE.Line(geo, wireMat));
   }
 
   G.addStreetLights = function (x1, z1, x2, z2, opts = {}) {
     const spacing = opts.spacing || 28;
     const offset = opts.offset || 7.8;
-    const mode = opts.mode || 'alternate';
+    const mode = opts.mode || 'left';
     const realLightEvery = opts.realLightEvery || 2;
 
     const dx = x2 - x1;
@@ -378,6 +443,9 @@ window.buildWorld = function (scene) {
     const perpX = -dirZ;
     const perpZ = dirX;
 
+    let prevLeft = null;
+    let prevRight = null;
+
     const steps = Math.floor(len / spacing);
     for (let i = 0; i <= steps; i++) {
       const dist = i * spacing;
@@ -386,21 +454,35 @@ window.buildWorld = function (scene) {
       const isNearHouseYard = (cx >= -28 && cx <= 28);
       const useRealLight = (i % realLightEvery === 0);
 
-      if (mode === 'both' || mode === 'left' || (mode === 'alternate' && i % 2 === 0)) {
+      if (mode === 'both' || mode === 'left') {
         const lx = cx + perpX * offset;
         const lz = cz + perpZ * offset;
         if (!(isNearHouseYard && lz < 0)) {
           const rotY = Math.atan2(-perpX, -perpZ);
-          createSingleStreetLight(lx, lz, rotY, useRealLight);
+          const cur = createSingleStreetLight(lx, lz, rotY, useRealLight);
+          if (prevLeft) {
+            for (let w = 0; w < 3; w++) connectWire(prevLeft.topWires[w], cur.topWires[w], 0.55);
+            connectWire(prevLeft.lowWire, cur.lowWire, 0.72);
+          }
+          prevLeft = cur;
+        } else {
+          prevLeft = null;
         }
       }
 
-      if (mode === 'both' || mode === 'right' || (mode === 'alternate' && i % 2 === 1)) {
+      if (mode === 'both' || mode === 'right') {
         const rx = cx - perpX * offset;
         const rz = cz - perpZ * offset;
         if (!(isNearHouseYard && rz < 0)) {
           const rotY = Math.atan2(perpX, perpZ);
-          createSingleStreetLight(rx, rz, rotY, useRealLight);
+          const cur = createSingleStreetLight(rx, rz, rotY, useRealLight);
+          if (prevRight) {
+            for (let w = 0; w < 3; w++) connectWire(prevRight.topWires[w], cur.topWires[w], 0.55);
+            connectWire(prevRight.lowWire, cur.lowWire, 0.72);
+          }
+          prevRight = cur;
+        } else {
+          prevRight = null;
         }
       }
     }
@@ -411,13 +493,14 @@ window.buildWorld = function (scene) {
     const isNight = (h >= 17.5 || h < 6.0);
     const mat = isNight ? lampGlowOnMat : lampGlowOffMat;
     G.streetLightBulbs.forEach((b) => { b.material = mat; });
-    G.streetLightPoints.forEach((l) => { l.intensity = isNight ? 1.35 : 0; });
+    G.streetLightPoints.forEach((l) => { l.intensity = isNight ? 1.45 : 0; });
   }
   setInterval(syncAllStreetLights, 500);
   syncAllStreetLights();
 
-  G.addStreetLights(-4270, 0, -4600, 0, { spacing: 26, offset: 7.8, mode: 'alternate', realLightEvery: 2 });
-  G.addStreetLights(2440, 0, 3000, 0, { spacing: 26, offset: 7.8, mode: 'alternate', realLightEvery: 2 });
+  // Happy City e Wall City com postes + fios ligando um no outro
+  G.addStreetLights(-4270, 0, -4600, 0, { spacing: 28, offset: 7.8, mode: 'left', realLightEvery: 2 });
+  G.addStreetLights(2440, 0, 3000, 0, { spacing: 28, offset: 7.8, mode: 'left', realLightEvery: 2 });
 
   // ==================== QUEBRA-MOLA + PLACAS ====================
   function buildSpeedBumpAndSigns() {
