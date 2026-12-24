@@ -2153,7 +2153,8 @@ window.buildWorld = function (scene) {
     backBoard.position.z = depth * 0.225;
     signGroup.add(backBoard);
 
-    const frontMat = new THREE.MeshLambertMaterial({ color: mainColor });
+    const frontMat = new THREE.MeshLambertMaterial({ color: mainColor, emissive: 0x000000, emissiveIntensity: 0 });
+    signGroup.userData.frontMat = frontMat;
     const sideShadowMat = new THREE.MeshLambertMaterial({ color: 0xb45309 });
     const pixelGeo = new THREE.BoxGeometry(cellSize * 1.02, cellSize * 1.02, depth);
     const baseGeo = new THREE.BoxGeometry(cellSize * 1.08, cellSize * 1.08, depth * 0.65);
