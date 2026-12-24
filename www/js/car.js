@@ -962,6 +962,20 @@ window.buildCar = function (scene) {
   wellBottom.position.set(0, 0.24, -1.49);
   sprung.add(wellBottom);
 
+  // Zona clicável do inventário do Porta-Malas (300 L)
+  const trunkCargoHit = new THREE.Mesh(
+    new THREE.BoxGeometry(1.28, 0.48, 0.82),
+    new THREE.MeshBasicMaterial({ visible: false })
+  );
+  trunkCargoHit.position.set(0, 0.62, -1.49);
+  trunkCargoHit.userData = {
+    action: 'openCargoModal',
+    storageId: 'trunk',
+    label: 'Abrir Porta-Malas (300 L)'
+  };
+  sprung.add(trunkCargoHit);
+  G.interactables.push(trunkCargoHit);
+
   [-0.42, 0.42].forEach((lx) => {
     const rail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 1.25), darkMetal);
     rail.position.set(lx, 0.30, 1.35);
