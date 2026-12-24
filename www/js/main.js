@@ -631,6 +631,16 @@
       return;
     }
 
+    // Se a mira visual estiver mostrando "Abrir Porta-Malas (300 L)", abre o modal mesmo se outro objeto (como ghost de Encaixar) estiver em G.currentTarget
+    const aimHintEl = document.getElementById('aim-hint');
+    if (aimHintEl && !aimHintEl.classList.contains('hidden') && aimHintEl.textContent && aimHintEl.textContent.includes('300 L')) {
+      const trunkOpenNow = (G.parts && G.parts.trunk && G.parts.trunk.open) || (G.assembly && G.assembly.trunk === false);
+      if (trunkOpenNow && typeof G.openCargoModal === 'function') {
+        G.openCargoModal('trunk');
+        return;
+      }
+    }
+
     if ((t.action === 'coffeeCupDispenser' || t.action === 'coffeeThermos') && typeof G.handleCoffeeAction === 'function') {
       G.handleCoffeeAction(t.action);
       return;
