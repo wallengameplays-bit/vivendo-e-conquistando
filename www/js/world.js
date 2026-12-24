@@ -3854,19 +3854,10 @@ window.buildWorld = function (scene) {
         if (G.holdingItem !== 'coffeeCupFull') return;
         if (!placedCupMesh) placedCupMesh = createPlacedCupCopy();
 
-        // Verifica se o jogador está perto do carro (até 4.5m)
+        // Agora o botão "Soltar" sempre apoia o copo no chão na sua frente.
+        // Para guardar dentro do carro, use o modal do Porta-Malas (300 L).
         const carObj = G.carGroup || G.carMesh || G.carObj || G.car;
-        const pPos = G.player ? new THREE.Vector3(G.player.x, G.player.y || 0, G.player.z) : null;
-        let putInCar = false;
-
-        if (carObj && pPos && carObj.position) {
-          const dx = pPos.x - carObj.position.x;
-          const dz = pPos.z - carObj.position.z;
-          const distCarXZ = Math.hypot(dx, dz);
-          if (distCarXZ < 4.5) {
-            putInCar = true;
-          }
-        }
+        const putInCar = false;
 
         if (putInCar && carObj) {
           // Coloca dentro do carro (se porta-malas estiver aberto, vai na área traseira; senão no assoalho)
