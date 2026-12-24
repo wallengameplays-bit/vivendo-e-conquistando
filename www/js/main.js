@@ -911,7 +911,9 @@
       return;
     }
     if (t.action === 'headlights') {
-      G.headlights = !G.headlights;
+      const isMotoNow = G.mode === 'moto' || (G.mode === 'drive' && G.activeVehicle === 'moto');
+      if (isMotoNow) G.motoHeadlights = !G.motoHeadlights;
+      else G.headlights = !G.headlights;
       if (window.GameAudio) window.GameAudio.playClick(600, 0.06);
       return;
     }
