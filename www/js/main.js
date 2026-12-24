@@ -2108,6 +2108,66 @@
     }
 
     if (renderer && G.scene && G.camera) {
+      // Atualiza os 3 retrovisores quando estiver dirigindo na câmera interna
+      if (G.started && G.mode === 'drive' && G.camMode === 0 && G.carGroup && (G.mirrorGlassL || G.mirrorGlassR || G.mirrorGlassCenter)) {
+        if (!G._mirrorSys) {
+          const mkRT = (w, h) => {
+            const rt = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+            rt.texture.wrapS = THREE.RepeatWrapping;
+            rt.texture.repeat.x = -1;
+            rt.texture.offset.x = 1;
+            return rt;
+          };
+          G._mirrorSys = {
+            rtL: mkRT(160, 96),
+            rtR: mkRT(160, 96),
+            rtC: mkRT(224, 64),
+            camL: new THREE.PerspectiveCamera(50, 160 / 96, 0.25, 180),
+            camR: new THREE.PerspectiveCamera(50, 160 / 96, 0.25, 180),
+            camC: new THREE.PerspectiveCamera(44, 224 / 64, 0.3, 200),
+            wp: new THREE.Vector3(),
+            tp: new THREE.Vector3(),
+            bound: false
+          };
+        }
+        const ms = G._mirrorSys;
+        if (!ms.bound) {
+          if (G.mirrorGlassL) { G.mirrorGlassL.material.map = ms.rtL.texture; G.mirrorGlassL.material.color.setHex(0xffffff); G.mirrorGlassL.material.needsUpdate = true; }
+          if (G.mirrorGlassR) { G.mirrorGlassR.material.map = ms.rtR.texture; G.mirrorGlassR.material.color.setHex(0xffffff); G.mirrorGlassR.material.needsUpdate = true; }
+          if (G.mirrorGlassCenter) { G.mirrorGlassCenter.material.map = ms.rtC.texture; G.mirrorGlassCenter.material.color.setHex(0xffffff); G.mirrorGlassCenter.material.needsUpdate = true; }
+          ms.bound = true;
+        }
+        G.carGroup.updateMatrixWorld(true);
+        const oldTarget = renderer.getRenderTarget();
+
+        if (G.mirrorGlassL) {
+          G.mirrorGlassL.getWorldPosition(ms.wp);
+          ms.tp.set(2.2, 0.9, -12).applyMatrix4(G.carGroup.matrixWorld);
+          ms.camL.position.copy(ms.wp);
+          ms.camL.lookAt(ms.tp);
+          renderer.setRenderTarget(ms.rtL);
+          renderer.render(G.scene, ms.camL);
+        }
+        if (G.mirrorGlassR) {
+          G.mirrorGlassR.getWorldPosition(ms.wp);
+          ms.tp.set(-2.2, 0.9, -12).applyMatrix4(G.carGroup.matrixWorld);
+          ms.camR.position.copy(ms.wp);
+          ms.camR.lookAt(ms.tp);
+          renderer.setRenderTarget(ms.rtR);
+          renderer.render(G.scene, ms.camR);
+        }
+        if (G.mirrorGlassCenter) {
+          G.mirrorGlassCenter.getWorldPosition(ms.wp);
+          ms.tp.set(0, 1.15, -18).applyMatrix4(G.carGroup.matrixWorld);
+          ms.camC.position.copy(ms.wp);
+          ms.camC.lookAt(ms.tp);
+          renderer.setRenderTarget(ms.rtC);
+          renderer.render(G.scene, ms.camC);
+        }
+
+        renderer.setRenderTarget(oldTarget);
+      }
+
       renderer.render(G.scene, G.camera);
     }
   }
