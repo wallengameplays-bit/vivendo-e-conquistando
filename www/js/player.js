@@ -1047,6 +1047,17 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       return;
     }
 
+    if (u.action === 'openCargoModal') {
+      const trunkOpen = (G.parts && G.parts.trunk && G.parts.trunk.open) || (G.assembly && G.assembly.trunk === false);
+      if (u.storageId === 'trunk' && !trunkOpen) {
+        hintEl.textContent = 'Abra a tampa do porta-malas primeiro';
+      } else {
+        hintEl.textContent = '🧳 Toque: ' + u.label;
+      }
+      hintEl.classList.remove('hidden');
+      return;
+    }
+
     if (u.action === 'toggleHouseOpenable' && u.openable) {
       const stateTxt = u.openable.open ? 'Fechar' : 'Abrir';
       hintEl.textContent = `🏠 Toque: ${stateTxt} (${u.label.replace(/^Abrir\/Fechar\s*/i, '')})`;
