@@ -163,8 +163,15 @@
           }
 
           const sens = 0.0042;
-          G.player.yaw -= dx * sens;
-          G.player.pitch = Math.max(-1.25, Math.min(1.25, (G.player.pitch || 0) - dy * sens));
+          // Em 3ª pessoa a pé: deslizar no meio da tela gira apenas a câmera em órbita livre
+          const isCenterOrbit = G.mode === 'walk' && G.thirdPerson && touchState.lookStartX < window.innerWidth * 0.72;
+          if (isCenterOrbit) {
+            G.camOrbitYaw = (G.camOrbitYaw || 0) - dx * sens;
+            G.camOrbitPitch = Math.max(-0.85, Math.min(0.85, (G.camOrbitPitch || 0) - dy * sens));
+          } else {
+            G.player.yaw -= dx * sens;
+            G.player.pitch = Math.max(-1.25, Math.min(1.25, (G.player.pitch || 0) - dy * sens));
+          }
           G.lastCamTouchTime = performance.now();
           break;
         }
