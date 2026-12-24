@@ -257,7 +257,16 @@ window.updateCarPhysics = function (dt) {
     if (typeof G.batteryCharge !== 'number') G.batteryCharge = 100;
 
     if (kmDelta > 0) {
-      const wearMult = oilOverdue ? 2.5 : 1.0;
+      const oilLvl = typeof G.engineOil === 'number' ? G.engineOil : 100;
+      let oilLevelMult = 1.0;
+      if (oilLvl < 50 && oilLvl >= 20) {
+        // Óleo baixo: desgaste sobe gradualmente de 1.0x até 4.0x por km
+        oilLevelMult = 1.0 + ((50 - oilLvl) / 30) * 3.0;
+      } else if (oilLvl < 20) {
+        // Óleo crítico/quase seco: desgaste severo de 8.0x até 12.0x por km
+        oilLevelMult = 8.0 + ((20 - Math.max(0, oilLvl)) / 20) * 4.0;
+      }
+      const wearMult = (oilOverdue ? 2.5 : 1.0) * oilLevelMult;
       const wearRates = {
         block: 0.015,
         head: 0.025,
