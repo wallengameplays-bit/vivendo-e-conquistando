@@ -714,9 +714,19 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     }
   }
 
+  const crosshairEl = document.getElementById('crosshair');
+  if (crosshairEl) {
+    crosshairEl.style.display = (G.mode === 'walk' && G.thirdPerson) ? 'none' : '';
+  }
+
   const hintEl = document.getElementById('aim-hint');
   if (!hintEl || !raycaster) return;
   hintEl.style.pointerEvents = 'none';
+  if (G.mode === 'walk' && G.thirdPerson) {
+    G.currentTarget = null;
+    hintEl.classList.add('hidden');
+    return;
+  }
 
   raycaster.setFromCamera(new THREE.Vector2(0, 0), cam);
   const allHits = raycaster.intersectObjects(G.interactables, false);
