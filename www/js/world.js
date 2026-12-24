@@ -2203,6 +2203,55 @@ window.buildWorld = function (scene) {
   westSign3D.rotation.y = -Math.PI / 2;
   scene.add(westSign3D);
 
+  // ==================== ILUMINAÇÃO AUTOMÁTICA DO POSTO BOM PREÇO ====================
+  (function setupGasStationLighting() {
+    const ceilingLampMats = [];
+    const canopyLights = [];
+    const lampGeo = new THREE.BoxGeometry(2.2, 0.12, 0.72);
+
+    // 6 lâmpadas retangulares embutidas no teto (forro) da cobertura
+    [-4.2, 0, 4.2].forEach((ox) => {
+      [-2.2, 2.2].forEach((oz) => {
+        const lMat = new THREE.MeshBasicMaterial({ color: 0xcbd5e1 });
+        const lamp = new THREE.Mesh(lampGeo, lMat);
+        lamp.position.set(stX + 4 + ox, cityY + 5.04, stZ + 2 + oz);
+        scene.add(lamp);
+        ceilingLampMats.push(lMat);
+      });
+    });
+
+    // 2 luzes principais embaixo da cobertura para iluminar bombas e carro sem pesar no FPS
+    [-3.2, 3.2].forEach((ox) => {
+      const pLight = new THREE.PointLight(0xfffbeb, 0, 22);
+      pLight.position.set(stX + 4 + ox, cityY + 4.75, stZ + 2);
+      scene.add(pLight);
+      canopyLights.push(pLight);
+    });
+
+    const stationSigns = [frontSign3D, eastSign3D, westSign3D];
+
+    function syncGasStationLights() {
+      const h = (typeof G.gameHour === 'number') ? ((G.gameHour % 24) + 24) % 24 : 12;
+      const isNight = (h >= 17.5 || h < 6.0);
+
+      // Lâmpadas do forro e iluminação sobre as bombas
+      ceilingLampMats.forEach((m) => { m.color.setHex(isNight ? 0xffffff : 0x94a3b8); });
+      canopyLights.forEach((l) => { l.intensity = isNight ? 1.65 : 0; });
+
+      // Letreiros "POSTO BOM PREÇO" acesos à noite
+      stationSigns.forEach((s) => {
+        const fm = s && s.userData && s.userData.frontMat;
+        if (fm) {
+          fm.emissive.setHex(isNight ? 0xfacc15 : 0x000000);
+          fm.emissiveIntensity = isNight ? 1.15 : 0;
+        }
+      });
+    }
+
+    setInterval(syncGasStationLights, 500);
+    syncGasStationLights();
+  })();
+
   function createFuelPump(id, label, pricePerLiter, accentColor, px, pz) {
     const pg = new THREE.Group();
     pg.position.set(px, cityY + 0.045, pz);
