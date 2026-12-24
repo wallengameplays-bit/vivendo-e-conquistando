@@ -1566,6 +1566,32 @@
           }
         });
 
+        // Controle dos espelhos retrovisores 3D salvo no localStorage
+        const MIRROR_KEY = 'vivendo_mirrors_enabled';
+        const mirrorBtn = document.getElementById('gfx-btn-mirrors');
+        function syncMirrorGfxBtn() {
+          const saved = localStorage.getItem(MIRROR_KEY);
+          const on = saved === null ? true : saved === '1';
+          if (window.Game) window.Game.mirrorsEnabled = on;
+          if (mirrorBtn) {
+            mirrorBtn.textContent = on ? 'ON' : 'OFF (Leve)';
+            mirrorBtn.style.background = on ? '#16a34a' : '#475569';
+          }
+        }
+        if (mirrorBtn) {
+          mirrorBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const cur = localStorage.getItem(MIRROR_KEY);
+            const next = !(cur === null ? true : cur === '1');
+            localStorage.setItem(MIRROR_KEY, next ? '1' : '0');
+            syncMirrorGfxBtn();
+            if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+              window.GameAudio.playClick(next ? 640 : 360, 0.06);
+            }
+          });
+        }
+        syncMirrorGfxBtn();
+
         updateQualityButtonsUI(getSavedQuality());
       }
 
