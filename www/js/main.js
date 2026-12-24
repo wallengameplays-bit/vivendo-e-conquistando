@@ -1395,6 +1395,37 @@
     bindInstantTap(document.getElementById('close-settings'), closeSettingsModal);
     bindInstantTap(document.getElementById('close-settings-x'), closeSettingsModal);
 
+    // Botão para ligar/desligar a função espelho dos retrovisores (economiza FPS no celular)
+    if (settingsModal && !document.getElementById('btn-toggle-mirrors')) {
+      const mirrorRow = document.createElement('div');
+      mirrorRow.style.cssText = 'margin:10px 0;padding:8px 10px;border-radius:10px;background:rgba(15,23,42,0.75);border:1px solid #334155;display:flex;align-items:center;justify-content:space-between;gap:8px;';
+      const mirrorLbl = document.createElement('span');
+      mirrorLbl.style.cssText = 'font-size:12px;font-weight:700;color:#e2e8f0;';
+      mirrorLbl.textContent = '🪞 Espelhos retrovisores (3D)';
+      const mirrorBtn = document.createElement('button');
+      mirrorBtn.id = 'btn-toggle-mirrors';
+      mirrorBtn.type = 'button';
+      mirrorBtn.className = 'btn';
+      mirrorBtn.style.cssText = 'padding:6px 12px;border-radius:8px;font-size:12px;font-weight:800;color:#fff;border:none;cursor:pointer;';
+      const syncMirrorBtn = () => {
+        const on = G.mirrorsEnabled !== false;
+        mirrorBtn.textContent = on ? 'ON' : 'OFF (Leve)';
+        mirrorBtn.style.background = on ? '#16a34a' : '#475569';
+      };
+      syncMirrorBtn();
+      bindInstantTap(mirrorBtn, () => {
+        G.mirrorsEnabled = (G.mirrorsEnabled === false);
+        syncMirrorBtn();
+        if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+          window.GameAudio.playClick(G.mirrorsEnabled ? 640 : 360, 0.06);
+        }
+      });
+      mirrorRow.appendChild(mirrorLbl);
+      mirrorRow.appendChild(mirrorBtn);
+      const modalBody = document.getElementById('tab-char-content') || settingsModal;
+      modalBody.appendChild(mirrorRow);
+    }
+
     // Abas: Personagem / Calculadora
     const tabCharBtn = document.getElementById('tab-char-btn');
     const tabCalcBtn = document.getElementById('tab-calc-btn');
