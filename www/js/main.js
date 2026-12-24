@@ -618,6 +618,19 @@
       return;
     }
 
+    if (t.action === 'openCargoModal') {
+      const storageId = t.storageId || 'trunk';
+      const trunkOpen = (G.parts && G.parts.trunk && G.parts.trunk.open) || (G.assembly && G.assembly.trunk === false);
+      if (storageId === 'trunk' && !trunkOpen) {
+        if (window.GameAudio) window.GameAudio.playClick(180, 0.06);
+        return;
+      }
+      if (typeof G.openCargoModal === 'function') {
+        G.openCargoModal(storageId);
+      }
+      return;
+    }
+
     if ((t.action === 'coffeeCupDispenser' || t.action === 'coffeeThermos') && typeof G.handleCoffeeAction === 'function') {
       G.handleCoffeeAction(t.action);
       return;
