@@ -1840,6 +1840,175 @@
         if (modal) modal.classList.add('hidden');
       });
     }
+
+    // ==================== SISTEMA UNIVERSAL DE CARGA (PORTA-MALAS 300 L / FUTURO RACK) ====================
+    (function setupCargoSystem() {
+      const CARGO_DEFS = {
+        trunk: { title: '🧳 Porta-Malas — Barão 76', capacity: 300 },
+        roofRack: { title: '📦 Rack de Teto — Barão 76', capacity: 250 }
+      };
+      const ITEM_VOLUMES = {
+        toolbox: { label: 'Maleta', vol: 25 },
+        jerrycan: { label: 'Galão Gas.', vol: 20 },
+        jack: { label: 'Macaco', vol: 20 },
+        coolantBottle: { label: 'Aditivo', vol: 5 },
+        oilBottle1: { label: 'Óleo 1L', vol: 5 },
+        oilBottle2: { label: 'Óleo 1L', vol: 5 },
+        oilBottle3: { label: 'Óleo 1L', vol: 5 },
+        oilBottle4: { label: 'Óleo 1L', vol: 5 },
+        brakeBottle: { label: 'Fluido Freio', vol: 5 },
+        diffOilBottle: { label: 'Óleo Dif.', vol: 5 },
+        oilDrainPan: { label: 'Bacia Óleo', vol: 15 },
+        wheelFL: { label: 'Roda', vol: 40 },
+        wheelFR: { label: 'Roda', vol: 40 },
+        wheelRL: { label: 'Roda', vol: 40 },
+        wheelRR: { label: 'Roda', vol: 40 },
+        battery: { label: 'Bateria', vol: 20 },
+        radiator: { label: 'Radiador', vol: 25 },
+        alternator: { label: 'Alternador', vol: 15 },
+        starter: { label: 'Motor Part.', vol: 15 },
+        carburetor: { label: 'Carburador', vol: 10 },
+        head: { label: 'Cabeçote', vol: 30 },
+        block: { label: 'Bloco Motor', vol: 80 }
+      };
+      function getItemInfo(id) {
+        if (ITEM_VOLUMES[id]) return ITEM_VOLUMES[id];
+        if (id && id.startsWith('pitGrate')) return { label: 'Grelha', vol: 25 };
+        return { label: id, vol: 15 };
+      }
+      function getMeshForItem(id) {
+        if (id === 'toolbox') return G.toolboxMesh;
+        if (id === 'jack') return G.jackMesh;
+        if (id === 'hoist') return G.hoistMesh;
+        if (G.fluidMeshes && G.fluidMeshes[id]) return G.fluidMeshes[id];
+        if (G.looseMeshes && G.looseMeshes[id]) return G.looseMeshes[id];
+        return null;
+      }
+      function ensureCargo() {
+        if (!G.cargo) G.cargo = { trunk: [], roofRack: [] };
+        if (!Array.isArray(G.cargo.trunk)) G.cargo.trunk = [];
+        if (!Array.isArray(G.cargo.roofRack)) G.cargo.roofRack = [];
+      }
+      function calcUsedLiters(storageId) {
+        ensureCargo();
+        return G.cargo[storageId].reduce((sum, id) => sum + getItemInfo(id).vol, 0);
+      }
+
+      const cargoModal = document.getElementById('cargo-modal');
+      const cargoTitle = document.getElementById('cargo-title');
+      const cargoCapText = document.getElementById('cargo-capacity-text');
+      const cargoCapBar = document.getElementById('cargo-capacity-bar');
+      const cargoStoreBtn = document.getElementById('cargo-store-btn');
+      const cargoGrid = document.getElementById('cargo-grid');
+      const cargoMsg = document.getElementById('cargo-msg');
+      const closeCargoX = document.getElementById('close-cargo-x');
+      let activeStorageId = 'trunk';
+
+      function renderCargoModal() {
+        ensureCargo();
+        const def = CARGO_DEFS[activeStorageId] || CARGO_DEFS.trunk;
+        const items = G.cargo[activeStorageId];
+        const used = calcUsedLiters(activeStorageId);
+        const pct = Math.min(100, Math.round((used / def.capacity) * 100));
+
+        if (cargoTitle) cargoTitle.textContent = def.title;
+        if (cargoCapText) cargoCapText.textContent = `Ocupado: ${used} / ${def.capacity} L`;
+        if (cargoCapBar) {
+          cargoCapBar.style.width = pct + '%';
+          cargoCapBar.style.background = pct >= 90 ? '#ef4444' : (pct >= 70 ? '#eab308' : '#22c55e');
+        }
+        if (cargoStoreBtn) {
+          if (G.holdingItem && G.holdingItem !== 'wrench') {
+            const info = getItemInfo(G.holdingItem);
+            cargoStoreBtn.textContent = `📥 Guardar ${info.label} (${info.vol} L)`;
+            cargoStoreBtn.disabled = false;
+            cargoStoreBtn.style.opacity = '1';
+          } else {
+            cargoStoreBtn.textContent = '📥 Segure um item para guardar';
+            cargoStoreBtn.disabled = true;
+            cargoStoreBtn.style.opacity = '0.55';
+          }
+        }
+        if (cargoGrid) {
+          cargoGrid.innerHTML = '';
+          if (items.length === 0) {
+            cargoGrid.innerHTML = '<div style="grid-column:1/-1;font-size:11px;color:#94a3b8;text-align:center;padding:12px;">Vazio</div>';
+          } else {
+            items.forEach((id, idx) => {
+              const info = getItemInfo(id);
+              const cell = document.createElement('button');
+              cell.type = 'button';
+              cell.className = 'btn';
+              cell.style.cssText = 'padding:8px 4px;font-size:11px;background:#1e293b;border:1px solid #475569;border-radius:8px;display:flex;flex-direction:column;align-items:center;gap:2px;';
+              cell.innerHTML = `<span style="color:#f8fafc;font-weight:700;">${info.label}</span><span style="color:#4ade80;font-size:10px;">${info.vol} L</span>`;
+              cell.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (G.holdingItem) {
+                  if (cargoMsg) cargoMsg.textContent = '⚠️ Solte o item da mão antes de retirar outro.';
+                  return;
+                }
+                items.splice(idx, 1);
+                G.holdingItem = id;
+                const mesh = getMeshForItem(id);
+                if (mesh && G.scene && mesh.parent !== G.scene) {
+                  G.scene.add(mesh);
+                }
+                if (cargoMsg) cargoMsg.textContent = `✅ ${info.label} retirado!`;
+                if (window.GameAudio) window.GameAudio.playClick(520, 0.06);
+                renderCargoModal();
+              });
+              cargoGrid.appendChild(cell);
+            });
+          }
+        }
+      }
+
+      if (cargoStoreBtn) {
+        cargoStoreBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          ensureCargo();
+          const held = G.holdingItem;
+          if (!held || held === 'wrench') return;
+          const def = CARGO_DEFS[activeStorageId] || CARGO_DEFS.trunk;
+          const info = getItemInfo(held);
+          const used = calcUsedLiters(activeStorageId);
+          if (used + info.vol > def.capacity) {
+            if (cargoMsg) cargoMsg.textContent = `❌ Sem espaço! Faltam ${(used + info.vol) - def.capacity} L.`;
+            if (window.GameAudio) window.GameAudio.playClick(200, 0.08);
+            return;
+          }
+          G.cargo[activeStorageId].push(held);
+          const mesh = getMeshForItem(held);
+          // Prende o objeto dentro do porta-malas para nunca atravessar o chão
+          if (mesh && G.carGroup) {
+            const slotIdx = G.cargo[activeStorageId].length - 1;
+            const col = (slotIdx % 3) - 1;
+            const row = Math.floor(slotIdx / 3) % 2;
+            G.carGroup.add(mesh);
+            mesh.position.set(col * 0.34, 0.50 + Math.floor(slotIdx / 6) * 0.22, -1.35 - row * 0.28);
+            mesh.rotation.set(0, 0, 0);
+          }
+          G.holdingItem = null;
+          if (cargoMsg) cargoMsg.textContent = `✅ ${info.label} guardado (${info.vol} L)!`;
+          if (window.GameAudio) window.GameAudio.playClick(640, 0.06);
+          renderCargoModal();
+        });
+      }
+
+      if (closeCargoX && cargoModal) {
+        closeCargoX.addEventListener('click', (e) => {
+          e.stopPropagation();
+          cargoModal.classList.add('hidden');
+        });
+      }
+
+      G.openCargoModal = function (storageId) {
+        activeStorageId = storageId || 'trunk';
+        if (cargoMsg) cargoMsg.textContent = '';
+        renderCargoModal();
+        if (cargoModal) cargoModal.classList.remove('hidden');
+      };
+    })();
   }
 
   // ==================== ATUALIZAÇÃO DO HUD ====================
