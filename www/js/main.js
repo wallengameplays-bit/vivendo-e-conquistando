@@ -1847,7 +1847,7 @@
       const hideLights = !isDriving || (isMoto && G.camMode !== 4 && G.camMode !== 0);
       btnLights.classList.toggle('hidden', hideLights);
       btnLights.style.display = hideLights ? 'none' : '';
-      btnLights.textContent = G.headlights ? '💡 ON' : '💡 OFF';
+      btnLights.textContent = (isMoto ? G.motoHeadlights : G.headlights) ? '💡 ON' : '💡 OFF';
     }
 
     const btnDrop = document.getElementById('btn-drop');
