@@ -1859,6 +1859,7 @@
         brakeBottle: { label: 'Fluido Freio', vol: 5 },
         diffOilBottle: { label: 'Óleo Dif.', vol: 5 },
         oilDrainPan: { label: 'Bacia Óleo', vol: 15 },
+        coffeeCupFull: { label: 'Copo de Café', vol: 2 },
         wheelFL: { label: 'Roda', vol: 40 },
         wheelFR: { label: 'Roda', vol: 40 },
         wheelRL: { label: 'Roda', vol: 40 },
