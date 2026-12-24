@@ -2114,8 +2114,20 @@
     }
 
     if (renderer && G.scene && G.camera) {
-      // Atualiza os 3 retrovisores quando estiver dirigindo na câmera interna
-      if (G.started && G.mode === 'drive' && G.camMode === 0 && G.carGroup && (G.mirrorGlassL || G.mirrorGlassR || G.mirrorGlassCenter)) {
+      // Se os retrovisores estiverem desligados nas configurações, restaura o vidro leve
+      if (G.mirrorsEnabled === false && G._mirrorSys && G._mirrorSys.bound) {
+        [G.mirrorGlassL, G.mirrorGlassR, G.mirrorGlassCenter].forEach((m) => {
+          if (m && m.material) {
+            m.material.map = null;
+            m.material.color.setHex(0x94a3b8);
+            m.material.needsUpdate = true;
+          }
+        });
+        G._mirrorSys.bound = false;
+      }
+
+      // Atualiza os 3 retrovisores quando estiver dirigindo na câmera interna e com a opção ligada
+      if (G.mirrorsEnabled !== false && G.started && G.mode === 'drive' && G.camMode === 0 && G.carGroup && (G.mirrorGlassL || G.mirrorGlassR || G.mirrorGlassCenter)) {
         if (!G._mirrorSys) {
           const mkRT = (w, h) => {
             const rt = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
