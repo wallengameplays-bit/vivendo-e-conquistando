@@ -466,6 +466,25 @@ window.GameMoto = (function () {
 
     drawTitanDashboard(speedKmh, G.motoFuel, G.motoOdometer, Math.abs(G.motoSpeed || 0) < 0.25);
 
+    // Farol 3D funcional da Motoca 99
+    if (typeof THREE !== 'undefined') {
+      let motoBeam = G.motoGroup.getObjectByName('motoca_headlight_beam');
+      if (!motoBeam) {
+        motoBeam = new THREE.SpotLight(0xfffbeb, 0, 32, Math.PI / 5.5, 0.55, 1.2);
+        motoBeam.name = 'motoca_headlight_beam';
+        motoBeam.position.set(0, 0.88, 0.72);
+        const beamTarget = new THREE.Object3D();
+        beamTarget.name = 'motoca_headlight_target';
+        beamTarget.position.set(0, 0.15, 10.5);
+        G.motoGroup.add(beamTarget);
+        motoBeam.target = beamTarget;
+        G.motoGroup.add(motoBeam);
+      }
+      const beamOn = !!G.motoHeadlights && G.motoIgnition !== false;
+      motoBeam.intensity = beamOn ? 3.2 : 0;
+      motoBeam.visible = beamOn;
+    }
+
     if (!ridingMoto) {
       G.motoWheelieHold = 0;
       return;
