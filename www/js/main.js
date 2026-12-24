@@ -10,6 +10,8 @@
   if (typeof G.carColor !== 'number') G.carColor = 0x22c55e;
   if (!G.gear) G.gear = 'N';
   if (typeof G.devGpsEnabled !== 'boolean') G.devGpsEnabled = false;
+  if (typeof G.mirrorsEnabled !== 'boolean') G.mirrorsEnabled = true;
+  if (typeof G.motoHeadlights !== 'boolean') G.motoHeadlights = false;
 
   // ==================== CONTROLES DE TOQUE NA TELA ====================
   const touchState = {
