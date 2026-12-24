@@ -3967,7 +3967,7 @@ window.buildWorld = function (scene) {
             btnPlace.id = 'btn-place-coffee';
             btnPlace.type = 'button';
             btnPlace.style.cssText = 'padding:10px 16px;border-radius:12px;border:2px solid #38bdf8;background:#0f172a;color:#e0f2fe;font-size:13px;font-weight:800;cursor:pointer;';
-            btnPlace.textContent = '📦 Soltar no chão';
+            btnPlace.textContent = '📦 Soltar';
             btnPlace.addEventListener('click', (e) => {
               e.stopPropagation();
               if (coffeeBusy) return;
