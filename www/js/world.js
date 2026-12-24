@@ -306,6 +306,119 @@ window.buildWorld = function (scene) {
   buildRibbon(4.85, 5.05, 0.07, 0xf8fafc, false);
   buildRibbon(-0.14, 0.14, 0.07, 0xfacc15, false);
 
+  // ==================== SISTEMA AUTOMÁTICO DE POSTES DE RUA ====================
+  G.streetLightBulbs = [];
+  G.streetLightPoints = [];
+
+  const poleMat = new THREE.MeshLambertMaterial({ color: 0x475569 });
+  const poleBaseMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
+  const lampHeadMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+  const lampGlowOffMat = new THREE.MeshBasicMaterial({ color: 0x94a3b8 });
+  const lampGlowOnMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+
+  function createSingleStreetLight(px, pz, rotY, addPointLight) {
+    const baseY = G.getTerrainHeight(px, pz);
+    const poleGroup = new THREE.Group();
+    poleGroup.position.set(px, baseY, pz);
+    poleGroup.rotation.y = rotY;
+
+    const footing = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.35, 8), poleBaseMat);
+    footing.position.y = 0.175;
+    poleGroup.add(footing);
+
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.13, 6.2, 8), poleMat);
+    shaft.position.y = 3.25;
+    shaft.castShadow = true;
+    poleGroup.add(shaft);
+
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.10, 1.85), poleMat);
+    arm.position.set(0, 6.22, 0.85);
+    arm.rotation.x = -0.08;
+    poleGroup.add(arm);
+
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 0.62), lampHeadMat);
+    head.position.set(0, 6.28, 1.65);
+    poleGroup.add(head);
+
+    const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.06, 0.46), lampGlowOffMat);
+    bulb.position.set(0, 6.19, 1.65);
+    poleGroup.add(bulb);
+    G.streetLightBulbs.push(bulb);
+
+    if (addPointLight) {
+      const pLight = new THREE.PointLight(0xfef3c7, 0, 26);
+      pLight.position.set(0, 5.8, 1.65);
+      poleGroup.add(pLight);
+      G.streetLightPoints.push(pLight);
+    }
+
+    scene.add(poleGroup);
+
+    G.colliders.push({
+      minX: px - 0.22,
+      maxX: px + 0.22,
+      minZ: pz - 0.22,
+      maxZ: pz + 0.22
+    });
+  }
+
+  G.addStreetLights = function (x1, z1, x2, z2, opts = {}) {
+    const spacing = opts.spacing || 28;
+    const offset = opts.offset || 7.8;
+    const mode = opts.mode || 'alternate';
+    const realLightEvery = opts.realLightEvery || 2;
+
+    const dx = x2 - x1;
+    const dz = z2 - z1;
+    const len = Math.hypot(dx, dz);
+    if (len < 1) return;
+
+    const dirX = dx / len;
+    const dirZ = dz / len;
+    const perpX = -dirZ;
+    const perpZ = dirX;
+
+    const steps = Math.floor(len / spacing);
+    for (let i = 0; i <= steps; i++) {
+      const dist = i * spacing;
+      const cx = x1 + dirX * dist;
+      const cz = z1 + dirZ * dist;
+      const isNearHouseYard = (cx >= -28 && cx <= 28);
+      const useRealLight = (i % realLightEvery === 0);
+
+      if (mode === 'both' || mode === 'left' || (mode === 'alternate' && i % 2 === 0)) {
+        const lx = cx + perpX * offset;
+        const lz = cz + perpZ * offset;
+        if (!(isNearHouseYard && lz < 0)) {
+          const rotY = Math.atan2(-perpX, -perpZ);
+          createSingleStreetLight(lx, lz, rotY, useRealLight);
+        }
+      }
+
+      if (mode === 'both' || mode === 'right' || (mode === 'alternate' && i % 2 === 1)) {
+        const rx = cx - perpX * offset;
+        const rz = cz - perpZ * offset;
+        if (!(isNearHouseYard && rz < 0)) {
+          const rotY = Math.atan2(perpX, perpZ);
+          createSingleStreetLight(rx, rz, rotY, useRealLight);
+        }
+      }
+    }
+  };
+
+  function syncAllStreetLights() {
+    const h = (typeof G.gameHour === 'number') ? ((G.gameHour % 24) + 24) % 24 : 12;
+    const isNight = (h >= 17.5 || h < 6.0);
+    const mat = isNight ? lampGlowOnMat : lampGlowOffMat;
+    G.streetLightBulbs.forEach((b) => { b.material = mat; });
+    G.streetLightPoints.forEach((l) => { l.intensity = isNight ? 1.35 : 0; });
+  }
+  setInterval(syncAllStreetLights, 500);
+  syncAllStreetLights();
+
+  G.addStreetLights(-4270, 0, -4600, 0, { spacing: 26, offset: 7.8, mode: 'alternate', realLightEvery: 2 });
+  G.addStreetLights(2440, 0, 3000, 0, { spacing: 26, offset: 7.8, mode: 'alternate', realLightEvery: 2 });
+
   // ==================== QUEBRA-MOLA + PLACAS ====================
   function buildSpeedBumpAndSigns() {
     const roadBaseY = G.getTerrainHeight(bumpX, 0) + 0.055;
