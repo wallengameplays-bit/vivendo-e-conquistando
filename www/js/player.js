@@ -930,7 +930,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       found = obj;
       break;
     }
-    if (act === 'hoistPump' || act === 'hoistHookEngine') {
+    if (act === 'hoistPump' || act === 'hoistHookEngine' || act === 'openCargoModal') {
       found = obj;
       break;
     }
