@@ -374,10 +374,17 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       }
     }
 
+    const isItemInCargo = (itemId) => {
+      if (!G.cargo) return false;
+      if (Array.isArray(G.cargo.trunk) && G.cargo.trunk.includes(itemId)) return true;
+      if (Array.isArray(G.cargo.roofRack) && G.cargo.roofRack.includes(itemId)) return true;
+      return false;
+    };
+
     if (G.toolboxMesh) {
       if (G.holdingItem === 'toolbox') {
         smoothMoveObject(G.toolboxMesh, frontX, G.player.y - 0.50, frontZ, G.player.yaw, 15);
-      } else {
+      } else if (!isItemInCargo('toolbox')) {
         const surfY = G.getSmartItemSurfaceY
           ? G.getSmartItemSurfaceY(G.toolboxMesh.position.x, G.toolboxMesh.position.z, G.toolboxMesh.position.y)
           : (G.getSurfaceY ? G.getSurfaceY(G.toolboxMesh.position.x, G.toolboxMesh.position.z, G.toolboxMesh.position.y) : 0);
@@ -511,7 +518,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
         if (!fb) return;
         if (G.holdingItem === fid) {
           smoothMoveObject(fb, frontX, G.player.y - 0.45, frontZ, G.player.yaw, 14);
-        } else {
+        } else if (!isItemInCargo(fid)) {
           const halfH = bottleHalfHeights[fid] || 0.10;
           const surfY = G.getSmartItemSurfaceY
             ? G.getSmartItemSurfaceY(fb.position.x, fb.position.z, fb.position.y)
