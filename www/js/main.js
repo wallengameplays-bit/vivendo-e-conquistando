@@ -1196,43 +1196,192 @@
       bindInstantTap(btn, selectSwatch);
     });
 
+    function loadFromSlot(slot) {
+      if (!window.GameSave || !window.GameSave.load(slot)) return false;
+      if (typeof G.setCarColor === 'function' && typeof G.carColor === 'number') {
+        G.setCarColor(G.carColor);
+      }
+      if (typeof G.updateCarPlateVisual === 'function') {
+        G.updateCarPlateVisual(G.carPlateText || 'ABC1D23', !!G.carPlated);
+      }
+      // Desbuga o personagem se ele tiver salvo dentro do Cantinho do Café
+      if (G.player && Math.abs(G.player.x - (-4492.2)) < 1.2 && Math.abs(G.player.z - 24.8) < 1.5) {
+        G.player.x = -4490.2;
+        G.player.z = 23.2;
+      }
+      G.started = true;
+      showGameHUD();
+      return true;
+    }
+
+    const slotsModal = document.getElementById('save-slots-modal');
+    const slotsTitle = document.getElementById('save-slots-title');
+    const slotsSubtitle = document.getElementById('save-slots-subtitle');
+    const slotsList = document.getElementById('save-slots-list');
+    const slotsMsg = document.getElementById('save-slots-msg');
+    const closeSlotsX = document.getElementById('close-save-slots-x');
+    const importInput = document.getElementById('save-import-file');
+    let pendingImportSlot = 1;
+    let currentModalMode = 'continue'; // 'continue' | 'new' | 'quick'
+
+    if (closeSlotsX && slotsModal) {
+      closeSlotsX.addEventListener('click', () => slotsModal.classList.add('hidden'));
+    }
+
+    if (importInput) {
+      importInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file || !window.GameSave) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const ok = window.GameSave.importSlotFromJson(pendingImportSlot, String(reader.result || ''));
+          if (slotsMsg) {
+            slotsMsg.style.color = ok ? '#4ade80' : '#f87171';
+            slotsMsg.textContent = ok
+              ? `✅ Backup importado para o Slot ${pendingImportSlot}!`
+              : '❌ Arquivo de save inválido.';
+          }
+          const bc = document.getElementById('btn-continue');
+          if (bc && window.GameSave.hasSave()) bc.classList.remove('hidden');
+          renderSaveSlotsModal(currentModalMode);
+        };
+        reader.readAsText(file);
+        importInput.value = '';
+      });
+    }
+
+    function renderSaveSlotsModal(mode) {
+      currentModalMode = mode;
+      if (!slotsModal || !slotsList || !window.GameSave) return;
+      if (slotsMsg) slotsMsg.textContent = '';
+
+      if (mode === 'continue') {
+        if (slotsTitle) slotsTitle.textContent = '▶ Continuar — Memory Card';
+        if (slotsSubtitle) slotsSubtitle.textContent = 'Escolha o save que deseja jogar ou faça backup:';
+      } else {
+        const label = mode === 'quick' ? 'Iniciar Montado' : 'Novo Jogo';
+        if (slotsTitle) slotsTitle.textContent = `✨ ${label} — Escolha o Slot`;
+        if (slotsSubtitle) slotsSubtitle.textContent = 'Escolha um slot vazio ou sobreponha um save antigo:';
+      }
+
+      const slots = window.GameSave.getAllSlots();
+      slotsList.innerHTML = '';
+
+      slots.forEach((info) => {
+        const card = document.createElement('div');
+        card.style.cssText = 'background:#1e293b;border:1px solid ' + (info.empty ? '#334155' : '#22c55e') + ';border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;';
+
+        const top = document.createElement('div');
+        top.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;';
+
+        const infoDiv = document.createElement('div');
+        if (info.empty) {
+          infoDiv.innerHTML = `<div style="font-size:13px;font-weight:800;color:#94a3b8;">Slot ${info.slot} — Vazio</div><div style="font-size:11px;color:#64748b;">Disponível para novo save</div>`;
+        } else {
+          const moneyStr = Number(info.money || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+          const dateStr = info.savedAt ? new Date(info.savedAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '';
+          infoDiv.innerHTML = `<div style="font-size:13px;font-weight:800;color:#4ade80;">Slot ${info.slot} • Nível ${info.playerLevel}</div><div style="font-size:12px;color:#f8fafc;">💰 R$ ${moneyStr}</div>` + (dateStr ? `<div style="font-size:10px;color:#94a3b8;">Salvo: ${dateStr}</div>` : '');
+        }
+        top.appendChild(infoDiv);
+
+        const actions = document.createElement('div');
+        actions.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;';
+
+        if (mode === 'continue') {
+          if (!info.empty) {
+            const playBtn = document.createElement('button');
+            playBtn.type = 'button';
+            playBtn.className = 'btn btn-green';
+            playBtn.style.cssText = 'padding:6px 12px;font-size:12px;';
+            playBtn.textContent = '▶ Jogar';
+            playBtn.addEventListener('click', () => {
+              slotsModal.classList.add('hidden');
+              loadFromSlot(info.slot);
+            });
+            actions.appendChild(playBtn);
+
+            const expBtn = document.createElement('button');
+            expBtn.type = 'button';
+            expBtn.className = 'btn';
+            expBtn.style.cssText = 'padding:6px 10px;font-size:11px;background:#0284c7;';
+            expBtn.textContent = '💾 Exportar';
+            expBtn.addEventListener('click', () => {
+              const ok = window.GameSave.exportSlotToFile(info.slot);
+              if (slotsMsg) {
+                slotsMsg.style.color = ok ? '#4ade80' : '#f87171';
+                slotsMsg.textContent = ok
+                  ? `✅ Arquivo vivendo_save_slot${info.slot}.json baixado (pasta Downloads)!`
+                  : '❌ Não foi possível exportar este slot.';
+              }
+            });
+            actions.appendChild(expBtn);
+          }
+
+          const impBtn = document.createElement('button');
+          impBtn.type = 'button';
+          impBtn.className = 'btn';
+          impBtn.style.cssText = 'padding:6px 10px;font-size:11px;background:#475569;';
+          impBtn.textContent = '📂 Importar';
+          impBtn.addEventListener('click', () => {
+            pendingImportSlot = info.slot;
+            if (importInput) importInput.click();
+          });
+          actions.appendChild(impBtn);
+        } else {
+          const isQuick = mode === 'quick';
+          const startBtn = document.createElement('button');
+          startBtn.type = 'button';
+          startBtn.className = info.empty ? 'btn btn-blue' : 'btn btn-orange';
+          startBtn.style.cssText = 'padding:6px 12px;font-size:12px;';
+          startBtn.textContent = info.empty ? '✨ Criar Novo Save' : '🔄 Sobrepor Save';
+          startBtn.addEventListener('click', () => {
+            window.GameSave.clearSlot(info.slot);
+            window.GameSave.setActiveSlot(info.slot);
+            slotsModal.classList.add('hidden');
+            startNewGame(isQuick);
+          });
+          actions.appendChild(startBtn);
+        }
+
+        card.appendChild(top);
+        card.appendChild(actions);
+        slotsList.appendChild(card);
+      });
+
+      slotsModal.classList.remove('hidden');
+    }
+
     const btnContinue = document.getElementById('btn-continue');
     if (btnContinue) {
       if (window.GameSave && window.GameSave.hasSave()) {
         btnContinue.classList.remove('hidden');
       }
       btnContinue.addEventListener('click', () => {
-        if (window.GameSave && window.GameSave.load()) {
-          if (typeof G.setCarColor === 'function' && typeof G.carColor === 'number') {
-            G.setCarColor(G.carColor);
-          }
-          if (typeof G.updateCarPlateVisual === 'function') {
-            G.updateCarPlateVisual(G.carPlateText || 'ABC1D23', !!G.carPlated);
-          }
-          // Desbuga o personagem se ele tiver salvo dentro do Cantinho do Café
-          if (G.player && Math.abs(G.player.x - (-4492.2)) < 1.2 && Math.abs(G.player.z - 24.8) < 1.5) {
-            G.player.x = -4490.2;
-            G.player.z = 23.2;
-          }
-          G.started = true;
-          showGameHUD();
-        }
+        renderSaveSlotsModal('continue');
       });
     }
 
     const btnNew = document.getElementById('btn-new-game');
     if (btnNew) {
       btnNew.addEventListener('click', () => {
-        if (window.GameSave) window.GameSave.clearSave();
-        startNewGame(false);
+        if (window.GameSave && window.GameSave.hasSave()) {
+          renderSaveSlotsModal('new');
+        } else {
+          if (window.GameSave) window.GameSave.setActiveSlot(1);
+          startNewGame(false);
+        }
       });
     }
 
     const btnQuick = document.getElementById('btn-quick-start');
     if (btnQuick) {
       btnQuick.addEventListener('click', () => {
-        if (window.GameSave) window.GameSave.clearSave();
-        startNewGame(true);
+        if (window.GameSave && window.GameSave.hasSave()) {
+          renderSaveSlotsModal('quick');
+        } else {
+          if (window.GameSave) window.GameSave.setActiveSlot(1);
+          startNewGame(true);
+        }
       });
     }
 
