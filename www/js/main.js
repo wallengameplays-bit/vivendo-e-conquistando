@@ -1964,6 +1964,9 @@
                 if (mesh && G.scene && mesh.parent !== G.scene) {
                   G.scene.add(mesh);
                 }
+                if (G.holdingItem === 'coffeeCupFull' && typeof G.showCoffeeHand === 'function') {
+                  G.showCoffeeHand();
+                }
                 if (cargoMsg) cargoMsg.textContent = `✅ ${info.label} retirado!`;
                 if (window.GameAudio) window.GameAudio.playClick(520, 0.06);
                 renderCargoModal();
