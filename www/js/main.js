@@ -2048,6 +2048,21 @@
         });
       }
 
+      G.syncCargoVisuals = function () {
+        ensureCargo();
+        if (!G.carGroup) return;
+        G.cargo.trunk.forEach((id, slotIdx) => {
+          const mesh = getMeshForItem(id);
+          if (!mesh) return;
+          const col = (slotIdx % 3) - 1;
+          const row = Math.floor(slotIdx / 3) % 2;
+          G.carGroup.add(mesh);
+          mesh.visible = true;
+          mesh.position.set(col * 0.34, 0.50 + Math.floor(slotIdx / 6) * 0.22, -1.35 - row * 0.28);
+          mesh.rotation.set(0, 0, 0);
+        });
+      };
+
       G.openCargoModal = function (storageId) {
         activeStorageId = storageId || 'trunk';
         if (cargoMsg) cargoMsg.textContent = '';
