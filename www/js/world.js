@@ -3929,6 +3929,17 @@ window.buildWorld = function (scene) {
         if (typeof syncDrinkButton === 'function') syncDrinkButton();
       };
 
+      G.showCoffeeHand = function () {
+        attachHandCup();
+        handCup.visible = true;
+        coffeeLiquid.visible = true;
+        coffeeLiquid.scale.y = 1;
+        coffeeLiquid.position.y = -0.005;
+        pourStream.visible = false;
+        coffeeBusy = false;
+        if (typeof syncDrinkButton === 'function') syncDrinkButton();
+      };
+
       G.pickupCoffeeCup = function () {
         if (!placedCupMesh || !placedCupMesh.visible) return;
         placedCupMesh.visible = false;
