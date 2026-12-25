@@ -3940,6 +3940,11 @@ window.buildWorld = function (scene) {
         if (typeof syncDrinkButton === 'function') syncDrinkButton();
       };
 
+      G.getCoffeeTrunkMesh = function () {
+        if (!placedCupMesh) placedCupMesh = createPlacedCupCopy();
+        return placedCupMesh;
+      };
+
       G.pickupCoffeeCup = function () {
         if (!placedCupMesh || !placedCupMesh.visible) return;
         placedCupMesh.visible = false;
