@@ -1908,6 +1908,7 @@
       }
 
       function getMeshForItem(id) {
+        if (id === 'coffeeCupFull' && typeof G.getCoffeeTrunkMesh === 'function') return G.getCoffeeTrunkMesh();
         if (id === 'toolbox') return G.toolboxMesh;
         if (id === 'jack') return G.jackMesh;
         if (id === 'hoist') return G.hoistMesh;
@@ -1981,8 +1982,13 @@
                 items.splice(idx, 1);
                 G.holdingItem = id;
                 const mesh = getMeshForItem(id);
-                if (mesh && G.scene && mesh.parent !== G.scene) {
-                  G.scene.add(mesh);
+                if (mesh) {
+                  if (id === 'coffeeCupFull') {
+                    mesh.visible = false;
+                    if (mesh.parent) mesh.parent.remove(mesh);
+                  } else if (G.scene && mesh.parent !== G.scene) {
+                    G.scene.add(mesh);
+                  }
                 }
                 const retrieveHook = G.cargoItemHooks && G.cargoItemHooks[id];
                 if (retrieveHook && typeof retrieveHook.onRetrieve === 'function') {
@@ -2020,6 +2026,7 @@
             const col = (slotIdx % 3) - 1;
             const row = Math.floor(slotIdx / 3) % 2;
             G.carGroup.add(mesh);
+            mesh.visible = true;
             mesh.position.set(col * 0.34, 0.50 + Math.floor(slotIdx / 6) * 0.22, -1.35 - row * 0.28);
             mesh.rotation.set(0, 0, 0);
           }
