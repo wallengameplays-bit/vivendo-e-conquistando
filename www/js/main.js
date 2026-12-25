@@ -1359,11 +1359,21 @@
             expBtn.style.cssText = 'padding:6px 10px;font-size:11px;background:#0284c7;';
             expBtn.textContent = '💾 Exportar';
             expBtn.addEventListener('click', () => {
-              const ok = window.GameSave.exportSlotToFile(info.slot);
+              const raw = window.GameSave.getSlotRawJson ? window.GameSave.getSlotRawJson(info.slot) : null;
+              window.GameSave.exportSlotToFile(info.slot);
+              if (backupBox && backupText && raw) {
+                backupMode = 'export';
+                backupTitle.textContent = `💾 Backup do Slot ${info.slot} (Copie e guarde)`;
+                backupText.value = raw;
+                backupText.readOnly = true;
+                backupAction.textContent = '📋 Copiar Código';
+                if (backupFileBtn) backupFileBtn.classList.add('hidden');
+                backupBox.classList.remove('hidden');
+              }
               if (slotsMsg) {
-                slotsMsg.style.color = ok ? '#4ade80' : '#f87171';
-                slotsMsg.textContent = ok
-                  ? `✅ Arquivo vivendo_save_slot${info.slot}.json baixado (pasta Downloads)!`
+                slotsMsg.style.color = raw ? '#4ade80' : '#f87171';
+                slotsMsg.textContent = raw
+                  ? '✅ Backup gerado abaixo! Toque em "Copiar Código".'
                   : '❌ Não foi possível exportar este slot.';
               }
             });
@@ -1377,7 +1387,17 @@
           impBtn.textContent = '📂 Importar';
           impBtn.addEventListener('click', () => {
             pendingImportSlot = info.slot;
-            if (importInput) importInput.click();
+            if (backupBox && backupText) {
+              backupMode = 'import';
+              backupTitle.textContent = `📂 Importar para o Slot ${info.slot}`;
+              backupText.value = '';
+              backupText.readOnly = false;
+              backupAction.textContent = '✅ Restaurar Save';
+              if (backupFileBtn) backupFileBtn.classList.remove('hidden');
+              backupBox.classList.remove('hidden');
+            } else if (importInput) {
+              importInput.click();
+            }
           });
           actions.appendChild(impBtn);
         } else {
