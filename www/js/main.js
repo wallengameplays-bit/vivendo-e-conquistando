@@ -2025,9 +2025,11 @@
             const slotIdx = G.cargo[activeStorageId].length - 1;
             const col = (slotIdx % 3) - 1;
             const row = Math.floor(slotIdx / 3) % 2;
+            const isBottle = held.includes('Bottle') || held === 'jerrycan';
+            const baseY = isBottle ? 0.62 : 0.54;
             G.carGroup.add(mesh);
             mesh.visible = true;
-            mesh.position.set(col * 0.34, 0.50 + Math.floor(slotIdx / 6) * 0.22, -1.35 - row * 0.28);
+            mesh.position.set(col * 0.28, baseY + Math.floor(slotIdx / 6) * 0.22, -1.28 - row * 0.24);
             mesh.rotation.set(0, 0, 0);
           }
           G.holdingItem = null;
@@ -2056,9 +2058,11 @@
           if (!mesh) return;
           const col = (slotIdx % 3) - 1;
           const row = Math.floor(slotIdx / 3) % 2;
+          const isBottle = id.includes('Bottle') || id === 'jerrycan';
+          const baseY = isBottle ? 0.62 : 0.54;
           G.carGroup.add(mesh);
           mesh.visible = true;
-          mesh.position.set(col * 0.34, 0.50 + Math.floor(slotIdx / 6) * 0.22, -1.35 - row * 0.28);
+          mesh.position.set(col * 0.28, baseY + Math.floor(slotIdx / 6) * 0.22, -1.28 - row * 0.24);
           mesh.rotation.set(0, 0, 0);
         });
       };
