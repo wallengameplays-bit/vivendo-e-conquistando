@@ -98,12 +98,21 @@ window.GameSave = (function () {
     return list;
   }
 
-  function exportSlotToFile(slot) {
+  function getSlotRawJson(slot) {
     migrateLegacySave();
     const s = slot ? Number(slot) : getActiveSlot();
     try {
-      const raw = localStorage.getItem(getSlotKey(s));
-      if (!raw) return false;
+      return localStorage.getItem(getSlotKey(s)) || null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function exportSlotToFile(slot) {
+    const raw = getSlotRawJson(slot);
+    if (!raw) return false;
+    const s = slot ? Number(slot) : getActiveSlot();
+    try {
       const blob = new Blob([raw], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
