@@ -2000,6 +2000,10 @@
             mesh.rotation.set(0, 0, 0);
           }
           G.holdingItem = null;
+          const coffeeWrap = document.getElementById('coffee-action-wrap');
+          if (coffeeWrap) coffeeWrap.style.display = 'none';
+          if (G.coffeeCupMesh) G.coffeeCupMesh.visible = false;
+          if (typeof G.clearCoffeeHand === 'function') G.clearCoffeeHand();
           if (cargoMsg) cargoMsg.textContent = `✅ ${info.label} guardado (${info.vol} L)!`;
           if (window.GameAudio) window.GameAudio.playClick(640, 0.06);
           renderCargoModal();
