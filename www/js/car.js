@@ -964,10 +964,10 @@ window.buildCar = function (scene) {
 
   // Zona clicável do inventário do Porta-Malas (300 L)
   const trunkCargoHit = new THREE.Mesh(
-    new THREE.BoxGeometry(1.22, 0.28, 0.74),
+    new THREE.BoxGeometry(1.28, 0.62, 0.82),
     new THREE.MeshBasicMaterial({ visible: false })
   );
-  trunkCargoHit.position.set(0, 0.50, -1.49);
+  trunkCargoHit.position.set(0, 0.62, -1.49);
   trunkCargoHit.userData = {
     action: 'openCargoModal',
     storageId: 'trunk',
