@@ -569,6 +569,7 @@ window.GameSave = (function () {
     clearSave,
     getSlotSummary,
     getAllSlots,
+    getSlotRawJson,
     exportSlotToFile,
     importSlotFromJson,
     save,
