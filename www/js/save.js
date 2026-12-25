@@ -551,8 +551,17 @@ window.GameSave = (function () {
   }
 
   return {
+    MAX_SLOTS,
+    getActiveSlot,
+    setActiveSlot,
+    hasSlotSave,
     hasSave,
+    clearSlot,
     clearSave,
+    getSlotSummary,
+    getAllSlots,
+    exportSlotToFile,
+    importSlotFromJson,
     save,
     load,
     initAutoSave: initAutoScan
