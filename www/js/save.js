@@ -192,6 +192,7 @@ window.GameSave = (function () {
         savedAt: Date.now(),
         carColor: G.carColor,
         money: G.money,
+        playerLevel: typeof G.playerLevel === 'number' ? G.playerLevel : 1,
         gameHour: typeof G.gameHour === 'number' ? G.gameHour : 8,
         carPlateText: G.carPlateText || null,
         carPlated: !!G.carPlated,
