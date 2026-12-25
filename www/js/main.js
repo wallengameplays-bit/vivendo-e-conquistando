@@ -1221,11 +1221,64 @@
     const slotsMsg = document.getElementById('save-slots-msg');
     const closeSlotsX = document.getElementById('close-save-slots-x');
     const importInput = document.getElementById('save-import-file');
+    const backupBox = document.getElementById('save-backup-box');
+    const backupTitle = document.getElementById('save-backup-title');
+    const backupText = document.getElementById('save-backup-text');
+    const backupAction = document.getElementById('save-backup-action');
+    const backupFileBtn = document.getElementById('save-backup-file-btn');
+    const backupClose = document.getElementById('save-backup-close');
+    let backupMode = 'export';
     let pendingImportSlot = 1;
     let currentModalMode = 'continue'; // 'continue' | 'new' | 'quick'
 
     if (closeSlotsX && slotsModal) {
-      closeSlotsX.addEventListener('click', () => slotsModal.classList.add('hidden'));
+      closeSlotsX.addEventListener('click', () => {
+        if (backupBox) backupBox.classList.add('hidden');
+        slotsModal.classList.add('hidden');
+      });
+    }
+    if (backupClose && backupBox) {
+      backupClose.addEventListener('click', () => backupBox.classList.add('hidden'));
+    }
+    if (backupFileBtn && importInput) {
+      backupFileBtn.addEventListener('click', () => importInput.click());
+    }
+    if (backupAction && backupText) {
+      backupAction.addEventListener('click', () => {
+        if (backupMode === 'export') {
+          backupText.select();
+          backupText.setSelectionRange(0, backupText.value.length);
+          const done = () => {
+            if (slotsMsg) {
+              slotsMsg.style.color = '#4ade80';
+              slotsMsg.textContent = '✅ Código copiado! Cole no WhatsApp ou Bloco de Notas.';
+            }
+          };
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            navigator.clipboard.writeText(backupText.value).then(done).catch(() => {
+              document.execCommand('copy');
+              done();
+            });
+          } else {
+            document.execCommand('copy');
+            done();
+          }
+        } else {
+          const ok = window.GameSave.importSlotFromJson(pendingImportSlot, backupText.value.trim());
+          if (slotsMsg) {
+            slotsMsg.style.color = ok ? '#4ade80' : '#f87171';
+            slotsMsg.textContent = ok
+              ? `✅ Save restaurado no Slot ${pendingImportSlot}!`
+              : '❌ Código de backup inválido.';
+          }
+          if (ok) {
+            if (backupBox) backupBox.classList.add('hidden');
+            const bc = document.getElementById('btn-continue');
+            if (bc && window.GameSave.hasSave()) bc.classList.remove('hidden');
+            renderSaveSlotsModal(currentModalMode);
+          }
+        }
+      });
     }
 
     if (importInput) {
