@@ -76,6 +76,10 @@ window.GameSave = (function () {
         gameHour: typeof G.gameHour === 'number' ? G.gameHour : 8,
         carPlateText: G.carPlateText || null,
         carPlated: !!G.carPlated,
+        cargo: G.cargo ? {
+          trunk: Array.isArray(G.cargo.trunk) ? G.cargo.trunk.slice() : [],
+          roofRack: Array.isArray(G.cargo.roofRack) ? G.cargo.roofRack.slice() : []
+        } : { trunk: [], roofRack: [] },
         mode: currentMode,
         activeVehicle,
         player: G.player ? {
@@ -179,6 +183,12 @@ window.GameSave = (function () {
       if (typeof data.gameHour === 'number') G.gameHour = data.gameHour;
       if (typeof data.carPlateText === 'string' && data.carPlateText) G.carPlateText = data.carPlateText;
       if (typeof data.carPlated === 'boolean') G.carPlated = data.carPlated;
+      if (data.cargo && typeof data.cargo === 'object') {
+        G.cargo = {
+          trunk: Array.isArray(data.cargo.trunk) ? data.cargo.trunk.slice() : [],
+          roofRack: Array.isArray(data.cargo.roofRack) ? data.cargo.roofRack.slice() : []
+        };
+      }
       if (data.characterConfig && typeof data.characterConfig === 'object') {
         G.characterConfig = Object.assign({}, data.characterConfig);
         if (window.GameCharacter && typeof window.GameCharacter.refreshColors === 'function') {
@@ -381,6 +391,12 @@ window.GameSave = (function () {
       }
 
       if (G.syncAssemblyVisuals) G.syncAssemblyVisuals();
+      if (typeof G.syncCargoVisuals === 'function') {
+        G.syncCargoVisuals();
+        setTimeout(() => {
+          if (typeof G.syncCargoVisuals === 'function') G.syncCargoVisuals();
+        }, 700);
+      }
       if (typeof G.updateOilSticker === 'function') G.updateOilSticker();
       if (typeof G.updateDiffOilSticker === 'function') G.updateDiffOilSticker();
       return true;
