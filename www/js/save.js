@@ -1,23 +1,142 @@
 window.GameSave = (function () {
-  const SAVE_KEY = 'vivendo_e_conquistando_save_v1';
+  const LEGACY_SAVE_KEY = 'vivendo_e_conquistando_save_v1';
+  const SLOT_PREFIX = 'vivendo_e_conquistando_save_slot_';
+  const ACTIVE_SLOT_KEY = 'vivendo_e_conquistando_active_slot';
+  const MAX_SLOTS = 3;
 
-  function hasSave() {
+  function getSlotKey(slot) {
+    const s = Number(slot);
+    if (s >= 1 && s <= MAX_SLOTS) return SLOT_PREFIX + s;
+    return SLOT_PREFIX + getActiveSlot();
+  }
+
+  function getActiveSlot() {
     try {
-      return !!localStorage.getItem(SAVE_KEY);
+      const s = Number(localStorage.getItem(ACTIVE_SLOT_KEY));
+      if (s >= 1 && s <= MAX_SLOTS) return s;
+    } catch (e) {}
+    return 1;
+  }
+
+  function setActiveSlot(slot) {
+    const s = Number(slot);
+    if (s >= 1 && s <= MAX_SLOTS) {
+      try {
+        localStorage.setItem(ACTIVE_SLOT_KEY, String(s));
+      } catch (e) {}
+      return s;
+    }
+    return getActiveSlot();
+  }
+
+  function migrateLegacySave() {
+    try {
+      const legacy = localStorage.getItem(LEGACY_SAVE_KEY);
+      if (legacy && !localStorage.getItem(SLOT_PREFIX + '1')) {
+        localStorage.setItem(SLOT_PREFIX + '1', legacy);
+        setActiveSlot(1);
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function hasSlotSave(slot) {
+    migrateLegacySave();
+    try {
+      return !!localStorage.getItem(getSlotKey(slot));
     } catch (e) {
       return false;
     }
   }
 
-  function clearSave() {
+  function hasSave() {
+    migrateLegacySave();
+    for (let i = 1; i <= MAX_SLOTS; i++) {
+      if (hasSlotSave(i)) return true;
+    }
+    return false;
+  }
+
+  function clearSlot(slot) {
     try {
-      localStorage.removeItem(SAVE_KEY);
+      localStorage.removeItem(getSlotKey(slot));
+      if (Number(slot) === 1) localStorage.removeItem(LEGACY_SAVE_KEY);
     } catch (e) {}
   }
 
-  function save() {
+  function clearSave(slot) {
+    clearSlot(slot || getActiveSlot());
+  }
+
+  function getSlotSummary(slot) {
+    migrateLegacySave();
+    try {
+      const raw = localStorage.getItem(getSlotKey(slot));
+      if (!raw) return { slot, empty: true };
+      const data = JSON.parse(raw);
+      return {
+        slot,
+        empty: false,
+        money: typeof data.money === 'number' ? data.money : 0,
+        playerLevel: typeof data.playerLevel === 'number' ? data.playerLevel : (typeof data.level === 'number' ? data.level : 1),
+        savedAt: data.savedAt || null,
+        mode: data.mode || 'walk',
+        carPlated: !!data.carPlated
+      };
+    } catch (e) {
+      return { slot, empty: true };
+    }
+  }
+
+  function getAllSlots() {
+    migrateLegacySave();
+    const list = [];
+    for (let i = 1; i <= MAX_SLOTS; i++) {
+      list.push(getSlotSummary(i));
+    }
+    return list;
+  }
+
+  function exportSlotToFile(slot) {
+    migrateLegacySave();
+    const s = slot ? Number(slot) : getActiveSlot();
+    try {
+      const raw = localStorage.getItem(getSlotKey(s));
+      if (!raw) return false;
+      const blob = new Blob([raw], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `vivendo_save_slot${s}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function importSlotFromJson(slot, jsonText) {
+    try {
+      const s = Number(slot);
+      if (!(s >= 1 && s <= MAX_SLOTS)) return false;
+      const parsed = JSON.parse(jsonText);
+      if (!parsed || typeof parsed !== 'object') return false;
+      localStorage.setItem(getSlotKey(s), JSON.stringify(parsed));
+      setActiveSlot(s);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function save(slotOverride) {
     const G = window.Game;
     if (!G || !G.started) return false;
+    const targetSlot = slotOverride ? setActiveSlot(slotOverride) : getActiveSlot();
     try {
       const loosePositions = {};
       if (G.looseMeshes) {
