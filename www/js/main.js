@@ -2021,16 +2021,8 @@
           G.cargo[activeStorageId].push(held);
           const mesh = getMeshForItem(held);
           // Prende o objeto dentro do porta-malas para nunca atravessar o chão
-          if (mesh && G.carGroup) {
-            const slotIdx = G.cargo[activeStorageId].length - 1;
-            const col = (slotIdx % 3) - 1;
-            const row = Math.floor(slotIdx / 3) % 2;
-            const isBottle = held.includes('Bottle') || held === 'jerrycan';
-            const baseY = held === 'coffeeCupFull' ? 0.54 : (held === 'toolbox' ? 0.84 : (isBottle ? 0.88 : 0.78));
-            G.carGroup.add(mesh);
-            mesh.visible = true;
-            mesh.position.set(col * 0.28, baseY + Math.floor(slotIdx / 6) * 0.22, -1.28 - row * 0.24);
-            mesh.rotation.set(0, 0, 0);
+          if (typeof G.syncCargoVisuals === 'function') {
+            G.syncCargoVisuals();
           }
           G.holdingItem = null;
           const storeHook = G.cargoItemHooks && G.cargoItemHooks[held];
@@ -2053,17 +2045,42 @@
       G.syncCargoVisuals = function () {
         ensureCargo();
         if (!G.carGroup) return;
+        // Auto-organização real: apoia a BASE exata de cada item sobre o assoalho do porta-malas
+        const floorY = 0.54;
+        const startX = -0.34;
+        const startZ = -1.26;
+        const maxPerRow = 3;
+        const spacingX = 0.34;
+        const spacingZ = -0.26;
+
         G.cargo.trunk.forEach((id, slotIdx) => {
           const mesh = getMeshForItem(id);
           if (!mesh) return;
-          const col = (slotIdx % 3) - 1;
-          const row = Math.floor(slotIdx / 3) % 2;
-          const isBottle = id.includes('Bottle') || id === 'jerrycan';
-          const baseY = id === 'coffeeCupFull' ? 0.54 : (id === 'toolbox' ? 0.84 : (isBottle ? 0.88 : 0.78));
+          const col = slotIdx % maxPerRow;
+          const row = Math.floor(slotIdx / maxPerRow) % 2;
+          const layer = Math.floor(slotIdx / (maxPerRow * 2));
+
           G.carGroup.add(mesh);
           mesh.visible = true;
-          mesh.position.set(col * 0.28, baseY + Math.floor(slotIdx / 6) * 0.22, -1.28 - row * 0.24);
           mesh.rotation.set(0, 0, 0);
+          mesh.position.set(0, 0, 0);
+          mesh.updateMatrixWorld(true);
+
+          // Calcula a distância da base real do objeto até o pivô dele
+          let bottomOffset = 0;
+          try {
+            const box = new THREE.Box3().setFromObject(mesh);
+            const carWorldPos = new THREE.Vector3();
+            G.carGroup.getWorldPosition(carWorldPos);
+            if (isFinite(box.min.y)) {
+              bottomOffset = (carWorldPos.y - box.min.y);
+            }
+          } catch (e) {}
+
+          const posX = startX + col * spacingX;
+          const posZ = startZ + row * spacingZ;
+          const posY = floorY + layer * 0.24 + bottomOffset;
+          mesh.position.set(posX, posY, posZ);
         });
       };
 
