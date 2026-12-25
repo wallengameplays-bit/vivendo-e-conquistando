@@ -1983,6 +1983,11 @@
                 G.holdingItem = id;
                 const mesh = getMeshForItem(id);
                 if (mesh) {
+                  if (mesh.userData && mesh.userData._origScale) {
+                    mesh.scale.copy(mesh.userData._origScale);
+                  } else {
+                    mesh.scale.set(1, 1, 1);
+                  }
                   if (id === 'coffeeCupFull') {
                     mesh.visible = false;
                     if (mesh.parent) mesh.parent.remove(mesh);
@@ -2059,6 +2064,18 @@
           const col = slotIdx % maxPerRow;
           const row = Math.floor(slotIdx / maxPerRow) % 2;
           const layer = Math.floor(slotIdx / (maxPerRow * 2));
+
+          if (!mesh.userData) mesh.userData = {};
+          if (!mesh.userData._origScale) {
+            mesh.userData._origScale = mesh.scale.clone();
+          }
+          const isBottle = id.includes('Bottle') || id === 'jerrycan';
+          const trunkScale = id === 'coffeeCupFull' ? 0.80 : (isBottle ? 0.55 : 0.65);
+          mesh.scale.set(
+            mesh.userData._origScale.x * trunkScale,
+            mesh.userData._origScale.y * trunkScale,
+            mesh.userData._origScale.z * trunkScale
+          );
 
           G.carGroup.add(mesh);
           mesh.visible = true;
