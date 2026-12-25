@@ -2069,8 +2069,8 @@
           if (!mesh.userData._origScale) {
             mesh.userData._origScale = mesh.scale.clone();
           }
-          const isBottle = id.includes('Bottle') || id === 'jerrycan';
-          const trunkScale = id === 'coffeeCupFull' ? 0.80 : (isBottle ? 0.55 : 0.65);
+          const isBottle = id.includes('Bottle');
+          const trunkScale = id === 'coffeeCupFull' ? 0.80 : (id === 'jerrycan' ? 0.42 : (isBottle ? 0.55 : 0.65));
           mesh.scale.set(
             mesh.userData._origScale.x * trunkScale,
             mesh.userData._origScale.y * trunkScale,
