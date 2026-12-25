@@ -1870,6 +1870,10 @@
         diffOilBottle: { label: 'Óleo Dif.', vol: 5 },
         oilDrainPan: { label: 'Bacia Óleo', vol: 15 },
         coffeeCupFull: { label: 'Copo de Café', vol: 2 },
+        waterBottle: { label: 'Garrafa de Água', vol: 3 },
+        flashlight: { label: 'Lanterna', vol: 4 },
+        portableJack: { label: 'Macaco Portátil', vol: 10 },
+        spareWheel: { label: 'Estepe', vol: 40 },
         wheelFL: { label: 'Roda', vol: 40 },
         wheelFR: { label: 'Roda', vol: 40 },
         wheelRL: { label: 'Roda', vol: 40 },
@@ -1887,6 +1891,22 @@
         if (id && id.startsWith('pitGrate')) return { label: 'Grelha', vol: 25 };
         return { label: id, vol: 15 };
       }
+      // Registro universal de ganchos para itens com mão 3D própria ou botões especiais na tela
+      if (!G.cargoItemHooks) G.cargoItemHooks = {};
+      if (!G.cargoItemHooks.coffeeCupFull) {
+        G.cargoItemHooks.coffeeCupFull = {
+          onStore: () => {
+            const coffeeWrap = document.getElementById('coffee-action-wrap');
+            if (coffeeWrap) coffeeWrap.style.display = 'none';
+            if (G.coffeeCupMesh) G.coffeeCupMesh.visible = false;
+            if (typeof G.clearCoffeeHand === 'function') G.clearCoffeeHand();
+          },
+          onRetrieve: () => {
+            if (typeof G.showCoffeeHand === 'function') G.showCoffeeHand();
+          }
+        };
+      }
+
       function getMeshForItem(id) {
         if (id === 'toolbox') return G.toolboxMesh;
         if (id === 'jack') return G.jackMesh;
@@ -1964,8 +1984,9 @@
                 if (mesh && G.scene && mesh.parent !== G.scene) {
                   G.scene.add(mesh);
                 }
-                if (G.holdingItem === 'coffeeCupFull' && typeof G.showCoffeeHand === 'function') {
-                  G.showCoffeeHand();
+                const retrieveHook = G.cargoItemHooks && G.cargoItemHooks[id];
+                if (retrieveHook && typeof retrieveHook.onRetrieve === 'function') {
+                  retrieveHook.onRetrieve();
                 }
                 if (cargoMsg) cargoMsg.textContent = `✅ ${info.label} retirado!`;
                 if (window.GameAudio) window.GameAudio.playClick(520, 0.06);
@@ -2003,10 +2024,10 @@
             mesh.rotation.set(0, 0, 0);
           }
           G.holdingItem = null;
-          const coffeeWrap = document.getElementById('coffee-action-wrap');
-          if (coffeeWrap) coffeeWrap.style.display = 'none';
-          if (G.coffeeCupMesh) G.coffeeCupMesh.visible = false;
-          if (typeof G.clearCoffeeHand === 'function') G.clearCoffeeHand();
+          const storeHook = G.cargoItemHooks && G.cargoItemHooks[held];
+          if (storeHook && typeof storeHook.onStore === 'function') {
+            storeHook.onStore();
+          }
           if (cargoMsg) cargoMsg.textContent = `✅ ${info.label} guardado (${info.vol} L)!`;
           if (window.GameAudio) window.GameAudio.playClick(640, 0.06);
           renderCargoModal();
