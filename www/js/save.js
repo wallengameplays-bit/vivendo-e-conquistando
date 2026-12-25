@@ -280,20 +280,23 @@ window.GameSave = (function () {
         }
       };
 
-      localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+      localStorage.setItem(getSlotKey(targetSlot), JSON.stringify(data));
       return true;
     } catch (e) {
       return false;
     }
   }
 
-  function load() {
+  function load(slotOverride) {
+    migrateLegacySave();
     const G = window.Game;
     if (!G) return false;
+    const targetSlot = slotOverride ? setActiveSlot(slotOverride) : getActiveSlot();
     try {
-      const raw = localStorage.getItem(SAVE_KEY);
+      const raw = localStorage.getItem(getSlotKey(targetSlot));
       if (!raw) return false;
       const data = JSON.parse(raw);
+      G.playerLevel = typeof data.playerLevel === 'number' ? data.playerLevel : (typeof data.level === 'number' ? data.level : 1);
 
       if (typeof data.carColor === 'number') {
         G.carColor = data.carColor;
