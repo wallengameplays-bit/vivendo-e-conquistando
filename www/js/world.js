@@ -3421,8 +3421,8 @@ window.buildWorld = function (scene) {
 
       // Estado diário da garrafa de café e do sono do personagem (preparado para o sistema de sono)
       if (typeof G.coffeeCupsLeft !== 'number') G.coffeeCupsLeft = 20;
-      if (typeof G.coffeeLastDay !== 'number') G.coffeeLastDay = Math.floor((G.gameHour || 0) / 24);
-      if (typeof G.playerSleep !== 'number') G.playerSleep = 0;
+      if (typeof G.coffeeLastDay !== 'number') G.coffeeLastDay = (typeof G.gameDay === 'number') ? G.gameDay : 1;
+      if (typeof G.playerSleep !== 'number') G.playerSleep = (typeof G.sleep === 'number') ? G.sleep : 0;
 
       // Textura procedural de mármore branco com veios cinza
       const marbleCv = document.createElement('canvas');
