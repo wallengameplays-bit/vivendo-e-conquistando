@@ -1400,6 +1400,29 @@
             }
           });
           actions.appendChild(impBtn);
+
+          if (!info.empty) {
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'btn btn-red';
+            delBtn.style.cssText = 'padding:6px 10px;font-size:12px;';
+            delBtn.title = `Apagar Slot ${info.slot}`;
+            delBtn.textContent = '🗑️';
+            delBtn.addEventListener('click', () => {
+              const ok = window.confirm(`Tem certeza que deseja apagar o save do Slot ${info.slot}?`);
+              if (!ok) return;
+              window.GameSave.clearSlot(info.slot);
+              if (backupBox) backupBox.classList.add('hidden');
+              if (slotsMsg) {
+                slotsMsg.style.color = '#f87171';
+                slotsMsg.textContent = `🗑️ Slot ${info.slot} apagado! Agora está livre.`;
+              }
+              const bc = document.getElementById('btn-continue');
+              if (bc) bc.classList.toggle('hidden', !window.GameSave.hasSave());
+              renderSaveSlotsModal(currentModalMode);
+            });
+            actions.appendChild(delBtn);
+          }
         } else {
           const isQuick = mode === 'quick';
           const startBtn = document.createElement('button');
