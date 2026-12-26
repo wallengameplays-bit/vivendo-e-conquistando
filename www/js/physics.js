@@ -728,9 +728,11 @@ window.updateCarPhysics = function (dt) {
       const slideZ = moto.position.z - fwdZ * slideDist;
       const slideGroundY = sampleRawGroundY(slideX, slideZ, motoGroundY + 1.0);
       if (G.player) {
-        G.player.position.x = slideX;
-        G.player.position.z = slideZ;
-        G.player.position.y = slideGroundY + (G.motoCrashTimer > 0 ? 0.55 : 1.72);
+        G.player.x = slideX;
+        G.player.z = slideZ;
+        G.player.y = slideGroundY + (G.motoCrashTimer > 0 ? 0.58 : 1.62);
+        G.player.yaw = Math.atan2(slideX - moto.position.x, slideZ - moto.position.z);
+        G.player.pitch = G.motoCrashTimer > 0 ? -0.08 : -0.10;
       }
       if (G.camera && G.motoCrashTimer > 0) {
         const shake = (Math.random() - 0.5) * 0.06 * Math.min(1, G.motoCrashTimer);
@@ -738,8 +740,8 @@ window.updateCarPhysics = function (dt) {
         G.camera.lookAt(moto.position.x, motoGroundY + 0.35, moto.position.z);
         G.camera.rotation.z += 0.16;
       } else if (G.player && G.motoCrashTimer <= 0) {
-        // Ao terminar o deslize, levanta o piloto certinho no nível do asfalto
-        G.player.position.y = slideGroundY + 1.72;
+        // Ao terminar o deslize, levanta o piloto certinho no nível do asfalto olhando para a moto
+        G.player.y = slideGroundY + 1.62;
         if (G.camera) G.camera.rotation.z = 0;
       }
       return;
