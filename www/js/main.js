@@ -2203,6 +2203,7 @@
         } catch (_) {}
 
         if (detranMsg) detranMsg.textContent = '';
+        G._detranOpenedAt = performance.now();
         if (detranModal) detranModal.classList.remove('hidden');
       }
     };
@@ -2212,8 +2213,13 @@
     });
 
     bindInstantTap(document.getElementById('detran-btn-common'), () => {
+      if (performance.now() - (G._detranOpenedAt || 0) < 450) return;
       const doc = G.vehiclesDoc[selectedDetranVeh] || G.vehiclesDoc.barao76;
       if (!doc) return;
+      if (doc.plated) {
+        if (detranMsg) { detranMsg.style.color = '#fbbf24'; detranMsg.textContent = `⚠️ ${doc.name} já está emplacado (${doc.plateText})!`; }
+        return;
+      }
       if ((G.money || 0) < 520) {
         if (detranMsg) { detranMsg.style.color = '#f87171'; detranMsg.textContent = 'Dinheiro insuficiente (precisa R$ 520,00)!'; }
         return;
@@ -2228,8 +2234,13 @@
     });
 
     bindInstantTap(document.getElementById('detran-btn-custom'), () => {
+      if (performance.now() - (G._detranOpenedAt || 0) < 450) return;
       const doc = G.vehiclesDoc[selectedDetranVeh] || G.vehiclesDoc.barao76;
       if (!doc) return;
+      if (doc.plated) {
+        if (detranMsg) { detranMsg.style.color = '#fbbf24'; detranMsg.textContent = `⚠️ ${doc.name} já está emplacado (${doc.plateText})!`; }
+        return;
+      }
       const txt = (detranInput ? detranInput.value : '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 7);
       if (txt.length < 3) {
         if (detranMsg) { detranMsg.style.color = '#f87171'; detranMsg.textContent = 'Digite pelo menos 3 letras/números!'; }
