@@ -1194,6 +1194,9 @@ window.buildCar = function (scene) {
     plateCtx.strokeRect(2, 2, 252, 92);
     plateTex.needsUpdate = true;
   };
+  if (typeof G.vehiclesDoc === 'object' && G.vehiclesDoc.barao76) {
+    G.updateCarPlateVisual(G.vehiclesDoc.barao76.plateText, G.vehiclesDoc.barao76.plated);
+  }
 
   const rearPanel = makeBodyMesh(new THREE.BoxGeometry(1.70, 0.32, 0.14));
   rearPanel.position.set(0, 0.55, -1.94);
