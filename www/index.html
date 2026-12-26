@@ -1016,13 +1016,31 @@
         lastClockTs = now;
         // 1 hora real = 12h no jogo (2 horas reais = ciclo completo de 24h)
         if (typeof G.gameHour !== 'number') G.gameHour = 8.0;
-        G.gameHour = (G.gameHour + (dtSec * 12) / 3600) % 24;
+        if (typeof G.gameDay !== 'number') G.gameDay = 1;
+        if (typeof G.gameMonth !== 'number') G.gameMonth = 1;
+        if (typeof G.gameSeason !== 'number') G.gameSeason = 0; // 0: Verão, 1: Outono, 2: Inverno, 3: Primavera
+        const nextHour = G.gameHour + (dtSec * 12) / 3600;
+        if (nextHour >= 24) {
+          const daysPassed = Math.floor(nextHour / 24);
+          G.gameDay += daysPassed;
+          G.gameHour = nextHour % 24;
+          if (typeof window.onNewGameDay === 'function') window.onNewGameDay(G.gameDay, daysPassed);
+        } else {
+          G.gameHour = nextHour;
+        }
 
         const clockEl = document.getElementById('hud-clock');
         if (clockEl) {
           const hh = String(Math.floor(G.gameHour)).padStart(2, '0');
           const mm = String(Math.floor((G.gameHour % 1) * 60)).padStart(2, '0');
           clockEl.textContent = hh + ':' + mm;
+        }
+        const calEl = document.getElementById('hud-calendar');
+        if (calEl) {
+          calEl.textContent = 'Dia ' + G.gameDay;
+        }
+        if (typeof window.updateSleepSystem === 'function') {
+          window.updateSleepSystem(dtSec);
         }
       }
 
