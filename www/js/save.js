@@ -321,6 +321,13 @@ window.GameSave = (function () {
       }
       if (typeof data.money === 'number') G.money = data.money;
       if (typeof data.gameHour === 'number') G.gameHour = data.gameHour;
+      if (typeof data.gameDay === 'number') G.gameDay = data.gameDay;
+      if (typeof data.gameMonth === 'number') G.gameMonth = data.gameMonth;
+      if (typeof data.gameSeason === 'number') G.gameSeason = data.gameSeason;
+      if (typeof data.sleep === 'number') G.sleep = data.sleep;
+      if (typeof data.sleepDangerTimer === 'number') G.sleepDangerTimer = data.sleepDangerTimer;
+      if (typeof data.stimulantTolerance === 'number') G.stimulantTolerance = data.stimulantTolerance;
+      if (typeof data.stimulantLastDay === 'number') G.stimulantLastDay = data.stimulantLastDay;
       if (typeof data.carPlateText === 'string' && data.carPlateText) G.carPlateText = data.carPlateText;
       if (typeof data.carPlated === 'boolean') G.carPlated = data.carPlated;
       if (data.vehiclesDoc && typeof data.vehiclesDoc === 'object') {
