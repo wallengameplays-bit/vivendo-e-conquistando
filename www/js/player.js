@@ -783,11 +783,16 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
         if (allHits[i].distance > 2.4) break;
         const obj = allHits[i].object;
         if (obj && obj.userData && obj.userData.action === 'toggleMotoIgnition') {
-          G.currentTarget = obj.userData;
-          hintEl.textContent = G.motoIgnition !== false
-            ? '🔑 Toque: Desligar Chave da Motoca 99'
-            : '🔑 Toque: Ligar Chave da Motoca 99';
-          hintEl.classList.remove('hidden');
+          if (Math.abs(G.motoSpeed || 0) < 1.2) {
+            G.currentTarget = obj.userData;
+            hintEl.textContent = G.motoIgnition !== false
+              ? '🔑 Toque: Desligar Chave da Motoca 99'
+              : '🔑 Toque: Ligar Chave da Motoca 99';
+            hintEl.classList.remove('hidden');
+          } else {
+            G.currentTarget = null;
+            hintEl.classList.add('hidden');
+          }
           return;
         }
       }
