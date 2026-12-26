@@ -218,15 +218,22 @@ window.GameMoto = (function () {
 
     [1, -1].forEach((sideSign) => {
       const mGroup = new THREE.Group();
-      mGroup.position.set(sideSign * 0.26, 1.07, 0.41);
+      // Base emendada diretamente no manicoto do guidão (x: ±0.225, y: 1.00, z: 0.42)
+      mGroup.position.set(sideSign * 0.225, 1.00, 0.42);
 
-      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.16, 6), mStemMat);
-      stem.position.set(sideSign * 0.04, 0.06, 0);
-      stem.rotation.z = sideSign * -0.45;
+      // Porca/rosca de fixação na base do retrovisor
+      const baseNut = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.026, 6), mStemMat);
+      baseNut.position.set(0, 0.018, 0);
+      mGroup.add(baseNut);
+
+      // Haste inclinada subindo do guidão até a carcaça do espelho
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.20, 6), mStemMat);
+      stem.position.set(sideSign * 0.052, 0.11, -0.004);
+      stem.rotation.z = sideSign * -0.50;
       mGroup.add(stem);
 
       const house = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.082, 0.022), mHouseMat);
-      house.position.set(sideSign * 0.10, 0.13, -0.01);
+      house.position.set(sideSign * 0.115, 0.195, -0.01);
       mGroup.add(house);
 
       const glass = new THREE.Mesh(
@@ -234,7 +241,7 @@ window.GameMoto = (function () {
         new THREE.MeshBasicMaterial({ color: 0x94a3b8 })
       );
       glass.rotation.y = Math.PI;
-      glass.position.set(sideSign * 0.10, 0.13, -0.022);
+      glass.position.set(sideSign * 0.115, 0.195, -0.022);
       mGroup.add(glass);
 
       motoMirrorsGroup.add(mGroup);
