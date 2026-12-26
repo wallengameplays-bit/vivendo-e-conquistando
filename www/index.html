@@ -322,17 +322,20 @@
     .telemetry-bar {
       position: fixed;
       top: 12px;
-      left: 46%;
+      left: 52%;
       transform: translateX(-50%);
+      max-width: 34vw;
       background: rgba(15, 23, 42, 0.86);
       border: 1px solid rgba(255, 255, 255, 0.18);
       border-radius: 14px;
-      padding: 6px 14px;
+      padding: 6px 12px;
       text-align: center;
       backdrop-filter: blur(6px);
       pointer-events: none;
       z-index: 22;
       white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .telem-main {
       display: flex;
