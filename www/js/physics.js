@@ -734,15 +734,22 @@ window.updateCarPhysics = function (dt) {
         G.player.yaw = Math.atan2(slideX - moto.position.x, slideZ - moto.position.z);
         G.player.pitch = G.motoCrashTimer > 0 ? -0.08 : -0.10;
       }
-      if (G.camera && G.motoCrashTimer > 0) {
-        const shake = (Math.random() - 0.5) * 0.06 * Math.min(1, G.motoCrashTimer);
-        G.camera.position.set(slideX + shake, slideGroundY + 0.65 + shake, slideZ + shake);
-        G.camera.lookAt(moto.position.x, motoGroundY + 0.35, moto.position.z);
-        G.camera.rotation.z += 0.16;
-      } else if (G.player && G.motoCrashTimer <= 0) {
+      if (G.motoCrashTimer > 0) {
+        if (!G.motoCrashWasThirdPerson && G.camera) {
+          // 1ª pessoa: câmera deslizando baixo no asfalto atrás da moto
+          const shake = (Math.random() - 0.5) * 0.06 * Math.min(1, G.motoCrashTimer);
+          G.camera.position.set(slideX + shake, slideGroundY + 0.65 + shake, slideZ + shake);
+          G.camera.lookAt(moto.position.x, motoGroundY + 0.35, moto.position.z);
+          G.camera.rotation.z += 0.16;
+        }
+      } else {
         // Ao terminar o deslize, levanta o piloto certinho no nível do asfalto olhando para a moto
-        G.player.y = slideGroundY + 1.62;
+        if (G.player) G.player.y = slideGroundY + 1.62;
         if (G.camera) G.camera.rotation.z = 0;
+        if (G.motoCrashWasThirdPerson && typeof G.motoCrashPrevThirdPerson === 'boolean') {
+          G.thirdPerson = G.motoCrashPrevThirdPerson;
+        }
+        G.motoCrashWasThirdPerson = false;
       }
       return;
     }
@@ -761,6 +768,8 @@ window.updateCarPhysics = function (dt) {
 
     // Se segurar demais sem dosar, a moto vira para trás e cai arrastando!
     if (G.motoWheelieHold >= 1.18) {
+      G.motoCrashWasThirdPerson = (G.camMode !== 0);
+      G.motoCrashPrevThirdPerson = !!G.thirdPerson;
       G.motoCrashTimer = 2.6;
       G.motoWheelieHold = 0;
       if (G.input) {
@@ -774,6 +783,9 @@ window.updateCarPhysics = function (dt) {
         } else {
           G.mode = 'walk';
         }
+      }
+      if (G.motoCrashWasThirdPerson) {
+        G.thirdPerson = true;
       }
       // Gancho pronto para o futuro sistema de entregas (perda de mercadoria / prejuízo)
       if (typeof G.onMotoCrash === 'function') {
