@@ -205,6 +205,7 @@ window.GameSave = (function () {
         gameHour: typeof G.gameHour === 'number' ? G.gameHour : 8,
         carPlateText: G.carPlateText || null,
         carPlated: !!G.carPlated,
+        vehiclesDoc: G.vehiclesDoc || null,
         cargo: G.cargo ? {
           trunk: Array.isArray(G.cargo.trunk) ? G.cargo.trunk.slice() : [],
           roofRack: Array.isArray(G.cargo.roofRack) ? G.cargo.roofRack.slice() : []
@@ -315,6 +316,9 @@ window.GameSave = (function () {
       if (typeof data.gameHour === 'number') G.gameHour = data.gameHour;
       if (typeof data.carPlateText === 'string' && data.carPlateText) G.carPlateText = data.carPlateText;
       if (typeof data.carPlated === 'boolean') G.carPlated = data.carPlated;
+      if (data.vehiclesDoc && typeof data.vehiclesDoc === 'object') {
+        G.vehiclesDoc = Object.assign({}, G.vehiclesDoc || {}, data.vehiclesDoc);
+      }
       if (data.cargo && typeof data.cargo === 'object') {
         G.cargo = {
           trunk: Array.isArray(data.cargo.trunk) ? data.cargo.trunk.slice() : [],
