@@ -257,6 +257,50 @@ window.GameMoto = (function () {
     });
     G.motoGroup.add(motoMirrorsGroup);
 
+    // Placa Mercosul 3D traseira da Motoca 99 (aparece após emplacar no DETRAN)
+    const oldMotoPlate = G.motoGroup.getObjectByName('motoca99_plate');
+    if (oldMotoPlate) G.motoGroup.remove(oldMotoPlate);
+
+    const mpCanvas = document.createElement('canvas');
+    mpCanvas.width = 256;
+    mpCanvas.height = 128;
+    const mpCtx = mpCanvas.getContext('2d');
+    const mpTex = new THREE.CanvasTexture(mpCanvas);
+    const mpMat = new THREE.MeshBasicMaterial({ map: mpTex, side: THREE.DoubleSide });
+
+    const motoPlateMesh = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.12, 0.014), mpMat);
+    motoPlateMesh.name = 'motoca99_plate';
+    motoPlateMesh.position.set(0, 0.68, -0.785);
+    motoPlateMesh.rotation.x = 0.56;
+    motoPlateMesh.rotation.y = Math.PI;
+    motoPlateMesh.visible = false;
+    G.motoGroup.add(motoPlateMesh);
+
+    G.updateMotoPlateVisual = function (text, visible) {
+      const show = !!visible;
+      motoPlateMesh.visible = show;
+      if (!show) return;
+      mpCtx.fillStyle = '#f8fafc';
+      mpCtx.fillRect(0, 0, 256, 128);
+      mpCtx.fillStyle = '#1d4ed8';
+      mpCtx.fillRect(0, 0, 256, 32);
+      mpCtx.fillStyle = '#ffffff';
+      mpCtx.font = 'bold 20px sans-serif';
+      mpCtx.textAlign = 'center';
+      mpCtx.fillText('BRASIL', 128, 24);
+      mpCtx.fillStyle = '#0f172a';
+      mpCtx.font = 'bold 48px monospace';
+      mpCtx.fillText(String(text || 'ABC1D23').toUpperCase().slice(0, 7), 128, 92);
+      mpCtx.strokeStyle = '#0f172a';
+      mpCtx.lineWidth = 6;
+      mpCtx.strokeRect(3, 3, 250, 122);
+      mpTex.needsUpdate = true;
+    };
+
+    if (G.vehiclesDoc && G.vehiclesDoc.motoca99) {
+      G.updateMotoPlateVisual(G.vehiclesDoc.motoca99.plateText, G.vehiclesDoc.motoca99.plated);
+    }
+
     // Jato de óleo escorrendo do bujão de dreno da moto
     const motoOilStream = new THREE.Mesh(
       new THREE.CylinderGeometry(0.006, 0.011, 0.28, 8),
