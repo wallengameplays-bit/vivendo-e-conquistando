@@ -778,8 +778,10 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       }
 
       if (Math.abs(G.motoSpeed || 0) < 1.2) {
-        G.currentTarget = { action: 'exitCar', label: 'Descer da Motoca 99' };
-        hintEl.textContent = 'Toque: Descer da Motoca 99';
+        G.currentTarget = null;
+        hintEl.classList.add('hidden');
+        return;
+        // hintEl removido: botão Descer já está na HUD
         hintEl.style.pointerEvents = 'auto';
         hintEl.classList.remove('hidden');
       } else {
