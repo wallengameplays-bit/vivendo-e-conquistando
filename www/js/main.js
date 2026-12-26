@@ -2017,7 +2017,22 @@
 
     let selectedDetranVeh = 'barao76';
     const ensureDetranExtraUI = () => {
-      if (!detranModal || document.getElementById('detran-vehicle-select')) return;
+      if (!detranModal) return;
+      // Garante rolagem e altura máxima para não cortar no modo paisagem (celular)
+      detranModal.style.overflowY = 'auto';
+      detranModal.style.padding = '10px';
+      detranModal.style.boxSizing = 'border-box';
+      detranModal.style.webkitOverflowScrolling = 'touch';
+      const innerCard = detranModal.firstElementChild;
+      if (innerCard) {
+        innerCard.style.maxHeight = '92vh';
+        innerCard.style.overflowY = 'auto';
+        innerCard.style.webkitOverflowScrolling = 'touch';
+        innerCard.style.padding = '14px 16px';
+        innerCard.style.margin = 'auto';
+        innerCard.style.boxSizing = 'border-box';
+      }
+      if (document.getElementById('detran-vehicle-select')) return;
       const anchor = detranStatus || detranModal.firstElementChild;
       if (!anchor || !anchor.parentNode) return;
 
