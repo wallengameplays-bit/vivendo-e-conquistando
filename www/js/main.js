@@ -12,6 +12,104 @@
   if (typeof G.devGpsEnabled !== 'boolean') G.devGpsEnabled = false;
   if (typeof G.mirrorsEnabled !== 'boolean') G.mirrorsEnabled = true;
   if (typeof G.motoHeadlights !== 'boolean') G.motoHeadlights = false;
+  if (typeof G.gameDay !== 'number') G.gameDay = 1;
+  if (typeof G.gameMonth !== 'number') G.gameMonth = 1;
+  if (typeof G.gameSeason !== 'number') G.gameSeason = 0;
+  if (typeof G.sleep !== 'number') G.sleep = 0;
+  if (typeof G.sleepDangerTimer !== 'number') G.sleepDangerTimer = 0;
+  if (typeof G.stimulantTolerance !== 'number') G.stimulantTolerance = 0;
+  if (typeof G.stimulantLastDay !== 'number') G.stimulantLastDay = 1;
+
+  // ==================== SISTEMA DE SONO, CALENDÁRIO E ESTIMULANTES ====================
+  window.onNewGameDay = function (day) {
+    if (typeof G.stimulantLastDay !== 'number') G.stimulantLastDay = day;
+    if (day - G.stimulantLastDay >= 7 && G.stimulantTolerance > 0) {
+      G.stimulantTolerance = 0;
+      if (typeof showNotification === 'function') {
+        showNotification('☕ Seu corpo descansou! Efeito do café/energético restaurado.');
+      }
+    }
+  };
+
+  window.updateSleepSystem = function (dtSec) {
+    if (!G.started) return;
+    // Sobe ~100% a cada 16h de jogo (~80 min reais)
+    const sleepRatePerSec = (100 / (16 * 3600)) * 12;
+    G.sleep = Math.max(0, Math.min(100, (G.sleep || 0) + sleepRatePerSec * dtSec));
+
+    const circleEl = document.getElementById('surv-sleep');
+    const pctEl = document.getElementById('surv-sleep-pct');
+    const blinkEl = document.getElementById('sleep-blink-overlay');
+    const bannerEl = document.getElementById('sleep-alert-banner');
+    const timerEl = document.getElementById('sleep-timer-txt');
+
+    if (circleEl) {
+      circleEl.style.setProperty('--pct', String(Math.round(G.sleep)));
+      circleEl.classList.toggle('danger', G.sleep >= 85);
+    }
+    if (pctEl) pctEl.textContent = Math.round(G.sleep) + '%';
+
+    if (G.sleep >= 100) {
+      G.sleepDangerTimer = (G.sleepDangerTimer || 0) + dtSec;
+      const remain = Math.max(0, 600 - G.sleepDangerTimer);
+      if (bannerEl) bannerEl.classList.remove('hidden');
+      if (timerEl) {
+        const m = String(Math.floor(remain / 60)).padStart(2, '0');
+        const s = String(Math.floor(remain % 60)).padStart(2, '0');
+        timerEl.textContent = m + ':' + s;
+      }
+      if (blinkEl) {
+        const wave = Math.sin(performance.now() * 0.0028);
+        blinkEl.style.opacity = wave > 0.55 ? '0.88' : '0';
+      }
+      if (remain <= 0) {
+        G.sleepDangerTimer = 0;
+        G.sleep = 25;
+        G.gameHour = ((G.gameHour || 0) + 6) % 24;
+        if (blinkEl) blinkEl.style.opacity = '0';
+        if (bannerEl) bannerEl.classList.add('hidden');
+        if (typeof showNotification === 'function') {
+          showNotification('💤 Você desmaiou de sono e acordou 6h depois!');
+        }
+      }
+    } else {
+      G.sleepDangerTimer = 0;
+      if (blinkEl) blinkEl.style.opacity = '0';
+      if (bannerEl) bannerEl.classList.add('hidden');
+    }
+  };
+
+  window.sleepOnBed = function (hours) {
+    const h = typeof hours === 'number' ? hours : 8;
+    const next = (typeof G.gameHour === 'number' ? G.gameHour : 8) + h;
+    if (next >= 24) {
+      G.gameDay = (G.gameDay || 1) + Math.floor(next / 24);
+      G.gameHour = next % 24;
+      if (typeof window.onNewGameDay === 'function') window.onNewGameDay(G.gameDay);
+    } else {
+      G.gameHour = next;
+    }
+    G.sleep = 0;
+    G.sleepDangerTimer = 0;
+    if (typeof window.saveGame === 'function') window.saveGame();
+    if (typeof showNotification === 'function') {
+      showNotification(`😴 Você dormiu ${h}h e acordou descansado!`);
+    }
+  };
+
+  window.drinkStimulant = function (type) {
+    const base = type === 'energy' ? 40 : 25;
+    const tol = G.stimulantTolerance || 0;
+    const factor = Math.max(0.25, 1 - tol * 0.2);
+    const relief = Math.round(base * factor);
+    G.sleep = Math.max(0, (G.sleep || 0) - relief);
+    G.sleepDangerTimer = 0;
+    G.stimulantTolerance = Math.min(4, tol + 1);
+    G.stimulantLastDay = G.gameDay || 1;
+    if (typeof showNotification === 'function') {
+      showNotification(`${type === 'energy' ? '⚡ Energético' : '☕ Café'}! Sono -${relief}%`);
+    }
+  };
 
   // ==================== CONTROLES DE TOQUE NA TELA ====================
   const touchState = {
