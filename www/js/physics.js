@@ -705,14 +705,63 @@ window.updateCarPhysics = function (dt) {
     }
 
     const motoGroundY = sampleRawGroundY(moto.position.x, moto.position.z, (moto.position.y || 0) + 1.0);
+
+    // Estado de queda (moto arrastando no chão após virar no grau)
+    if (G.motoCrashTimer && G.motoCrashTimer > 0) {
+      G.motoCrashTimer = Math.max(0, G.motoCrashTimer - safeDt);
+      G.motoSpeed *= Math.max(0, 1 - safeDt * 1.8);
+      if (Math.abs(G.motoSpeed) > 0.2) {
+        const fwdX = Math.sin(moto.rotation.y);
+        const fwdZ = Math.cos(moto.rotation.y);
+        moto.position.x += fwdX * G.motoSpeed * safeDt;
+        moto.position.z += fwdZ * G.motoSpeed * safeDt;
+      }
+      moto.rotation.x += (0 - moto.rotation.x) * Math.min(1, safeDt * 6.0);
+      moto.rotation.z += (1.32 - moto.rotation.z) * Math.min(1, safeDt * 8.0);
+      moto.position.y = motoGroundY + 0.14;
+      G.motoWheelieHold = 0;
+      G.motoWheelieAngle = moto.rotation.x;
+      return;
+    }
+
+    // Limita a velocidade a 80 km/h enquanto estiver segurando o botão do grau
+    const maxGrauSpeed = 80 / 3.6;
+    if (rawGrau && G.motoSpeed > maxGrauSpeed) {
+      G.motoSpeed = maxGrauSpeed;
+    }
+
     if (rawGrau) {
-      G.motoWheelieHold = Math.min(1, G.motoWheelieHold + safeDt * 0.78);
+      G.motoWheelieHold = Math.min(1.25, G.motoWheelieHold + safeDt * 0.72);
     } else {
-      G.motoWheelieHold = Math.max(0, G.motoWheelieHold - safeDt * 1.35);
+      G.motoWheelieHold = Math.max(0, G.motoWheelieHold - safeDt * 1.45);
+    }
+
+    // Se segurar demais sem dosar, a moto vira para trás e cai arrastando!
+    if (G.motoWheelieHold >= 1.18) {
+      G.motoCrashTimer = 2.6;
+      G.motoWheelieHold = 0;
+      if (G.input) {
+        G.input.wheelie = false;
+        G.input.grau = false;
+      }
+      // Ejeta o piloto da moto
+      if (G.mode === 'moto' || (G.mode === 'drive' && G.activeVehicle === 'moto')) {
+        if (typeof G.exitCar === 'function') {
+          G.exitCar();
+        } else if (typeof window.exitCar === 'function') {
+          window.exitCar();
+        } else {
+          G.mode = 'walk';
+        }
+      }
+      // Gancho pronto para o futuro sistema de entregas (perda de mercadoria / prejuízo)
+      if (typeof G.onMotoCrash === 'function') {
+        G.onMotoCrash({ reason: 'wheelie_flip', speedKmh: Math.round(Math.abs(G.motoSpeed || 0) * 3.6) });
+      }
     }
 
     const targetWheelie = G.motoWheelieHold > 0.001
-      ? -(0.24 + G.motoWheelieHold * 0.58)
+      ? -(0.28 + Math.min(1.18, G.motoWheelieHold) * 0.78)
       : 0;
     G.motoWheelieAngle += (targetWheelie - G.motoWheelieAngle) * Math.min(1, safeDt * 7.5);
 
@@ -720,10 +769,11 @@ window.updateCarPhysics = function (dt) {
     moto.rotation.z += (leanAngle - moto.rotation.z) * Math.min(1, safeDt * 9.0);
     moto.rotation.x = G.motoWheelieAngle;
 
+    // Pivô exato no eixo da roda traseira (pneu não afunda no chão)
     const absAngle = Math.abs(G.motoWheelieAngle);
     const rearWheelZ = 0.68;
     const rearWheelR = 0.32;
-    const pivotLiftY = Math.sin(absAngle) * rearWheelZ - (1 - Math.cos(absAngle)) * rearWheelR;
+    const pivotLiftY = Math.sin(absAngle) * rearWheelZ + (1 - Math.cos(absAngle)) * rearWheelR;
     moto.position.y = motoGroundY + Math.max(0, pivotLiftY);
 
     G.motoRpm = motoCanRun
