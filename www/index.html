@@ -697,6 +697,29 @@
     <div id="crosshair"></div>
     <div id="aim-hint" class="aim-hint hidden"></div>
 
+    <!-- OVERLAY DE SONO EXTREMO -->
+    <div id="sleep-blink-overlay"></div>
+    <div id="sleep-alert-banner" class="hidden">😴 Sono extremo! Procure uma cama • <span id="sleep-timer-txt">10:00</span></div>
+
+    <!-- HUD CIRCULAR DE NECESSIDADES (PRONTO PARA SONO, SEDE, FOME E URINA) -->
+    <div id="survival-hud">
+      <div id="surv-sleep" class="surv-circle" style="--pct:0; --color:#38bdf8;">
+        <div class="surv-inner">
+          <span class="surv-icon">😴</span>
+          <span id="surv-sleep-pct">0%</span>
+        </div>
+      </div>
+      <div id="surv-thirst" class="surv-circle hidden" style="--pct:0; --color:#06b6d4;">
+        <div class="surv-inner"><span class="surv-icon">💧</span><span id="surv-thirst-pct">0%</span></div>
+      </div>
+      <div id="surv-hunger" class="surv-circle hidden" style="--pct:0; --color:#f59e0b;">
+        <div class="surv-inner"><span class="surv-icon">🍔</span><span id="surv-hunger-pct">0%</span></div>
+      </div>
+      <div id="surv-urine" class="surv-circle hidden" style="--pct:0; --color:#eab308;">
+        <div class="surv-inner"><span class="surv-icon">🚻</span><span id="surv-urine-pct">0%</span></div>
+      </div>
+    </div>
+
     <!-- CONTROLES A PÉ -->
     <div id="walk-controls">
       <div id="joy-zone" class="joy-zone">
