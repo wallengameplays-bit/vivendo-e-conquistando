@@ -1680,6 +1680,10 @@
     });
 
     bindInstantTap(document.getElementById('btn-exit-moto'), () => {
+      const now = performance.now();
+      if (now - (G._lastExitMotoTapAt || 0) < 500) return;
+      G._lastExitMotoTapAt = now;
+      if (now - (G._lastCamSwitchAt || 0) < 500) return;
       if (typeof G.exitVehicle === 'function') {
         G.exitVehicle();
       }
