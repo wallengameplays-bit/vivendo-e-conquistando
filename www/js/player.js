@@ -312,7 +312,22 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       G.player.y += (groundEyeY - G.player.y) * Math.min(1, dt * 12);
     }
 
-    if (G.thirdPerson) {
+    if (G.motoCrashTimer > 0 && G.motoCrashWasThirdPerson && G.motoGroup) {
+      const m = G.motoGroup;
+      const fwdX = Math.sin(m.rotation.y);
+      const fwdZ = Math.cos(m.rotation.y);
+      const camBack = 3.2;
+      const cx = G.player.x - fwdX * camBack;
+      const cz = G.player.z - fwdZ * camBack;
+      const cy = Math.max(baseTerrainY + 1.15, (G.player.y || baseTerrainY) + 0.95);
+      cam.position.set(cx, cy, cz);
+      cam.up.set(0, 1, 0);
+      cam.lookAt(
+        (G.player.x + m.position.x) * 0.5,
+        baseTerrainY + 0.45,
+        (G.player.z + m.position.z) * 0.5
+      );
+    } else if (G.thirdPerson) {
       if (typeof G.camOrbitYaw !== 'number') G.camOrbitYaw = 0;
       if (typeof G.camOrbitPitch !== 'number') G.camOrbitPitch = 0;
       const tpDist = 3.6;
