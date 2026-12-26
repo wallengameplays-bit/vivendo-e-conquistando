@@ -1869,14 +1869,144 @@
     const detranMsg = document.getElementById('detran-msg');
     const detranInput = document.getElementById('detran-custom-input');
 
-    function syncDetranUI() {
-      if (detranStatus) {
-        detranStatus.textContent = G.carPlated
-          ? `Barão 76: Emplacado (${G.carPlateText || 'ABC1D23'})`
-          : 'Barão 76: Sem placa (sujeito a blitz!)';
+    // Registro universal de documentação (Barão 76, Motoca 99 e futuros veículos da loja)
+    if (!G.vehiclesDoc || typeof G.vehiclesDoc !== 'object') G.vehiclesDoc = {};
+    const ensureVehicleDoc = (id, defaults) => {
+      if (!G.vehiclesDoc[id]) {
+        G.vehiclesDoc[id] = Object.assign({
+          id,
+          name: id,
+          type: 'car', // 'car' | 'moto'
+          plated: false,
+          plateText: '',
+          owner: 'Wallen',
+          isUsed: false,
+          transferFee: defaults && defaults.type === 'moto' ? 195 : 290
+        }, defaults || {});
       }
-      if (typeof G.updateCarPlateVisual === 'function') {
-        G.updateCarPlateVisual(G.carPlateText || 'ABC1D23', !!G.carPlated);
+      return G.vehiclesDoc[id];
+    };
+    G.registerVehicleDoc = ensureVehicleDoc;
+
+    // Garante Barão 76 e Motoca 99 no registro (mantendo compatibilidade com saves antigos)
+    ensureVehicleDoc('barao76', {
+      name: 'Barão 76',
+      type: 'car',
+      plated: !!G.carPlated,
+      plateText: G.carPlateText || '',
+      owner: 'Wallen',
+      isUsed: false,
+      transferFee: 290
+    });
+    ensureVehicleDoc('motoca99', {
+      name: 'Motoca 99',
+      type: 'moto',
+      plated: false,
+      plateText: '',
+      owner: 'Wallen',
+      isUsed: false,
+      transferFee: 195
+    });
+
+    // Sincroniza campos legados do Barão 76
+    const syncLegacyCar = () => {
+      const b = G.vehiclesDoc.barao76;
+      if (b) {
+        G.carPlated = !!b.plated;
+        G.carPlateText = b.plateText || '';
+      }
+    };
+
+    let selectedDetranVeh = 'barao76';
+    const ensureDetranExtraUI = () => {
+      if (!detranModal || document.getElementById('detran-vehicle-select')) return;
+      const anchor = detranStatus || detranModal.firstElementChild;
+      if (!anchor || !anchor.parentNode) return;
+
+      const wrap = document.createElement('div');
+      wrap.style.cssText = 'margin:8px 0;display:flex;flex-direction:column;gap:6px;';
+
+      const sel = document.createElement('select');
+      sel.id = 'detran-vehicle-select';
+      sel.style.cssText = 'width:100%;padding:8px 10px;border-radius:8px;background:#0f172a;color:#f8fafc;border:1px solid #334155;font-weight:700;font-size:13px;';
+      sel.addEventListener('change', () => {
+        selectedDetranVeh = sel.value;
+        syncDetranUI();
+      });
+      wrap.appendChild(sel);
+
+      const transferBtn = document.createElement('button');
+      transferBtn.id = 'detran-btn-transfer';
+      transferBtn.type = 'button';
+      transferBtn.className = 'btn hidden';
+      transferBtn.style.cssText = 'width:100%;padding:10px;border-radius:8px;background:#ea580c;color:#fff;font-weight:800;border:none;cursor:pointer;font-size:13px;';
+      wrap.appendChild(transferBtn);
+
+      anchor.parentNode.insertBefore(wrap, anchor);
+
+      bindInstantTap(transferBtn, () => {
+        const doc = G.vehiclesDoc[selectedDetranVeh];
+        if (!doc || !doc.plated || doc.owner === 'Wallen') return;
+        const fee = typeof doc.transferFee === 'number' ? doc.transferFee : (doc.type === 'moto' ? 195 : 290);
+        if ((G.money || 0) < fee) {
+          if (detranMsg) { detranMsg.style.color = '#f87171'; detranMsg.textContent = `Dinheiro insuficiente (Taxa DETRAN-PI: R$ ${fee.toFixed(2).replace('.', ',')})!`; }
+          return;
+        }
+        G.money -= fee;
+        doc.owner = 'Wallen';
+        doc.isUsed = false;
+        syncDetranUI();
+        if (detranMsg) { detranMsg.style.color = '#4ade80'; detranMsg.textContent = `✅ ${doc.name} transferido para o seu nome! Taxa: R$ ${fee.toFixed(2).replace('.', ',')}`; }
+        if (typeof window.saveGame === 'function') window.saveGame();
+      });
+    };
+
+    function syncDetranUI() {
+      ensureDetranExtraUI();
+      const sel = document.getElementById('detran-vehicle-select');
+      const keys = Object.keys(G.vehiclesDoc);
+      if (sel) {
+        const cur = selectedDetranVeh;
+        sel.innerHTML = '';
+        keys.forEach((k) => {
+          const d = G.vehiclesDoc[k];
+          const opt = document.createElement('option');
+          opt.value = k;
+          const badge = !d.plated ? 'Sem placa' : (d.owner !== 'Wallen' ? `Usado • ${d.plateText}` : `OK • ${d.plateText}`);
+          opt.textContent = `${d.type === 'moto' ? '🏍️' : '🚗'} ${d.name} (${badge})`;
+          sel.appendChild(opt);
+        });
+        if (G.vehiclesDoc[cur]) sel.value = cur;
+        else selectedDetranVeh = sel.value = keys[0];
+      }
+
+      const doc = G.vehiclesDoc[selectedDetranVeh] || G.vehiclesDoc.barao76;
+      const transferBtn = document.getElementById('detran-btn-transfer');
+      if (detranStatus && doc) {
+        if (!doc.plated) {
+          detranStatus.textContent = `${doc.name}: Sem placa (sujeito a blitz!)`;
+        } else if (doc.owner !== 'Wallen') {
+          const fee = typeof doc.transferFee === 'number' ? doc.transferFee : (doc.type === 'moto' ? 195 : 290);
+          detranStatus.textContent = `${doc.name}: Placa ${doc.plateText} • Dono: ${doc.owner} (Transf. R$ ${fee},00)`;
+        } else {
+          detranStatus.textContent = `${doc.name}: Emplacado (${doc.plateText}) • Dono: Wallen`;
+        }
+      }
+      if (transferBtn && doc) {
+        const needsTransfer = doc.plated && doc.owner !== 'Wallen';
+        transferBtn.classList.toggle('hidden', !needsTransfer);
+        if (needsTransfer) {
+          const fee = typeof doc.transferFee === 'number' ? doc.transferFee : (doc.type === 'moto' ? 195 : 290);
+          transferBtn.textContent = `📄 Transferir p/ meu nome (DETRAN-PI: R$ ${fee.toFixed(2).replace('.', ',')})`;
+        }
+      }
+
+      syncLegacyCar();
+      if (typeof G.updateCarPlateVisual === 'function' && G.vehiclesDoc.barao76) {
+        G.updateCarPlateVisual(G.vehiclesDoc.barao76.plateText || 'ABC1D23', !!G.vehiclesDoc.barao76.plated);
+      }
+      if (typeof G.updateMotoPlateVisual === 'function' && G.vehiclesDoc.motoca99) {
+        G.updateMotoPlateVisual(G.vehiclesDoc.motoca99.plateText || 'ABC1D23', !!G.vehiclesDoc.motoca99.plated);
       }
     }
 
@@ -1969,19 +2099,24 @@
     });
 
     bindInstantTap(document.getElementById('detran-btn-common'), () => {
+      const doc = G.vehiclesDoc[selectedDetranVeh] || G.vehiclesDoc.barao76;
+      if (!doc) return;
       if ((G.money || 0) < 520) {
         if (detranMsg) { detranMsg.style.color = '#f87171'; detranMsg.textContent = 'Dinheiro insuficiente (precisa R$ 520,00)!'; }
         return;
       }
       G.money -= 520;
-      G.carPlated = true;
-      G.carPlateText = generateRandomPlate();
+      doc.plated = true;
+      doc.plateText = generateRandomPlate();
+      doc.owner = 'Wallen';
       syncDetranUI();
-      if (detranMsg) { detranMsg.style.color = '#4ade80'; detranMsg.textContent = `✅ Emplacado! Placa: ${G.carPlateText}`; }
+      if (detranMsg) { detranMsg.style.color = '#4ade80'; detranMsg.textContent = `✅ ${doc.name} emplacado! Placa: ${doc.plateText}`; }
       if (typeof window.saveGame === 'function') window.saveGame();
     });
 
     bindInstantTap(document.getElementById('detran-btn-custom'), () => {
+      const doc = G.vehiclesDoc[selectedDetranVeh] || G.vehiclesDoc.barao76;
+      if (!doc) return;
       const txt = (detranInput ? detranInput.value : '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 7);
       if (txt.length < 3) {
         if (detranMsg) { detranMsg.style.color = '#f87171'; detranMsg.textContent = 'Digite pelo menos 3 letras/números!'; }
@@ -1992,10 +2127,11 @@
         return;
       }
       G.money -= 10520;
-      G.carPlated = true;
-      G.carPlateText = txt;
+      doc.plated = true;
+      doc.plateText = txt;
+      doc.owner = 'Wallen';
       syncDetranUI();
-      if (detranMsg) { detranMsg.style.color = '#4ade80'; detranMsg.textContent = `✅ Placa personalizada aplicada: ${txt}`; }
+      if (detranMsg) { detranMsg.style.color = '#4ade80'; detranMsg.textContent = `✅ Placa personalizada aplicada em ${doc.name}: ${txt}`; }
       if (typeof window.saveGame === 'function') window.saveGame();
     });
 
