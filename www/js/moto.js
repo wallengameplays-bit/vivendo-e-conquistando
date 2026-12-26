@@ -271,8 +271,8 @@ window.GameMoto = (function () {
     const motoPlateMesh = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 0.012), mpMat);
     motoPlateMesh.name = 'motoca99_plate';
     // Encaixada na face externa do suporte traseiro, sem atravessar a rabeta
-    motoPlateMesh.position.set(0, 0.65, -0.845);
-    motoPlateMesh.rotation.x = 0.50;
+    motoPlateMesh.position.set(0, 0.69, -0.875);
+    motoPlateMesh.rotation.x = 0.42;
     motoPlateMesh.rotation.y = Math.PI;
     motoPlateMesh.visible = false;
     G.motoGroup.add(motoPlateMesh);
