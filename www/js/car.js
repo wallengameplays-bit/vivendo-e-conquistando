@@ -1260,6 +1260,15 @@ window.buildCar = function (scene) {
   intMirrorGroup.add(intGlass);
   sprung.add(intMirrorGroup);
   G.mirrorGlassCenter = intGlass;
+  if (!Array.isArray(G.vehicleMirrors)) G.vehicleMirrors = [];
+  G.vehicleMirrors.push({
+    id: 'barao76_center',
+    vehicle: 'car',
+    group: G.carGroup,
+    mesh: intGlass,
+    slot: 'C',
+    targetLocal: [0, 1.15, -18]
+  });
 
   const stickerCanvas = document.createElement('canvas');
   stickerCanvas.width = 256;
@@ -2394,6 +2403,15 @@ window.buildCar = function (scene) {
     doorPivot.add(extMirrorGroup);
     if (sideSign > 0) G.mirrorGlassL = extGlass;
     else G.mirrorGlassR = extGlass;
+    if (!Array.isArray(G.vehicleMirrors)) G.vehicleMirrors = [];
+    G.vehicleMirrors.push({
+      id: sideSign > 0 ? 'barao76_left' : 'barao76_right',
+      vehicle: 'car',
+      group: G.carGroup,
+      mesh: extGlass,
+      slot: sideSign > 0 ? 'L' : 'R',
+      targetLocal: [sideSign > 0 ? 2.2 : -2.2, 0.9, -12]
+    });
 
     const handle = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.025, 0.11), chromeMat);
     handle.position.set(sideSign * 0.04, 0.31, -0.78);
