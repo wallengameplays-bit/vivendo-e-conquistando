@@ -263,15 +263,16 @@ window.GameMoto = (function () {
 
     const mpCanvas = document.createElement('canvas');
     mpCanvas.width = 256;
-    mpCanvas.height = 128;
+    mpCanvas.height = 224;
     const mpCtx = mpCanvas.getContext('2d');
     const mpTex = new THREE.CanvasTexture(mpCanvas);
     const mpMat = new THREE.MeshBasicMaterial({ map: mpTex, side: THREE.DoubleSide });
 
-    const motoPlateMesh = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.12, 0.014), mpMat);
+    const motoPlateMesh = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 0.012), mpMat);
     motoPlateMesh.name = 'motoca99_plate';
-    motoPlateMesh.position.set(0, 0.68, -0.785);
-    motoPlateMesh.rotation.x = 0.56;
+    // Encaixada na face externa do suporte traseiro, sem atravessar a rabeta
+    motoPlateMesh.position.set(0, 0.65, -0.845);
+    motoPlateMesh.rotation.x = 0.50;
     motoPlateMesh.rotation.y = Math.PI;
     motoPlateMesh.visible = false;
     G.motoGroup.add(motoPlateMesh);
@@ -280,20 +281,24 @@ window.GameMoto = (function () {
       const show = !!visible;
       motoPlateMesh.visible = show;
       if (!show) return;
+      const clean = String(text || 'ABC1D23').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 7);
+      const topLine = clean.slice(0, 3);
+      const botLine = clean.slice(3, 7);
       mpCtx.fillStyle = '#f8fafc';
-      mpCtx.fillRect(0, 0, 256, 128);
+      mpCtx.fillRect(0, 0, 256, 224);
       mpCtx.fillStyle = '#1d4ed8';
-      mpCtx.fillRect(0, 0, 256, 32);
+      mpCtx.fillRect(0, 0, 256, 44);
       mpCtx.fillStyle = '#ffffff';
-      mpCtx.font = 'bold 20px sans-serif';
+      mpCtx.font = 'bold 26px sans-serif';
       mpCtx.textAlign = 'center';
-      mpCtx.fillText('BRASIL', 128, 24);
+      mpCtx.fillText('BRASIL', 128, 32);
       mpCtx.fillStyle = '#0f172a';
-      mpCtx.font = 'bold 48px monospace';
-      mpCtx.fillText(String(text || 'ABC1D23').toUpperCase().slice(0, 7), 128, 92);
+      mpCtx.font = 'bold 76px monospace';
+      mpCtx.fillText(topLine, 128, 122);
+      mpCtx.fillText(botLine, 128, 196);
       mpCtx.strokeStyle = '#0f172a';
-      mpCtx.lineWidth = 6;
-      mpCtx.strokeRect(3, 3, 250, 122);
+      mpCtx.lineWidth = 8;
+      mpCtx.strokeRect(4, 4, 248, 216);
       mpTex.needsUpdate = true;
     };
 
