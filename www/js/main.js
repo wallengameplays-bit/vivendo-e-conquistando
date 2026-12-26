@@ -1703,6 +1703,7 @@
     });
 
     bindInstantTap(document.getElementById('btn-cam'), () => {
+      G._lastCamSwitchAt = performance.now();
       const isMotoCam = G.mode === 'moto' || G.activeVehicle === 'moto';
       const cycle = isMotoCam ? [4, 1, 0] : [0, 4, 1, 2, 3];
       const nextIdx = (cycle.indexOf(G.camMode) + 1) % cycle.length;
