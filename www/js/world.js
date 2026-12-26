@@ -3992,8 +3992,14 @@ window.buildWorld = function (scene) {
               wrap.style.display = 'none';
               animateCoffeeDrink(() => {
                 G.holdingItem = null;
-                G.playerSleep = Math.max(0, (G.playerSleep || 0) - 15);
-                showCoffeeMsg('☕ Você bebeu o café! Sono reduzido.');
+                if (typeof window.drinkStimulant === 'function') {
+                  window.drinkStimulant('coffee');
+                  G.playerSleep = G.sleep || 0;
+                } else {
+                  G.playerSleep = Math.max(0, (G.playerSleep || 0) - 25);
+                  G.sleep = G.playerSleep;
+                  showCoffeeMsg('☕ Você bebeu o café! Sono reduzido.');
+                }
                 if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
                   window.GameAudio.playClick(640, 0.08);
                 }
