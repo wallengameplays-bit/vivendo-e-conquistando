@@ -205,6 +205,51 @@ window.GameMoto = (function () {
     });
     G.motoGroup.add(drainHitMesh);
 
+    // Retrovisores 3D realistas da Motoca 99 (presos na mesa do guidão)
+    const oldMirrors = G.motoGroup.getObjectByName('titan99_mirrors');
+    if (oldMirrors) G.motoGroup.remove(oldMirrors);
+    const motoMirrorsGroup = new THREE.Group();
+    motoMirrorsGroup.name = 'titan99_mirrors';
+    const mStemMat = new THREE.MeshLambertMaterial({ color: 0x1f2937 });
+    const mHouseMat = new THREE.MeshLambertMaterial({ color: 0x111827 });
+
+    if (!Array.isArray(G.vehicleMirrors)) G.vehicleMirrors = [];
+    G.vehicleMirrors = G.vehicleMirrors.filter(m => m.id !== 'motoca99_left' && m.id !== 'motoca99_right');
+
+    [1, -1].forEach((sideSign) => {
+      const mGroup = new THREE.Group();
+      mGroup.position.set(sideSign * 0.26, 1.07, 0.41);
+
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.16, 6), mStemMat);
+      stem.position.set(sideSign * 0.04, 0.06, 0);
+      stem.rotation.z = sideSign * -0.45;
+      mGroup.add(stem);
+
+      const house = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.082, 0.022), mHouseMat);
+      house.position.set(sideSign * 0.10, 0.13, -0.01);
+      mGroup.add(house);
+
+      const glass = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.112, 0.064),
+        new THREE.MeshBasicMaterial({ color: 0x94a3b8 })
+      );
+      glass.rotation.y = Math.PI;
+      glass.position.set(sideSign * 0.10, 0.13, -0.022);
+      mGroup.add(glass);
+
+      motoMirrorsGroup.add(mGroup);
+
+      G.vehicleMirrors.push({
+        id: sideSign > 0 ? 'motoca99_left' : 'motoca99_right',
+        vehicle: 'moto',
+        group: G.motoGroup,
+        mesh: glass,
+        slot: sideSign > 0 ? 'L' : 'R',
+        targetLocal: [sideSign * 1.6, 1.15, -14]
+      });
+    });
+    G.motoGroup.add(motoMirrorsGroup);
+
     // Jato de óleo escorrendo do bujão de dreno da moto
     const motoOilStream = new THREE.Mesh(
       new THREE.CylinderGeometry(0.006, 0.011, 0.28, 8),
