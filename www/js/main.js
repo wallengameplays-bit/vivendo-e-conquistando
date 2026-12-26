@@ -2679,19 +2679,27 @@
 
     if (renderer && G.scene && G.camera) {
       // Se os retrovisores estiverem desligados nas configurações, restaura o vidro leve
-      if (G.mirrorsEnabled === false && G._mirrorSys && G._mirrorSys.bound) {
-        [G.mirrorGlassL, G.mirrorGlassR, G.mirrorGlassCenter].forEach((m) => {
-          if (m && m.material) {
-            m.material.map = null;
-            m.material.color.setHex(0x94a3b8);
-            m.material.needsUpdate = true;
+      // Sistema universal de retrovisores 3D (Barão 76, Motoca 99 e futuros veículos)
+      const currentVeh = (G.mode === 'moto' || (G.mode === 'drive' && G.activeVehicle === 'moto'))
+        ? 'moto'
+        : (G.mode === 'drive' ? (G.activeVehicle || 'car') : null);
+      const vehMirrors = Array.isArray(G.vehicleMirrors) ? G.vehicleMirrors : [];
+      const activeMirrors = (G.mirrorsEnabled !== false && G.started && currentVeh && G.camMode === 0)
+        ? vehMirrors.filter(m => m && m.mesh && m.group && m.vehicle === currentVeh)
+        : [];
+
+      if (G._mirrorSys && G._mirrorSys.activeVeh !== (activeMirrors.length ? currentVeh : null)) {
+        vehMirrors.forEach((m) => {
+          if (m && m.mesh && m.mesh.material && m.mesh.material.map !== null) {
+            m.mesh.material.map = null;
+            m.mesh.material.color.setHex(0x94a3b8);
+            m.mesh.material.needsUpdate = true;
           }
         });
-        G._mirrorSys.bound = false;
+        G._mirrorSys.activeVeh = null;
       }
 
-      // Atualiza os 3 retrovisores quando estiver dirigindo na câmera interna e com a opção ligada
-      if (G.mirrorsEnabled !== false && G.started && G.mode === 'drive' && G.camMode === 0 && G.carGroup && (G.mirrorGlassL || G.mirrorGlassR || G.mirrorGlassCenter)) {
+      if (activeMirrors.length > 0) {
         if (!G._mirrorSys) {
           const mkRT = (w, h) => {
             const rt = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
@@ -2709,44 +2717,35 @@
             camC: new THREE.PerspectiveCamera(44, 224 / 64, 0.3, 200),
             wp: new THREE.Vector3(),
             tp: new THREE.Vector3(),
-            bound: false
+            activeVeh: null
           };
         }
         const ms = G._mirrorSys;
-        if (!ms.bound) {
-          if (G.mirrorGlassL) { G.mirrorGlassL.material.map = ms.rtL.texture; G.mirrorGlassL.material.color.setHex(0xffffff); G.mirrorGlassL.material.needsUpdate = true; }
-          if (G.mirrorGlassR) { G.mirrorGlassR.material.map = ms.rtR.texture; G.mirrorGlassR.material.color.setHex(0xffffff); G.mirrorGlassR.material.needsUpdate = true; }
-          if (G.mirrorGlassCenter) { G.mirrorGlassCenter.material.map = ms.rtC.texture; G.mirrorGlassCenter.material.color.setHex(0xffffff); G.mirrorGlassCenter.material.needsUpdate = true; }
-          ms.bound = true;
+        if (ms.activeVeh !== currentVeh) {
+          activeMirrors.forEach((m) => {
+            const rt = m.slot === 'L' ? ms.rtL : (m.slot === 'R' ? ms.rtR : ms.rtC);
+            if (m.mesh && m.mesh.material) {
+              m.mesh.material.map = rt.texture;
+              m.mesh.material.color.setHex(0xffffff);
+              m.mesh.material.needsUpdate = true;
+            }
+          });
+          ms.activeVeh = currentVeh;
         }
-        G.carGroup.updateMatrixWorld(true);
+
         const oldTarget = renderer.getRenderTarget();
-
-        if (G.mirrorGlassL) {
-          G.mirrorGlassL.getWorldPosition(ms.wp);
-          ms.tp.set(2.2, 0.9, -12).applyMatrix4(G.carGroup.matrixWorld);
-          ms.camL.position.copy(ms.wp);
-          ms.camL.lookAt(ms.tp);
-          renderer.setRenderTarget(ms.rtL);
-          renderer.render(G.scene, ms.camL);
-        }
-        if (G.mirrorGlassR) {
-          G.mirrorGlassR.getWorldPosition(ms.wp);
-          ms.tp.set(-2.2, 0.9, -12).applyMatrix4(G.carGroup.matrixWorld);
-          ms.camR.position.copy(ms.wp);
-          ms.camR.lookAt(ms.tp);
-          renderer.setRenderTarget(ms.rtR);
-          renderer.render(G.scene, ms.camR);
-        }
-        if (G.mirrorGlassCenter) {
-          G.mirrorGlassCenter.getWorldPosition(ms.wp);
-          ms.tp.set(0, 1.15, -18).applyMatrix4(G.carGroup.matrixWorld);
-          ms.camC.position.copy(ms.wp);
-          ms.camC.lookAt(ms.tp);
-          renderer.setRenderTarget(ms.rtC);
-          renderer.render(G.scene, ms.camC);
-        }
-
+        activeMirrors.forEach((m) => {
+          const rt = m.slot === 'L' ? ms.rtL : (m.slot === 'R' ? ms.rtR : ms.rtC);
+          const cam = m.slot === 'L' ? ms.camL : (m.slot === 'R' ? ms.camR : ms.camC);
+          m.group.updateMatrixWorld(true);
+          m.mesh.getWorldPosition(ms.wp);
+          const t = m.targetLocal || [0, 1.0, -14];
+          ms.tp.set(t[0], t[1], t[2]).applyMatrix4(m.group.matrixWorld);
+          cam.position.copy(ms.wp);
+          cam.lookAt(ms.tp);
+          renderer.setRenderTarget(rt);
+          renderer.render(G.scene, cam);
+        });
         renderer.setRenderTarget(oldTarget);
       }
 
