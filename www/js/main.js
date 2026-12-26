@@ -1259,19 +1259,24 @@
 
   function bindInstantTap(el, handler) {
     if (!el) return;
-    let touched = false;
+    let lastTouchAt = 0;
+    let lastCallAt = 0;
     el.addEventListener('touchstart', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      touched = true;
+      const now = performance.now();
+      lastTouchAt = now;
+      G._lastTouchTapAt = now;
+      if (now - lastCallAt < 250) return;
+      lastCallAt = now;
       handler(e);
     }, { passive: false });
     el.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (touched) {
-        touched = false;
-        return;
-      }
+      const now = performance.now();
+      if (now - lastTouchAt < 500 || now - (G._lastTouchTapAt || 0) < 350) return;
+      if (now - lastCallAt < 250) return;
+      lastCallAt = now;
       handler(e);
     });
   }
