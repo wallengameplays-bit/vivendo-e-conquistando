@@ -2763,9 +2763,10 @@
 
       if (targetIsMoto && G.motoGroup && pump.nozzleGroup) {
         G.motoGroup.updateMatrixWorld(true);
-        const motoTankWorld = new THREE.Vector3(0, 0.96, 0.18).applyMatrix4(G.motoGroup.matrixWorld);
+        // Encaixa o bico de cima para baixo: ponta prateada dentro do tanque e cabo verde para fora
+        const motoTankWorld = new THREE.Vector3(0, 1.08, 0.04).applyMatrix4(G.motoGroup.matrixWorld);
         pump.nozzleGroup.position.copy(motoTankWorld);
-        pump.nozzleGroup.rotation.set(0.45, G.motoGroup.rotation.y, 0);
+        pump.nozzleGroup.rotation.set(2.35, G.motoGroup.rotation.y, 0);
         if (typeof pump.syncHose === 'function') pump.syncHose();
       } else if (G.carGroup && pump.nozzleGroup) {
         const fillerWorld = new THREE.Vector3(0.86, 0.61, -1.68).applyMatrix4(G.carGroup.matrixWorld);
