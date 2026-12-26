@@ -1971,24 +1971,37 @@ window.buildWorld = function (scene) {
   motoGroup.add(handlebar);
 
   [-0.30, 0.30].forEach((gx) => {
+    const side = gx > 0 ? 1 : -1;
     const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.12, 10), motoBlack);
     grip.rotation.z = Math.PI / 2;
     grip.position.set(gx, 1.00, 0.42);
     motoGroup.add(grip);
 
-    const lever = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.010, 0.014), motoAlumMat);
-    lever.position.set(gx * 0.82, 0.99, 0.455);
-    motoGroup.add(lever);
+    // Manicoto (suporte preto preso no guidão)
+    const perch = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.036, 0.034), motoBlack);
+    perch.position.set(side * 0.225, 1.00, 0.428);
+    motoGroup.add(perch);
 
-    // Haste e espelho do retrovisor
-    const mStem = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.18, 6), motoBlack);
-    mStem.position.set(gx * 0.88, 1.09, 0.42);
-    mStem.rotation.z = gx > 0 ? -0.22 : 0.22;
-    motoGroup.add(mStem);
+    // Parafuso pivô da manete
+    const pivotBolt = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.042, 8), motoAlumMat);
+    pivotBolt.position.set(side * 0.23, 1.00, 0.448);
+    motoGroup.add(pivotBolt);
 
-    const mHead = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.062, 0.016), motoBlack);
-    mHead.position.set(gx * 0.96, 1.18, 0.42);
-    motoGroup.add(mHead);
+    // Haste realista da manete (freio / embreagem) com leve curvatura
+    const leverGroup = new THREE.Group();
+    leverGroup.position.set(side * 0.23, 1.00, 0.452);
+    leverGroup.rotation.y = side * -0.18;
+
+    const leverBlade = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.012, 0.010), motoChrome);
+    leverBlade.position.set(side * 0.055, 0, 0);
+    leverGroup.add(leverBlade);
+
+    // Bolinha na ponta da manete
+    const leverBall = new THREE.Mesh(new THREE.SphereGeometry(0.011, 8, 8), motoChrome);
+    leverBall.position.set(side * 0.115, 0, 0);
+    leverGroup.add(leverBall);
+
+    motoGroup.add(leverGroup);
   });
 
   // Hitbox da moto reduzido ao banco/chassi para não cobrir o tanque
