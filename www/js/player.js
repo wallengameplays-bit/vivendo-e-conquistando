@@ -999,7 +999,33 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       return;
     }
 
+    if (u.action === 'drainMotoOil') {
+      const mOil = typeof G.motoOil === 'number' ? Math.round(G.motoOil) : 100;
+      if (G.motoOilDraining) {
+        hintEl.textContent = `🛢️ Escorrendo óleo da Motoca 99... (${mOil}%) [Toque p/ Fechar]`;
+      } else if (G.holdingItem === 'wrench' || G.holdingItem === 'ratchet') {
+        hintEl.textContent = `🔧 Toque: Abrir Bujão de Óleo da Motoca 99 (${mOil}%)`;
+      } else {
+        hintEl.textContent = `🛢️ Bujão de Óleo da Motoca 99 (${mOil}%) — Pegue a chave`;
+      }
+      hintEl.classList.remove('hidden');
+      return;
+    }
+
     if (u.action === 'titanMoto') {
+      // Se estiver com ferramenta na mão e o bujão de óleo estiver no mesmo raio, prioriza o bujão
+      if (G.holdingItem === 'wrench' || G.holdingItem === 'ratchet') {
+        const oilHit = allHits.find((h) => h.distance <= 3.0 && h.object && h.object.userData && h.object.userData.action === 'drainMotoOil');
+        if (oilHit) {
+          G.currentTarget = oilHit.object.userData;
+          const mOil = typeof G.motoOil === 'number' ? Math.round(G.motoOil) : 100;
+          hintEl.textContent = G.motoOilDraining
+            ? `🛢️ Escorrendo óleo da Motoca 99... (${mOil}%) [Toque p/ Fechar]`
+            : `🔧 Toque: Abrir Bujão de Óleo da Motoca 99 (${mOil}%)`;
+          hintEl.classList.remove('hidden');
+          return;
+        }
+      }
       hintEl.textContent = '🏍️ Toque no Banco: Montar na Motoca 99';
       hintEl.classList.remove('hidden');
       return;
