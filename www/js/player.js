@@ -110,8 +110,8 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
       ? G.getSurfaceY(chosen.x, chosen.z, veh.position.y)
       : (G.getTerrainHeight ? G.getTerrainHeight(chosen.x, chosen.z) : 0);
     G.player.y = (Number.isFinite(groundY) ? groundY : veh.position.y) + 1.62;
-    G.player.yaw = veh.rotation.y + Math.PI / 2;
-    G.player.pitch = -0.05;
+    G.player.yaw = Math.atan2(chosen.x - veh.position.x, chosen.z - veh.position.z);
+    G.player.pitch = -0.08;
   };
 
   G.getDetachBlockReason = function (partId) {
