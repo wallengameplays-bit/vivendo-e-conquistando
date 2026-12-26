@@ -706,13 +706,13 @@ window.updateCarPhysics = function (dt) {
 
     const motoGroundY = sampleRawGroundY(moto.position.x, moto.position.z, (moto.position.y || 0) + 1.0);
 
-    // Estado de queda (moto arrastando no chão após virar no grau)
+    // Estado de queda (moto e piloto deslizando no chão após virar no grau)
     if (G.motoCrashTimer && G.motoCrashTimer > 0) {
       G.motoCrashTimer = Math.max(0, G.motoCrashTimer - safeDt);
       G.motoSpeed *= Math.max(0, 1 - safeDt * 1.8);
+      const fwdX = Math.sin(moto.rotation.y);
+      const fwdZ = Math.cos(moto.rotation.y);
       if (Math.abs(G.motoSpeed) > 0.2) {
-        const fwdX = Math.sin(moto.rotation.y);
-        const fwdZ = Math.cos(moto.rotation.y);
         moto.position.x += fwdX * G.motoSpeed * safeDt;
         moto.position.z += fwdZ * G.motoSpeed * safeDt;
       }
@@ -721,6 +721,27 @@ window.updateCarPhysics = function (dt) {
       moto.position.y = motoGroundY + 0.14;
       G.motoWheelieHold = 0;
       G.motoWheelieAngle = moto.rotation.x;
+
+      // Câmera e piloto deslizam baixo pelo asfalto olhando para a moto à frente
+      const slideDist = 2.6 + (2.6 - G.motoCrashTimer) * 0.55;
+      const slideX = moto.position.x - fwdX * slideDist;
+      const slideZ = moto.position.z - fwdZ * slideDist;
+      const slideGroundY = sampleRawGroundY(slideX, slideZ, motoGroundY + 1.0);
+      if (G.player) {
+        G.player.position.x = slideX;
+        G.player.position.z = slideZ;
+        G.player.position.y = slideGroundY + (G.motoCrashTimer > 0 ? 0.55 : 1.72);
+      }
+      if (G.camera && G.motoCrashTimer > 0) {
+        const shake = (Math.random() - 0.5) * 0.06 * Math.min(1, G.motoCrashTimer);
+        G.camera.position.set(slideX + shake, slideGroundY + 0.65 + shake, slideZ + shake);
+        G.camera.lookAt(moto.position.x, motoGroundY + 0.35, moto.position.z);
+        G.camera.rotation.z += 0.16;
+      } else if (G.player && G.motoCrashTimer <= 0) {
+        // Ao terminar o deslize, levanta o piloto certinho no nível do asfalto
+        G.player.position.y = slideGroundY + 1.72;
+        if (G.camera) G.camera.rotation.z = 0;
+      }
       return;
     }
 
@@ -744,12 +765,10 @@ window.updateCarPhysics = function (dt) {
         G.input.wheelie = false;
         G.input.grau = false;
       }
-      // Ejeta o piloto da moto
+      // Ejeta o piloto usando a função oficial do jogo
       if (G.mode === 'moto' || (G.mode === 'drive' && G.activeVehicle === 'moto')) {
-        if (typeof G.exitCar === 'function') {
-          G.exitCar();
-        } else if (typeof window.exitCar === 'function') {
-          window.exitCar();
+        if (typeof G.exitVehicle === 'function') {
+          G.exitVehicle();
         } else {
           G.mode = 'walk';
         }
