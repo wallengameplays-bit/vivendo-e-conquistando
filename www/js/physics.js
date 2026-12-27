@@ -698,10 +698,10 @@ window.updateCarPhysics = function (dt) {
     }
 
     if (G.motoCollider) {
-      G.motoCollider.minX = moto.position.x - 0.45;
-      G.motoCollider.maxX = moto.position.x + 0.45;
-      G.motoCollider.minZ = moto.position.z - 0.85;
-      G.motoCollider.maxZ = moto.position.z + 0.85;
+      G.motoCollider.minX = moto.position.x - 0.24;
+      G.motoCollider.maxX = moto.position.x + 0.24;
+      G.motoCollider.minZ = moto.position.z - 0.58;
+      G.motoCollider.maxZ = moto.position.z + 0.58;
     }
 
     const motoGroundY = sampleRawGroundY(moto.position.x, moto.position.z, (moto.position.y || 0) + 1.0);
