@@ -305,11 +305,11 @@ window.GameCharacter = (function () {
       u.torso.rotation.x = 0;
       // Cabeça compensada olhando reto para a estrada
       u.head.rotation.x = -0.30;
-      // Animação da perna esquerda (lado do cavalete) e pés recuados exatamente no estribo
+      // Animação da perna esquerda (lado do cavalete) e pés levantados apoiados exatamente no estribo
       const motoKmh = Math.abs(G.motoSpeed || 0) * 3.6;
       const legAlpha = Math.min(1, dt * 8.0);
-      let targetLegRX = -1.10;
-      let targetKneeRX = 1.48;
+      let targetLegRX = -1.36;
+      let targetKneeRX = 1.58;
       let targetLegRZ = 0.16;
       if (motoKmh < 1.2) {
         // Moto parada: perna esquerda reta para apoiar o pé inteiro no chão
@@ -318,17 +318,17 @@ window.GameCharacter = (function () {
         targetLegRZ = 0.24;
       } else if (motoKmh < 4.5) {
         // Saindo/parando: movimento suave recolhendo ou descendo a perna
-        targetLegRX = -0.62;
-        targetKneeRX = 0.92;
+        targetLegRX = -0.72;
+        targetKneeRX = 0.96;
         targetLegRZ = 0.22;
       }
       u.legR.rotation.x += (targetLegRX - u.legR.rotation.x) * legAlpha;
       u.legR.rotation.z += (targetLegRZ - u.legR.rotation.z) * legAlpha;
       if (u.kneeR) u.kneeR.rotation.x += (targetKneeRX - u.kneeR.rotation.x) * legAlpha;
-      // Perna direita dobrada com o pé apoiado exatamente no estribo
-      u.legL.rotation.x = -1.10;
+      // Perna direita levantada e dobrada com o pé apoiado exatamente no estribo
+      u.legL.rotation.x = -1.36;
       u.legL.rotation.z = -0.16;
-      if (u.kneeL) u.kneeL.rotation.x = 1.48;
+      if (u.kneeL) u.kneeL.rotation.x = 1.58;
       // Braços levantados para as mãos tocarem certinho na manopla do guidão
       u.armL.rotation.x = -1.62;
       u.armR.rotation.x = -1.62;
