@@ -2263,6 +2263,9 @@
         if (detranMsg) { detranMsg.style.color = '#f87171'; detranMsg.textContent = 'Dinheiro insuficiente (precisa R$ 10.520,00)!'; }
         return;
       }
+      if (!confirm(`Confirmar emplacamento personalizado "${txt}" no veículo "${doc.name}" por R$ 10.520,00?`)) {
+        return;
+      }
       G.money -= 10520;
       doc.plated = true;
       doc.plateText = txt;
