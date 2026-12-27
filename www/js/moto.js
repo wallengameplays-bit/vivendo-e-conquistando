@@ -27,7 +27,8 @@ window.GameMoto = (function () {
   // ==================== PAINEL TITAN 99 + CHAVE 3D + ZONAS DE BANCO E TANQUE ====================
   function ensureTitanDashboard() {
     if (!G || !G.motoGroup || typeof THREE === 'undefined') return;
-    if (dashState && dashState.parent === G.motoGroup) {
+    const dashParentCheck = G.motoGroup.getObjectByName('motoca_steer_pivot') || G.motoGroup;
+    if (dashState && dashState.parent === dashParentCheck && dashState.group && dashState.group.parent === dashParentCheck) {
       syncMotoKeyVisual();
       return;
     }
