@@ -257,7 +257,7 @@ window.GameMoto = (function () {
         targetLocal: [sideSign * 1.6, 1.15, -14]
       });
     });
-    G.motoGroup.add(motoMirrorsGroup);
+    mirrorsParent.add(motoMirrorsGroup);
 
     // Placa Mercosul 3D traseira da Motoca 99 (aparece após emplacar no DETRAN)
     const oldMotoPlate = G.motoGroup.getObjectByName('motoca99_plate');
