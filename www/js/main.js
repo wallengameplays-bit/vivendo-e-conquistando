@@ -2234,6 +2234,9 @@
         if (detranMsg) { detranMsg.style.color = '#f87171'; detranMsg.textContent = 'Dinheiro insuficiente (precisa R$ 520,00)!'; }
         return;
       }
+      if (!confirm(`Confirmar emplacamento comum do veículo "${doc.name}" por R$ 520,00?`)) {
+        return;
+      }
       G.money -= 520;
       doc.plated = true;
       doc.plateText = generateRandomPlate();
