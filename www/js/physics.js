@@ -798,11 +798,11 @@ window.updateCarPhysics = function (dt) {
       : 0;
     G.motoWheelieAngle += (targetWheelie - G.motoWheelieAngle) * Math.min(1, safeDt * 7.5);
 
-    const standLean = speedKmh < 1.2 ? -0.17 : 0;
-    const leanAngle = speedKmh < 1.2
+    const standLean = !ridingMoto ? -0.17 : (speedKmh < 1.2 ? -0.05 : 0);
+    const leanAngle = (!ridingMoto || speedKmh < 1.2)
       ? standLean
       : -G.motoSteer * Math.min(1.0, Math.abs(G.motoSpeed) / 7.5) * 0.36;
-    moto.rotation.z += (leanAngle - moto.rotation.z) * Math.min(1, safeDt * (speedKmh < 1.2 ? 6.0 : 9.0));
+    moto.rotation.z += (leanAngle - moto.rotation.z) * Math.min(1, safeDt * ((!ridingMoto || speedKmh < 1.2) ? 6.0 : 9.0));
     moto.rotation.x = G.motoWheelieAngle;
 
     // Pivô exato no eixo da roda traseira (pneu não afunda no chão)
