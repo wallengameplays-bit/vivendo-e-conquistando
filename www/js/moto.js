@@ -206,9 +206,10 @@ window.GameMoto = (function () {
     });
     G.motoGroup.add(drainHitMesh);
 
-    // Retrovisores 3D realistas da Motoca 99 (presos na mesa do guidão)
-    const oldMirrors = G.motoGroup.getObjectByName('titan99_mirrors');
-    if (oldMirrors) G.motoGroup.remove(oldMirrors);
+    // Retrovisores 3D realistas da Motoca 99 (presos no pivô do guidão motoca_steer_pivot)
+    const mirrorsParent = G.motoGroup.getObjectByName('motoca_steer_pivot') || G.motoGroup;
+    const oldMirrors = mirrorsParent.getObjectByName('titan99_mirrors') || G.motoGroup.getObjectByName('titan99_mirrors');
+    if (oldMirrors && oldMirrors.parent) oldMirrors.parent.remove(oldMirrors);
     const motoMirrorsGroup = new THREE.Group();
     motoMirrorsGroup.name = 'titan99_mirrors';
     const mStemMat = new THREE.MeshLambertMaterial({ color: 0x1f2937 });
