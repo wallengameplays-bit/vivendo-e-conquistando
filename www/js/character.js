@@ -298,13 +298,13 @@ window.GameCharacter = (function () {
       mesh.visible = (G.camMode !== 0);
       if (mesh.parent !== G.motoGroup) G.motoGroup.add(mesh);
       mesh.scale.set(0.84, 0.84, 0.84);
-      // Recuado no banco e mais baixo para a barriga não atravessar o tanque e o pé assentar no chão
-      mesh.position.set(0, 0.02, -0.54);
-      // Tronco menos inclinado
-      mesh.rotation.set(0.18, 0, 0);
+      // Posicionado na frente do banco (perto do tanque) mantendo o pé no chão
+      mesh.position.set(0, 0.02, -0.30);
+      // Tronco levemente inclinado para a postura de piloto
+      mesh.rotation.set(0.26, 0, 0);
       u.torso.rotation.x = 0;
       // Cabeça compensada olhando reto para a estrada
-      u.head.rotation.x = -0.16;
+      u.head.rotation.x = -0.24;
       // Animação da perna esquerda (lado do cavalete) e alinhamento dos pés nos estribos sem atravessar o escapamento
       const motoKmh = Math.abs(G.motoSpeed || 0) * 3.6;
       const legAlpha = Math.min(1, dt * 8.0);
