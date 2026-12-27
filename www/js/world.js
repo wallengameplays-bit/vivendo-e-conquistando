@@ -1949,53 +1949,53 @@ window.buildWorld = function (scene) {
 
   // ==================== FAROL QUADRADINHO, SETAS, GUIDÃO E RETROVISORES ====================
   const frontMask = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.13), motocaBluePurple);
-  frontMask.position.set(0, 0.90, 0.52);
+  frontMask.position.set(0, 0.90, 0.52 - 0.43);
   frontMask.rotation.x = -0.22;
-  motoGroup.add(frontMask);
+  steerPivot.add(frontMask);
 
   const headlight = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.11, 0.045), motoHeadlampMat);
-  headlight.position.set(0, 0.905, 0.585);
+  headlight.position.set(0, 0.905, 0.585 - 0.43);
   headlight.rotation.x = -0.22;
-  motoGroup.add(headlight);
+  steerPivot.add(headlight);
 
   // Setas dianteiras laranja
   [-0.14, 0.14].forEach((bx) => {
     const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.06, 6), motoBlack);
     stem.rotation.z = Math.PI / 2;
-    stem.position.set(bx * 0.85, 0.90, 0.49);
-    motoGroup.add(stem);
+    stem.position.set(bx * 0.85, 0.90, 0.49 - 0.43);
+    steerPivot.add(stem);
 
     const blinker = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.028, 0.028), motoSignalMat);
-    blinker.position.set(bx, 0.90, 0.49);
-    motoGroup.add(blinker);
+    blinker.position.set(bx, 0.90, 0.49 - 0.43);
+    steerPivot.add(blinker);
   });
 
-  // Guidão com manoplas e retrovisores
+  // Guidão com manoplas e manetes girando junto no pivô dianteiro
   const handlebar = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.68, 10), motoChrome);
   handlebar.rotation.z = Math.PI / 2;
-  handlebar.position.set(0, 1.00, 0.42);
-  motoGroup.add(handlebar);
+  handlebar.position.set(0, 1.00, 0.42 - 0.43);
+  steerPivot.add(handlebar);
 
   [-0.30, 0.30].forEach((gx) => {
     const side = gx > 0 ? 1 : -1;
     const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.12, 10), motoBlack);
     grip.rotation.z = Math.PI / 2;
-    grip.position.set(gx, 1.00, 0.42);
-    motoGroup.add(grip);
+    grip.position.set(gx, 1.00, 0.42 - 0.43);
+    steerPivot.add(grip);
 
     // Manicoto (suporte preto preso no guidão)
     const perch = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.036, 0.034), motoBlack);
-    perch.position.set(side * 0.225, 1.00, 0.428);
-    motoGroup.add(perch);
+    perch.position.set(side * 0.225, 1.00, 0.428 - 0.43);
+    steerPivot.add(perch);
 
     // Parafuso pivô da manete
     const pivotBolt = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.042, 8), motoAlumMat);
-    pivotBolt.position.set(side * 0.23, 1.00, 0.448);
-    motoGroup.add(pivotBolt);
+    pivotBolt.position.set(side * 0.23, 1.00, 0.448 - 0.43);
+    steerPivot.add(pivotBolt);
 
     // Haste realista da manete (freio / embreagem) com leve curvatura
     const leverGroup = new THREE.Group();
-    leverGroup.position.set(side * 0.23, 1.00, 0.452);
+    leverGroup.position.set(side * 0.23, 1.00, 0.452 - 0.43);
     leverGroup.rotation.y = side * -0.18;
 
     const leverBlade = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.012, 0.010), motoChrome);
@@ -2007,7 +2007,7 @@ window.buildWorld = function (scene) {
     leverBall.position.set(side * 0.115, 0, 0);
     leverGroup.add(leverBall);
 
-    motoGroup.add(leverGroup);
+    steerPivot.add(leverGroup);
   });
 
   // Hitbox da moto reduzido ao banco/chassi para não cobrir o tanque
