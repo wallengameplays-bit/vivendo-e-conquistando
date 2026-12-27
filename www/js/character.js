@@ -305,30 +305,30 @@ window.GameCharacter = (function () {
       u.torso.rotation.x = 0;
       // Cabeça compensada olhando reto para a estrada
       u.head.rotation.x = -0.38;
-      // Animação da perna do lado do cavalete (apoio parada e recolhendo/descendo o pezinho)
+      // Animação da perna esquerda (lado do cavalete) e alinhamento dos pés nos estribos sem atravessar o escapamento
       const motoKmh = Math.abs(G.motoSpeed || 0) * 3.6;
       const legAlpha = Math.min(1, dt * 8.0);
-      let targetLegRX = -1.32;
-      let targetKneeRX = 1.32;
-      let targetLegRZ = 0;
+      let targetLegRX = -1.42;
+      let targetKneeRX = 1.18;
+      let targetLegRZ = 0.16;
       if (motoKmh < 1.2) {
-        // Moto parada: pé esquerdo apoiado no chão
-        targetLegRX = -0.35;
+        // Moto parada: perna esquerda aberta para fora (esquerda), pé apoiado no chão
+        targetLegRX = -0.38;
         targetKneeRX = 0.28;
-        targetLegRZ = -0.28;
+        targetLegRZ = 0.30;
       } else if (motoKmh < 4.5) {
-        // Saindo/parando: movimento do pé recolhendo ou descendo o cavalete
-        targetLegRX = -0.68;
-        targetKneeRX = 0.85;
-        targetLegRZ = -0.16;
+        // Saindo/parando: movimento do pé esquerdo recolhendo ou descendo o cavalete
+        targetLegRX = -0.72;
+        targetKneeRX = 0.82;
+        targetLegRZ = 0.22;
       }
       u.legR.rotation.x += (targetLegRX - u.legR.rotation.x) * legAlpha;
       u.legR.rotation.z += (targetLegRZ - u.legR.rotation.z) * legAlpha;
       if (u.kneeR) u.kneeR.rotation.x += (targetKneeRX - u.kneeR.rotation.x) * legAlpha;
-      // Perna direita permanece apoiada no estribo
-      u.legL.rotation.x = -1.32;
-      u.legL.rotation.z = 0;
-      if (u.kneeL) u.kneeL.rotation.x = 1.32;
+      // Perna direita aberta para fora, apoiada no estribo acima do escapamento
+      u.legL.rotation.x = -1.42;
+      u.legL.rotation.z = -0.16;
+      if (u.kneeL) u.kneeL.rotation.x = 1.18;
       // Braços esticados alcançando o guidão original
       u.armL.rotation.x = -1.62;
       u.armR.rotation.x = -1.62;
