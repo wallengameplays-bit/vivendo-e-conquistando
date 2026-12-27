@@ -300,8 +300,9 @@ window.GameCharacter = (function () {
       mesh.scale.set(0.84, 0.84, 0.84);
       // Quadril elevado para sentar em cima do banco sem atravessar e apoiar os pés nos estribos
       mesh.position.set(0, 0.15, -0.48);
-      // Tronco mais inclinado para as mãos encostarem certinho no guidão
-      mesh.rotation.set(0.46, 0, 0);
+      // Tronco mais inclinado e acompanhando levemente a direção do guidão nas curvas
+      const steerTurn = (G.motoSteer || 0) * 0.25;
+      mesh.rotation.set(0.46, steerTurn, 0);
       u.torso.rotation.x = 0;
       // Cabeça compensada olhando reto para a estrada
       u.head.rotation.x = -0.42;
