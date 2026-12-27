@@ -329,9 +329,9 @@ window.GameCharacter = (function () {
       u.legL.rotation.x = -1.42;
       u.legL.rotation.z = -0.16;
       if (u.kneeL) u.kneeL.rotation.x = 1.18;
-      // Braços recuados para as mãos encostarem na manopla sem atravessar a manete
-      u.armL.rotation.x = -1.28;
-      u.armR.rotation.x = -1.28;
+      // Braços ajustados para as mãos apoiarem certinho na manopla do guidão
+      u.armL.rotation.x = -1.18;
+      u.armR.rotation.x = -1.18;
       return;
     }
 
