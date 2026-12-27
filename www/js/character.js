@@ -298,8 +298,8 @@ window.GameCharacter = (function () {
       mesh.visible = (G.camMode !== 0);
       if (mesh.parent !== G.motoGroup) G.motoGroup.add(mesh);
       mesh.scale.set(0.84, 0.84, 0.84);
-      // Quadril alinhado com o final da carenagem lateral azul/roxa
-      mesh.position.set(0, 0.02, -0.48);
+      // Quadril elevado para sentar em cima do banco sem atravessar e apoiar os pés nos estribos
+      mesh.position.set(0, 0.15, -0.48);
       // Tronco inclinado para alcançar o guidão com naturalidade
       mesh.rotation.set(0.32, 0, 0);
       u.torso.rotation.x = 0;
