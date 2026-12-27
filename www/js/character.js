@@ -312,8 +312,8 @@ window.GameCharacter = (function () {
       let targetKneeRX = 1.66;
       let targetLegRZ = 0.16;
       if (motoKmh < 1.2) {
-        // Moto parada: perna esquerda reta para apoiar o pé inteiro no chão
-        targetLegRX = -0.08;
+        // Moto parada: compensa a inclinação do tronco (0.46) para a perna ficar reta até o chão
+        targetLegRX = -0.46;
         targetKneeRX = 0.02;
         targetLegRZ = 0.24;
       } else if (motoKmh < 4.5) {
