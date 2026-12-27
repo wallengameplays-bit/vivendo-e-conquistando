@@ -98,9 +98,9 @@
   };
 
   window.drinkStimulant = function (type) {
-    const base = type === 'energy' ? 40 : 25;
+    const base = type === 'energy' ? 40 : 3;
     const tol = G.stimulantTolerance || 0;
-    const factor = Math.max(0.25, 1 - tol * 0.2);
+    const factor = type === 'energy' ? Math.max(0.25, 1 - tol * 0.2) : 1;
     const relief = Math.round(base * factor);
     G.sleep = Math.max(0, (G.sleep || 0) - relief);
     G.sleepDangerTimer = 0;
