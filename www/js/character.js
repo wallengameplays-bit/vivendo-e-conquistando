@@ -356,13 +356,22 @@ window.GameCharacter = (function () {
     if (joyMag > 0.12) {
       walkPhase += dt * (isRunning ? 13.0 : 8.2) * Math.min(1.2, joyMag);
       const amp = isRunning ? 0.85 : 0.52;
+      const kneeAmp = isRunning ? 0.95 : 0.58;
       u.legL.rotation.x = Math.sin(walkPhase) * amp;
       u.legR.rotation.x = -Math.sin(walkPhase) * amp;
+      u.legL.rotation.z *= 0.75;
+      u.legR.rotation.z *= 0.75;
+      if (u.kneeL) u.kneeL.rotation.x = Math.max(0, -Math.sin(walkPhase)) * kneeAmp;
+      if (u.kneeR) u.kneeR.rotation.x = Math.max(0, Math.sin(walkPhase)) * kneeAmp;
       u.armL.rotation.x = -Math.sin(walkPhase) * amp * 0.85;
       u.armR.rotation.x = Math.sin(walkPhase) * amp * 0.85;
     } else {
       u.legL.rotation.x *= 0.82;
       u.legR.rotation.x *= 0.82;
+      u.legL.rotation.z *= 0.75;
+      u.legR.rotation.z *= 0.75;
+      if (u.kneeL) u.kneeL.rotation.x *= 0.75;
+      if (u.kneeR) u.kneeR.rotation.x *= 0.75;
       u.armL.rotation.x *= 0.82;
       u.armR.rotation.x *= 0.82;
     }
