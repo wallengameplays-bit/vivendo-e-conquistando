@@ -798,7 +798,7 @@ window.updateCarPhysics = function (dt) {
       : 0;
     G.motoWheelieAngle += (targetWheelie - G.motoWheelieAngle) * Math.min(1, safeDt * 7.5);
 
-    const standLean = !ridingMoto ? -0.17 : (speedKmh < 1.2 ? -0.05 : 0);
+    const standLean = !ridingMoto ? -0.17 : (speedKmh < 1.2 ? -0.13 : 0);
     const leanAngle = (!ridingMoto || speedKmh < 1.2)
       ? standLean
       : -G.motoSteer * Math.min(1.0, Math.abs(G.motoSpeed) / 7.5) * 0.36;
