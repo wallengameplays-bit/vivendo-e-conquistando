@@ -300,11 +300,11 @@ window.GameCharacter = (function () {
       mesh.scale.set(0.84, 0.84, 0.84);
       // Quadril elevado para sentar em cima do banco sem atravessar e apoiar os pés nos estribos
       mesh.position.set(0, 0.15, -0.48);
-      // Tronco inclinado para alcançar o guidão com naturalidade
-      mesh.rotation.set(0.32, 0, 0);
+      // Tronco mais inclinado para as mãos encostarem certinho no guidão
+      mesh.rotation.set(0.46, 0, 0);
       u.torso.rotation.x = 0;
       // Cabeça compensada olhando reto para a estrada
-      u.head.rotation.x = -0.30;
+      u.head.rotation.x = -0.42;
       // Animação da perna esquerda (lado do cavalete) e pés levantados apoiados exatamente no estribo
       const motoKmh = Math.abs(G.motoSpeed || 0) * 3.6;
       const legAlpha = Math.min(1, dt * 8.0);
