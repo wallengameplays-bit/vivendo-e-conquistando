@@ -297,9 +297,9 @@ window.GameCharacter = (function () {
     if (isRidingMoto && G.motoGroup) {
       mesh.visible = (G.camMode !== 0);
       if (mesh.parent !== G.motoGroup) G.motoGroup.add(mesh);
-      mesh.scale.set(0.76, 0.76, 0.76);
+      mesh.scale.set(0.84, 0.84, 0.84);
       // Bumbum bem recuado no meio do banco (deixando o tanque livre)
-      mesh.position.set(0, 0.15, -0.46);
+      mesh.position.set(0, 0.08, -0.46);
       // Inclina mais o corpo inteiro para frente para alcançar o guidão original
       mesh.rotation.set(0.42, 0, 0);
       u.torso.rotation.x = 0;
@@ -312,12 +312,12 @@ window.GameCharacter = (function () {
       let targetKneeRX = 1.18;
       let targetLegRZ = 0.16;
       if (motoKmh < 1.2) {
-        // Moto parada: perna esquerda aberta para fora (esquerda), pé apoiado no chão
-        targetLegRX = -0.38;
-        targetKneeRX = 0.28;
-        targetLegRZ = 0.30;
+        // Moto parada: perna esquerda esticada para o pé alcançar e apoiar no chão
+        targetLegRX = -0.18;
+        targetKneeRX = 0.08;
+        targetLegRZ = 0.26;
       } else if (motoKmh < 4.5) {
-        // Saindo/parando: movimento do pé esquerdo recolhendo ou descendo o cavalete
+        // Saindo/parando: movimento suave recolhendo ou descendo a perna
         targetLegRX = -0.72;
         targetKneeRX = 0.82;
         targetLegRZ = 0.22;
