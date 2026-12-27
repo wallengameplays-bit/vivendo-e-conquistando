@@ -1685,9 +1685,15 @@ window.buildWorld = function (scene) {
   rearWheel.position.set(0, 0.33, -0.66);
   motoGroup.add(rearWheel);
 
+  // Pivô de esterçamento dianteiro (roda, garfo, mesas e paralama giram juntos na curva)
+  const steerPivot = new THREE.Group();
+  steerPivot.name = 'motoca_steer_pivot';
+  steerPivot.position.set(0, 0, 0.43);
+  motoGroup.add(steerPivot);
+
   const frontWheel = buildAlloyMotoWheel(true);
-  frontWheel.position.set(0, 0.33, 0.66);
-  motoGroup.add(frontWheel);
+  frontWheel.position.set(0, 0.33, 0.66 - 0.43);
+  steerPivot.add(frontWheel);
 
   const motoAlumMat = new THREE.MeshLambertMaterial({ color: 0x9ca3af });
   const motoDarkAlumMat = new THREE.MeshLambertMaterial({ color: 0x4b5563 });
@@ -1696,22 +1702,22 @@ window.buildWorld = function (scene) {
   // ==================== GARFO DIANTEIRO, MESAS E PARALAMA ====================
   [-0.082, 0.082].forEach((fx) => {
     const forkLower = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.022, 0.34, 10), motoAlumMat);
-    forkLower.position.set(fx, 0.45, 0.61);
+    forkLower.position.set(fx, 0.45, 0.61 - 0.43);
     forkLower.rotation.x = -0.30;
-    motoGroup.add(forkLower);
+    steerPivot.add(forkLower);
 
     const forkTube = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.52, 10), motoChrome);
-    forkTube.position.set(fx, 0.72, 0.52);
+    forkTube.position.set(fx, 0.72, 0.52 - 0.43);
     forkTube.rotation.x = -0.30;
-    motoGroup.add(forkTube);
+    steerPivot.add(forkTube);
   });
 
   // Mesas superior e inferior do guidão
   [0.82, 0.93].forEach((my, i) => {
     const triple = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.024, 0.075), motoBlack);
-    triple.position.set(0, my, i === 0 ? 0.47 : 0.43);
+    triple.position.set(0, my, (i === 0 ? 0.47 : 0.43) - 0.43);
     triple.rotation.x = -0.30;
-    motoGroup.add(triple);
+    steerPivot.add(triple);
   });
 
   // Paralama dianteiro roxo bem curto estilo Titan 99
@@ -1722,8 +1728,8 @@ window.buildWorld = function (scene) {
   frontFender.rotation.y = Math.PI / 2;
   frontFender.rotation.z = Math.PI * 0.36;
   frontFender.scale.set(1, 1, 1.15);
-  frontFender.position.set(0, 0.35, 0.66);
-  motoGroup.add(frontFender);
+  frontFender.position.set(0, 0.35, 0.66 - 0.43);
+  steerPivot.add(frontFender);
 
   // ==================== BALANÇA TRASEIRA E AMORTECEDORES ====================
   [-0.085, 0.085].forEach((sx) => {
