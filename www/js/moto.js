@@ -81,9 +81,9 @@ window.GameMoto = (function () {
     face.position.z = -0.028;
     dashGroup.add(face);
 
-    G.motoGroup.add(dashGroup);
+    dashParent.add(dashGroup);
     dashState = {
-      parent: G.motoGroup,
+      parent: dashParent,
       group: dashGroup,
       canvas,
       ctx,
