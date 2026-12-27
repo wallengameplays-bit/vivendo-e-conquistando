@@ -816,6 +816,11 @@ window.updateCarPhysics = function (dt) {
       ? Math.round(1150 + (speedKmh / 113) * 6800 + (mGas ? 950 : 0) + G.motoWheelieHold * 1400)
       : 0;
 
+    const steerPivot = moto.getObjectByName('motoca_steer_pivot');
+    if (steerPivot) {
+      steerPivot.rotation.y = (G.motoSteer || 0) * 0.55;
+    }
+
     const wFront = moto.getObjectByName('motoca_wheel_front');
     const wRear = moto.getObjectByName('motoca_wheel_rear');
     const wheelSpin = (G.motoSpeed / 0.32) * safeDt;
