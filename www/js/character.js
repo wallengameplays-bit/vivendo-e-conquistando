@@ -305,10 +305,28 @@ window.GameCharacter = (function () {
       u.torso.rotation.x = 0;
       // Cabeça compensada olhando reto para a estrada
       u.head.rotation.x = -0.38;
-      // Joelhos flexionados sem invadir o tanque
-      u.legL.rotation.x = -1.32;
+      // Animação da perna esquerda no apoio (parada) e recolhendo/descendo o cavalete
+      const motoKmh = Math.abs(G.motoSpeed || 0) * 3.6;
+      const legAlpha = Math.min(1, dt * 8.0);
+      let targetLegLX = -1.32;
+      let targetKneeLX = 1.32;
+      let targetLegLZ = 0;
+      if (motoKmh < 1.2) {
+        // Moto parada: pé esquerdo apoiado no chão
+        targetLegLX = -0.35;
+        targetKneeLX = 0.28;
+        targetLegLZ = 0.28;
+      } else if (motoKmh < 4.5) {
+        // Saindo/parando: movimento do pé esquerdo recolhendo ou descendo o cavalete
+        targetLegLX = -0.68;
+        targetKneeLX = 0.85;
+        targetLegLZ = 0.16;
+      }
+      u.legL.rotation.x += (targetLegLX - u.legL.rotation.x) * legAlpha;
+      u.legL.rotation.z += (targetLegLZ - u.legL.rotation.z) * legAlpha;
+      if (u.kneeL) u.kneeL.rotation.x += (targetKneeLX - u.kneeL.rotation.x) * legAlpha;
+      // Perna direita permanece apoiada na pedaleira
       u.legR.rotation.x = -1.32;
-      if (u.kneeL) u.kneeL.rotation.x = 1.32;
       if (u.kneeR) u.kneeR.rotation.x = 1.32;
       // Braços esticados alcançando o guidão original
       u.armL.rotation.x = -1.62;
