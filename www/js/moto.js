@@ -32,8 +32,9 @@ window.GameMoto = (function () {
       return;
     }
 
-    const existingDash = G.motoGroup.getObjectByName('titan99_dashboard');
-    if (existingDash) G.motoGroup.remove(existingDash);
+    const dashParent = G.motoGroup.getObjectByName('motoca_steer_pivot') || G.motoGroup;
+    const existingDash = dashParent.getObjectByName('titan99_dashboard') || G.motoGroup.getObjectByName('titan99_dashboard');
+    if (existingDash && existingDash.parent) existingDash.parent.remove(existingDash);
     const existingKey = G.motoGroup.getObjectByName('titan99_ignition_key');
     if (existingKey) G.motoGroup.remove(existingKey);
     const existingSeatZone = G.motoGroup.getObjectByName('titan99_seat_zone');
