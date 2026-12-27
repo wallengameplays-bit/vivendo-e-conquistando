@@ -220,8 +220,8 @@ window.GameMoto = (function () {
 
     [1, -1].forEach((sideSign) => {
       const mGroup = new THREE.Group();
-      // Base emendada diretamente no manicoto do guidão (x: ±0.225, y: 1.00, z: 0.42)
-      mGroup.position.set(sideSign * 0.225, 1.00, 0.42);
+      // Base emendada diretamente no manicoto do guidão (compensando motoca_steer_pivot em z: 0.43)
+      mGroup.position.set(sideSign * 0.225, 1.00, mirrorsParent === G.motoGroup ? 0.42 : -0.01);
 
       // Porca/rosca de fixação na base do retrovisor
       const baseNut = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.026, 6), mStemMat);
