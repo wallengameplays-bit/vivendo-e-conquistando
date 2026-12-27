@@ -52,8 +52,8 @@ window.GameMoto = (function () {
 
     const dashGroup = new THREE.Group();
     dashGroup.name = 'titan99_dashboard';
-    // Preso direto na mesa/guidão (z: 0.42, y: 1.03) mantendo a inclinação para o piloto
-    dashGroup.position.set(0, 1.03, 0.42);
+    // Preso direto no pivô do guidão (motoca_steer_pivot em z: 0.43) mantendo a inclinação para o piloto
+    dashGroup.position.set(0, 1.03, dashParent === G.motoGroup ? 0.42 : -0.01);
     dashGroup.rotation.x = 0.42;
     dashGroup.rotation.y = 0;
 
