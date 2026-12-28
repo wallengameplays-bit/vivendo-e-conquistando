@@ -3966,17 +3966,40 @@ window.buildWorld = function (scene) {
           placedCupInCar = true;
           showCoffeeMsg('🚗 Café guardado no carro! Você pode levar pra casa.');
         } else {
-          // Solta na frente do jogador no mundo
+          // Solta exatamente onde a mira aponta (em cima do balcão ou no chão)
           scene.add(placedCupMesh);
-          const dir = new THREE.Vector3(0, 0, -1);
-          if (G.camera) dir.applyQuaternion(G.camera.quaternion);
-          dir.y = 0;
-          dir.normalize();
-          const basePos = G.camera ? G.camera.position.clone() : new THREE.Vector3(0, 1, 0);
-          const tx = basePos.x + dir.x * 0.9;
-          const tz = basePos.z + dir.z * 0.9;
-          const ty = ((typeof G.getSurfaceY === 'function') ? G.getSurfaceY(tx, tz) : (basePos.y - 1.5)) + 0.065;
-          placedCupMesh.position.set(tx, ty, tz);
+          let placed = false;
+          if (G.camera && typeof THREE.Raycaster === 'function') {
+            const rc = new THREE.Raycaster();
+            rc.setFromCamera(new THREE.Vector2(0, 0), G.camera);
+            rc.far = 2.6;
+            const hits = rc.intersectObjects(scene.children, true);
+            for (let i = 0; i < hits.length; i++) {
+              const h = hits[i];
+              if (!h.object || !h.object.visible) continue;
+              if (h.object === placedCupMesh || h.object.parent === placedCupMesh) continue;
+              if (h.object === handCup || h.object.parent === handCup) continue;
+              if (h.face && h.face.normal) {
+                const nWorld = h.face.normal.clone().transformDirection(h.object.matrixWorld);
+                if (nWorld.y > 0.55) {
+                  placedCupMesh.position.set(h.point.x, h.point.y + 0.065, h.point.z);
+                  placed = true;
+                  break;
+                }
+              }
+            }
+          }
+          if (!placed) {
+            const dir = new THREE.Vector3(0, 0, -1);
+            if (G.camera) dir.applyQuaternion(G.camera.quaternion);
+            dir.y = 0;
+            dir.normalize();
+            const basePos = G.camera ? G.camera.position.clone() : new THREE.Vector3(0, 1, 0);
+            const tx = basePos.x + dir.x * 0.9;
+            const tz = basePos.z + dir.z * 0.9;
+            const ty = ((typeof G.getSurfaceY === 'function') ? G.getSurfaceY(tx, tz) : (basePos.y - 1.5)) + 0.065;
+            placedCupMesh.position.set(tx, ty, tz);
+          }
           placedCupInCar = false;
           showCoffeeMsg('☕ Copo apoiado! Mire nele para pegar de volta.');
         }
