@@ -605,6 +605,7 @@
           G.heldPump.updatePumpScreen(G.heldPump.litersDispensed || 0, G.heldPump.totalCost || 0, false);
         }
         G.holdingItem = null;
+        if (typeof G.syncAssemblyVisuals === 'function') G.syncAssemblyVisuals();
         G.isRefueling = false;
         G.refuelingTarget = null;
         G.heldPump = t.pump;
