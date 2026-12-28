@@ -3758,6 +3758,26 @@ window.buildWorld = function (scene) {
       pourStream.visible = false;
       handCup.add(pourStream);
 
+      // Alcinha da xícara (visível apenas quando G.coffeeContainer === 'mug')
+      const handCupHandle = new THREE.Mesh(
+        new THREE.TorusGeometry(0.028, 0.0065, 8, 14, Math.PI * 1.15),
+        new THREE.MeshLambertMaterial({ color: 0xffffff })
+      );
+      handCupHandle.position.set(0.048, 0.0, 0);
+      handCupHandle.rotation.z = -Math.PI * 0.55;
+      handCupHandle.visible = false;
+      handCup.add(handCupHandle);
+
+      function setHandCupStyle(isMug) {
+        if (isMug) {
+          handCup.scale.set(1.06, 0.72, 1.06);
+          handCupHandle.visible = true;
+        } else {
+          handCup.scale.set(1, 1, 1);
+          handCupHandle.visible = false;
+        }
+      }
+
       let handAttached = false;
       let coffeeBusy = false;
 
