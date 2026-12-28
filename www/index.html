@@ -597,11 +597,18 @@
 
     <div class="title-wrap">
       <h1>VIVENDO E CONQUISTANDO</h1>
-      <p class="subtitle">BARÃO 76 • ESCOLHA A COR E INICIE</p>
+      <p class="subtitle" data-i18n="subtitle">BARÃO 76 • ESCOLHA A COR E INICIE</p>
+    </div>
+
+    <!-- SELETOR DE IDIOMA (BANDEIRAS NA VERTICAL) -->
+    <div id="lang-switcher" style="position:fixed;left:12px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px;z-index:50;pointer-events:auto;">
+      <button type="button" class="lang-flag-btn" data-lang="pt" title="Português" style="width:42px;height:42px;border-radius:10px;border:2px solid #22c55e;background:rgba(15,23,42,0.82);font-size:22px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,0.45);">🇧🇷</button>
+      <button type="button" class="lang-flag-btn" data-lang="en" title="English" style="width:42px;height:42px;border-radius:10px;border:2px solid rgba(255,255,255,0.22);background:rgba(15,23,42,0.72);font-size:22px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,0.45);">🇺🇸</button>
+      <button type="button" class="lang-flag-btn" data-lang="ru" title="Русский" style="width:42px;height:42px;border-radius:10px;border:2px solid rgba(255,255,255,0.22);background:rgba(15,23,42,0.72);font-size:22px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,0.45);">🇷🇺</button>
     </div>
 
     <div class="color-panel">
-      <span class="panel-label">COR DO BARÃO 76 (NOVO JOGO)</span>
+      <span class="panel-label" data-i18n="color_label">COR DO BARÃO 76 (NOVO JOGO)</span>
       <div id="color-swatches" class="swatches">
         <button class="swatch active" data-color="0x22c55e" style="background:#22c55e" title="Verde Clássico"></button>
         <button class="swatch" data-color="0x15803d" style="background:#15803d" title="Verde Musgo"></button>
