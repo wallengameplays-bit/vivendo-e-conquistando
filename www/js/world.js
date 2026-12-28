@@ -3919,6 +3919,18 @@ window.buildWorld = function (scene) {
       }
 
       function placeCoffeeCup() {
+        if (G.holdingItem !== 'coffeeCupFull' && G.holdingItem !== 'coffeeCupEmpty') return;
+        if (G.coffeeContainer === 'mug') {
+          if (mugGroup) mugGroup.visible = true;
+          handCup.visible = false;
+          coffeeLiquid.visible = false;
+          pourStream.visible = false;
+          G.holdingItem = null;
+          G.coffeeContainer = 'cup';
+          syncDrinkButton();
+          showCoffeeMsg('☕ Xícara devolvida ao balcão do Cantinho do Café.');
+          return;
+        }
         if (G.holdingItem !== 'coffeeCupFull') return;
         if (!placedCupMesh) placedCupMesh = createPlacedCupCopy();
 
