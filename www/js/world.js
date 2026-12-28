@@ -4048,10 +4048,27 @@ window.buildWorld = function (scene) {
         if (action === 'coffeeCupDispenser') {
           attachHandCup();
           G.holdingItem = 'coffeeCupEmpty';
+          G.coffeeContainer = 'cup';
           handCup.visible = true;
           coffeeLiquid.visible = false;
           pourStream.visible = false;
-          showCoffeeMsg('🥤 Copinho descartável na mão! Toque na garrafa para encher.');
+          const usedToday = 20 - (typeof G.coffeeCupsLeft === 'number' ? G.coffeeCupsLeft : 20);
+          if (usedToday >= 5) {
+            showCoffeeMsg('🥤 Copinho na mão! Do 6º copo em diante, assista a um anúncio para beber.');
+          } else {
+            showCoffeeMsg(`🥤 Copinho descartável na mão! (${usedToday + 1}/5 grátis hoje). Toque na garrafa.`);
+          }
+          syncDrinkButton();
+          return true;
+        }
+        if (action === 'coffeeMugDispenser') {
+          attachHandCup();
+          G.holdingItem = 'coffeeCupEmpty';
+          G.coffeeContainer = 'mug';
+          handCup.visible = true;
+          coffeeLiquid.visible = false;
+          pourStream.visible = false;
+          showCoffeeMsg('☕ Xícara na mão! (-25% de sono com anúncio). Toque na garrafa para encher.');
           syncDrinkButton();
           return true;
         }
