@@ -3630,6 +3630,10 @@ window.buildWorld = function (scene) {
       });
       const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.038, 0.08, 12), plateMat);
       mug.position.set(-0.62, topY + 0.04, 0.14);
+      mug.userData = { action: 'coffeeMugDispenser', label: 'Pegar Xícara de Café (-25% sono • Anúncio)' };
+      if (Array.isArray(G.interactables)) {
+        G.interactables.push(mug);
+      }
       ccGroup.add(mug);
 
       // Jarrinho de flor à direita
