@@ -1299,6 +1299,12 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
         hintEl.classList.remove('hidden');
         return;
       }
+      if (u.fluidId === 'jerrycan') {
+        const lvl = (typeof G.jerrycanFuel === 'number') ? Math.round(G.jerrycanFuel) : 100;
+        hintEl.textContent = `Toque: ${u.label} [${lvl > 0 ? lvl + '%' : 'Vazio'}]`;
+        hintEl.classList.remove('hidden');
+        return;
+      }
     }
 
     if (u.action === 'pumpNozzle') {
