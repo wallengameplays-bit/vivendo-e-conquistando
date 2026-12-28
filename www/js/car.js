@@ -48,7 +48,8 @@ window.buildCar = function (scene) {
     'oilPan', 'head', 'valveCover', 'alternator', 'belt', 'carburetor', 'starter',
     'distributor', 'sparkPlug1', 'sparkPlug2', 'sparkPlug3', 'sparkPlug4', 'sparkWires',
     'radiator', 'coolantTank', 'battery', 'brakeReservoir',
-    'differential', 'driveshaft'
+    'differential', 'driveshaft',
+    'frontBumper', 'rearBumper'
   ];
   ALL_PART_IDS.forEach((id) => {
     if (typeof G.assembly[id] !== 'boolean') G.assembly[id] = true;
