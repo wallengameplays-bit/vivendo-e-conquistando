@@ -2998,22 +2998,48 @@ window.buildCar = function (scene) {
   function createDwLabelTexture(bgHex, borderHex, textHex, title, subtitle) {
     if (typeof document === 'undefined') return null;
     const c = document.createElement('canvas');
-    c.width = 128;
-    c.height = 128;
+    c.width = 256;
+    c.height = 256;
     const ctx = c.getContext('2d');
+
     ctx.fillStyle = bgHex;
-    ctx.fillRect(0, 0, 128, 128);
+    ctx.fillRect(0, 0, 256, 256);
+
+    // Faixa superior escura com marca DW
+    ctx.fillStyle = borderHex;
+    ctx.fillRect(0, 0, 256, 74);
+
     ctx.strokeStyle = borderHex;
-    ctx.lineWidth = 6;
-    ctx.strokeRect(4, 4, 120, 120);
-    ctx.fillStyle = textHex;
-    ctx.font = 'bold 42px sans-serif';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(5, 5, 246, 246);
+
+    // Marca DW
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 50px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('DW', 64, 52);
-    ctx.font = 'bold 20px sans-serif';
-    ctx.fillText(title, 64, 84);
-    ctx.font = '15px sans-serif';
-    ctx.fillText(subtitle, 64, 108);
+    ctx.fillText('DW', 128, 55);
+
+    // Título principal
+    ctx.fillStyle = textHex;
+    ctx.font = '900 40px sans-serif';
+    ctx.fillText(title, 128, 134);
+
+    // Linha divisória
+    ctx.fillStyle = borderHex;
+    ctx.fillRect(36, 152, 184, 5);
+
+    // Subtítulo
+    ctx.fillStyle = textHex;
+    ctx.font = 'bold 28px sans-serif';
+    ctx.fillText(subtitle, 128, 192);
+
+    // Rodapé estilo embalagem real
+    ctx.fillStyle = textHex;
+    ctx.globalAlpha = 0.72;
+    ctx.font = 'bold 16px sans-serif';
+    ctx.fillText('QUALIDADE PREMIUM', 128, 228);
+    ctx.globalAlpha = 1;
+
     return new THREE.CanvasTexture(c);
   }
 
