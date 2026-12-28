@@ -1412,13 +1412,15 @@
       if (!slotsModal || !slotsList || !window.GameSave) return;
       if (slotsMsg) slotsMsg.textContent = '';
 
+      const _t = (k, fb) => (window.GameI18n && window.GameI18n.t) ? window.GameI18n.t(k) : fb;
       if (mode === 'continue') {
-        if (slotsTitle) slotsTitle.textContent = '▶ Continuar — Memory Card';
-        if (slotsSubtitle) slotsSubtitle.textContent = 'Escolha o save que deseja jogar ou faça backup:';
+        if (slotsTitle) slotsTitle.textContent = _t('slots_continue_title', '▶ Continuar — Memory Card');
+        if (slotsSubtitle) slotsSubtitle.textContent = _t('slots_continue_sub', 'Escolha o save que deseja jogar ou faça backup:');
       } else {
-        const label = mode === 'quick' ? 'Iniciar Montado' : 'Novo Jogo';
-        if (slotsTitle) slotsTitle.textContent = `✨ ${label} — Escolha o Slot`;
-        if (slotsSubtitle) slotsSubtitle.textContent = 'Escolha um slot vazio ou sobreponha um save antigo:';
+        const titleKey = mode === 'quick' ? 'slots_quick_title' : 'slots_new_title';
+        const fbLabel = mode === 'quick' ? 'Iniciar Montado' : 'Novo Jogo';
+        if (slotsTitle) slotsTitle.textContent = _t(titleKey, `✨ ${fbLabel} — Escolha o Slot`);
+        if (slotsSubtitle) slotsSubtitle.textContent = _t('slots_new_sub', 'Escolha um slot vazio ou sobreponha um save antigo:');
       }
 
       const slots = window.GameSave.getAllSlots();
