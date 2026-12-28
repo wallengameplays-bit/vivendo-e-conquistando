@@ -4073,6 +4073,7 @@ window.buildWorld = function (scene) {
                     G.sleep = G.playerSleep;
                     showCoffeeMsg(`☕ Você bebeu o café! Sono -${drop}%`);
                   }
+                  if (isMug && mugGroup) mugGroup.visible = true;
                   G.coffeeContainer = 'cup';
                   if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
                     window.GameAudio.playClick(640, 0.08);
