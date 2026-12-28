@@ -324,6 +324,8 @@ window.GameSave = (function () {
       if (typeof data.money === 'number') G.money = data.money;
       if (typeof data.gameHour === 'number') G.gameHour = data.gameHour;
       if (typeof data.gameDay === 'number') G.gameDay = data.gameDay;
+      if (typeof data.coffeeCupsLeft === 'number') G.coffeeCupsLeft = data.coffeeCupsLeft;
+      if (typeof data.coffeeLastDay === 'number') G.coffeeLastDay = data.coffeeLastDay;
       if (typeof data.gameMonth === 'number') G.gameMonth = data.gameMonth;
       if (typeof data.gameSeason === 'number') G.gameSeason = data.gameSeason;
       if (typeof data.sleep === 'number') G.sleep = data.sleep;
