@@ -4040,6 +4040,26 @@ window.buildWorld = function (scene) {
               const usedToday = 20 - (typeof G.coffeeCupsLeft === 'number' ? G.coffeeCupsLeft : 20);
               const needsAd = isMug || usedToday > 5;
 
+              const executeDrink = () => {
+                wrap.style.display = 'none';
+                animateCoffeeDrink(() => {
+                  G.holdingItem = null;
+                  if (typeof window.drinkStimulant === 'function') {
+                    window.drinkStimulant(isMug ? 'coffeeMug' : 'coffee');
+                    G.playerSleep = G.sleep || 0;
+                  } else {
+                    const drop = isMug ? 25 : 3;
+                    G.playerSleep = Math.max(0, (G.playerSleep || 0) - drop);
+                    G.sleep = G.playerSleep;
+                    showCoffeeMsg(`☕ Você bebeu o café! Sono -${drop}%`);
+                  }
+                  G.coffeeContainer = 'cup';
+                  if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+                    window.GameAudio.playClick(640, 0.08);
+                  }
+                });
+              };
+
               if (needsAd) {
                 const msg = isMug
                   ? 'Assistir a um anúncio para beber a xícara de café e reduzir 25% do sono?'
@@ -4047,31 +4067,26 @@ window.buildWorld = function (scene) {
                 if (!confirm(msg)) {
                   return;
                 }
-                // Gancho pronto para Google AdMob / Play Store futuramente
-                if (typeof window.showRewardedAd === 'function') {
-                  window.showRewardedAd('coffee');
-                } else {
-                  showCoffeeMsg('📺 Anúncio premiado concluído! (Pronto para AdMob)');
+                if (navigator && navigator.onLine === false) {
+                  showCoffeeMsg('📡 Sem internet! Conecte-se para assistir ao anúncio e beber.');
+                  return;
                 }
+                // Verificação real: só bebe se o anúncio chamar onReward (concluído até o fim)
+                if (typeof window.showRewardedAd === 'function') {
+                  window.showRewardedAd(
+                    'coffee',
+                    () => executeDrink(),
+                    (reason) => {
+                      showCoffeeMsg(reason || '❌ Anúncio não concluído ou indisponível. Tente novamente.');
+                    }
+                  );
+                } else {
+                  showCoffeeMsg('📺 Anúncio indisponível no momento (aguardando AdMob na Play Store).');
+                }
+                return;
               }
 
-              wrap.style.display = 'none';
-              animateCoffeeDrink(() => {
-                G.holdingItem = null;
-                if (typeof window.drinkStimulant === 'function') {
-                  window.drinkStimulant(isMug ? 'coffeeMug' : 'coffee');
-                  G.playerSleep = G.sleep || 0;
-                } else {
-                  const drop = isMug ? 25 : 3;
-                  G.playerSleep = Math.max(0, (G.playerSleep || 0) - drop);
-                  G.sleep = G.playerSleep;
-                  showCoffeeMsg(`☕ Você bebeu o café! Sono -${drop}%`);
-                }
-                G.coffeeContainer = 'cup';
-                if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
-                  window.GameAudio.playClick(640, 0.08);
-                }
-              });
+              executeDrink();
             });
 
             const btnPlace = document.createElement('button');
