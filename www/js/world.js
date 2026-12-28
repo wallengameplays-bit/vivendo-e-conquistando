@@ -3628,13 +3628,50 @@ window.buildWorld = function (scene) {
         plate.position.set(px, topY + 0.01 + idx * 0.02, -0.06);
         ccGroup.add(plate);
       });
-      const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.038, 0.08, 12), plateMat);
-      mug.position.set(-0.62, topY + 0.04, 0.14);
-      mug.userData = { action: 'coffeeMugDispenser', label: 'Pegar Xícara de Café (-25% sono • Anúncio)' };
+      // Xícara realista (oca, com alcinha e hitbox maior para facilitar o toque)
+      const mugGroup = new THREE.Group();
+      mugGroup.position.set(-0.62, topY, 0.14);
+
+      const mugOuterMat = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+      const mugInnerMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0, side: THREE.DoubleSide });
+
+      const mugWall = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.040, 0.085, 16, 1, true), mugOuterMat);
+      mugWall.position.y = 0.0425;
+      mugGroup.add(mugWall);
+
+      const mugInner = new THREE.Mesh(new THREE.CylinderGeometry(0.043, 0.036, 0.080, 16, 1, true), mugInnerMat);
+      mugInner.position.y = 0.044;
+      mugGroup.add(mugInner);
+
+      const mugBottom = new THREE.Mesh(new THREE.CircleGeometry(0.040, 16), mugInnerMat);
+      mugBottom.rotation.x = -Math.PI / 2;
+      mugBottom.position.y = 0.008;
+      mugGroup.add(mugBottom);
+
+      const mugRim = new THREE.Mesh(new THREE.TorusGeometry(0.0455, 0.004, 8, 18), plateMat);
+      mugRim.rotation.x = Math.PI / 2;
+      mugRim.position.y = 0.085;
+      mugGroup.add(mugRim);
+
+      // Alcinha (asa) da xícara
+      const mugHandle = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.006, 8, 14, Math.PI * 1.15), plateMat);
+      mugHandle.position.set(0.044, 0.045, 0);
+      mugHandle.rotation.z = -Math.PI * 0.55;
+      mugGroup.add(mugHandle);
+
+      // Hitbox invisível maior para tocar fácil no celular
+      const mugHit = new THREE.Mesh(
+        new THREE.BoxGeometry(0.18, 0.16, 0.18),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      mugHit.position.y = 0.06;
+      mugHit.userData = { action: 'coffeeMugDispenser', label: 'Pegar Xícara de Café (-25% sono • Anúncio)' };
+      mugGroup.add(mugHit);
+
       if (Array.isArray(G.interactables)) {
-        G.interactables.push(mug);
+        G.interactables.push(mugHit);
       }
-      ccGroup.add(mug);
+      ccGroup.add(mugGroup);
 
       // Jarrinho de flor à direita
       const vase = new THREE.Mesh(
