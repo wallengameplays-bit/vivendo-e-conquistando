@@ -403,7 +403,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
         const surfY = G.getSmartItemSurfaceY
           ? G.getSmartItemSurfaceY(G.toolboxMesh.position.x, G.toolboxMesh.position.z, G.toolboxMesh.position.y)
           : (G.getSurfaceY ? G.getSurfaceY(G.toolboxMesh.position.x, G.toolboxMesh.position.z, G.toolboxMesh.position.y) : 0);
-        smoothMoveObject(G.toolboxMesh, G.toolboxMesh.position.x, surfY + 0.07, G.toolboxMesh.position.z, null, 10);
+        smoothMoveObject(G.toolboxMesh, G.toolboxMesh.position.x, surfY + 0.07, G.toolboxMesh.position.z, null, 3.8);
       }
     }
 
