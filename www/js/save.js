@@ -210,6 +210,8 @@ window.GameSave = (function () {
         sleepDangerTimer: typeof G.sleepDangerTimer === 'number' ? Number(G.sleepDangerTimer.toFixed(2)) : 0,
         stimulantTolerance: typeof G.stimulantTolerance === 'number' ? G.stimulantTolerance : 0,
         stimulantLastDay: typeof G.stimulantLastDay === 'number' ? G.stimulantLastDay : 1,
+        coffeeCupsLeft: typeof G.coffeeCupsLeft === 'number' ? G.coffeeCupsLeft : 20,
+        coffeeLastDay: typeof G.coffeeLastDay === 'number' ? G.coffeeLastDay : (typeof G.gameDay === 'number' ? G.gameDay : 1),
         carPlateText: G.carPlateText || null,
         carPlated: !!G.carPlated,
         vehiclesDoc: G.vehiclesDoc || null,
