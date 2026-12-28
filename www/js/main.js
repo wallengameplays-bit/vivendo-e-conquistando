@@ -740,7 +740,7 @@
       }
     }
 
-    if ((t.action === 'coffeeCupDispenser' || t.action === 'coffeeThermos') && typeof G.handleCoffeeAction === 'function') {
+    if ((t.action === 'coffeeCupDispenser' || t.action === 'coffeeMugDispenser' || t.action === 'coffeeThermos') && typeof G.handleCoffeeAction === 'function') {
       G.handleCoffeeAction(t.action);
       return;
     }
