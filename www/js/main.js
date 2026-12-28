@@ -2318,6 +2318,7 @@
         G.heldPump = null;
       }
       G.holdingItem = null;
+      if (typeof G.syncAssemblyVisuals === 'function') G.syncAssemblyVisuals();
       G.isRefueling = false;
       G.refuelingTarget = null;
     });
