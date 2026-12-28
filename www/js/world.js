@@ -4164,6 +4164,7 @@ window.buildWorld = function (scene) {
             return true;
           }
           G.coffeeCupsLeft--;
+          try { localStorage.setItem('vivendo_coffee_daily', JSON.stringify({ day: G.coffeeLastDay, left: G.coffeeCupsLeft })); } catch (e) {}
           showCoffeeMsg(`☕ Enchendo o copo... (${G.coffeeCupsLeft}/20 restantes hoje)`);
           animateCoffeeFill(() => {
             G.holdingItem = 'coffeeCupFull';
