@@ -762,9 +762,25 @@ window.buildCar = function (scene) {
     neck.position.y = 0.24;
     g.add(neck);
 
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.02, 10), new THREE.MeshBasicMaterial({ color: 0x0284c7 }));
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.022, 12), new THREE.MeshBasicMaterial({ color: 0x0284c7 }));
     cap.position.y = 0.27;
     g.add(cap);
+
+    if (typeof createDwLabelTexture === 'function') {
+      const tex = createDwLabelTexture('#e0f2fe', '#0284c7', '#0f172a', 'ADITIVO', 'RADIADOR');
+      if (tex) {
+        const mat = new THREE.MeshBasicMaterial({ map: tex });
+        const lf = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.10), mat);
+        lf.position.set(0, 0.11, 0.052);
+        lf.renderOrder = 4;
+        g.add(lf);
+        const lb = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.10), mat);
+        lb.rotation.y = Math.PI;
+        lb.position.set(0, 0.11, -0.052);
+        lb.renderOrder = 4;
+        g.add(lb);
+      }
+    }
     return g;
   }
 
