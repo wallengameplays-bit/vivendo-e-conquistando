@@ -98,7 +98,7 @@
   };
 
   window.drinkStimulant = function (type) {
-    const base = type === 'energy' ? 40 : 3;
+    const base = type === 'energy' ? 40 : (type === 'coffeeMug' ? 25 : 3);
     const tol = G.stimulantTolerance || 0;
     const factor = type === 'energy' ? Math.max(0.25, 1 - tol * 0.2) : 1;
     const relief = Math.round(base * factor);
@@ -107,7 +107,8 @@
     G.stimulantTolerance = Math.min(4, tol + 1);
     G.stimulantLastDay = G.gameDay || 1;
     if (typeof showNotification === 'function') {
-      showNotification(`${type === 'energy' ? '⚡ Energético' : '☕ Café'}! Sono -${relief}%`);
+      const label = type === 'energy' ? '⚡ Energético' : (type === 'coffeeMug' ? '☕ Xícara de Café' : '☕ Café');
+      showNotification(`${label}! Sono -${relief}%`);
     }
   };
 
