@@ -1958,6 +1958,103 @@
         }
       };
 
+      // Dicionário de tradução automática para HUD, mira, Memory Card, peças e futuras frases
+      // Formato: ['Texto em PT', 'English', 'Русский']
+      const autoPhrases = [
+        // Ações da mira
+        ['Toque: Pegar ', 'Tap: Pick up ', 'Нажми: Взять '],
+        ['Toque: Soltar ', 'Tap: Drop ', 'Нажми: Бросить '],
+        ['Toque: Empurrar / Soltar ', 'Tap: Push / Release ', 'Нажми: Толкать / Отпустить '],
+        ['Toque: Entrar no Carro', 'Tap: Enter Car', 'Нажми: Сесть в машину'],
+        ['Toque: Subir na Moto', 'Tap: Ride Bike', 'Нажми: Сесть на мотоцикл'],
+        ['Toque: Abrir ', 'Tap: Open ', 'Нажми: Открыть '],
+        ['Toque: Fechar ', 'Tap: Close ', 'Нажми: Закрыть '],
+        ['Toque: Usar ', 'Tap: Use ', 'Нажми: Использовать '],
+        // Peças e objetos
+        ['Para-choque Dianteiro', 'Front Bumper', 'Передний бампер'],
+        ['Para-choque Traseiro', 'Rear Bumper', 'Задний бампер'],
+        ['Girafa Hidráulica', 'Engine Hoist', 'Гидравлический кран'],
+        ['Eixo Cardã', 'Driveshaft', 'Карданный вал'],
+        ['Capô', 'Hood', 'Капот'],
+        ['Porta-Malas', 'Trunk', 'Багажник'],
+        ['Motor', 'Engine', 'Двигатель'],
+        ['Câmbio', 'Gearbox', 'Коробка передач'],
+        ['Radiador', 'Radiator', 'Радиатор'],
+        ['Bateria', 'Battery', 'Аккумулятор'],
+        ['Banco', 'Seat', 'Сиденье'],
+        ['Volante', 'Steering Wheel', 'Руль'],
+        ['Roda', 'Wheel', 'Колесо'],
+        ['Farol', 'Headlight', 'Фара'],
+        ['Lanterna', 'Taillight', 'Фонарь'],
+        ['Maleta de Ferramentas', 'Toolbox', 'Ящик с инструментами'],
+        ['Chave Catraca', 'Ratchet Wrench', 'Трещотка'],
+        // HUD / Controles
+        ['Dinheiro •', 'Cash •', 'Деньги •'],
+        ['Dia ', 'Day ', 'День '],
+        ['1ª Pess.', '1st Pers.', '1-е лицо'],
+        ['3ª Pess.', '3rd Pers.', '3-е лицо'],
+        ['Descer', 'Exit', 'Слезать'],
+        ['Interna', 'Interior', 'Салон'],
+        ['Externa', 'Outside', 'Снаружи'],
+        ['Soltar', 'Drop', 'Бросить'],
+        ['Apertar', 'Tighten', 'Затянуть'],
+        ['Soltar parafuso', 'Loosen', 'Открутить'],
+        ['AGACH.', 'CROUCH', 'ПРИСЕД'],
+        ['PULAR', 'JUMP', 'ПРЫЖОК'],
+        ['VIRAR', 'FLIP', 'ПЕРЕВ.'],
+        ['Olhômetro:', 'Freelook:', 'Обзор:'],
+        ['GRAU', 'WHEELIE', 'ВИЛЛИ'],
+        ['Sono extremo! Procure uma cama', 'Extreme sleepiness! Find a bed', 'Сильная сонливость! Найдите кровать'],
+        // Memory Card
+        ['Disponível para novo save', 'Available for new save', 'Свободно для сохранения'],
+        ['Nível ', 'Level ', 'Уровень '],
+        ['Salvo:', 'Saved:', 'Сохранено:'],
+        ['Jogar', 'Play', 'Играть'],
+        ['Exportar', 'Export', 'Экспорт'],
+        ['Importar', 'Import', 'Импорт'],
+        ['Vazio', 'Empty', 'Пусто'],
+        ['Salvar', 'Save', 'Сохранить'],
+        // DETRAN e opções
+        ['GPS desenvolvedor', 'Developer GPS', 'GPS разработчика'],
+        ['Configurações', 'Settings', 'Настройки'],
+        ['Personagem', 'Character', 'Персонаж'],
+        ['Calculadora', 'Calculator', 'Калькулятор'],
+        ['Arraste para girar', 'Drag to rotate', 'Потяните для поворота'],
+        ['Ocupado:', 'Used:', 'Занято:']
+      ];
+
+      function translateDynamicText(str, lang) {
+        if (!str || lang === 'pt') return str;
+        const idx = lang === 'en' ? 1 : 2;
+        let out = str;
+        for (let i = 0; i < autoPhrases.length; i++) {
+          const rule = autoPhrases[i];
+          if (out.indexOf(rule[0]) !== -1) {
+            out = out.split(rule[0]).join(rule[idx]);
+          }
+        }
+        return out;
+      }
+
+      let isTranslatingDom = false;
+      function translateSubtree(root) {
+        const l = getLang();
+        if (l === 'pt' || !root || isTranslatingDom) return;
+        isTranslatingDom = true;
+        try {
+          const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+          let node;
+          while ((node = walker.nextNode())) {
+            const val = node.nodeValue;
+            if (!val || !val.trim()) continue;
+            const next = translateDynamicText(val, l);
+            if (next !== val) node.nodeValue = next;
+          }
+        } finally {
+          isTranslatingDom = false;
+        }
+      }
+
       function getLang() {
         try {
           const saved = localStorage.getItem(LANG_KEY);
@@ -2034,9 +2131,13 @@
           btn.style.transform = active ? 'scale(1.08)' : 'scale(1)';
           btn.style.background = active ? 'rgba(22,163,74,0.32)' : 'rgba(15,23,42,0.72)';
         });
+
+        translateSubtree(document.getElementById('hud'));
+        translateSubtree(document.getElementById('save-slots-modal'));
+        translateSubtree(document.getElementById('cargo-modal'));
       }
 
-      window.GameI18n = { getLang, setLang: applyLang, t, dict };
+      window.GameI18n = { getLang, setLang: applyLang, t, dict, autoPhrases };
 
       document.addEventListener('DOMContentLoaded', () => {
         document.querySelectorAll('.lang-flag-btn').forEach((btn) => {
@@ -2049,7 +2150,22 @@
             }
           });
         });
+
         applyLang(getLang());
+
+        // Observa apenas os containers de UI para não pesar no FPS 3D
+        const uiTargets = ['hud', 'save-slots-modal', 'cargo-modal', 'detran-modal', 'settings-modal'];
+        const obs = new MutationObserver((mutations) => {
+          if (getLang() === 'pt' || isTranslatingDom) return;
+          for (let i = 0; i < mutations.length; i++) {
+            const m = mutations[i];
+            if (m.target) translateSubtree(m.target);
+          }
+        });
+        uiTargets.forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) obs.observe(el, { childList: true, subtree: true, characterData: true });
+        });
       });
     })();
   </script>
