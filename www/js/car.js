@@ -3033,29 +3033,48 @@ window.buildCar = function (scene) {
   }
 
   function createDwOilBottleMesh(kind) {
-    const g = createOilBottleMesh();
+    const g = new THREE.Group();
     const isDiff = kind === 'diff';
+    const bodyColor = isDiff ? 0x0f172a : 0x111827;
+    const accentColor = isDiff ? 0x1d4ed8 : 0xeab308;
+    const bodyMat = new THREE.MeshLambertMaterial({ color: bodyColor });
+
+    // Corpo principal com base e ombro estilo frasco automotivo
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.205, 0.074), bodyMat);
+    body.position.y = 0.1025;
+    g.add(body);
+
+    const shoulder = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.026, 0.064), bodyMat);
+    shoulder.position.y = 0.215;
+    g.add(shoulder);
+
+    // Pescoço e tampa alinhados no mesmo eixo
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.022, 0.04, 12), darkMetal);
+    neck.position.set(0.024, 0.242, 0);
+    g.add(neck);
+
+    const cap = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.021, 0.021, 0.026, 12),
+      new THREE.MeshLambertMaterial({ color: accentColor })
+    );
+    cap.position.set(0.024, 0.272, 0);
+    g.add(cap);
+
+    // Rótulo DW na frente e atrás
     const tex = isDiff
-      ? createDwLabelTexture('#1d4ed8', '#dbeafe', '#ffffff', '90W', 'DIFERENCIAL')
+      ? createDwLabelTexture('#1d4ed8', '#1e3a8a', '#ffffff', '90W', 'DIFERENCIAL')
       : createDwLabelTexture('#eab308', '#1e293b', '#0f172a', 'MOTOR', '1 LITRO');
     if (tex) {
       const labelMat = new THREE.MeshBasicMaterial({ map: tex });
-      const labelFront = new THREE.Mesh(new THREE.PlaneGeometry(0.088, 0.088), labelMat);
-      labelFront.position.set(0, 0.105, 0.044);
+      const labelFront = new THREE.Mesh(new THREE.PlaneGeometry(0.092, 0.112), labelMat);
+      labelFront.position.set(0, 0.105, 0.039);
       g.add(labelFront);
 
-      const labelBack = new THREE.Mesh(new THREE.PlaneGeometry(0.088, 0.088), labelMat);
+      const labelBack = new THREE.Mesh(new THREE.PlaneGeometry(0.092, 0.112), labelMat);
       labelBack.rotation.y = Math.PI;
-      labelBack.position.set(0, 0.105, -0.044);
+      labelBack.position.set(0, 0.105, -0.039);
       g.add(labelBack);
     }
-    const capColor = isDiff ? 0x1d4ed8 : 0xeab308;
-    const capBand = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.024, 0.024, 0.018, 12),
-      new THREE.MeshBasicMaterial({ color: capColor })
-    );
-    capBand.position.set(0, 0.215, 0);
-    g.add(capBand);
     return g;
   }
 
