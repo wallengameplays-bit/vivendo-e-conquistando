@@ -2329,18 +2329,42 @@
         G.heldPump.updatePumpScreen(G.heldPump.litersDispensed || 0, G.heldPump.totalCost || 0, false);
         G.heldPump = null;
       }
-      if (G.holdingItem && G.player && typeof G.camera !== 'undefined') {
+      if (G.holdingItem && G.player && G.camera && typeof THREE !== 'undefined') {
         const dropId = G.holdingItem;
         const dropMesh = (dropId === 'toolbox')
           ? G.toolboxMesh
           : ((G.fluidMeshes && G.fluidMeshes[dropId]) || (G.looseMeshes && G.looseMeshes[dropId]) || null);
-        if (dropMesh && typeof THREE !== 'undefined') {
-          const dir = new THREE.Vector3();
-          G.camera.getWorldDirection(dir);
-          // Projeta a mira a 1.35m na frente ou para o ponto de impacto no chão/bancada
-          const targetX = G.player.x + dir.x * 1.35;
-          const targetZ = G.player.z + dir.z * 1.35;
-          const roughY = G.player.y + dir.y * 1.35;
+        if (dropMesh) {
+          let targetX = null;
+          let targetZ = null;
+          let roughY = G.player.y - 0.5;
+
+          // Tenta usar Raycast direto da mira (centro da tela) para acertar o ponto exato
+          if (G.scene && G.scene.children) {
+            const raycaster = new THREE.Raycaster();
+            raycaster.setFromCamera(new THREE.Vector2(0, 0), G.camera);
+            raycaster.far = 4.2;
+            const wasVis = dropMesh.visible;
+            dropMesh.visible = false;
+            const hits = raycaster.intersectObjects(G.scene.children, true);
+            dropMesh.visible = wasVis;
+            const hit = hits.find((h) => h && h.object && h.object.visible && (!h.object.userData || !h.object.userData.isGhost));
+            if (hit && hit.point) {
+              targetX = hit.point.x;
+              targetZ = hit.point.z;
+              roughY = hit.point.y;
+            }
+          }
+
+          // Fallback se a mira estiver apontando para o céu/vazio
+          if (targetX === null || targetZ === null) {
+            const dir = new THREE.Vector3();
+            G.camera.getWorldDirection(dir);
+            targetX = G.player.x + dir.x * 1.45;
+            targetZ = G.player.z + dir.z * 1.45;
+            roughY = G.player.y + dir.y * 1.45;
+          }
+
           const surfY = G.getSmartItemSurfaceY
             ? G.getSmartItemSurfaceY(targetX, targetZ, roughY)
             : (G.getSurfaceY ? G.getSurfaceY(targetX, targetZ, roughY) : 0);
