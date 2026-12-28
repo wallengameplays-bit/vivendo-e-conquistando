@@ -570,7 +570,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
           if (pid === 'block' && G.blockFlipped) {
             halfPartH = G.assembly && G.assembly.valveCover ? 0.25 : 0.21;
           }
-          smoothMoveObject(lm, lm.position.x, surfY + halfPartH, lm.position.z, null, 8.5);
+          smoothMoveObject(lm, lm.position.x, surfY + halfPartH, lm.position.z, null, 3.2);
         }
       });
     }
