@@ -4125,6 +4125,7 @@ window.buildWorld = function (scene) {
         if (curDay !== G.coffeeLastDay) {
           G.coffeeLastDay = curDay;
           G.coffeeCupsLeft = 20;
+          try { localStorage.setItem('vivendo_coffee_daily', JSON.stringify({ day: G.coffeeLastDay, left: G.coffeeCupsLeft })); } catch (e) {}
         }
         if (action === 'coffeeCupDispenser') {
           attachHandCup();
