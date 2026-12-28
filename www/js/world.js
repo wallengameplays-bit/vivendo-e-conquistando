@@ -4182,6 +4182,7 @@ window.buildWorld = function (scene) {
           attachHandCup();
           G.holdingItem = 'coffeeCupEmpty';
           G.coffeeContainer = 'mug';
+          setHandCupStyle(true);
           handCup.visible = true;
           coffeeLiquid.visible = false;
           pourStream.visible = false;
