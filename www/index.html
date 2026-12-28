@@ -1850,6 +1850,209 @@
   <script src="js/save.js"></script>
   <script src="js/main.js"></script>
   <script src="js/chevette_teste.js"></script>
+  <script>
+    (function () {
+      const LANG_KEY = 'vec_lang';
+      const dict = {
+        pt: {
+          subtitle: 'BARÃO 76 • ESCOLHA A COR E INICIE',
+          color_label: 'COR DO BARÃO 76 (NOVO JOGO)',
+          btn_continue: '▶ Continuar',
+          btn_new_game: '✨ Novo Jogo',
+          btn_quick_start: '🚗 Iniciar Montado',
+          btn_exit: 'Sair',
+          btn_free_money: '+ Dinheiro Grátis',
+          day: 'Dia',
+          money: 'Dinheiro',
+          slots_continue_title: '▶ Continuar — Memory Card',
+          slots_continue_sub: 'Escolha o save que deseja jogar ou faça backup:',
+          slots_new_title: '✨ Novo Jogo — Escolha o Slot',
+          slots_quick_title: '✨ Iniciar Montado — Escolha o Slot',
+          slots_new_sub: 'Escolha um slot vazio ou sobreponha um save antigo:',
+          backup_title: 'Backup do Save',
+          backup_copy: '📋 Copiar',
+          backup_close: 'Fechar',
+          backup_ph: 'Cole aqui o código de backup do save...',
+          cargo_title: '🧳 Porta-Malas — Barão 76',
+          cargo_store: '📥 Segure um item para guardar',
+          map_title: '🗺️ Mapa — Toque para traçar rota',
+          map_clear: 'Limpar Rota',
+          map_info: 'Arraste com 1 dedo • Zoom com 2 dedos • Toque rápido para rota verde',
+          settings_title: '⚙️ Configurações',
+          tab_char: '👤 Personagem',
+          tab_calc: '🧮 Calculadora',
+          save_close: 'Salvar e Fechar',
+          run: 'CORRER',
+          left: 'ESQ',
+          right: 'DIR',
+          brake: 'FREIO',
+          gas: 'GÁS'
+        },
+        en: {
+          subtitle: 'BARÃO 76 • PICK A COLOR AND START',
+          color_label: 'BARÃO 76 COLOR (NEW GAME)',
+          btn_continue: '▶ Continue',
+          btn_new_game: '✨ New Game',
+          btn_quick_start: '🚗 Start Assembled',
+          btn_exit: 'Exit',
+          btn_free_money: '+ Free Cash',
+          day: 'Day',
+          money: 'Cash',
+          slots_continue_title: '▶ Continue — Memory Card',
+          slots_continue_sub: 'Choose the save you want to play or back up:',
+          slots_new_title: '✨ New Game — Choose Slot',
+          slots_quick_title: '✨ Start Assembled — Choose Slot',
+          slots_new_sub: 'Choose an empty slot or overwrite an old save:',
+          backup_title: 'Save Backup',
+          backup_copy: '📋 Copy',
+          backup_close: 'Close',
+          backup_ph: 'Paste your save backup code here...',
+          cargo_title: '🧳 Trunk — Barão 76',
+          cargo_store: '📥 Hold an item to store',
+          map_title: '🗺️ Map — Tap to set route',
+          map_clear: 'Clear Route',
+          map_info: 'Drag with 1 finger • Pinch to zoom • Quick tap for green route',
+          settings_title: '⚙️ Settings',
+          tab_char: '👤 Character',
+          tab_calc: '🧮 Calculator',
+          save_close: 'Save & Close',
+          run: 'RUN',
+          left: 'LEFT',
+          right: 'RIGHT',
+          brake: 'BRAKE',
+          gas: 'GAS'
+        },
+        ru: {
+          subtitle: 'BARÃO 76 • ВЫБЕРИТЕ ЦВЕТ И НАЧНИТЕ',
+          color_label: 'ЦВЕТ BARÃO 76 (НОВАЯ ИГРА)',
+          btn_continue: '▶ Продолжить',
+          btn_new_game: '✨ Новая игра',
+          btn_quick_start: '🚗 Начать собранным',
+          btn_exit: 'Выход',
+          btn_free_money: '+ Беспл. деньги',
+          day: 'День',
+          money: 'Деньги',
+          slots_continue_title: '▶ Продолжить — Карта памяти',
+          slots_continue_sub: 'Выберите сохранение для игры или бэкапа:',
+          slots_new_title: '✨ Новая игра — Выберите слот',
+          slots_quick_title: '✨ Начать собранным — Выберите слот',
+          slots_new_sub: 'Выберите пустой слот или перезапишите старый:',
+          backup_title: 'Резервная копия',
+          backup_copy: '📋 Копировать',
+          backup_close: 'Закрыть',
+          backup_ph: 'Вставьте код резервной копии сюда...',
+          cargo_title: '🧳 Багажник — Barão 76',
+          cargo_store: '📥 Держите предмет, чтобы убрать',
+          map_title: '🗺️ Карта — Нажмите для маршрута',
+          map_clear: 'Очистить',
+          map_info: '1 палец — двигать • 2 пальца — зум • Тап — зелёный маршрут',
+          settings_title: '⚙️ Настройки',
+          tab_char: '👤 Персонаж',
+          tab_calc: '🧮 Калькулятор',
+          save_close: 'Сохранить и закрыть',
+          run: 'БЕГ',
+          left: 'ЛЕВО',
+          right: 'ПРАВО',
+          brake: 'ТОРМОЗ',
+          gas: 'ГАЗ'
+        }
+      };
+
+      function getLang() {
+        try {
+          const saved = localStorage.getItem(LANG_KEY);
+          if (saved && dict[saved]) return saved;
+        } catch (e) {}
+        return 'pt';
+      }
+
+      function t(key) {
+        const l = getLang();
+        return (dict[l] && dict[l][key]) || (dict.pt && dict.pt[key]) || key;
+      }
+
+      function setText(id, val) {
+        const el = document.getElementById(id);
+        if (el) el.textContent = val;
+      }
+
+      function applyLang(lang) {
+        const l = dict[lang] ? lang : 'pt';
+        try { localStorage.setItem(LANG_KEY, l); } catch (e) {}
+        document.documentElement.lang = l === 'pt' ? 'pt-BR' : l;
+
+        document.querySelectorAll('[data-i18n]').forEach((el) => {
+          const key = el.getAttribute('data-i18n');
+          if (key) el.textContent = t(key);
+        });
+
+        setText('btn-continue', t('btn_continue'));
+        setText('btn-new-game', t('btn_new_game'));
+        setText('btn-quick-start', t('btn_quick_start'));
+        setText('btn-exit-app', t('btn_exit'));
+        setText('btn-menu', t('btn_exit'));
+        setText('btn-free-money', t('btn_free_money'));
+        setText('cargo-title', t('cargo_title'));
+        setText('cargo-store-btn', t('cargo_store'));
+        setText('btn-clear-route', t('map_clear'));
+        setText('fullmap-info', t('map_info'));
+        setText('save-backup-title', t('backup_title'));
+        setText('save-backup-action', t('backup_copy'));
+        setText('save-backup-close', t('backup_close'));
+        setText('tab-char-btn', t('tab_char'));
+        setText('tab-calc-btn', t('tab_calc'));
+        setText('close-settings', t('save_close'));
+
+        const backupPh = document.getElementById('save-backup-text');
+        if (backupPh) backupPh.placeholder = t('backup_ph');
+
+        const mapH3 = document.querySelector('#fullmap-modal h3');
+        if (mapH3) mapH3.textContent = t('map_title');
+
+        const setH3 = document.querySelector('#settings-modal h3');
+        if (setH3) setH3.textContent = t('settings_title');
+
+        const btnRunSpan = document.querySelector('#btn-run span');
+        if (btnRunSpan) btnRunSpan.textContent = t('run');
+        const btnLeftSpan = document.querySelector('#btn-left span');
+        if (btnLeftSpan) btnLeftSpan.textContent = t('left');
+        const btnRightSpan = document.querySelector('#btn-right span');
+        if (btnRightSpan) btnRightSpan.textContent = t('right');
+        const btnBrakeSpan = document.querySelector('#btn-brake span');
+        if (btnBrakeSpan) btnBrakeSpan.textContent = t('brake');
+        const btnGasSpan = document.querySelector('#btn-gas span');
+        if (btnGasSpan) btnGasSpan.textContent = t('gas');
+
+        const calEl = document.getElementById('hud-calendar');
+        if (calEl && window.Game && typeof window.Game.gameDay === 'number') {
+          calEl.textContent = t('day') + ' ' + window.Game.gameDay;
+        }
+
+        document.querySelectorAll('.lang-flag-btn').forEach((btn) => {
+          const active = btn.getAttribute('data-lang') === l;
+          btn.style.borderColor = active ? '#22c55e' : 'rgba(255,255,255,0.22)';
+          btn.style.transform = active ? 'scale(1.08)' : 'scale(1)';
+          btn.style.background = active ? 'rgba(22,163,74,0.32)' : 'rgba(15,23,42,0.72)';
+        });
+      }
+
+      window.GameI18n = { getLang, setLang: applyLang, t, dict };
+
+      document.addEventListener('DOMContentLoaded', () => {
+        document.querySelectorAll('.lang-flag-btn').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const lang = btn.getAttribute('data-lang');
+            applyLang(lang);
+            if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
+              window.GameAudio.playClick(620, 0.05);
+            }
+          });
+        });
+        applyLang(getLang());
+      });
+    })();
+  </script>
 <!-- Modal Memory Card (3 Slots de Save + Backup/Migração) -->
   <div id="save-slots-modal" class="modal hidden" style="position:fixed;inset:0;background:rgba(2,6,23,0.82);display:flex;align-items:center;justify-content:center;z-index:1500;padding:10px;overflow-y:auto;">
     <div style="width:94%;max-width:440px;max-height:92vh;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;background:#0f172a;border:1.5px solid #22c55e;border-radius:16px;padding:14px;color:#f8fafc;box-shadow:0 12px 32px rgba(0,0,0,0.65);display:flex;flex-direction:column;gap:8px;">
