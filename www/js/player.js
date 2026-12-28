@@ -538,7 +538,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
           const surfY = G.getSmartItemSurfaceY
             ? G.getSmartItemSurfaceY(fb.position.x, fb.position.z, fb.position.y)
             : (G.getSurfaceY ? G.getSurfaceY(fb.position.x, fb.position.z, fb.position.y) : 0);
-          smoothMoveObject(fb, fb.position.x, surfY + halfH, fb.position.z, null, 8.5);
+          smoothMoveObject(fb, fb.position.x, surfY + halfH, fb.position.z, null, 3.5);
         }
       });
     }
