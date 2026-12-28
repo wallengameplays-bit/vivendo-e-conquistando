@@ -3426,6 +3426,14 @@ window.buildWorld = function (scene) {
       ccGroup.rotation.y = Math.PI / 2;
 
       // Estado diário da garrafa de café e do sono do personagem (preparado para o sistema de sono)
+      try {
+        const savedCoffee = JSON.parse(localStorage.getItem('vivendo_coffee_daily') || 'null');
+        const curDayInit = (typeof G.gameDay === 'number') ? G.gameDay : 1;
+        if (savedCoffee && typeof savedCoffee.day === 'number' && savedCoffee.day === curDayInit && typeof savedCoffee.left === 'number') {
+          G.coffeeLastDay = savedCoffee.day;
+          G.coffeeCupsLeft = Math.max(0, Math.min(20, savedCoffee.left));
+        }
+      } catch (e) {}
       if (typeof G.coffeeCupsLeft !== 'number') G.coffeeCupsLeft = 20;
       if (typeof G.coffeeLastDay !== 'number') G.coffeeLastDay = (typeof G.gameDay === 'number') ? G.gameDay : 1;
       if (typeof G.playerSleep !== 'number') G.playerSleep = (typeof G.sleep === 'number') ? G.sleep : 0;
