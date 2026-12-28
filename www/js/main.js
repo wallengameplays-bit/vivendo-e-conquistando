@@ -1240,13 +1240,15 @@
       G.diffOil = 100;
       G.brakeFluid = 100;
       G.battery = 12.6;
-      G.fluidBottleLevels = {
-        jerrycan: 0,
-        coolantBottle: 0,
+      G.jerrycanFuel = 100;
+      G.oilBottleLevels = {
         oilBottle1: 0,
         oilBottle2: 0,
         oilBottle3: 0,
-        oilBottle4: 0,
+        oilBottle4: 0
+      };
+      G.fluidBottleLevels = {
+        coolantBottle: 0,
         brakeBottle: 0,
         diffOilBottle: 0
       };
