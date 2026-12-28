@@ -903,7 +903,7 @@
     }
     if (t.action === 'detachPart' && t.partId && G.assembly) {
       const blockInCar = !!(G.assembly && G.assembly.block);
-      const isChassisPart = (t.partId === 'differential' || t.partId === 'driveshaft' || t.partId.startsWith('wheel'));
+      const isChassisPart = (t.partId === 'differential' || t.partId === 'driveshaft' || t.partId === 'frontBumper' || t.partId === 'rearBumper' || t.partId.startsWith('wheel'));
       const anyTight = (G.bolts || []).some((b) => {
         if (b.partId !== t.partId || b.tightness <= 0) return false;
         const isBenchBolt = b.boltKey && b.boltKey.endsWith('_bench');
