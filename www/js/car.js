@@ -699,18 +699,7 @@ window.buildCar = function (scene) {
     base.position.y = 0.0125;
     g.add(base);
 
-    // Costelas em "X" nos dois lados
-    [-0.072, 0.072].forEach((zOff) => {
-      const rib1 = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.018, 0.008), ribMat);
-      rib1.position.set(0, 0.165, zOff);
-      rib1.rotation.z = 0.58;
-      g.add(rib1);
-
-      const rib2 = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.018, 0.008), ribMat);
-      rib2.position.set(0, 0.165, zOff);
-      rib2.rotation.z = -0.58;
-      g.add(rib2);
-    });
+    // Rótulo frontal sem o X por cima
 
     // Alça tripla superior clássica
     const hLeft = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.045, 0.045), redMat);
