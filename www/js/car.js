@@ -43,6 +43,7 @@ window.buildCar = function (scene) {
 
   const ALL_PART_IDS = [
     'doorL', 'doorR', 'hood', 'trunk',
+    'frontBumper', 'rearBumper',
     'wheelFL', 'wheelFR', 'wheelRL', 'wheelRR',
     'block', 'crankshaft', 'piston1', 'piston2', 'piston3', 'piston4',
     'oilPan', 'head', 'valveCover', 'alternator', 'belt', 'carburetor', 'starter',
