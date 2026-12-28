@@ -806,22 +806,36 @@ window.buildCar = function (scene) {
 
   function createBrakeBottleMesh() {
     const g = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.18, 0.07), clearPlasticMat);
-    body.position.y = 0.09;
-    body.renderOrder = 3;
+    const bodyMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.175, 0.072), bodyMat);
+    body.position.y = 0.0875;
     g.add(body);
 
-    const liquid = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, 0.06), new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.88 }));
-    liquid.position.y = 0.08;
-    g.add(liquid);
+    const shoulder = new THREE.Mesh(new THREE.BoxGeometry(0.082, 0.02, 0.062), bodyMat);
+    shoulder.position.y = 0.185;
+    g.add(shoulder);
 
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.03, 10), darkMetal);
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.022, 0.025, 10), darkMetal);
     neck.position.y = 0.205;
     g.add(neck);
 
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.018, 10), new THREE.MeshBasicMaterial({ color: 0x8b5cf6 }));
-    cap.position.y = 0.222;
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.02, 12), new THREE.MeshLambertMaterial({ color: 0xeab308 }));
+    cap.position.y = 0.224;
     g.add(cap);
+
+    if (typeof createDwLabelTexture === 'function') {
+      const tex = createDwLabelTexture('#facc15', '#111827', '#0f172a', 'DOT 4', 'FREIO');
+      if (tex) {
+        const mat = new THREE.MeshBasicMaterial({ map: tex });
+        const lf = new THREE.Mesh(new THREE.PlaneGeometry(0.078, 0.095), mat);
+        lf.position.set(0, 0.095, 0.037);
+        g.add(lf);
+        const lb = new THREE.Mesh(new THREE.PlaneGeometry(0.078, 0.095), mat);
+        lb.rotation.y = Math.PI;
+        lb.position.set(0, 0.095, -0.037);
+        g.add(lb);
+      }
+    }
     return g;
   }
 
