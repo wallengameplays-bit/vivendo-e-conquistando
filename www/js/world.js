@@ -3999,17 +3999,38 @@ window.buildWorld = function (scene) {
             btnDrink.addEventListener('click', (e) => {
               e.stopPropagation();
               if (coffeeBusy) return;
+              const isMug = G.coffeeContainer === 'mug';
+              const usedToday = 20 - (typeof G.coffeeCupsLeft === 'number' ? G.coffeeCupsLeft : 20);
+              const needsAd = isMug || usedToday > 5;
+
+              if (needsAd) {
+                const msg = isMug
+                  ? 'Assistir a um anúncio para beber a xícara de café e reduzir 25% do sono?'
+                  : 'Você já usou seus 5 copinhos grátis de hoje! Assistir a um anúncio para beber mais café (-3% sono)?';
+                if (!confirm(msg)) {
+                  return;
+                }
+                // Gancho pronto para Google AdMob / Play Store futuramente
+                if (typeof window.showRewardedAd === 'function') {
+                  window.showRewardedAd('coffee');
+                } else {
+                  showCoffeeMsg('📺 Anúncio premiado concluído! (Pronto para AdMob)');
+                }
+              }
+
               wrap.style.display = 'none';
               animateCoffeeDrink(() => {
                 G.holdingItem = null;
                 if (typeof window.drinkStimulant === 'function') {
-                  window.drinkStimulant('coffee');
+                  window.drinkStimulant(isMug ? 'coffeeMug' : 'coffee');
                   G.playerSleep = G.sleep || 0;
                 } else {
-                  G.playerSleep = Math.max(0, (G.playerSleep || 0) - 25);
+                  const drop = isMug ? 25 : 3;
+                  G.playerSleep = Math.max(0, (G.playerSleep || 0) - drop);
                   G.sleep = G.playerSleep;
-                  showCoffeeMsg('☕ Você bebeu o café! Sono reduzido.');
+                  showCoffeeMsg(`☕ Você bebeu o café! Sono -${drop}%`);
                 }
+                G.coffeeContainer = 'cup';
                 if (window.GameAudio && typeof window.GameAudio.playClick === 'function') {
                   window.GameAudio.playClick(640, 0.08);
                 }
