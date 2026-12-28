@@ -4144,6 +4144,7 @@ window.buildWorld = function (scene) {
           return true;
         }
         if (action === 'coffeeMugDispenser') {
+          if (mugGroup) mugGroup.visible = false;
           attachHandCup();
           G.holdingItem = 'coffeeCupEmpty';
           G.coffeeContainer = 'mug';
