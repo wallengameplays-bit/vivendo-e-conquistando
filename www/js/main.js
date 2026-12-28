@@ -2329,6 +2329,24 @@
         G.heldPump.updatePumpScreen(G.heldPump.litersDispensed || 0, G.heldPump.totalCost || 0, false);
         G.heldPump = null;
       }
+      if (G.holdingItem && G.player && typeof G.camera !== 'undefined') {
+        const dropId = G.holdingItem;
+        const dropMesh = (dropId === 'toolbox')
+          ? G.toolboxMesh
+          : ((G.fluidMeshes && G.fluidMeshes[dropId]) || (G.looseMeshes && G.looseMeshes[dropId]) || null);
+        if (dropMesh && typeof THREE !== 'undefined') {
+          const dir = new THREE.Vector3();
+          G.camera.getWorldDirection(dir);
+          // Projeta a mira a 1.35m na frente ou para o ponto de impacto no chão/bancada
+          const targetX = G.player.x + dir.x * 1.35;
+          const targetZ = G.player.z + dir.z * 1.35;
+          const roughY = G.player.y + dir.y * 1.35;
+          const surfY = G.getSmartItemSurfaceY
+            ? G.getSmartItemSurfaceY(targetX, targetZ, roughY)
+            : (G.getSurfaceY ? G.getSurfaceY(targetX, targetZ, roughY) : 0);
+          dropMesh.position.set(targetX, surfY + 0.08, targetZ);
+        }
+      }
       G.holdingItem = null;
       if (typeof G.syncAssemblyVisuals === 'function') G.syncAssemblyVisuals();
       G.isRefueling = false;
