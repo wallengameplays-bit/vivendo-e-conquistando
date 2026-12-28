@@ -685,21 +685,64 @@ window.buildCar = function (scene) {
 
   function createJerrycanMesh() {
     const g = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.36, 0.16), new THREE.MeshLambertMaterial({ color: 0xdc2626 }));
-    body.position.y = 0.18;
+    const redMat = new THREE.MeshLambertMaterial({ color: 0xb91c1c });
+    const ribMat = new THREE.MeshLambertMaterial({ color: 0x991b1b });
+    const darkMat = new THREE.MeshLambertMaterial({ color: 0x111827 });
+
+    // Corpo principal estilo Jeep
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.34, 0.14), redMat);
+    body.position.y = 0.17;
     g.add(body);
 
-    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.04, 0.04), new THREE.MeshLambertMaterial({ color: 0x111827 }));
-    handle.position.set(0, 0.38, 0);
-    g.add(handle);
+    // Base reforçada
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.025, 0.15), ribMat);
+    base.position.y = 0.0125;
+    g.add(base);
 
-    const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.06, 10), darkMetal);
-    spout.position.set(0.07, 0.38, 0);
+    // Costelas em "X" nos dois lados
+    [-0.072, 0.072].forEach((zOff) => {
+      const rib1 = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.018, 0.008), ribMat);
+      rib1.position.set(0, 0.165, zOff);
+      rib1.rotation.z = 0.58;
+      g.add(rib1);
+
+      const rib2 = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.018, 0.008), ribMat);
+      rib2.position.set(0, 0.165, zOff);
+      rib2.rotation.z = -0.58;
+      g.add(rib2);
+    });
+
+    // Alça tripla superior clássica
+    const hLeft = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.045, 0.045), redMat);
+    hLeft.position.set(-0.085, 0.36, 0);
+    g.add(hLeft);
+    const hRight = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.045, 0.045), redMat);
+    hRight.position.set(0.02, 0.36, 0);
+    g.add(hRight);
+    const hTop = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.022, 0.05), redMat);
+    hTop.position.set(-0.032, 0.382, 0);
+    g.add(hTop);
+
+    // Bico inclinado e tampa metálica
+    const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.028, 0.065, 12), darkMetal);
+    spout.position.set(0.085, 0.36, 0);
+    spout.rotation.z = -0.35;
     g.add(spout);
 
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.03, 10), new THREE.MeshLambertMaterial({ color: 0x111827 }));
-    cap.position.set(0.07, 0.42, 0);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.025, 12), darkMat);
+    cap.position.set(0.098, 0.395, 0);
+    cap.rotation.z = -0.35;
     g.add(cap);
+
+    // Rótulo DW na frente
+    if (typeof createDwLabelTexture === 'function') {
+      const tex = createDwLabelTexture('#fef08a', '#b91c1c', '#111827', 'GASOLINA', '20 LITROS');
+      if (tex) {
+        const lbl = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.11), new THREE.MeshBasicMaterial({ map: tex }));
+        lbl.position.set(0, 0.165, 0.075);
+        g.add(lbl);
+      }
+    }
     return g;
   }
 
