@@ -153,15 +153,26 @@
           }
         }
       } else {
-        // Sem despertador: acorda aleatoriamente entre 09:00 e 10:00
-        wakeHour = 9 + Math.random();
-        if (currentHour >= 0 && currentHour < 6.5) {
-          // Dormiu de madrugada -> acorda na manhã do mesmo dia
-          sleptHours = wakeHour - currentHour;
+        const currentSleep = typeof G.sleep === 'number' ? G.sleep : 100;
+        if (currentSleep >= 95) {
+          // Sono cheio/quase cheio sem despertador: acorda aleatoriamente entre 09:00 e 10:00
+          wakeHour = 9 + Math.random();
+          if (currentHour >= 0 && currentHour < 6.5) {
+            sleptHours = wakeHour - currentHour;
+          } else {
+            sleptHours = (24 - currentHour) + wakeHour;
+            newDay += 1;
+          }
         } else {
-          // Dormiu de manhã/tarde/noite -> acorda no dia seguinte
-          sleptHours = (24 - currentHour) + wakeHour;
-          newDay += 1;
+          // Sono proporcional ao cansaço (ex: 100% -> 8h, 28% -> ~2.2h, mínimo 1h)
+          sleptHours = Math.max(1, (currentSleep / 100) * 8);
+          const next = currentHour + sleptHours;
+          if (next >= 24) {
+            newDay += Math.floor(next / 24);
+            wakeHour = next % 24;
+          } else {
+            wakeHour = next;
+          }
         }
       }
 
