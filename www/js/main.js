@@ -2479,7 +2479,7 @@
     if (btnMenu) {
       btnMenu.addEventListener('click', (e) => {
         e.stopPropagation();
-        returnToStartMenu();
+        location.reload();
       });
     }
 
