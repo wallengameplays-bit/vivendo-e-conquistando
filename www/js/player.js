@@ -605,16 +605,20 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
           lm.rotation.z += (targetRotZ - lm.rotation.z) * (1 - Math.exp(-16 * dt));
         }
         if (G.holdingItem === pid) {
+          if (lm.userData) delete lm.userData.customPlacedY;
           smoothMoveObject(lm, frontX, G.player.y - 0.48, frontZ, G.player.yaw, 15);
         } else {
-          const surfY = G.getSmartItemSurfaceY
-            ? G.getSmartItemSurfaceY(lm.position.x, lm.position.z, lm.position.y)
-            : (G.getSurfaceY ? G.getSurfaceY(lm.position.x, lm.position.z, lm.position.y) : 0);
+          const hasCustom = lm.userData && typeof lm.userData.customPlacedY === 'number';
+          const surfY = hasCustom
+            ? lm.userData.customPlacedY
+            : (G.getSmartItemSurfaceY
+              ? G.getSmartItemSurfaceY(lm.position.x, lm.position.z, lm.position.y)
+              : (G.getSurfaceY ? G.getSurfaceY(lm.position.x, lm.position.z, lm.position.y) : 0));
           let halfPartH = pid.startsWith('wheel') ? 0.17 : (pid === 'block' ? 0.095 : (pid === 'radiator' ? 0.16 : (pid === 'belt' ? 0.02 : (pid === 'battery' ? 0.09 : (pid === 'differential' ? 0.13 : (pid === 'driveshaft' ? 0.04 : 0.08))))));
           if (pid === 'block' && G.blockFlipped) {
             halfPartH = G.assembly && G.assembly.valveCover ? 0.25 : 0.21;
           }
-          smoothMoveObject(lm, lm.position.x, surfY + halfPartH, lm.position.z, null, 3.2);
+          smoothMoveObject(lm, lm.position.x, hasCustom ? surfY : surfY + halfPartH, lm.position.z, null, 3.2);
         }
       });
     }
