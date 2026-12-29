@@ -1083,25 +1083,96 @@
   }
 
   // ==================== CÂMERA DE VITRINE DO BARÃO 76 NO MENU INICIAL ====================
+  function ensureMenuTurntable() {
+    if (!G.scene || !G.carGroup) return null;
+    if (G._menuTurntable && G._menuTurntable.group) return G._menuTurntable;
+
+    const group = new THREE.Group();
+    const baseGeo = new THREE.CylinderGeometry(3.15, 3.35, 0.18, 48);
+    const baseMat = new THREE.MeshStandardMaterial({
+      color: 0x0f172a,
+      roughness: 0.45,
+      metalness: 0.65
+    });
+    const baseMesh = new THREE.Mesh(baseGeo, baseMat);
+    baseMesh.position.y = 0.09;
+    baseMesh.receiveShadow = true;
+    group.add(baseMesh);
+
+    const ringGeo = new THREE.TorusGeometry(3.12, 0.045, 12, 64);
+    const ringMat = new THREE.MeshStandardMaterial({
+      color: 0x22c55e,
+      emissive: 0x16a34a,
+      emissiveIntensity: 0.65,
+      roughness: 0.25,
+      metalness: 0.4
+    });
+    const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+    ringMesh.rotation.x = Math.PI / 2;
+    ringMesh.position.y = 0.18;
+    group.add(ringMesh);
+
+    const stripeGeo = new THREE.RingGeometry(1.8, 1.92, 48);
+    const stripeMat = new THREE.MeshBasicMaterial({
+      color: 0x334155,
+      side: THREE.DoubleSide
+    });
+    const stripeMesh = new THREE.Mesh(stripeGeo, stripeMat);
+    stripeMesh.rotation.x = -Math.PI / 2;
+    stripeMesh.position.y = 0.185;
+    group.add(stripeMesh);
+
+    G.scene.add(group);
+    G._menuTurntable = {
+      group,
+      saved: false,
+      origPos: new THREE.Vector3(),
+      origRotY: 0,
+      angle: 0.65
+    };
+    return G._menuTurntable;
+  }
+
+  function exitMenuTurntable() {
+    const tt = G._menuTurntable;
+    if (!tt) return;
+    if (tt.group) tt.group.visible = false;
+    if (tt.saved && G.carGroup) {
+      G.carGroup.position.copy(tt.origPos);
+      G.carGroup.rotation.y = tt.origRotY;
+      tt.saved = false;
+    }
+  }
+
   function updateStartMenuCamera(dt) {
     if (!G.camera || !G.carGroup) return;
-    menuOrbitAngle += dt * 0.28;
-    const cx = G.carGroup.position.x;
-    const cy = G.carGroup.position.y;
-    const cz = G.carGroup.position.z;
-    const radius = 5.4;
+    const tt = ensureMenuTurntable();
+    if (!tt) return;
 
-    G.camera.position.set(
-      cx + Math.sin(menuOrbitAngle) * radius,
-      cy + 1.85,
-      cz + Math.cos(menuOrbitAngle) * radius
-    );
+    if (!tt.saved) {
+      tt.origPos.copy(G.carGroup.position);
+      tt.origRotY = G.carGroup.rotation.y;
+      tt.saved = true;
+      tt.group.position.set(tt.origPos.x, tt.origPos.y, tt.origPos.z);
+    }
+
+    tt.group.visible = true;
+    tt.angle += dt * 0.42;
+
+    G.carGroup.position.set(tt.origPos.x, tt.origPos.y + 0.18, tt.origPos.z);
+    G.carGroup.rotation.y = tt.angle;
+    tt.group.rotation.y = tt.angle;
+
+    const cx = tt.origPos.x;
+    const cy = tt.origPos.y;
+    const cz = tt.origPos.z;
+    G.camera.position.set(cx + 0.25, cy + 1.95, cz + 5.7);
     G.camera.up.set(0, 1, 0);
-    G.camera.lookAt(cx, cy + 0.72, cz);
+    G.camera.lookAt(cx, cy + 0.62, cz);
 
     if (G.sunLight) {
-      G.sunLight.position.set(cx + 45, 85, cz + 35);
-      G.sunLight.target.position.set(cx, cy, cz);
+      G.sunLight.position.set(cx + 12, 28, cz + 18);
+      G.sunLight.target.position.set(cx, cy + 0.5, cz);
       G.sunLight.target.updateMatrixWorld();
     }
   }
