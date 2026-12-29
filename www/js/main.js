@@ -23,6 +23,75 @@
   if (typeof G.alarmHour !== 'number') G.alarmHour = 7;
   if (typeof G.isSleeping !== 'boolean') G.isSleeping = false;
 
+  // Botão flutuante automático para dormir ao chegar perto de qualquer cama
+  (function setupBedInteractButton() {
+    let btn = document.getElementById('btn-bed-sleep');
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.id = 'btn-bed-sleep';
+      btn.type = 'button';
+      btn.textContent = '😴 Dormir';
+      btn.style.cssText = [
+        'position:fixed',
+        'left:50%',
+        'bottom:128px',
+        'transform:translateX(-50%)',
+        'padding:10px 20px',
+        'border-radius:999px',
+        'border:1px solid rgba(56,189,248,0.75)',
+        'background:rgba(15,23,42,0.9)',
+        'color:#f8fafc',
+        'font-weight:700',
+        'font-size:14px',
+        'z-index:9990',
+        'display:none',
+        'pointer-events:auto',
+        'box-shadow:0 6px 18px rgba(0,0,0,0.45)',
+        'backdrop-filter:blur(6px)'
+      ].join(';');
+      document.body.appendChild(btn);
+    }
+
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (typeof window.sleepOnBed === 'function') {
+        window.sleepOnBed();
+      }
+    });
+
+    setInterval(() => {
+      const beds = window.HOUSE_BEDS;
+      const inVehicle = !!(G.inCar || G.inMoto || G.driving);
+      if (!beds || !beds.length || G.isSleeping || inVehicle) {
+        btn.style.display = 'none';
+        return;
+      }
+
+      const px = (typeof player !== 'undefined' && player && player.position)
+        ? player.position.x
+        : (typeof G.playerX === 'number' ? G.playerX : null);
+      const pz = (typeof player !== 'undefined' && player && player.position)
+        ? player.position.z
+        : (typeof G.playerZ === 'number' ? G.playerZ : null);
+
+      if (px === null || pz === null) {
+        btn.style.display = 'none';
+        return;
+      }
+
+      let nearBed = false;
+      for (let i = 0; i < beds.length; i++) {
+        const b = beds[i];
+        const dist = Math.hypot(px - b.x, pz - b.z);
+        if (dist <= (b.radius || 2.6)) {
+          nearBed = true;
+          break;
+        }
+      }
+      btn.style.display = nearBed ? 'block' : 'none';
+    }, 180);
+  })();
+
   // ==================== SISTEMA DE SONO, CALENDÁRIO E ESTIMULANTES ====================
   window.onNewGameDay = function (day) {
     if (typeof G.stimulantLastDay !== 'number') G.stimulantLastDay = day;
