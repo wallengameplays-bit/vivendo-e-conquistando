@@ -1190,6 +1190,8 @@
       window.GameSave.save();
     }
     G.started = false;
+    location.reload();
+    return;
     G.isRefueling = false;
     G.refuelingTarget = null;
     G.input.gas = false;
