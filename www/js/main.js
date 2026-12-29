@@ -23,8 +23,26 @@
   if (typeof G.alarmHour !== 'number') G.alarmHour = 7;
   if (typeof G.isSleeping !== 'boolean') G.isSleeping = false;
 
-  // Botão flutuante automático para dormir ao chegar perto de qualquer cama
+  // Botões flutuantes automáticos ao chegar perto de qualquer cama (Dormir + Abajur/LEDs)
   (function setupBedInteractButton() {
+    let wrap = document.getElementById('bed-interact-wrap');
+    if (!wrap) {
+      wrap = document.createElement('div');
+      wrap.id = 'bed-interact-wrap';
+      wrap.style.cssText = [
+        'position:fixed',
+        'left:50%',
+        'bottom:128px',
+        'transform:translateX(-50%)',
+        'display:none',
+        'gap:10px',
+        'align-items:center',
+        'z-index:9990',
+        'pointer-events:auto'
+      ].join(';');
+      document.body.appendChild(wrap);
+    }
+
     let btn = document.getElementById('btn-bed-sleep');
     if (!btn) {
       btn = document.createElement('button');
@@ -32,24 +50,50 @@
       btn.type = 'button';
       btn.textContent = '😴 Dormir';
       btn.style.cssText = [
-        'position:fixed',
-        'left:50%',
-        'bottom:128px',
-        'transform:translateX(-50%)',
-        'padding:10px 20px',
+        'padding:10px 18px',
         'border-radius:999px',
-        'border:1px solid rgba(56,189,248,0.75)',
-        'background:rgba(15,23,42,0.9)',
+        'border:1px solid rgba(56,189,248,0.8)',
+        'background:rgba(15,23,42,0.92)',
         'color:#f8fafc',
         'font-weight:700',
         'font-size:14px',
-        'z-index:9990',
-        'display:none',
-        'pointer-events:auto',
         'box-shadow:0 6px 18px rgba(0,0,0,0.45)',
         'backdrop-filter:blur(6px)'
       ].join(';');
-      document.body.appendChild(btn);
+      wrap.appendChild(btn);
+    }
+
+    let lampBtn = document.getElementById('btn-bed-lamp');
+    if (!lampBtn) {
+      lampBtn = document.createElement('button');
+      lampBtn.id = 'btn-bed-lamp';
+      lampBtn.type = 'button';
+      lampBtn.textContent = '💡 Abajur / LED';
+      lampBtn.style.cssText = [
+        'padding:10px 16px',
+        'border-radius:999px',
+        'border:1px solid rgba(34,197,94,0.85)',
+        'background:rgba(15,23,42,0.92)',
+        'color:#4ade80',
+        'font-weight:700',
+        'font-size:13px',
+        'box-shadow:0 6px 18px rgba(0,0,0,0.45)',
+        'backdrop-filter:blur(6px)'
+      ].join(';');
+      wrap.appendChild(lampBtn);
+    }
+
+    function getPlayerXZ() {
+      if (typeof camera !== 'undefined' && camera && camera.position) {
+        return { x: camera.position.x, z: camera.position.z };
+      }
+      if (typeof player !== 'undefined' && player && player.position) {
+        return { x: player.position.x, z: player.position.z };
+      }
+      if (typeof G.playerX === 'number' && typeof G.playerZ === 'number') {
+        return { x: G.playerX, z: G.playerZ };
+      }
+      return null;
     }
 
     btn.addEventListener('click', (e) => {
@@ -59,36 +103,42 @@
       }
     });
 
+    lampBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const pos = getPlayerXZ();
+      if (pos && typeof window.toggleNearestBedLamp === 'function') {
+        const isOn = window.toggleNearestBedLamp(pos.x, pos.z);
+        lampBtn.textContent = isOn ? '💚 LED Ligado' : '💡 Abajur / LED';
+        if (typeof showNotification === 'function') {
+          showNotification(isOn ? '💡 Abajur e LEDs verdes acesos!' : '🌑 Abajur e LEDs apagados.');
+        }
+      }
+    });
+
     setInterval(() => {
       const beds = window.HOUSE_BEDS;
       const inVehicle = !!(G.inCar || G.inMoto || G.driving);
       if (!beds || !beds.length || G.isSleeping || inVehicle) {
-        btn.style.display = 'none';
+        wrap.style.display = 'none';
         return;
       }
 
-      const px = (typeof player !== 'undefined' && player && player.position)
-        ? player.position.x
-        : (typeof G.playerX === 'number' ? G.playerX : null);
-      const pz = (typeof player !== 'undefined' && player && player.position)
-        ? player.position.z
-        : (typeof G.playerZ === 'number' ? G.playerZ : null);
-
-      if (px === null || pz === null) {
-        btn.style.display = 'none';
+      const pos = getPlayerXZ();
+      if (!pos) {
+        wrap.style.display = 'none';
         return;
       }
 
       let nearBed = false;
       for (let i = 0; i < beds.length; i++) {
         const b = beds[i];
-        const dist = Math.hypot(px - b.x, pz - b.z);
-        if (dist <= (b.radius || 2.6)) {
+        const dist = Math.hypot(pos.x - b.x, pos.z - b.z);
+        if (dist <= (b.radius || 2.8)) {
           nearBed = true;
           break;
         }
       }
-      btn.style.display = nearBed ? 'block' : 'none';
+      wrap.style.display = nearBed ? 'flex' : 'none';
     }, 180);
   })();
 
