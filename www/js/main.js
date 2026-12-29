@@ -19,6 +19,9 @@
   if (typeof G.sleepDangerTimer !== 'number') G.sleepDangerTimer = 0;
   if (typeof G.stimulantTolerance !== 'number') G.stimulantTolerance = 0;
   if (typeof G.stimulantLastDay !== 'number') G.stimulantLastDay = 1;
+  if (typeof G.hasAlarmClock !== 'boolean') G.hasAlarmClock = false;
+  if (typeof G.alarmHour !== 'number') G.alarmHour = 7;
+  if (typeof G.isSleeping !== 'boolean') G.isSleeping = false;
 
   // ==================== SISTEMA DE SONO, CALENDÁRIO E ESTIMULANTES ====================
   window.onNewGameDay = function (day) {
