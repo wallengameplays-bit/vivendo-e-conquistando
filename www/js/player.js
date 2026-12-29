@@ -419,10 +419,34 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
         });
 
         if (validHit && validHit.point) {
+          const pid = G.placingItem.id;
+          let placeOffset = 0.01;
+          if (pid === 'toolbox') {
+            placeOffset = 0.07;
+          } else if (G.fluidMeshes && G.fluidMeshes[pid]) {
+            placeOffset = 0.01;
+          } else if (pid.startsWith('wheel')) {
+            placeOffset = 0.17;
+          } else if (pid === 'block') {
+            placeOffset = (G.blockFlipped && G.assembly && G.assembly.valveCover) ? 0.25 : (G.blockFlipped ? 0.21 : 0.095);
+          } else if (pid === 'radiator') {
+            placeOffset = 0.16;
+          } else if (pid === 'belt') {
+            placeOffset = 0.02;
+          } else if (pid === 'battery') {
+            placeOffset = 0.09;
+          } else if (pid === 'differential') {
+            placeOffset = 0.13;
+          } else if (pid === 'driveshaft') {
+            placeOffset = 0.04;
+          } else if (G.looseMeshes && G.looseMeshes[pid]) {
+            placeOffset = 0.08;
+          }
+
           G.placingItem.x = validHit.point.x;
-          G.placingItem.y = validHit.point.y + 0.01;
+          G.placingItem.y = validHit.point.y + placeOffset;
           G.placingItem.z = validHit.point.z;
-          G.placingGhost.position.set(validHit.point.x, validHit.point.y + 0.01, validHit.point.z);
+          G.placingGhost.position.set(validHit.point.x, validHit.point.y + placeOffset, validHit.point.z);
           G.placingGhost.rotation.y = G.player.yaw;
         }
       } else if (G.placingGhost && (!G.placingItem || G.holdingItem !== G.placingItem.id)) {
