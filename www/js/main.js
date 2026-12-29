@@ -83,21 +83,128 @@
   };
 
   window.sleepOnBed = function (hours) {
-    const h = typeof hours === 'number' ? hours : 8;
-    const next = (typeof G.gameHour === 'number' ? G.gameHour : 8) + h;
-    if (next >= 24) {
-      G.gameDay = (G.gameDay || 1) + Math.floor(next / 24);
-      G.gameHour = next % 24;
-      if (typeof window.onNewGameDay === 'function') window.onNewGameDay(G.gameDay);
-    } else {
-      G.gameHour = next;
+    if (G.isSleeping) return;
+    G.isSleeping = true;
+
+    const currentHour = typeof G.gameHour === 'number' ? G.gameHour : 8;
+    const hasAlarm = !!G.hasAlarmClock;
+
+    // Aviso imediato caso não tenha despertador
+    if (!hasAlarm && typeof showNotification === 'function') {
+      showNotification('⏰ Você está sem despertador! Vai acordar naturalmente entre 09:00 e 10:00.');
     }
-    G.sleep = 0;
-    G.sleepDangerTimer = 0;
-    if (typeof window.saveGame === 'function') window.saveGame();
-    if (typeof showNotification === 'function') {
-      showNotification(`😴 Você dormiu ${h}h e acordou descansado!`);
+
+    // Cria ou reutiliza overlay de transição (fechar os olhos / deitar)
+    let overlay = document.getElementById('sleep-fade-overlay');
+    if (!overlay) {
+      overlay = document.createElement('div');
+      overlay.id = 'sleep-fade-overlay';
+      overlay.style.position = 'fixed';
+      overlay.style.inset = '0';
+      overlay.style.background = '#000';
+      overlay.style.opacity = '0';
+      overlay.style.pointerEvents = 'none';
+      overlay.style.transition = 'opacity 1.1s ease-in-out';
+      overlay.style.zIndex = '99999';
+      overlay.style.display = 'flex';
+      overlay.style.flexDirection = 'column';
+      overlay.style.alignItems = 'center';
+      overlay.style.justifyContent = 'center';
+      overlay.style.color = '#e2e8f0';
+      overlay.style.fontFamily = 'sans-serif';
+      overlay.style.fontSize = '20px';
+      overlay.style.textAlign = 'center';
+      overlay.style.padding = '20px';
+      document.body.appendChild(overlay);
     }
+
+    overlay.innerHTML = hasAlarm
+      ? '<div>😴 Deitando para dormir...</div><div style="font-size:14px;opacity:0.75;margin-top:8px;">Despertador ajustado para ' + String(Math.floor(G.alarmHour)).padStart(2, '0') + ':' + String(Math.round((G.alarmHour % 1) * 60)).padStart(2, '0') + '</div>'
+      : '<div>😴 Deitando para dormir...</div><div style="font-size:14px;opacity:0.75;margin-top:8px;">Sem despertador — acordando entre 09:00 e 10:00</div>';
+
+    // Dispara o fade-in (fechando os olhos)
+    requestAnimationFrame(() => {
+      overlay.style.pointerEvents = 'auto';
+      overlay.style.opacity = '1';
+    });
+
+    setTimeout(() => {
+      let wakeHour;
+      let sleptHours;
+      let newDay = G.gameDay || 1;
+
+      if (hasAlarm || typeof hours === 'number') {
+        if (hasAlarm) {
+          wakeHour = G.alarmHour;
+          if (currentHour >= wakeHour) {
+            sleptHours = (24 - currentHour) + wakeHour;
+            newDay += 1;
+          } else {
+            sleptHours = wakeHour - currentHour;
+          }
+        } else {
+          sleptHours = hours;
+          const next = currentHour + sleptHours;
+          if (next >= 24) {
+            newDay += Math.floor(next / 24);
+            wakeHour = next % 24;
+          } else {
+            wakeHour = next;
+          }
+        }
+      } else {
+        // Sem despertador: acorda aleatoriamente entre 09:00 e 10:00
+        wakeHour = 9 + Math.random();
+        if (currentHour >= 0 && currentHour < 6.5) {
+          // Dormiu de madrugada -> acorda na manhã do mesmo dia
+          sleptHours = wakeHour - currentHour;
+        } else {
+          // Dormiu de manhã/tarde/noite -> acorda no dia seguinte
+          sleptHours = (24 - currentHour) + wakeHour;
+          newDay += 1;
+        }
+      }
+
+      const dayChanged = newDay !== (G.gameDay || 1);
+      G.gameDay = newDay;
+      G.gameHour = wakeHour;
+
+      if (dayChanged && typeof window.onNewGameDay === 'function') {
+        window.onNewGameDay(G.gameDay);
+      }
+
+      // Sono residual: se dormiu menos de 7h (ex: despertador cedo), acorda ainda com um pouco de sono
+      if (sleptHours < 7) {
+        const residual = Math.min(60, Math.round(((7 - sleptHours) / 7) * 60));
+        G.sleep = residual;
+      } else {
+        G.sleep = 0;
+      }
+      G.sleepDangerTimer = 0;
+
+      if (typeof window.saveGame === 'function') window.saveGame();
+
+      const hh = String(Math.floor(wakeHour)).padStart(2, '0');
+      const mm = String(Math.floor((wakeHour % 1) * 60)).padStart(2, '0');
+      const sleptStr = sleptHours.toFixed(1).replace('.', ',');
+
+      overlay.innerHTML = `<div>🌅 ${hh}:${mm}</div><div style="font-size:14px;opacity:0.8;margin-top:8px;">Você dormiu ${sleptStr}h${G.sleep > 0 ? ` • Sono residual: ${G.sleep}%` : ' • Descansado!'}</div>`;
+
+      setTimeout(() => {
+        overlay.style.opacity = '0';
+        setTimeout(() => {
+          overlay.style.pointerEvents = 'none';
+          G.isSleeping = false;
+          if (typeof showNotification === 'function') {
+            if (G.sleep > 0) {
+              showNotification(`⏰ Acordou às ${hh}:${mm} (${sleptStr}h dormidas). Sono residual: ${G.sleep}%.`);
+            } else {
+              showNotification(`😴 Você dormiu ${sleptStr}h e acordou às ${hh}:${mm} descansado!`);
+            }
+          }
+        }, 1150);
+      }, 900);
+    }, 1250);
   };
 
   window.drinkStimulant = function (type) {
