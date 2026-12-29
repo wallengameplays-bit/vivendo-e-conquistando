@@ -572,13 +572,17 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
         const fb = G.fluidMeshes[fid];
         if (!fb) return;
         if (G.holdingItem === fid) {
+          if (fb.userData) delete fb.userData.customPlacedY;
           smoothMoveObject(fb, frontX, G.player.y - 0.45, frontZ, G.player.yaw, 14);
         } else if (!isItemInCargo(fid)) {
           const halfH = bottleHalfHeights[fid] || 0.10;
-          const surfY = G.getSmartItemSurfaceY
-            ? G.getSmartItemSurfaceY(fb.position.x, fb.position.z, fb.position.y)
-            : (G.getSurfaceY ? G.getSurfaceY(fb.position.x, fb.position.z, fb.position.y) : 0);
-          smoothMoveObject(fb, fb.position.x, surfY + halfH, fb.position.z, null, 3.5);
+          const hasCustom = fb.userData && typeof fb.userData.customPlacedY === 'number';
+          const surfY = hasCustom
+            ? fb.userData.customPlacedY
+            : (G.getSmartItemSurfaceY
+              ? G.getSmartItemSurfaceY(fb.position.x, fb.position.z, fb.position.y)
+              : (G.getSurfaceY ? G.getSurfaceY(fb.position.x, fb.position.z, fb.position.y) : 0));
+          smoothMoveObject(fb, fb.position.x, hasCustom ? surfY : surfY + halfH, fb.position.z, null, 3.5);
         }
       });
     }
