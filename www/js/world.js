@@ -1227,20 +1227,162 @@ window.buildWorld = function (scene) {
   addBox(0.78, 1.78, 0.74, applianceWhite, xR - 0.55, floorY + 0.89, zB + 0.55, 0, 0, 0, true, false, true);
   addBox(1.55, 0.76, 0.90, tableWood, xL + 5.80, floorY + 0.38, zB + 2.45, 0, 0, 0, true, false, true);
 
-  addBox(1.65, 0.42, 2.05, bedSheet, xR - 1.25, floorY + 0.21, zF - 1.35, 0, 0, 0, true, false, true);
-  addBox(1.70, 0.78, 0.12, woodDark, xR - 1.25, floorY + 0.46, zF - 0.28, 0, 0, 0, true, false, false);
+  // ==================== CAMAS BOX PRETO E VERDE + CRIADO-MUDO + ABAJUR + LEDS ====================
+  window.BED_LAMP_GROUPS = [];
+  function buildLuxuryBed(cx, cz, headZ, w, len, headDir, sideNightstandX) {
+    const baseMat = 0x111827;      // base cama box preta
+    const sheetBlack = 0x0f172a;   // lençol preto
+    const quiltBlack = 0x090d16;   // colcha preta
+    const greenAccent = 0x22c55e;  // detalhes verdes
+    const pillowMat = 0xe2e8f0;    // travesseiros
+    const footMat = 0x334155;
+
+    // Pés da cama box (6 pés curtos)
+    [-w / 2 + 0.12, w / 2 - 0.12].forEach((ox) => {
+      [-len / 2 + 0.14, 0, len / 2 - 0.14].forEach((oz) => {
+        addBox(0.08, 0.08, 0.08, footMat, cx + ox, floorY + 0.04, cz + oz, 0, 0, 0, false, false, false);
+      });
+    });
+
+    // Base box + colchão + lençol preto
+    addBox(w, 0.24, len, baseMat, cx, floorY + 0.20, cz, 0, 0, 0, true, false, true);
+    addBox(w - 0.04, 0.18, len - 0.04, sheetBlack, cx, floorY + 0.41, cz, 0, 0, 0, false, false, true);
+
+    // Colcha preta cobrindo 70% da cama + detalhes em verde
+    const quiltLen = len * 0.68;
+    const quiltZ = cz + (headDir * -1) * (len * 0.16);
+    addBox(w + 0.03, 0.05, quiltLen, quiltBlack, cx, floorY + 0.51, quiltZ, 0, 0, 0, false, false, true);
+    addBox(w + 0.045, 0.055, 0.10, greenAccent, cx, floorY + 0.512, quiltZ + headDir * (quiltLen / 2 - 0.12), 0, 0, 0, false, false, false);
+    addBox(w + 0.045, 0.055, 0.08, greenAccent, cx, floorY + 0.512, quiltZ - headDir * (quiltLen / 2 - 0.16), 0, 0, 0, false, false, false);
+    addBox(0.06, 0.055, quiltLen, greenAccent, cx - w / 2 + 0.08, floorY + 0.512, quiltZ, 0, 0, 0, false, false, false);
+    addBox(0.06, 0.055, quiltLen, greenAccent, cx + w / 2 - 0.08, floorY + 0.512, quiltZ, 0, 0, 0, false, false, false);
+
+    // Cabeceira estofada/madeira
+    addBox(w + 0.08, 0.92, 0.12, woodDark, cx, floorY + 0.52, headZ, 0, 0, 0, true, false, false);
+    addBox(w - 0.06, 0.72, 0.04, 0x1e293b, cx, floorY + 0.58, headZ - headDir * 0.07, 0, 0, 0, false, false, false);
+
+    // Dois travesseiros realistas
+    const pillowZ = headZ - headDir * 0.36;
+    const pOff = w * 0.25;
+    addBox(w * 0.38, 0.11, 0.38, pillowMat, cx - pOff, floorY + 0.54, pillowZ, headDir * 0.12, 0, 0, false, false, false);
+    addBox(w * 0.38, 0.11, 0.38, pillowMat, cx + pOff, floorY + 0.54, pillowZ, headDir * 0.12, 0, 0, false, false, false);
+    // Fronha/detalhe verde sutil na ponta dos travesseiros
+    addBox(w * 0.39, 0.115, 0.05, greenAccent, cx - pOff, floorY + 0.54, pillowZ - headDir * 0.17, headDir * 0.12, 0, 0, false, false, false);
+    addBox(w * 0.39, 0.115, 0.05, greenAccent, cx + pOff, floorY + 0.54, pillowZ - headDir * 0.17, headDir * 0.12, 0, 0, false, false, false);
+
+    // Criado-mudo de madeira detalhado (no lado com espaço)
+    const nsX = sideNightstandX;
+    const nsZ = headZ - headDir * 0.32;
+    addBox(0.46, 0.48, 0.42, woodMid, nsX, floorY + 0.26, nsZ, 0, 0, 0, true, false, true);
+    addBox(0.50, 0.04, 0.46, woodDark, nsX, floorY + 0.52, nsZ, 0, 0, 0, false, false, true);
+    addBox(0.38, 0.14, 0.02, woodDark, nsX, floorY + 0.38, nsZ - headDir * 0.21, 0, 0, 0, false, false, false);
+    addBox(0.10, 0.025, 0.03, 0x94a3b8, nsX, floorY + 0.38, nsZ - headDir * 0.225, 0, 0, 0, false, false, false);
+    addBox(0.38, 0.14, 0.02, woodDark, nsX, floorY + 0.19, nsZ - headDir * 0.21, 0, 0, 0, false, false, false);
+    addBox(0.10, 0.025, 0.03, 0x94a3b8, nsX, floorY + 0.19, nsZ - headDir * 0.225, 0, 0, 0, false, false, false);
+
+    // Abajur em cima do criado-mudo
+    const lampBaseY = floorY + 0.54;
+    addBox(0.14, 0.03, 0.14, 0x1e293b, nsX, lampBaseY + 0.015, nsZ, 0, 0, 0, false, false, false);
+    addBox(0.035, 0.20, 0.035, 0x94a3b8, nsX, lampBaseY + 0.13, nsZ, 0, 0, 0, false, false, false);
+    const shadeMat = new THREE.MeshBasicMaterial({ color: 0xfef3c7 });
+    const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.14, 0.16, 16), shadeMat);
+    shade.position.set(nsX, lampBaseY + 0.28, nsZ);
+    scene.add(shade);
+
+    // Luz amarela do abajur (começa apagada)
+    const lampLight = new THREE.PointLight(0xffd27a, 0, 7.5, 1.6);
+    lampLight.position.set(nsX, lampBaseY + 0.30, nsZ);
+    scene.add(lampLight);
+
+    // LEDs VERDES: atrás da cabeceira (3 lados) + embaixo da cama inteira
+    const ledGroup = new THREE.Group();
+    const ledMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+    const ledZBack = headZ + headDir * 0.075;
+
+    // 3 lados da cabeceira (topo, esquerda, direita)
+    const topLed = new THREE.Mesh(new THREE.BoxGeometry(w + 0.14, 0.03, 0.03), ledMat);
+    topLed.position.set(cx, floorY + 0.99, ledZBack);
+    ledGroup.add(topLed);
+
+    const leftHeadLed = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.92, 0.03), ledMat);
+    leftHeadLed.position.set(cx - (w + 0.12) / 2, floorY + 0.53, ledZBack);
+    ledGroup.add(leftHeadLed);
+
+    const rightHeadLed = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.92, 0.03), ledMat);
+    rightHeadLed.position.set(cx + (w + 0.12) / 2, floorY + 0.53, ledZBack);
+    ledGroup.add(rightHeadLed);
+
+    // Contorno inteiro embaixo da cama
+    const uY = floorY + 0.085;
+    const uFront = new THREE.Mesh(new THREE.BoxGeometry(w + 0.02, 0.025, 0.025), ledMat);
+    uFront.position.set(cx, uY, cz - headDir * (len / 2 - 0.02));
+    ledGroup.add(uFront);
+
+    const uBack = new THREE.Mesh(new THREE.BoxGeometry(w + 0.02, 0.025, 0.025), ledMat);
+    uBack.position.set(cx, uY, cz + headDir * (len / 2 - 0.02));
+    ledGroup.add(uBack);
+
+    const uLeft = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.025, len + 0.02), ledMat);
+    uLeft.position.set(cx - w / 2, uY, cz);
+    ledGroup.add(uLeft);
+
+    const uRight = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.025, len + 0.02), ledMat);
+    uRight.position.set(cx + w / 2, uY, cz);
+    ledGroup.add(uRight);
+
+    const greenGlowLight = new THREE.PointLight(0x22c55e, 0, 5.5, 1.8);
+    greenGlowLight.position.set(cx, floorY + 0.22, cz);
+    ledGroup.add(greenGlowLight);
+
+    ledGroup.visible = false;
+    scene.add(ledGroup);
+
+    window.BED_LAMP_GROUPS.push({
+      on: false,
+      x: nsX,
+      z: nsZ,
+      radius: 2.8,
+      lampLight,
+      shadeMat,
+      ledGroup,
+      greenGlowLight
+    });
+  }
+
+  window.toggleNearestBedLamp = function (px, pz) {
+    const list = window.BED_LAMP_GROUPS || [];
+    let best = null;
+    let bestDist = Infinity;
+    for (let i = 0; i < list.length; i++) {
+      const d = Math.hypot(px - list[i].x, pz - list[i].z);
+      if (d < bestDist) {
+        bestDist = d;
+        best = list[i];
+      }
+    }
+    if (!best) return false;
+    best.on = !best.on;
+    best.lampLight.intensity = best.on ? 2.2 : 0;
+    best.shadeMat.color.setHex(best.on ? 0xffe08a : 0x9ca3af);
+    best.ledGroup.visible = best.on;
+    best.greenGlowLight.intensity = best.on ? 1.8 : 0;
+    return best.on;
+  };
+
+  // Cama principal
+  buildLuxuryBed(xR - 1.25, zF - 1.35, zF - 0.28, 1.65, 2.05, 1, xR - 2.38);
   addBox(0.58, 2.00, 1.75, woodMid, xRightRooms + 0.42, floorY + 1.00, zF - 1.15, 0, 0, 0, true, false, true);
 
   addBox(0.45, 0.45, 0.62, ceramicWhite, xR - 2.05, floorY + 0.225, zF - 4.70, 0, 0, 0, false, false, true);
   addBox(0.65, 0.82, 0.45, ceramicWhite, xR - 1.35, floorY + 0.41, zF - 5.85, 0, 0, 0, false, false, true);
 
-  addBox(1.45, 0.40, 1.95, bedSheet, xR - 1.35, floorY + 0.20, zKitchenWall + 1.15, 0, 0, 0, true, false, true);
-  addBox(1.50, 0.72, 0.12, woodDark, xR - 1.35, floorY + 0.44, zKitchenWall + 0.18, 0, 0, 0, true, false, false);
+  // Segunda cama
+  buildLuxuryBed(xR - 1.35, zKitchenWall + 1.15, zKitchenWall + 0.18, 1.45, 1.95, -1, xR - 2.38);
 
   // Registra as duas camas para interação de dormir em qualquer nível de sono
   window.HOUSE_BEDS = [
-    { x: xR - 1.25, y: floorY + 0.5, z: zF - 1.35, radius: 2.6 },
-    { x: xR - 1.35, y: floorY + 0.5, z: zKitchenWall + 1.15, radius: 2.6 }
+    { x: xR - 1.25, y: floorY + 0.5, z: zF - 1.35, radius: 2.8 },
+    { x: xR - 1.35, y: floorY + 0.5, z: zKitchenWall + 1.15, radius: 2.8 }
   ];
   addBox(0.52, 1.10, 1.20, woodMid, xR - 3.45, floorY + 0.55, zKitchenWall + 0.85, 0, 0, 0, true, false, true);
 
