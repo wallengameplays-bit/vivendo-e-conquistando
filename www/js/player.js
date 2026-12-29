@@ -397,13 +397,53 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     };
 
     if (G.toolboxMesh) {
+      // Atualiza o fantasma universal de posicionamento (funciona em qualquer bancada, prateleira, mesa ou armário)
+      if (G.placingItem && G.placingGhost && G.holdingItem === G.placingItem.id && G.camera && G.scene && typeof THREE !== 'undefined') {
+        const raycaster = new THREE.Raycaster();
+        raycaster.setFromCamera(new THREE.Vector2(0, 0), G.camera);
+        raycaster.far = 4.5;
+        const srcMesh = G.placingItem.mesh;
+        const wasVis = srcMesh ? srcMesh.visible : false;
+        if (srcMesh) srcMesh.visible = false;
+        G.placingGhost.visible = false;
+        const hits = raycaster.intersectObjects(G.scene.children, true);
+        if (srcMesh) srcMesh.visible = wasVis;
+        G.placingGhost.visible = true;
+
+        const validHit = hits.find((h) => {
+          if (!h || !h.object || !h.object.visible || !h.face) return false;
+          if (h.object.userData && (h.object.userData.isGhost || h.object.userData.ignorePlaceRay)) return false;
+          // Transforma a normal para o espaço do mundo e aceita apenas superfícies viradas para cima
+          const n = h.face.normal.clone().transformDirection(h.object.matrixWorld);
+          return n.y > 0.65;
+        });
+
+        if (validHit && validHit.point) {
+          G.placingItem.x = validHit.point.x;
+          G.placingItem.y = validHit.point.y + 0.01;
+          G.placingItem.z = validHit.point.z;
+          G.placingGhost.position.set(validHit.point.x, validHit.point.y + 0.01, validHit.point.z);
+          G.placingGhost.rotation.y = G.player.yaw;
+        }
+      } else if (G.placingGhost && (!G.placingItem || G.holdingItem !== G.placingItem.id)) {
+        if (G.scene) G.scene.remove(G.placingGhost);
+        G.placingGhost = null;
+        G.placingItem = null;
+      }
+
       if (G.holdingItem === 'toolbox') {
+        if (G.toolboxMesh.userData) delete G.toolboxMesh.userData.customPlacedY;
         smoothMoveObject(G.toolboxMesh, frontX, G.player.y - 0.50, frontZ, G.player.yaw, 15);
       } else if (!isItemInCargo('toolbox')) {
-        const surfY = G.getSmartItemSurfaceY
-          ? G.getSmartItemSurfaceY(G.toolboxMesh.position.x, G.toolboxMesh.position.z, G.toolboxMesh.position.y)
-          : (G.getSurfaceY ? G.getSurfaceY(G.toolboxMesh.position.x, G.toolboxMesh.position.z, G.toolboxMesh.position.y) : 0);
-        smoothMoveObject(G.toolboxMesh, G.toolboxMesh.position.x, surfY + 0.07, G.toolboxMesh.position.z, null, 3.8);
+        const surfY = (G.toolboxMesh.userData && typeof G.toolboxMesh.userData.customPlacedY === 'number')
+          ? G.toolboxMesh.userData.customPlacedY
+          : (G.getSmartItemSurfaceY
+            ? G.getSmartItemSurfaceY(G.toolboxMesh.position.x, G.toolboxMesh.position.z, G.toolboxMesh.position.y)
+            : (G.getSurfaceY ? G.getSurfaceY(G.toolboxMesh.position.x, G.toolboxMesh.position.z, G.toolboxMesh.position.y) : 0));
+        const targetY = (G.toolboxMesh.userData && typeof G.toolboxMesh.userData.customPlacedY === 'number')
+          ? surfY
+          : surfY + 0.07;
+        smoothMoveObject(G.toolboxMesh, G.toolboxMesh.position.x, targetY, G.toolboxMesh.position.z, null, 3.8);
       }
     }
 
