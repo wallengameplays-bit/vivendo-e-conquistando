@@ -3060,6 +3060,9 @@
     const dt = Math.min(0.05, Math.max(0.001, rawDt));
 
     if (G.started) {
+      if (G._menuTurntable && G._menuTurntable.saved) {
+        exitMenuTurntable();
+      }
       const isMoto = G.mode === 'moto' || (G.mode === 'drive' && G.activeVehicle === 'moto');
       const activeVeh = isMoto ? G.motoGroup : G.carGroup;
       if (G.sunLight && (activeVeh || G.player)) {
