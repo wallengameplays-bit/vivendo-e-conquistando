@@ -2334,41 +2334,48 @@
         const dropMesh = (dropId === 'toolbox')
           ? G.toolboxMesh
           : ((G.fluidMeshes && G.fluidMeshes[dropId]) || (G.looseMeshes && G.looseMeshes[dropId]) || null);
+
         if (dropMesh) {
-          let targetX = null;
-          let targetZ = null;
-          let roughY = G.player.y - 0.5;
-
-          // Tenta usar Raycast direto da mira (centro da tela) para acertar o ponto exato
-          if (G.scene && G.scene.children) {
-            const raycaster = new THREE.Raycaster();
-            raycaster.setFromCamera(new THREE.Vector2(0, 0), G.camera);
-            raycaster.far = 4.2;
-            const wasVis = dropMesh.visible;
-            dropMesh.visible = false;
-            const hits = raycaster.intersectObjects(G.scene.children, true);
-            dropMesh.visible = wasVis;
-            const hit = hits.find((h) => h && h.object && h.object.visible && (!h.object.userData || !h.object.userData.isGhost));
-            if (hit && hit.point) {
-              targetX = hit.point.x;
-              targetZ = hit.point.z;
-              roughY = hit.point.y;
+          // 1º toque na mãozinha: ativa o modo fantasma móvel para escolher o lugar
+          if (!G.placingItem || G.placingItem.id !== dropId) {
+            if (G.placingGhost && G.scene) {
+              G.scene.remove(G.placingGhost);
+              G.placingGhost = null;
             }
+            const ghost = dropMesh.clone(true);
+            ghost.visible = true;
+            ghost.traverse((child) => {
+              if (child.isMesh) {
+                child.material = new THREE.MeshBasicMaterial({
+                  color: 0x22c55e,
+                  transparent: true,
+                  opacity: 0.48,
+                  depthWrite: false
+                });
+                child.userData = Object.assign({}, child.userData, { isGhost: true, ignorePlaceRay: true });
+              }
+            });
+            ghost.userData = { isGhost: true, ignorePlaceRay: true };
+            if (G.scene) G.scene.add(ghost);
+            G.placingGhost = ghost;
+            G.placingItem = { id: dropId, mesh: dropMesh, x: dropMesh.position.x, y: dropMesh.position.y, z: dropMesh.position.z };
+            if (window.GameAudio) window.GameAudio.playClick(520, 0.06);
+            return;
           }
 
-          // Fallback se a mira estiver apontando para o céu/vazio
-          if (targetX === null || targetZ === null) {
-            const dir = new THREE.Vector3();
-            G.camera.getWorldDirection(dir);
-            targetX = G.player.x + dir.x * 1.45;
-            targetZ = G.player.z + dir.z * 1.45;
-            roughY = G.player.y + dir.y * 1.45;
+          // 2º toque na mãozinha: confirma e posiciona o item real onde o fantasma está
+          const px = G.placingItem.x;
+          const py = G.placingItem.y;
+          const pz = G.placingItem.z;
+          dropMesh.position.set(px, py, pz);
+          dropMesh.userData = dropMesh.userData || {};
+          dropMesh.userData.customPlacedY = py;
+          if (G.placingGhost && G.scene) {
+            G.scene.remove(G.placingGhost);
           }
-
-          const surfY = G.getSmartItemSurfaceY
-            ? G.getSmartItemSurfaceY(targetX, targetZ, roughY)
-            : (G.getSurfaceY ? G.getSurfaceY(targetX, targetZ, roughY) : 0);
-          dropMesh.position.set(targetX, surfY + 0.08, targetZ);
+          G.placingGhost = null;
+          G.placingItem = null;
+          if (window.GameAudio) window.GameAudio.playClick(640, 0.07);
         }
       }
       G.holdingItem = null;
