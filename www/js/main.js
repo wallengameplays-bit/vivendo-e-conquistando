@@ -229,45 +229,71 @@
     G.isSleeping = true;
 
     const currentHour = typeof G.gameHour === 'number' ? G.gameHour : 8;
+    const sleepBefore = typeof G.sleep === 'number' ? G.sleep : 0;
     const hasAlarm = !!G.hasAlarmClock;
 
     // Aviso imediato caso não tenha despertador
     if (!hasAlarm && typeof showNotification === 'function') {
-      showNotification('⏰ Você está sem despertador! Vai acordar naturalmente entre 09:00 e 10:00.');
+      showNotification('⏰ Você está sem despertador! Dormindo até descansar.');
     }
 
-    // Cria ou reutiliza overlay de transição (fechar os olhos / deitar)
+    // Guarda posição e ângulo da câmera antes de deitar
+    const savedY = (G.player && typeof G.player.y === 'number') ? G.player.y : 1.62;
+    const savedPitch = (G.player && typeof G.player.pitch === 'number') ? G.player.pitch : 0;
+
+    // Cria ou reutiliza as pálpebras (fechando os olhos) + texto central
+    let lidTop = document.getElementById('sleep-lid-top');
+    let lidBot = document.getElementById('sleep-lid-bot');
     let overlay = document.getElementById('sleep-fade-overlay');
+
+    if (!lidTop) {
+      lidTop = document.createElement('div');
+      lidTop.id = 'sleep-lid-top';
+      lidTop.style.cssText = 'position:fixed;left:0;right:0;top:0;height:0vh;background:#000;z-index:99998;pointer-events:none;transition:height 0.9s cubic-bezier(0.4,0,0.2,1);';
+      document.body.appendChild(lidTop);
+    }
+    if (!lidBot) {
+      lidBot = document.createElement('div');
+      lidBot.id = 'sleep-lid-bot';
+      lidBot.style.cssText = 'position:fixed;left:0;right:0;bottom:0;height:0vh;background:#000;z-index:99998;pointer-events:none;transition:height 0.9s cubic-bezier(0.4,0,0.2,1);';
+      document.body.appendChild(lidBot);
+    }
     if (!overlay) {
       overlay = document.createElement('div');
       overlay.id = 'sleep-fade-overlay';
-      overlay.style.position = 'fixed';
-      overlay.style.inset = '0';
-      overlay.style.background = '#000';
-      overlay.style.opacity = '0';
-      overlay.style.pointerEvents = 'none';
-      overlay.style.transition = 'opacity 1.1s ease-in-out';
-      overlay.style.zIndex = '99999';
-      overlay.style.display = 'flex';
-      overlay.style.flexDirection = 'column';
-      overlay.style.alignItems = 'center';
-      overlay.style.justifyContent = 'center';
-      overlay.style.color = '#e2e8f0';
-      overlay.style.fontFamily = 'sans-serif';
-      overlay.style.fontSize = '20px';
-      overlay.style.textAlign = 'center';
-      overlay.style.padding = '20px';
+      overlay.style.cssText = 'position:fixed;inset:0;background:transparent;opacity:0;pointer-events:none;transition:opacity 0.5s ease;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#e2e8f0;font-family:sans-serif;font-size:20px;text-align:center;padding:20px;';
       document.body.appendChild(overlay);
     }
 
     overlay.innerHTML = hasAlarm
       ? '<div>😴 Deitando para dormir...</div><div style="font-size:14px;opacity:0.75;margin-top:8px;">Despertador ajustado para ' + String(Math.floor(G.alarmHour)).padStart(2, '0') + ':' + String(Math.round((G.alarmHour % 1) * 60)).padStart(2, '0') + '</div>'
-      : '<div>😴 Deitando para dormir...</div><div style="font-size:14px;opacity:0.75;margin-top:8px;">Sem despertador — acordando entre 09:00 e 10:00</div>';
+      : '<div>😴 Deitando para dormir...</div><div style="font-size:14px;opacity:0.75;margin-top:8px;">Fechando os olhos...</div>';
 
-    // Dispara o fade-in (fechando os olhos)
+    // Animação de deitar (abaixa a câmera e inclina suavemente para o teto)
+    const lieStart = performance.now();
+    const lieDur = 900;
+    const targetBedY = Math.max(0.72, savedY - 0.85);
+    const targetPitch = 0.38;
+
+    function animateLieDown(now) {
+      const t = Math.min(1, (now - lieStart) / lieDur);
+      const ease = t * (2 - t);
+      if (G.player) {
+        G.player.y = savedY + (targetBedY - savedY) * ease;
+        G.player.pitch = savedPitch + (targetPitch - savedPitch) * ease;
+      }
+      if (t < 1 && G.isSleeping) requestAnimationFrame(animateLieDown);
+    }
+    requestAnimationFrame(animateLieDown);
+
+    // Fecha as pálpebras e mostra o texto
     requestAnimationFrame(() => {
-      overlay.style.pointerEvents = 'auto';
-      overlay.style.opacity = '1';
+      lidTop.style.height = '52vh';
+      lidBot.style.height = '52vh';
+      setTimeout(() => {
+        overlay.style.pointerEvents = 'auto';
+        overlay.style.opacity = '1';
+      }, 400);
     });
 
     setTimeout(() => {
@@ -295,8 +321,7 @@
           }
         }
       } else {
-        const currentSleep = typeof G.sleep === 'number' ? G.sleep : 100;
-        if (currentSleep >= 95) {
+        if (sleepBefore >= 95) {
           // Sono cheio/quase cheio sem despertador: acorda aleatoriamente entre 09:00 e 10:00
           wakeHour = 9 + Math.random();
           if (currentHour >= 0 && currentHour < 6.5) {
@@ -306,8 +331,8 @@
             newDay += 1;
           }
         } else {
-          // Sono proporcional ao cansaço (ex: 100% -> 8h, 28% -> ~2.2h, mínimo 1h)
-          sleptHours = Math.max(1, (currentSleep / 100) * 8);
+          // Sono proporcional ao cansaço (ex: 100% -> 8h, 39% -> ~3,1h, mínimo 1h)
+          sleptHours = Math.max(1, (sleepBefore / 100) * 8);
           const next = currentHour + sleptHours;
           if (next >= 24) {
             newDay += Math.floor(next / 24);
@@ -326,11 +351,13 @@
         window.onNewGameDay(G.gameDay);
       }
 
-      // Sono residual: se dormiu menos de 7h (ex: despertador cedo), acorda ainda com um pouco de sono
-      if (sleptHours < 7) {
-        const residual = Math.min(60, Math.round(((7 - sleptHours) / 7) * 60));
-        G.sleep = residual;
+      // Agora sempre desconta o sono corretamente:
+      if (hasAlarm) {
+        // Com despertador: desconta ~14% por hora dormida, nunca aumenta o sono
+        const recovered = sleptHours * 14.3;
+        G.sleep = Math.max(0, Math.round(sleepBefore - recovered));
       } else {
+        // Sem despertador: dormiu até descansar -> zera o sono
         G.sleep = 0;
       }
       G.sleepDangerTimer = 0;
@@ -341,23 +368,41 @@
       const mm = String(Math.floor((wakeHour % 1) * 60)).padStart(2, '0');
       const sleptStr = sleptHours.toFixed(1).replace('.', ',');
 
-      overlay.innerHTML = `<div>🌅 ${hh}:${mm}</div><div style="font-size:14px;opacity:0.8;margin-top:8px;">Você dormiu ${sleptStr}h${G.sleep > 0 ? ` • Sono residual: ${G.sleep}%` : ' • Descansado!'}</div>`;
+      overlay.innerHTML = `<div>🌅 ${hh}:${mm}</div><div style="font-size:14px;opacity:0.8;margin-top:8px;">Você dormiu ${sleptStr}h${G.sleep > 0 ? ` • Sono restante: ${G.sleep}%` : ' • Descansado!'}</div>`;
 
       setTimeout(() => {
         overlay.style.opacity = '0';
+        // Abre as pálpebras suavemente
+        lidTop.style.height = '0vh';
+        lidBot.style.height = '0vh';
+
+        // Animação de levantar da cama
+        const wakeStart = performance.now();
+        const wakeDur = 900;
+        function animateGetUp(now) {
+          const t = Math.min(1, (now - wakeStart) / wakeDur);
+          const ease = t * (2 - t);
+          if (G.player) {
+            G.player.y = targetBedY + (savedY - targetBedY) * ease;
+            G.player.pitch = targetPitch + (savedPitch - targetPitch) * ease;
+          }
+          if (t < 1) requestAnimationFrame(animateGetUp);
+        }
+        requestAnimationFrame(animateGetUp);
+
         setTimeout(() => {
           overlay.style.pointerEvents = 'none';
           G.isSleeping = false;
           if (typeof showNotification === 'function') {
             if (G.sleep > 0) {
-              showNotification(`⏰ Acordou às ${hh}:${mm} (${sleptStr}h dormidas). Sono residual: ${G.sleep}%.`);
+              showNotification(`⏰ Acordou às ${hh}:${mm} (${sleptStr}h dormidas). Sono restante: ${G.sleep}%.`);
             } else {
               showNotification(`😴 Você dormiu ${sleptStr}h e acordou às ${hh}:${mm} descansado!`);
             }
           }
-        }, 1150);
-      }, 900);
-    }, 1250);
+        }, 950);
+      }, 950);
+    }, 1300);
   };
 
   window.drinkStimulant = function (type) {
