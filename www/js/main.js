@@ -321,17 +321,18 @@
       ? '<div>😴 Deitando para dormir...</div><div style="font-size:14px;opacity:0.75;margin-top:8px;">Despertador ajustado para ' + String(Math.floor(G.alarmHour)).padStart(2, '0') + ':' + String(Math.round((G.alarmHour % 1) * 60)).padStart(2, '0') + '</div>'
       : '<div>😴 Deitando para dormir...</div><div style="font-size:14px;opacity:0.75;margin-top:8px;">Fechando os olhos...</div>';
 
-    // Animação lenta de deitar (2.2s): primeiro abaixa e inclina a câmera, depois o olho fecha devagar
+    // Animação lenta de subir e deitar na cama (2.2s): move X/Z para o centro da cama, abaixa Y e inclina
     const lieStart = performance.now();
     const lieDur = 2200;
-    const targetBedY = Math.max(0.68, savedY - 0.92);
-    const targetPitch = 0.52;
+    const targetPitch = 0.58;
 
     function animateLieDown(now) {
       const t = Math.min(1, (now - lieStart) / lieDur);
       const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 
       if (G.player) {
+        G.player.x = savedX + (targetBedX - savedX) * ease;
+        G.player.z = savedZ + (targetBedZ - savedZ) * ease;
         G.player.y = savedY + (targetBedY - savedY) * ease;
         G.player.pitch = savedPitch + (targetPitch - savedPitch) * ease;
       }
