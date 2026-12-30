@@ -138,31 +138,39 @@
       }
     });
 
+    const bedRaycaster = (typeof THREE !== 'undefined') ? new THREE.Raycaster() : null;
+    const centerNDC = (typeof THREE !== 'undefined') ? new THREE.Vector2(0, 0) : null;
+
     setInterval(() => {
-      const beds = window.HOUSE_BEDS;
+      const targets = window.BED_INTERACT_MESHES;
       const inVehicle = !!(G.inCar || G.inMoto || G.driving);
-      if (!beds || !beds.length || G.isSleeping || inVehicle) {
+      if (!targets || !targets.length || G.isSleeping || inVehicle || !G.camera || !bedRaycaster) {
         wrap.style.display = 'none';
         return;
       }
 
-      const pos = getPlayerXZ();
-      if (!pos) {
+      bedRaycaster.setFromCamera(centerNDC, G.camera);
+      bedRaycaster.far = 3.8;
+      const hits = bedRaycaster.intersectObjects(targets, false);
+
+      if (!hits.length) {
         wrap.style.display = 'none';
         return;
       }
 
-      let nearBed = false;
-      for (let i = 0; i < beds.length; i++) {
-        const b = beds[i];
-        const dist = Math.hypot(pos.x - b.x, pos.z - b.z);
-        if (dist <= (b.radius || 3.4)) {
-          nearBed = true;
-          break;
-        }
+      const hitType = hits[0].object && hits[0].object.userData ? hits[0].object.userData.interactType : null;
+      if (hitType === 'bed') {
+        btn.style.display = 'inline-block';
+        lampBtn.style.display = 'none';
+        wrap.style.display = 'flex';
+      } else if (hitType === 'lamp') {
+        btn.style.display = 'none';
+        lampBtn.style.display = 'inline-block';
+        wrap.style.display = 'flex';
+      } else {
+        wrap.style.display = 'none';
       }
-      wrap.style.display = nearBed ? 'flex' : 'none';
-    }, 180);
+    }, 120);
   })();
 
   // ==================== SISTEMA DE SONO, CALENDÁRIO E ESTIMULANTES ====================
