@@ -1224,7 +1224,140 @@ window.buildWorld = function (scene) {
   [[-0.15, -0.15], [0.15, -0.15], [-0.15, 0.15], [0.15, 0.15]].forEach(([bx, bz]) => {
     addBox(0.11, 0.03, 0.11, 0x0f172a, xL + 7.35 + bx, floorY + 0.92, zB + 0.45 + bz, 0, 0, 0, false, false, false);
   });
-  addBox(0.78, 1.78, 0.74, applianceWhite, xR - 0.55, floorY + 0.89, zB + 0.55, 0, 0, 0, true, false, true);
+  // ==================== GELADEIRA BRANCA GRANDE DE 2 PORTAS (FREEZER + GELADEIRA) ====================
+  const fridgeX = xR - 0.55;
+  const fridgeZ = zB + 0.55;
+  const fridgeGroup = new THREE.Group();
+  fridgeGroup.position.set(fridgeX, floorY, fridgeZ);
+
+  const fWhiteMat = new THREE.MeshLambertMaterial({ color: 0xf8fafc });
+  const fDoorMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  const fSealMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
+  const fChromeMat = new THREE.MeshLambertMaterial({ color: 0xcbd5e1 });
+
+  // Corpo principal (largura 0.90, altura 1.98, profundidade 0.78)
+  const fridgeBody = new THREE.Mesh(new THREE.BoxGeometry(0.90, 1.96, 0.74), fWhiteMat);
+  fridgeBody.position.set(0, 1.00, 0);
+  fridgeBody.castShadow = true;
+  fridgeBody.receiveShadow = true;
+  fridgeGroup.add(fridgeBody);
+
+  // Pés niveladores
+  [[-0.36, -0.28], [0.36, -0.28], [-0.36, 0.28], [0.36, 0.28]].forEach(([fx, fz]) => {
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.04, 0.08), fSealMat);
+    foot.position.set(fx, 0.02, fz);
+    fridgeGroup.add(foot);
+  });
+
+  // Borracha / divisória horizontal entre freezer e geladeira
+  const fDivider = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.04, 0.05), fSealMat);
+  fDivider.position.set(0, 1.38, 0.37);
+  fridgeGroup.add(fDivider);
+
+  // Porta superior (Freezer)
+  const freezerDoor = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.56, 0.06), fDoorMat);
+  freezerDoor.position.set(0, 1.68, 0.38);
+  freezerDoor.castShadow = true;
+  fridgeGroup.add(freezerDoor);
+
+  // Porta inferior (Geladeira)
+  const lowerDoor = new THREE.Mesh(new THREE.BoxGeometry(0.88, 1.28, 0.06), fDoorMat);
+  lowerDoor.position.set(0, 0.71, 0.38);
+  lowerDoor.castShadow = true;
+  fridgeGroup.add(lowerDoor);
+
+  // Puxadores cromados verticais (estilo geladeira duplex)
+  const handleFreezer = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.30, 0.06), fChromeMat);
+  handleFreezer.position.set(-0.34, 1.66, 0.43);
+  fridgeGroup.add(handleFreezer);
+
+  const handleLower = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.52, 0.06), fChromeMat);
+  handleLower.position.set(-0.34, 1.02, 0.43);
+  fridgeGroup.add(handleLower);
+
+  // Pequena luz indicadora verde de energia no topo
+  const fridgeLed = new THREE.Mesh(
+    new THREE.BoxGeometry(0.06, 0.02, 0.02),
+    new THREE.MeshBasicMaterial({ color: 0x22c55e })
+  );
+  fridgeLed.position.set(0.32, 1.94, 0.415);
+  fridgeGroup.add(fridgeLed);
+
+  scene.add(fridgeGroup);
+
+  // Colisor físico da geladeira
+  G.colliders.push({
+    minX: fridgeX - 0.48,
+    maxX: fridgeX + 0.48,
+    minZ: fridgeZ - 0.42,
+    maxZ: fridgeZ + 0.44
+  });
+
+  // Registra no sistema de energia da casa (mesmo padrão do LED do quarto)
+  window.HOUSE_POWER_DEVICES = window.HOUSE_POWER_DEVICES || [];
+  window.HOUSE_POWER_DEVICES.push({
+    id: 'kitchen_fridge',
+    name: 'Geladeira',
+    on: true,
+    powerWatts: 180
+  });
+
+  // Registra a posição da geladeira para interação
+  window.HOUSE_FRIDGES = [{ x: fridgeX, y: floorY + 1.0, z: fridgeZ, radius: 2.8 }];
+
+  // Botão flutuante automático quando o jogador se aproxima da geladeira
+  if (!window._fridgeInteractTimer) {
+    window._fridgeInteractTimer = setInterval(() => {
+      const Gref = window.Game;
+      if (!Gref || !Gref.started || !Gref.player || Gref.isSleeping || Gref.isDead) {
+        const old = document.getElementById('btn-open-fridge');
+        if (old) old.style.display = 'none';
+        return;
+      }
+      const inVeh = !!(Gref.inCar || Gref.inMoto);
+      const list = window.HOUSE_FRIDGES || [];
+      let near = false;
+      for (let i = 0; i < list.length; i++) {
+        const d = Math.hypot(Gref.player.x - list[i].x, Gref.player.z - list[i].z);
+        if (d <= list[i].radius) {
+          near = true;
+          break;
+        }
+      }
+      let btn = document.getElementById('btn-open-fridge');
+      if (near && !inVeh) {
+        if (!btn) {
+          btn = document.createElement('button');
+          btn.id = 'btn-open-fridge';
+          btn.type = 'button';
+          btn.textContent = '🧊 Abrir Geladeira';
+          btn.style.cssText = [
+            'position:fixed',
+            'bottom:126px',
+            'left:50%',
+            'transform:translateX(-50%)',
+            'z-index:40',
+            'padding:10px 18px',
+            'border-radius:999px',
+            'border:1px solid rgba(56,189,248,0.8)',
+            'background:rgba(15,23,42,0.92)',
+            'color:#f8fafc',
+            'font-weight:700',
+            'font-size:14px',
+            'box-shadow:0 6px 18px rgba(0,0,0,0.45)',
+            'backdrop-filter:blur(6px)'
+          ].join(';');
+          btn.onclick = () => {
+            if (typeof window.openFridgeModal === 'function') window.openFridgeModal();
+          };
+          document.body.appendChild(btn);
+        }
+        btn.style.display = 'block';
+      } else if (btn) {
+        btn.style.display = 'none';
+      }
+    }, 200);
+  }
   addBox(1.55, 0.76, 0.90, tableWood, xL + 5.80, floorY + 0.38, zB + 2.45, 0, 0, 0, true, false, true);
 
   // ==================== TEXTURA CANVAS: COLCHA PRETA COM RAIOS VERDES ====================
