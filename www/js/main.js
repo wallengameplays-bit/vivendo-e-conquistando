@@ -24,6 +24,9 @@
   if (typeof G.isSleeping !== 'boolean') G.isSleeping = false;
   if (typeof G.hunger !== 'number') G.hunger = 0;
   if (typeof G.hungerDangerTimer !== 'number') G.hungerDangerTimer = 0;
+  if (typeof G.fridgePlugged !== 'boolean') G.fridgePlugged = true;
+  if (typeof G.fridgeSpoiled !== 'boolean') G.fridgeSpoiled = false;
+  if (typeof G.fridgeUnpluggedSinceTotalHours === 'undefined') G.fridgeUnpluggedSinceTotalHours = null;
   if (typeof G.isDead !== 'boolean') G.isDead = false;
   if (typeof G.thirst !== 'number') G.thirst = 0;
   if (typeof G.urine !== 'number') G.urine = 0;
@@ -338,6 +341,18 @@
     const deltaGameHours = totalHoursNow - G.lastHungerTotalHours;
     G.lastHungerTotalHours = totalHoursNow;
 
+    // Verifica se a geladeira ficou desligada por 2 dias (48h de jogo)
+    if (!G.fridgePlugged && !G.fridgeSpoiled) {
+      if (typeof G.fridgeUnpluggedSinceTotalHours !== 'number') {
+        G.fridgeUnpluggedSinceTotalHours = totalHoursNow;
+      } else if (totalHoursNow - G.fridgeUnpluggedSinceTotalHours >= 48) {
+        G.fridgeSpoiled = true;
+        if (typeof showNotification === 'function') {
+          showNotification('🤢 A comida da geladeira estragou após 2 dias desligada!');
+        }
+      }
+    }
+
     // Ignora saltos irreais (> 2h em um único frame)
     if (deltaGameHours > 0 && deltaGameHours <= 2) {
       const hungerPerGameHour = 100 / 14;
@@ -381,6 +396,12 @@
   };
 
   window.eatFood = function (foodKey) {
+    if (G.fridgeSpoiled) {
+      if (typeof showNotification === 'function') {
+        showNotification('🤢 A comida estragou! A geladeira ficou desligada por 2 dias.');
+      }
+      return false;
+    }
     if (!G.fridgeStock || (G.fridgeStock[foodKey] || 0) <= 0) {
       if (typeof showNotification === 'function') {
         showNotification('🍽️ Esse alimento acabou na geladeira!');
