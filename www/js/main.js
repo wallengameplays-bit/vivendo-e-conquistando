@@ -245,9 +245,31 @@
       showNotification('⏰ Você está sem despertador! Dormindo até descansar.');
     }
 
-    // Guarda posição e ângulo da câmera antes de deitar
+    // Guarda posição e ângulo completos da câmera antes de deitar
+    const savedX = (G.player && typeof G.player.x === 'number') ? G.player.x : 0;
     const savedY = (G.player && typeof G.player.y === 'number') ? G.player.y : 1.62;
+    const savedZ = (G.player && typeof G.player.z === 'number') ? G.player.z : 0;
     const savedPitch = (G.player && typeof G.player.pitch === 'number') ? G.player.pitch : 0;
+
+    // Encontra a cama mais próxima para a câmera realmente subir e deitar em cima dela
+    let targetBedX = savedX;
+    let targetBedZ = savedZ;
+    let targetBedY = Math.max(0.68, savedY - 0.92);
+    if (window.HOUSE_BEDS && window.HOUSE_BEDS.length) {
+      let bestBed = window.HOUSE_BEDS[0];
+      let bestDist = Infinity;
+      for (let i = 0; i < window.HOUSE_BEDS.length; i++) {
+        const b = window.HOUSE_BEDS[i];
+        const d = Math.hypot(savedX - b.x, savedZ - b.z);
+        if (d < bestDist) {
+          bestDist = d;
+          bestBed = b;
+        }
+      }
+      targetBedX = bestBed.x;
+      targetBedZ = bestBed.z;
+      targetBedY = (typeof bestBed.y === 'number' ? bestBed.y : 0.5) + 0.38;
+    }
 
     // Remove pálpebras retas antigas se existirem
     const oldTop = document.getElementById('sleep-lid-top');
