@@ -110,19 +110,11 @@
     }
 
     function getPlayerXZ() {
-      const cam = (typeof window.camera !== 'undefined' && window.camera) || (typeof camera !== 'undefined' ? camera : null);
-      if (cam && cam.position) {
-        return { x: cam.position.x, z: cam.position.z };
+      if (G && G.player && typeof G.player.x === 'number' && typeof G.player.z === 'number') {
+        return { x: G.player.x, z: G.player.z };
       }
-      const pl = (typeof window.player !== 'undefined' && window.player) || (typeof player !== 'undefined' ? player : null);
-      if (pl && pl.position) {
-        return { x: pl.position.x, z: pl.position.z };
-      }
-      if (G.playerPos && typeof G.playerPos.x === 'number' && typeof G.playerPos.z === 'number') {
-        return { x: G.playerPos.x, z: G.playerPos.z };
-      }
-      if (typeof G.playerX === 'number' && typeof G.playerZ === 'number') {
-        return { x: G.playerX, z: G.playerZ };
+      if (G && G.camera && G.camera.position) {
+        return { x: G.camera.position.x, z: G.camera.position.z };
       }
       return null;
     }
