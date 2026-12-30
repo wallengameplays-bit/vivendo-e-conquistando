@@ -1655,20 +1655,30 @@ window.buildWorld = function (scene) {
     updateFridgeCord();
   }
 
-  // Botão para plugar/desplugar a tomada da geladeira quando estiver por perto
+  // Botão para plugar/desplugar somente quando a MIRA estiver na tomada ou no plugue
+  const plugRaycaster = (typeof THREE.Raycaster === 'function') ? new THREE.Raycaster() : null;
   if (!window._fridgePlugTimer) {
     window._fridgePlugTimer = setInterval(() => {
       const Gref = window.Game;
       let pBtn = document.getElementById('btn-fridge-plug');
-      if (!Gref || !Gref.started || !Gref.player || Gref.isSleeping || Gref.isDead || Gref.inCar || Gref.inMoto) {
+      if (!Gref || !Gref.started || !Gref.player || !Gref.camera || Gref.isSleeping || Gref.isDead || Gref.inCar || Gref.inMoto) {
         if (pBtn) pBtn.style.display = 'none';
         return;
       }
+
       const dOutlet = Math.hypot(Gref.player.x - outletPos.x, Gref.player.z - outletPos.z);
-      if (dOutlet > 2.6) {
+      if (dOutlet > 2.8) {
         if (pBtn) pBtn.style.display = 'none';
         return;
       }
+
+      // Mantém o plugue seguindo a mira enquanto o jogador segura ele
+      if (holdingFridgePlug) {
+        const aimDir = new THREE.Vector3(0, 0, -1).applyQuaternion(Gref.camera.quaternion);
+        plugMesh.position.copy(Gref.camera.position).add(aimDir.multiplyScalar(0.95));
+        updateFridgeCord();
+      }
+
       if (!pBtn) {
         pBtn = document.createElement('button');
         pBtn.id = 'btn-fridge-plug';
@@ -1689,15 +1699,42 @@ window.buildWorld = function (scene) {
         };
         document.body.appendChild(pBtn);
       }
-      if (holdingFridgePlug && Gref.camera) {
-        const aimDir = new THREE.Vector3(0, 0, -1).applyQuaternion(Gref.camera.quaternion);
-        plugMesh.position.copy(Gref.camera.position).add(aimDir.multiplyScalar(0.95));
-        updateFridgeCord();
-        pBtn.textContent = '🔌 Plugar na Tomada';
-      } else {
-        pBtn.textContent = Gref.fridgePlugged ? '🔌 Desplugar Tomada' : '🔌 Pegar Plugue';
+
+      let aimedAtOutlet = false;
+      let aimedAtPlug = false;
+      if (plugRaycaster) {
+        plugRaycaster.setFromCamera(new THREE.Vector2(0, 0), Gref.camera);
+        plugRaycaster.far = 3.0;
+        const hitOutlet = plugRaycaster.intersectObject(outletGroup, true);
+        aimedAtOutlet = hitOutlet && hitOutlet.length > 0;
+        if (!holdingFridgePlug) {
+          const hitPlug = plugRaycaster.intersectObject(plugMesh, true);
+          aimedAtPlug = hitPlug && hitPlug.length > 0;
+        }
       }
-      pBtn.style.display = 'block';
+
+      if (holdingFridgePlug) {
+        if (aimedAtOutlet) {
+          pBtn.textContent = '🔌 Plugar na Tomada';
+          pBtn.style.display = 'block';
+        } else {
+          pBtn.style.display = 'none';
+        }
+      } else if (Gref.fridgePlugged) {
+        if (aimedAtOutlet || aimedAtPlug) {
+          pBtn.textContent = '🔌 Desplugar Tomada';
+          pBtn.style.display = 'block';
+        } else {
+          pBtn.style.display = 'none';
+        }
+      } else {
+        if (aimedAtPlug || aimedAtOutlet) {
+          pBtn.textContent = '🔌 Pegar Plugue';
+          pBtn.style.display = 'block';
+        } else {
+          pBtn.style.display = 'none';
+        }
+      }
     }, 100);
   }
 
