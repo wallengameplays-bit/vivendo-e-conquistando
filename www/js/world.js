@@ -1292,6 +1292,33 @@ window.buildWorld = function (scene) {
   const lHandle = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.50, 0.06), fChromeMat);
   lHandle.position.set(-0.76, 0.28, 0.075);
   lowerPivot.add(lHandle);
+
+  // Suportes internos na porta da geladeira (para garrafas de água e latinhas de refrigerante)
+  const fRackMat = new THREE.MeshLambertMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.72 });
+  function addDoorRack(parentPivot, yLocal, width, depth) {
+    const rackBase = new THREE.Mesh(new THREE.BoxGeometry(width, 0.022, depth), fRackMat);
+    rackBase.position.set(-0.42, yLocal, -depth / 2);
+    parentPivot.add(rackBase);
+
+    const rackFront = new THREE.Mesh(new THREE.BoxGeometry(width, 0.075, 0.018), fRackMat);
+    rackFront.position.set(-0.42, yLocal + 0.038, -depth + 0.009);
+    parentPivot.add(rackFront);
+
+    const sideL = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.075, depth), fRackMat);
+    sideL.position.set(-0.42 - width / 2 + 0.009, yLocal + 0.038, -depth / 2);
+    parentPivot.add(sideL);
+
+    const sideR = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.075, depth), fRackMat);
+    sideR.position.set(-0.42 + width / 2 - 0.009, yLocal + 0.038, -depth / 2);
+    parentPivot.add(sideR);
+  }
+  // 3 suportes na porta da geladeira (prateleira superior, meio e garrafeira inferior)
+  addDoorRack(lowerPivot, 0.34, 0.72, 0.13);
+  addDoorRack(lowerPivot, -0.02, 0.72, 0.14);
+  addDoorRack(lowerPivot, -0.40, 0.72, 0.16);
+  // 1 suporte na porta do freezer
+  addDoorRack(freezerPivot, -0.14, 0.72, 0.12);
+
   fridgeGroup.add(lowerPivot);
 
   // LED verde de energia no topo
@@ -1465,6 +1492,24 @@ window.buildWorld = function (scene) {
       seen[f.kind] = (seen[f.kind] || 0) + 1;
       f.mesh.visible = seen[f.kind] <= (stock[f.kind] || 0);
     });
+  };
+
+  // Guarda alimentos comprados no mercado (ou do futuro inventário) dentro da geladeira
+  window.storeFoodInFridge = function (kind, qty) {
+    const Gref = window.Game;
+    if (!Gref) return false;
+    const amount = Math.max(1, qty || 1);
+    if (!Gref.fridgeStock) {
+      Gref.fridgeStock = { burger: 0, hotdog: 0, mealPlate: 0 };
+    }
+    Gref.fridgeStock[kind] = (Gref.fridgeStock[kind] || 0) + amount;
+    if (typeof window.syncFridgeFoods3D === 'function') window.syncFridgeFoods3D();
+    if (typeof window.saveGame === 'function') window.saveGame();
+    if (typeof showNotification === 'function') {
+      const names = { burger: 'Hambúrguer', hotdog: 'Cachorro-quente', mealPlate: 'Prato de Arroz, Feijão e Carne' };
+      showNotification(`🧊 ${amount}x ${names[kind] || kind} guardado na geladeira!`);
+    }
+    return true;
   };
 
   // Colisor físico da geladeira
