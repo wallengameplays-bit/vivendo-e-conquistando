@@ -23,6 +23,10 @@
   if (typeof G.alarmHour !== 'number') G.alarmHour = 7;
   if (typeof G.isSleeping !== 'boolean') G.isSleeping = false;
   if (typeof G.hunger !== 'number') G.hunger = 0;
+  if (typeof G.hungerDangerTimer !== 'number') G.hungerDangerTimer = 0;
+  if (typeof G.isDead !== 'boolean') G.isDead = false;
+  if (typeof G.thirst !== 'number') G.thirst = 0;
+  if (typeof G.urine !== 'number') G.urine = 0;
   if (typeof G.lastHungerTotalHours !== 'number') {
     G.lastHungerTotalHours = ((G.gameDay || 1) - 1) * 24 + (typeof G.gameHour === 'number' ? G.gameHour : 8);
   }
@@ -195,8 +199,131 @@
     }
   };
 
+  window.resetAllSurvivalBars = function () {
+    G.sleep = 0;
+    G.sleepDangerTimer = 0;
+    G.hunger = 0;
+    G.hungerDangerTimer = 0;
+    G.thirst = 0;
+    G.urine = 0;
+    G.isDead = false;
+    G.lastHungerTotalHours = ((G.gameDay || 1) - 1) * 24 + (typeof G.gameHour === 'number' ? G.gameHour : 8);
+
+    // Reseta também todas as futuras barrinhas visuais do HUD
+    ['sleep', 'hunger', 'thirst', 'urine'].forEach((k) => {
+      const c = document.getElementById('surv-' + k);
+      const p = document.getElementById('surv-' + k + '-pct');
+      if (c) {
+        c.style.setProperty('--pct', '0');
+        c.classList.remove('danger');
+      }
+      if (p) p.textContent = '0%';
+    });
+  };
+
+  window.deleteCurrentSaveAuto = function () {
+    try {
+      const slot = G.currentSaveSlot || localStorage.getItem('vivendo_active_slot') || '1';
+      localStorage.removeItem('vivendo_save_slot_' + slot);
+      localStorage.removeItem('vivendo_save_' + slot);
+      localStorage.removeItem('vivendo_save');
+      localStorage.removeItem('vivendo_placed_coffee');
+    } catch (e) {}
+  };
+
+  // Hook pronto para integrar com Google Play Billing na Play Store
+  window.purchaseResurrection = function (onSuccess, onCancel) {
+    if (typeof window.GooglePlayBilling !== 'undefined' && typeof window.GooglePlayBilling.buy === 'function') {
+      window.GooglePlayBilling.buy('resurrect_save_3brl', (paid) => {
+        if (paid && typeof onSuccess === 'function') onSuccess();
+        else if (typeof onCancel === 'function') onCancel();
+      });
+      return;
+    }
+    // Enquanto ainda está em desenvolvimento fora da Play Store, apenas confirma o aviso
+    if (typeof showNotification === 'function') {
+      showNotification('💳 Compra R$ 3,00 configurada para a Google Play Store!');
+    }
+    if (typeof onSuccess === 'function') onSuccess();
+  };
+
+  window.showDeathDecisionScreen = function () {
+    let dec = document.getElementById('death-decision-modal');
+    if (!dec) {
+      dec = document.createElement('div');
+      dec.id = 'death-decision-modal';
+      dec.style.cssText = 'position:fixed;inset:0;z-index:100001;background:rgba(2,6,23,0.92);display:flex;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(6px);';
+      dec.innerHTML =
+        '<div style="background:#0f172a;border:1px solid #334155;border-radius:16px;padding:24px;max-width:360px;width:100%;text-align:center;color:#f8fafc;box-shadow:0 20px 50px rgba(0,0,0,0.65);display:flex;flex-direction:column;gap:14px;">' +
+        '<h2 style="margin:0;font-size:20px;font-weight:800;">Você quer realmente perder o seu save?</h2>' +
+        '<p style="margin:0;font-size:13px;color:#94a3b8;">Se desistir sem backup, seu progresso atual será excluído automaticamente.</p>' +
+        '<button id="btn-resurrect-paid" type="button" style="width:100%;padding:13px;border:none;border-radius:10px;background:#16a34a;color:#fff;font-weight:800;font-size:15px;cursor:pointer;box-shadow:0 4px 14px rgba(22,163,74,0.45);">Ressuscitar R$ 3,00</button>' +
+        '<button id="btn-giveup-save" type="button" style="width:100%;padding:12px;border:1px solid #475569;border-radius:10px;background:#000000;color:#ffffff;font-weight:700;font-size:14px;cursor:pointer;">Desistir do save</button>' +
+        '</div>';
+      document.body.appendChild(dec);
+
+      document.getElementById('btn-resurrect-paid').onclick = () => {
+        window.purchaseResurrection(() => {
+          dec.style.display = 'none';
+          const dead = document.getElementById('death-wasted-overlay');
+          if (dead) dead.style.display = 'none';
+          window.resetAllSurvivalBars();
+          if (typeof window.saveGame === 'function') window.saveGame();
+          if (typeof showNotification === 'function') {
+            showNotification('✨ Você ressuscitou com todas as barrinhas resetadas!');
+          }
+        });
+      };
+
+      document.getElementById('btn-giveup-save').onclick = () => {
+        dec.style.display = 'none';
+        const dead = document.getElementById('death-wasted-overlay');
+        if (dead) dead.style.display = 'none';
+        window.deleteCurrentSaveAuto();
+        window.resetAllSurvivalBars();
+        if (typeof window.returnToStartMenu === 'function') {
+          window.returnToStartMenu();
+        } else {
+          window.location.reload();
+        }
+      };
+    }
+    dec.style.display = 'flex';
+  };
+
+  window.triggerPlayerDeath = function (reasonText) {
+    if (G.isDead) return;
+    G.isDead = true;
+
+    let banner = document.getElementById('hunger-alert-banner');
+    if (banner) banner.classList.add('hidden');
+
+    let dead = document.getElementById('death-wasted-overlay');
+    if (!dead) {
+      dead = document.createElement('div');
+      dead.id = 'death-wasted-overlay';
+      dead.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,0.58);backdrop-filter:grayscale(100%) contrast(1.05);-webkit-backdrop-filter:grayscale(100%) contrast(1.05);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;';
+      dead.innerHTML =
+        '<button id="close-death-x" type="button" style="position:absolute;top:18px;right:18px;width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,0.35);background:rgba(15,23,42,0.85);color:#ffffff;font-size:20px;font-weight:900;cursor:pointer;">✕</button>' +
+        '<div style="background:rgba(0,0,0,0.62);width:100%;padding:26px 10px;text-align:center;box-shadow:0 0 40px rgba(0,0,0,0.6);">' +
+        '<div style="font-family:Impact,Arial Black,sans-serif;font-size:clamp(46px,11vw,88px);font-weight:900;letter-spacing:4px;color:#dc2626;text-transform:uppercase;text-shadow:0 4px 18px rgba(0,0,0,0.95);line-height:1;">SE LASCOU</div>' +
+        '<div id="death-reason-txt" style="margin-top:10px;color:#e2e8f0;font-size:14px;font-weight:600;letter-spacing:0.5px;"></div>' +
+        '</div>';
+      document.body.appendChild(dead);
+
+      document.getElementById('close-death-x').onclick = () => {
+        dead.style.display = 'none';
+        window.showDeathDecisionScreen();
+      };
+    }
+
+    const rEl = document.getElementById('death-reason-txt');
+    if (rEl) rEl.textContent = reasonText || 'Você morreu de fome.';
+    dead.style.display = 'flex';
+  };
+
   window.updateHungerSystem = function (dtSec) {
-    if (!G.started) return;
+    if (!G.started || G.isDead) return;
 
     const currentDay = G.gameDay || 1;
     const currentHour = typeof G.gameHour === 'number' ? G.gameHour : 8;
@@ -223,6 +350,32 @@
       circleEl.classList.toggle('danger', G.hunger >= 85);
     }
     if (pctEl) pctEl.textContent = Math.round(G.hunger) + '%';
+
+    // Quando chegar a 100%, o player tem 15 minutos REAIS (900s) para comer antes de morrer
+    let banner = document.getElementById('hunger-alert-banner');
+    if (G.hunger >= 100) {
+      G.hungerDangerTimer = (G.hungerDangerTimer || 0) + dtSec;
+      const remain = Math.max(0, 900 - G.hungerDangerTimer);
+
+      if (!banner) {
+        banner = document.createElement('div');
+        banner.id = 'hunger-alert-banner';
+        banner.style.cssText = 'position:fixed;bottom:96px;left:50%;transform:translateX(-50%);background:rgba(127,29,29,0.92);border:1px solid rgba(248,113,113,0.75);color:#fef2f2;font-size:11px;font-weight:700;padding:4px 12px;border-radius:999px;z-index:26;pointer-events:none;white-space:nowrap;backdrop-filter:blur(4px);';
+        document.body.appendChild(banner);
+      }
+
+      const m = String(Math.floor(remain / 60)).padStart(2, '0');
+      const s = String(Math.floor(remain % 60)).padStart(2, '0');
+      banner.textContent = `🍔 Fome extrema! Coma alguma coisa • ${m}:${s}`;
+      banner.classList.remove('hidden');
+
+      if (remain <= 0) {
+        window.triggerPlayerDeath('Você não se alimentou a tempo.');
+      }
+    } else {
+      G.hungerDangerTimer = 0;
+      if (banner) banner.classList.add('hidden');
+    }
   };
 
   window.eatFood = function (foodKey) {
