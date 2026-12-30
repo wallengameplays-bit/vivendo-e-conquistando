@@ -1224,23 +1224,18 @@ window.buildWorld = function (scene) {
   [[-0.15, -0.15], [0.15, -0.15], [-0.15, 0.15], [0.15, 0.15]].forEach(([bx, bz]) => {
     addBox(0.11, 0.03, 0.11, 0x0f172a, xL + 7.35 + bx, floorY + 0.92, zB + 0.45 + bz, 0, 0, 0, false, false, false);
   });
-  // ==================== GELADEIRA BRANCA GRANDE DE 2 PORTAS (FREEZER + GELADEIRA) ====================
+  // ==================== GELADEIRA BRANCA 3D OCA COM 2 PORTAS INTERATIVAS ====================
   const fridgeX = xR - 0.55;
   const fridgeZ = zB + 0.55;
   const fridgeGroup = new THREE.Group();
   fridgeGroup.position.set(fridgeX, floorY, fridgeZ);
 
   const fWhiteMat = new THREE.MeshLambertMaterial({ color: 0xf8fafc });
+  const fInnerMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
+  const fShelfMat = new THREE.MeshLambertMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.55 });
   const fDoorMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
   const fSealMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
   const fChromeMat = new THREE.MeshLambertMaterial({ color: 0xcbd5e1 });
-
-  // Corpo principal (largura 0.90, altura 1.98, profundidade 0.78)
-  const fridgeBody = new THREE.Mesh(new THREE.BoxGeometry(0.90, 1.96, 0.74), fWhiteMat);
-  fridgeBody.position.set(0, 1.00, 0);
-  fridgeBody.castShadow = true;
-  fridgeBody.receiveShadow = true;
-  fridgeGroup.add(fridgeBody);
 
   // Pés niveladores
   [[-0.36, -0.28], [0.36, -0.28], [-0.36, 0.28], [0.36, 0.28]].forEach(([fx, fz]) => {
@@ -1249,41 +1244,228 @@ window.buildWorld = function (scene) {
     fridgeGroup.add(foot);
   });
 
-  // Borracha / divisória horizontal entre freezer e geladeira
-  const fDivider = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.04, 0.05), fSealMat);
-  fDivider.position.set(0, 1.38, 0.37);
-  fridgeGroup.add(fDivider);
+  // Estrutura oca (fundo, laterais, base, topo e divisória)
+  const addFPart = (w, h, d, mat, x, y, z) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    fridgeGroup.add(m);
+    return m;
+  };
+  addFPart(0.90, 1.94, 0.06, fWhiteMat, 0, 1.01, -0.34);     // Parede traseira
+  addFPart(0.06, 1.94, 0.74, fWhiteMat, -0.42, 1.01, 0);     // Lateral esquerda
+  addFPart(0.06, 1.94, 0.74, fWhiteMat, 0.42, 1.01, 0);      // Lateral direita
+  addFPart(0.90, 0.06, 0.74, fWhiteMat, 0, 0.07, 0);         // Base inferior
+  addFPart(0.90, 0.06, 0.74, fWhiteMat, 0, 1.95, 0);         // Teto superior
+  addFPart(0.78, 0.06, 0.68, fInnerMat, 0, 1.38, 0.0);       // Divisória Freezer / Geladeira
 
-  // Porta superior (Freezer)
-  const freezerDoor = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.56, 0.06), fDoorMat);
-  freezerDoor.position.set(0, 1.68, 0.38);
-  freezerDoor.castShadow = true;
-  fridgeGroup.add(freezerDoor);
+  // Luz interna da geladeira (acende quando a porta de baixo abre)
+  const fridgeInnerLight = new THREE.PointLight(0xe0f2fe, 0, 2.2);
+  fridgeInnerLight.position.set(0, 1.25, 0.05);
+  fridgeGroup.add(fridgeInnerLight);
 
-  // Porta inferior (Geladeira)
-  const lowerDoor = new THREE.Mesh(new THREE.BoxGeometry(0.88, 1.28, 0.06), fDoorMat);
-  lowerDoor.position.set(0, 0.71, 0.38);
-  lowerDoor.castShadow = true;
-  fridgeGroup.add(lowerDoor);
+  // Prateleiras internas
+  [0.46, 0.80, 1.12].forEach((sy) => {
+    addFPart(0.76, 0.02, 0.56, fShelfMat, 0, sy, -0.02);
+  });
 
-  // Puxadores cromados verticais (estilo geladeira duplex)
-  const handleFreezer = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.30, 0.06), fChromeMat);
-  handleFreezer.position.set(-0.34, 1.66, 0.43);
-  fridgeGroup.add(handleFreezer);
+  // Pivô da porta superior (Freezer)
+  const freezerPivot = new THREE.Group();
+  freezerPivot.position.set(0.42, 1.66, 0.37);
+  const fDoorMesh = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.54, 0.05), fDoorMat);
+  fDoorMesh.position.set(-0.42, 0, 0.025);
+  fDoorMesh.castShadow = true;
+  freezerPivot.add(fDoorMesh);
+  const fHandle = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.28, 0.06), fChromeMat);
+  fHandle.position.set(-0.76, 0, 0.075);
+  freezerPivot.add(fHandle);
+  fridgeGroup.add(freezerPivot);
 
-  const handleLower = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.52, 0.06), fChromeMat);
-  handleLower.position.set(-0.34, 1.02, 0.43);
-  fridgeGroup.add(handleLower);
+  // Pivô da porta inferior (Geladeira)
+  const lowerPivot = new THREE.Group();
+  lowerPivot.position.set(0.42, 0.72, 0.37);
+  const lDoorMesh = new THREE.Mesh(new THREE.BoxGeometry(0.84, 1.26, 0.05), fDoorMat);
+  lDoorMesh.position.set(-0.42, 0, 0.025);
+  lDoorMesh.castShadow = true;
+  lowerPivot.add(lDoorMesh);
+  const lHandle = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.50, 0.06), fChromeMat);
+  lHandle.position.set(-0.76, 0.28, 0.075);
+  lowerPivot.add(lHandle);
+  fridgeGroup.add(lowerPivot);
 
-  // Pequena luz indicadora verde de energia no topo
+  // LED verde de energia no topo
   const fridgeLed = new THREE.Mesh(
     new THREE.BoxGeometry(0.06, 0.02, 0.02),
     new THREE.MeshBasicMaterial({ color: 0x22c55e })
   );
-  fridgeLed.position.set(0.32, 1.94, 0.415);
+  fridgeLed.position.set(0.32, 1.94, 0.39);
   fridgeGroup.add(fridgeLed);
 
+  // Construtor de malha 3D dos alimentos (usado nas prateleiras e na mão)
+  function buildFoodMesh(kind) {
+    const g = new THREE.Group();
+    if (kind === 'burger') {
+      const bunBottom = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.08, 0.03, 12), new THREE.MeshLambertMaterial({ color: 0xd97706 }));
+      bunBottom.position.y = 0.015;
+      const patty = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.082, 0.025, 12), new THREE.MeshLambertMaterial({ color: 0x5c2809 }));
+      patty.position.y = 0.04;
+      const cheese = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.01, 0.14), new THREE.MeshLambertMaterial({ color: 0xfacc15 }));
+      cheese.position.y = 0.055;
+      const bunTop = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.085, 0.045, 12), new THREE.MeshLambertMaterial({ color: 0xea580c }));
+      bunTop.position.y = 0.08;
+      g.add(bunBottom, patty, cheese, bunTop);
+    } else if (kind === 'hotdog') {
+      const bread = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.055, 0.075), new THREE.MeshLambertMaterial({ color: 0xd97706 }));
+      bread.position.y = 0.028;
+      const sausage = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.21, 10), new THREE.MeshLambertMaterial({ color: 0xb91c1c }));
+      sausage.rotation.z = Math.PI / 2;
+      sausage.position.y = 0.055;
+      g.add(bread, sausage);
+    } else {
+      const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.085, 0.02, 16), new THREE.MeshLambertMaterial({ color: 0xffffff }));
+      plate.position.y = 0.01;
+      const rice = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.025, 10), new THREE.MeshLambertMaterial({ color: 0xf8fafc }));
+      rice.position.set(-0.03, 0.025, 0.02);
+      const beans = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 0.022, 10), new THREE.MeshLambertMaterial({ color: 0x451a03 }));
+      beans.position.set(0.03, 0.024, 0.02);
+      const meat = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.028, 0.055), new THREE.MeshLambertMaterial({ color: 0x7c2d12 }));
+      meat.position.set(0, 0.028, -0.03);
+      g.add(plate, rice, beans, meat);
+    }
+    return g;
+  }
+
+  // Alimentos 3D nas prateleiras
+  const fridgeFoods3D = [];
+  function createFood3D(kind, x, y, z) {
+    const g = buildFoodMesh(kind);
+    g.position.set(x, y, z);
+    fridgeGroup.add(g);
+    fridgeFoods3D.push({ kind, mesh: g });
+    return g;
+  }
+
+  // Prateleira de cima: 2 hambúrgueres + 2 cachorros-quentes
+  createFood3D('burger', -0.22, 1.13, -0.04);
+  createFood3D('burger', 0.02, 1.13, -0.04);
+  createFood3D('hotdog', 0.22, 1.13, 0.06);
+  createFood3D('hotdog', 0.22, 1.13, -0.10);
+
+  // Prateleira do meio: 3 pratos de arroz, feijão e carne
+  createFood3D('mealPlate', -0.22, 0.81, -0.02);
+  createFood3D('mealPlate', 0.0, 0.81, -0.02);
+  createFood3D('mealPlate', 0.22, 0.81, -0.02);
+
   scene.add(fridgeGroup);
+
+  // ==================== SEGURAR ALIMENTO NA MÃO + COMER + DEVOLVER ====================
+  let heldFoodMesh = null;
+  let heldFoodKind = null;
+  let isEatingAnim = false;
+
+  window.clearFoodHand = function () {
+    if (heldFoodMesh && heldFoodMesh.parent) {
+      heldFoodMesh.parent.remove(heldFoodMesh);
+    }
+    heldFoodMesh = null;
+    heldFoodKind = null;
+    const bar = document.getElementById('food-hand-actions');
+    if (bar) bar.style.display = 'none';
+  };
+
+  window.returnFoodToFridge = function () {
+    if (isEatingAnim || !heldFoodKind) return;
+    window.clearFoodHand();
+    if (typeof window.syncFridgeFoods3D === 'function') window.syncFridgeFoods3D();
+    if (typeof showNotification === 'function') {
+      showNotification('↩️ Alimento devolvido para a geladeira.');
+    }
+  };
+
+  window.holdFoodInHand = function (kind) {
+    const Gref = window.Game;
+    if (!Gref || !Gref.camera) return;
+    window.clearFoodHand();
+
+    const mesh = buildFoodMesh(kind);
+    mesh.position.set(0.24, -0.22, -0.45);
+    mesh.rotation.set(0.15, -0.35, 0);
+    Gref.camera.add(mesh);
+    if (!Gref.camera.parent) scene.add(Gref.camera);
+
+    heldFoodMesh = mesh;
+    heldFoodKind = kind;
+
+    let bar = document.getElementById('food-hand-actions');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'food-hand-actions';
+      bar.style.cssText = 'position:fixed;bottom:184px;left:50%;transform:translateX(-50%);z-index:45;display:flex;gap:8px;';
+      bar.innerHTML =
+        '<button id="btn-eat-hand-food" type="button" style="padding:10px 18px;border-radius:999px;border:1px solid rgba(34,197,94,0.9);background:rgba(20,83,45,0.95);color:#fff;font-weight:800;font-size:14px;box-shadow:0 6px 18px rgba(0,0,0,0.45);">😋 Comer</button>' +
+        '<button id="btn-return-hand-food" type="button" style="padding:10px 16px;border-radius:999px;border:1px solid rgba(148,163,184,0.85);background:rgba(15,23,42,0.95);color:#f8fafc;font-weight:700;font-size:14px;box-shadow:0 6px 18px rgba(0,0,0,0.45);">↩️ Devolver</button>';
+      document.body.appendChild(bar);
+      document.getElementById('btn-eat-hand-food').onclick = () => window.playEatingAnimation();
+      document.getElementById('btn-return-hand-food').onclick = () => window.returnFoodToFridge();
+    }
+    bar.style.display = 'flex';
+  };
+
+  window.playEatingAnimation = function () {
+    if (isEatingAnim || !heldFoodMesh || !heldFoodKind) return;
+    isEatingAnim = true;
+
+    const kind = heldFoodKind;
+    const mesh = heldFoodMesh;
+    const basePos = { x: 0.24, y: -0.22, z: -0.45 };
+    const startTime = performance.now();
+    const duration = 2100; // 3 mordidas (~0.7s cada)
+    const bar = document.getElementById('food-hand-actions');
+    if (bar) bar.style.display = 'none';
+
+    function stepEat(now) {
+      const t = Math.min(1, (now - startTime) / duration);
+      // 3 ciclos de levar à boca e mastigar
+      const biteWave = Math.sin(t * Math.PI * 6);
+      const lift = Math.max(0, biteWave);
+
+      mesh.position.set(
+        basePos.x * (1 - lift * 0.72),
+        basePos.y + lift * 0.14,
+        basePos.z + lift * 0.18
+      );
+      mesh.rotation.set(0.15 + lift * 0.45, -0.35, lift * 0.18);
+
+      // Diminui o alimento a cada mordida
+      const shrink = Math.max(0.18, 1 - t * 0.85);
+      mesh.scale.set(shrink, shrink, shrink);
+
+      if (t < 1) {
+        requestAnimationFrame(stepEat);
+      } else {
+        isEatingAnim = false;
+        window.clearFoodHand();
+        if (typeof window.eatFood === 'function') {
+          window.eatFood(kind);
+        }
+        if (typeof window.syncFridgeFoods3D === 'function') {
+          window.syncFridgeFoods3D();
+        }
+      }
+    }
+    requestAnimationFrame(stepEat);
+  };
+
+  // Sincroniza visibilidade dos alimentos 3D com o estoque
+  window.syncFridgeFoods3D = function () {
+    const stock = (window.Game && window.Game.fridgeStock) || { burger: 2, hotdog: 2, mealPlate: 3 };
+    const seen = { burger: 0, hotdog: 0, mealPlate: 0 };
+    fridgeFoods3D.forEach((f) => {
+      seen[f.kind] = (seen[f.kind] || 0) + 1;
+      f.mesh.visible = seen[f.kind] <= (stock[f.kind] || 0);
+    });
+  };
 
   // Colisor físico da geladeira
   G.colliders.push({
@@ -1293,7 +1475,7 @@ window.buildWorld = function (scene) {
     maxZ: fridgeZ + 0.44
   });
 
-  // Registra no sistema de energia da casa (mesmo padrão do LED do quarto)
+  // Registra no sistema de energia da casa
   window.HOUSE_POWER_DEVICES = window.HOUSE_POWER_DEVICES || [];
   window.HOUSE_POWER_DEVICES.push({
     id: 'kitchen_fridge',
@@ -1302,60 +1484,62 @@ window.buildWorld = function (scene) {
     powerWatts: 180
   });
 
-  // Registra a posição da geladeira para interação
+  // Estado independente das duas portas
+  const fridgeState = { freezerOpen: false, lowerOpen: false };
+  window.toggleFridgeDoor = function (which) {
+    if (which === 'freezer') {
+      fridgeState.freezerOpen = !fridgeState.freezerOpen;
+      freezerPivot.rotation.y = fridgeState.freezerOpen ? 1.85 : 0;
+    } else {
+      fridgeState.lowerOpen = !fridgeState.lowerOpen;
+      lowerPivot.rotation.y = fridgeState.lowerOpen ? 1.85 : 0;
+      fridgeInnerLight.intensity = fridgeState.lowerOpen ? 1.6 : 0;
+    }
+    if (typeof window.syncFridgeFoods3D === 'function') window.syncFridgeFoods3D();
+  };
+
   window.HOUSE_FRIDGES = [{ x: fridgeX, y: floorY + 1.0, z: fridgeZ, radius: 2.8 }];
 
-  // Botão flutuante automático quando o jogador se aproxima da geladeira
+  // Controles de interação independentes (Freezer / Geladeira / Pegar alimento)
   if (!window._fridgeInteractTimer) {
     window._fridgeInteractTimer = setInterval(() => {
       const Gref = window.Game;
-      if (!Gref || !Gref.started || !Gref.player || Gref.isSleeping || Gref.isDead) {
-        const old = document.getElementById('btn-open-fridge');
-        if (old) old.style.display = 'none';
+      let bar = document.getElementById('fridge-door-bar');
+      if (!Gref || !Gref.started || !Gref.player || Gref.isSleeping || Gref.isDead || Gref.inCar || Gref.inMoto) {
+        if (bar) bar.style.display = 'none';
         return;
       }
-      const inVeh = !!(Gref.inCar || Gref.inMoto);
       const list = window.HOUSE_FRIDGES || [];
       let near = false;
       for (let i = 0; i < list.length; i++) {
-        const d = Math.hypot(Gref.player.x - list[i].x, Gref.player.z - list[i].z);
-        if (d <= list[i].radius) {
+        if (Math.hypot(Gref.player.x - list[i].x, Gref.player.z - list[i].z) <= list[i].radius) {
           near = true;
           break;
         }
       }
-      let btn = document.getElementById('btn-open-fridge');
-      if (near && !inVeh) {
-        if (!btn) {
-          btn = document.createElement('button');
-          btn.id = 'btn-open-fridge';
-          btn.type = 'button';
-          btn.textContent = '🧊 Abrir Geladeira';
-          btn.style.cssText = [
-            'position:fixed',
-            'bottom:126px',
-            'left:50%',
-            'transform:translateX(-50%)',
-            'z-index:40',
-            'padding:10px 18px',
-            'border-radius:999px',
-            'border:1px solid rgba(56,189,248,0.8)',
-            'background:rgba(15,23,42,0.92)',
-            'color:#f8fafc',
-            'font-weight:700',
-            'font-size:14px',
-            'box-shadow:0 6px 18px rgba(0,0,0,0.45)',
-            'backdrop-filter:blur(6px)'
-          ].join(';');
-          btn.onclick = () => {
-            if (typeof window.openFridgeModal === 'function') window.openFridgeModal();
-          };
-          document.body.appendChild(btn);
-        }
-        btn.style.display = 'block';
-      } else if (btn) {
-        btn.style.display = 'none';
+      if (!near) {
+        if (bar) bar.style.display = 'none';
+        return;
       }
+      if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'fridge-door-bar';
+        bar.style.cssText = 'position:fixed;bottom:128px;left:50%;transform:translateX(-50%);z-index:40;display:flex;gap:8px;';
+        bar.innerHTML =
+          '<button id="btn-toggle-freezer" type="button" style="padding:8px 14px;border-radius:999px;border:1px solid rgba(56,189,248,0.85);background:rgba(15,23,42,0.92);color:#fff;font-weight:700;font-size:12px;">❄️ Freezer</button>' +
+          '<button id="btn-toggle-lower" type="button" style="padding:8px 14px;border-radius:999px;border:1px solid rgba(56,189,248,0.85);background:rgba(15,23,42,0.92);color:#fff;font-weight:700;font-size:12px;">🧊 Geladeira</button>' +
+          '<button id="btn-fridge-eat" type="button" style="display:none;padding:8px 14px;border-radius:999px;border:1px solid rgba(34,197,94,0.85);background:rgba(20,83,45,0.92);color:#fff;font-weight:700;font-size:12px;">🍔 Pegar</button>';
+        document.body.appendChild(bar);
+        document.getElementById('btn-toggle-freezer').onclick = () => window.toggleFridgeDoor('freezer');
+        document.getElementById('btn-toggle-lower').onclick = () => window.toggleFridgeDoor('lower');
+        document.getElementById('btn-fridge-eat').onclick = () => {
+          if (typeof window.openFridgeModal === 'function') window.openFridgeModal();
+        };
+      }
+      bar.style.display = 'flex';
+      const eatBtn = document.getElementById('btn-fridge-eat');
+      if (eatBtn) eatBtn.style.display = fridgeState.lowerOpen ? 'block' : 'none';
+      if (typeof window.syncFridgeFoods3D === 'function') window.syncFridgeFoods3D();
     }, 200);
   }
   addBox(1.55, 0.76, 0.90, tableWood, xL + 5.80, floorY + 0.38, zB + 2.45, 0, 0, 0, true, false, true);
