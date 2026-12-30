@@ -1321,10 +1321,41 @@ window.buildWorld = function (scene) {
 
   fridgeGroup.add(lowerPivot);
 
-  // LED verde de energia no topo
+  // Borracha de vedação preta ao redor das portas (tapa a fresta para não ver o interior fechado)
+  const gasketMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+  // Vedação do freezer
+  const fGasketTop = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.025, 0.03), gasketMat);
+  fGasketTop.position.set(-0.42, 0.258, -0.008);
+  freezerPivot.add(fGasketTop);
+  const fGasketBot = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.025, 0.03), gasketMat);
+  fGasketBot.position.set(-0.42, -0.258, -0.008);
+  freezerPivot.add(fGasketBot);
+  const fGasketL = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.54, 0.03), gasketMat);
+  fGasketL.position.set(-0.828, 0, -0.008);
+  freezerPivot.add(fGasketL);
+  const fGasketR = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.54, 0.03), gasketMat);
+  fGasketR.position.set(-0.012, 0, -0.008);
+  freezerPivot.add(fGasketR);
+
+  // Vedação da geladeira inferior
+  const lGasketTop = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.025, 0.03), gasketMat);
+  lGasketTop.position.set(-0.42, 0.618, -0.008);
+  lowerPivot.add(lGasketTop);
+  const lGasketBot = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.025, 0.03), gasketMat);
+  lGasketBot.position.set(-0.42, -0.618, -0.008);
+  lowerPivot.add(lGasketBot);
+  const lGasketL = new THREE.Mesh(new THREE.BoxGeometry(0.025, 1.26, 0.03), gasketMat);
+  lGasketL.position.set(-0.828, 0, -0.008);
+  lowerPivot.add(lGasketL);
+  const lGasketR = new THREE.Mesh(new THREE.BoxGeometry(0.025, 1.26, 0.03), gasketMat);
+  lGasketR.position.set(-0.012, 0, -0.008);
+  lowerPivot.add(lGasketR);
+
+  // LED indicador de energia no topo (verde = ligada na tomada / vermelho = desligada)
+  const fridgeLedMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
   const fridgeLed = new THREE.Mesh(
     new THREE.BoxGeometry(0.06, 0.02, 0.02),
-    new THREE.MeshBasicMaterial({ color: 0x22c55e })
+    fridgeLedMat
   );
   fridgeLed.position.set(0.32, 1.94, 0.39);
   fridgeGroup.add(fridgeLed);
@@ -1343,12 +1374,30 @@ window.buildWorld = function (scene) {
       bunTop.position.y = 0.08;
       g.add(bunBottom, patty, cheese, bunTop);
     } else if (kind === 'hotdog') {
-      const bread = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.055, 0.075), new THREE.MeshLambertMaterial({ color: 0xd97706 }));
-      bread.position.y = 0.028;
-      const sausage = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.21, 10), new THREE.MeshLambertMaterial({ color: 0xb91c1c }));
-      sausage.rotation.z = Math.PI / 2;
-      sausage.position.y = 0.055;
-      g.add(bread, sausage);
+      // Pão arredondado (cilindro + pontas esféricas)
+      const breadMat = new THREE.MeshLambertMaterial({ color: 0xd97706 });
+      const breadMid = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.14, 12), breadMat);
+      breadMid.rotation.z = Math.PI / 2;
+      breadMid.scale.set(1, 1, 1.15);
+      breadMid.position.y = 0.03;
+      const breadCapL = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 8), breadMat);
+      breadCapL.scale.set(1, 1, 1.15);
+      breadCapL.position.set(-0.07, 0.03, 0);
+      const breadCapR = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 8), breadMat);
+      breadCapR.scale.set(1, 1, 1.15);
+      breadCapR.position.set(0.07, 0.03, 0);
+
+      // Salsicha com pontas arredondadas
+      const sausageMat = new THREE.MeshLambertMaterial({ color: 0xb91c1c });
+      const sMid = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.021, 0.18, 12), sausageMat);
+      sMid.rotation.z = Math.PI / 2;
+      sMid.position.y = 0.056;
+      const sCapL = new THREE.Mesh(new THREE.SphereGeometry(0.021, 10, 8), sausageMat);
+      sCapL.position.set(-0.09, 0.056, 0);
+      const sCapR = new THREE.Mesh(new THREE.SphereGeometry(0.021, 10, 8), sausageMat);
+      sCapR.position.set(0.09, 0.056, 0);
+
+      g.add(breadMid, breadCapL, breadCapR, sMid, sCapL, sCapR);
     } else {
       const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.085, 0.02, 16), new THREE.MeshLambertMaterial({ color: 0xffffff }));
       plate.position.y = 0.01;
@@ -1522,12 +1571,135 @@ window.buildWorld = function (scene) {
 
   // Registra no sistema de energia da casa
   window.HOUSE_POWER_DEVICES = window.HOUSE_POWER_DEVICES || [];
-  window.HOUSE_POWER_DEVICES.push({
+  const fridgePowerDevice = {
     id: 'kitchen_fridge',
     name: 'Geladeira',
     on: true,
     powerWatts: 180
+  };
+  window.HOUSE_POWER_DEVICES.push(fridgePowerDevice);
+
+  // ==================== SISTEMA DE TOMADA E FIO MALEÁVEL ====================
+  window.HOUSE_OUTLETS = window.HOUSE_OUTLETS || [];
+  const outletPos = new THREE.Vector3(fridgeX + 0.62, floorY + 0.45, zB + 0.14);
+  const outletGroup = new THREE.Group();
+  outletGroup.position.copy(outletPos);
+  const oPlate = new THREE.Mesh(
+    new THREE.BoxGeometry(0.10, 0.14, 0.03),
+    new THREE.MeshLambertMaterial({ color: 0xf8fafc })
+  );
+  outletGroup.add(oPlate);
+  const oHoleMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+  [-0.02, 0.02].forEach((hx) => {
+    const hole = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.015, 0.034), oHoleMat);
+    hole.position.set(hx, 0, 0.002);
+    outletGroup.add(hole);
   });
+  scene.add(outletGroup);
+  window.HOUSE_OUTLETS.push({ id: 'kitchen_outlet_1', pos: outletPos.clone(), occupiedBy: 'kitchen_fridge' });
+
+  // Origem do fio atrás da geladeira
+  const cordOrigin = new THREE.Vector3(fridgeX + 0.36, floorY + 0.32, fridgeZ - 0.36);
+  const plugMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(0.055, 0.055, 0.07),
+    new THREE.MeshLambertMaterial({ color: 0x0f172a })
+  );
+  plugMesh.position.copy(outletPos).add(new THREE.Vector3(0, 0, 0.04));
+  scene.add(plugMesh);
+
+  let cordMesh = null;
+  const cordMat = new THREE.MeshLambertMaterial({ color: 0x111827 });
+  function updateFridgeCord() {
+    const pStart = cordOrigin.clone();
+    const pEnd = plugMesh.position.clone();
+    const mid = pStart.clone().lerp(pEnd, 0.5);
+    mid.y = Math.max(floorY + 0.04, mid.y - 0.22); // Efeito maleável caído
+    mid.z -= 0.06;
+    const curve = new THREE.CatmullRomCurve3([pStart, mid, pEnd]);
+    if (cordMesh) {
+      scene.remove(cordMesh);
+      cordMesh.geometry.dispose();
+    }
+    cordMesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 14, 0.012, 6, false), cordMat);
+    scene.add(cordMesh);
+  }
+  updateFridgeCord();
+
+  let holdingFridgePlug = false;
+  window.setFridgePlugged = function (plugged) {
+    G.fridgePlugged = !!plugged;
+    fridgePowerDevice.on = G.fridgePlugged;
+    fridgeLedMat.color.setHex(G.fridgePlugged ? 0x22c55e : 0xef4444);
+
+    if (G.fridgePlugged) {
+      plugMesh.position.copy(outletPos).add(new THREE.Vector3(0, 0, 0.04));
+      G.fridgeUnpluggedSinceTotalHours = null;
+      fridgeInnerLight.intensity = fridgeState.lowerAngle > 0.15 ? 1.6 : 0;
+    } else {
+      plugMesh.position.copy(cordOrigin).add(new THREE.Vector3(0.22, -0.22, 0.06));
+      if (typeof G.fridgeUnpluggedSinceTotalHours !== 'number') {
+        G.fridgeUnpluggedSinceTotalHours = ((G.gameDay || 1) - 1) * 24 + (typeof G.gameHour === 'number' ? G.gameHour : 8);
+      }
+      fridgeInnerLight.intensity = 0;
+    }
+    updateFridgeCord();
+    if (typeof window.saveGame === 'function') window.saveGame();
+  };
+
+  // Aplica estado inicial salvo
+  if (typeof G.fridgePlugged !== 'boolean') G.fridgePlugged = true;
+  fridgePowerDevice.on = G.fridgePlugged;
+  fridgeLedMat.color.setHex(G.fridgePlugged ? 0x22c55e : 0xef4444);
+  if (!G.fridgePlugged) {
+    plugMesh.position.copy(cordOrigin).add(new THREE.Vector3(0.22, -0.22, 0.06));
+    updateFridgeCord();
+  }
+
+  // Botão para plugar/desplugar a tomada da geladeira quando estiver por perto
+  if (!window._fridgePlugTimer) {
+    window._fridgePlugTimer = setInterval(() => {
+      const Gref = window.Game;
+      let pBtn = document.getElementById('btn-fridge-plug');
+      if (!Gref || !Gref.started || !Gref.player || Gref.isSleeping || Gref.isDead || Gref.inCar || Gref.inMoto) {
+        if (pBtn) pBtn.style.display = 'none';
+        return;
+      }
+      const dOutlet = Math.hypot(Gref.player.x - outletPos.x, Gref.player.z - outletPos.z);
+      if (dOutlet > 2.6) {
+        if (pBtn) pBtn.style.display = 'none';
+        return;
+      }
+      if (!pBtn) {
+        pBtn = document.createElement('button');
+        pBtn.id = 'btn-fridge-plug';
+        pBtn.type = 'button';
+        pBtn.style.cssText = 'position:fixed;bottom:176px;left:50%;transform:translateX(-50%);z-index:42;padding:8px 14px;border-radius:999px;border:1px solid rgba(250,204,21,0.85);background:rgba(15,23,42,0.92);color:#fef08a;font-weight:700;font-size:12px;';
+        pBtn.onclick = () => {
+          if (holdingFridgePlug) {
+            holdingFridgePlug = false;
+            window.setFridgePlugged(true);
+            if (typeof showNotification === 'function') showNotification('🔌 Geladeira ligada na tomada!');
+          } else if (Gref.fridgePlugged) {
+            window.setFridgePlugged(false);
+            if (typeof showNotification === 'function') showNotification('⚠️ Geladeira fora da tomada!');
+          } else {
+            holdingFridgePlug = true;
+            if (typeof showNotification === 'function') showNotification('🔌 Segurando o plugue! Mire na tomada para ligar.');
+          }
+        };
+        document.body.appendChild(pBtn);
+      }
+      if (holdingFridgePlug && Gref.camera) {
+        const aimDir = new THREE.Vector3(0, 0, -1).applyQuaternion(Gref.camera.quaternion);
+        plugMesh.position.copy(Gref.camera.position).add(aimDir.multiplyScalar(0.95));
+        updateFridgeCord();
+        pBtn.textContent = '🔌 Plugar na Tomada';
+      } else {
+        pBtn.textContent = Gref.fridgePlugged ? '🔌 Desplugar Tomada' : '🔌 Pegar Plugue';
+      }
+      pBtn.style.display = 'block';
+    }, 100);
+  }
 
   // Estado independente das duas portas com animação suave
   const fridgeState = { freezerOpen: false, lowerOpen: false, freezerAngle: 0, lowerAngle: 0 };
@@ -1545,7 +1717,7 @@ window.buildWorld = function (scene) {
 
     freezerPivot.rotation.y = fridgeState.freezerAngle;
     lowerPivot.rotation.y = fridgeState.lowerAngle;
-    fridgeInnerLight.intensity = fridgeState.lowerAngle > 0.15 ? 1.6 : 0;
+    fridgeInnerLight.intensity = (G.fridgePlugged && fridgeState.lowerAngle > 0.15) ? 1.6 : 0;
 
     if (fridgeState.freezerAngle !== fTarget || fridgeState.lowerAngle !== lTarget) {
       requestAnimationFrame(animateFridgeDoors);
