@@ -1337,10 +1337,15 @@ window.buildWorld = function (scene) {
     addBox(w, 0.24, len, baseMat, cx, floorY + 0.20, cz, 0, 0, 0, true, false, true);
     addBox(w - 0.04, 0.18, len - 0.04, sheetBlack, cx, floorY + 0.41, cz, 0, 0, 0, false, false, true);
 
-    // Colcha preta cobrindo 70% da cama + detalhes em verde
+    // Colcha preta com textura Canvas de raios verdes cobrindo 70% da cama
     const quiltLen = len * 0.68;
     const quiltZ = cz + (headDir * -1) * (len * 0.16);
-    addBox(w + 0.03, 0.05, quiltLen, quiltBlack, cx, floorY + 0.51, quiltZ, 0, 0, 0, false, false, true);
+    const quiltGeo = new THREE.BoxGeometry(w + 0.03, 0.05, quiltLen);
+    const quiltMat = new THREE.MeshLambertMaterial({ map: lightningQuiltTex });
+    const quiltMesh = new THREE.Mesh(quiltGeo, quiltMat);
+    quiltMesh.position.set(cx, floorY + 0.51, quiltZ);
+    quiltMesh.receiveShadow = true;
+    scene.add(quiltMesh);
     addBox(w + 0.045, 0.055, 0.10, greenAccent, cx, floorY + 0.512, quiltZ + headDir * (quiltLen / 2 - 0.12), 0, 0, 0, false, false, false);
     addBox(w + 0.045, 0.055, 0.08, greenAccent, cx, floorY + 0.512, quiltZ - headDir * (quiltLen / 2 - 0.16), 0, 0, 0, false, false, false);
     addBox(0.06, 0.055, quiltLen, greenAccent, cx - w / 2 + 0.08, floorY + 0.512, quiltZ, 0, 0, 0, false, false, false);
