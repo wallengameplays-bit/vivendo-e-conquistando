@@ -1318,6 +1318,7 @@ window.buildWorld = function (scene) {
 
   // ==================== CAMAS BOX PRETO E VERDE + CRIADO-MUDO + ABAJUR + LEDS ====================
   window.BED_LAMP_GROUPS = [];
+  window.BED_INTERACT_MESHES = [];
   function buildLuxuryBed(cx, cz, headZ, w, len, headDir, sideNightstandX) {
     const baseMat = 0x111827;      // base cama box preta
     const sheetBlack = 0x0f172a;   // lençol preto
