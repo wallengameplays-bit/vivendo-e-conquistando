@@ -211,6 +211,9 @@ window.GameSave = (function () {
         hunger: typeof G.hunger === 'number' ? Number(G.hunger.toFixed(2)) : 0,
         hungerDangerTimer: typeof G.hungerDangerTimer === 'number' ? Number(G.hungerDangerTimer.toFixed(2)) : 0,
         lastHungerTotalHours: typeof G.lastHungerTotalHours === 'number' ? Number(G.lastHungerTotalHours.toFixed(4)) : (((G.gameDay || 1) - 1) * 24 + (typeof G.gameHour === 'number' ? G.gameHour : 8)),
+        fridgePlugged: typeof G.fridgePlugged === 'boolean' ? G.fridgePlugged : true,
+        fridgeSpoiled: !!G.fridgeSpoiled,
+        fridgeUnpluggedSinceTotalHours: typeof G.fridgeUnpluggedSinceTotalHours === 'number' ? Number(G.fridgeUnpluggedSinceTotalHours.toFixed(4)) : null,
         fridgeStock: G.fridgeStock ? {
           burger: typeof G.fridgeStock.burger === 'number' ? G.fridgeStock.burger : 0,
           hotdog: typeof G.fridgeStock.hotdog === 'number' ? G.fridgeStock.hotdog : 0,
@@ -341,6 +344,12 @@ window.GameSave = (function () {
       if (typeof data.hunger === 'number') G.hunger = data.hunger;
       if (typeof data.hungerDangerTimer === 'number') G.hungerDangerTimer = data.hungerDangerTimer;
       if (typeof data.lastHungerTotalHours === 'number') G.lastHungerTotalHours = data.lastHungerTotalHours;
+      if (typeof data.fridgePlugged === 'boolean') {
+        G.fridgePlugged = data.fridgePlugged;
+        if (typeof window.setFridgePlugged === 'function') window.setFridgePlugged(data.fridgePlugged);
+      }
+      if (typeof data.fridgeSpoiled === 'boolean') G.fridgeSpoiled = data.fridgeSpoiled;
+      if (typeof data.fridgeUnpluggedSinceTotalHours === 'number') G.fridgeUnpluggedSinceTotalHours = data.fridgeUnpluggedSinceTotalHours;
       if (data.fridgeStock && typeof data.fridgeStock === 'object') {
         G.fridgeStock = {
           burger: typeof data.fridgeStock.burger === 'number' ? data.fridgeStock.burger : 0,
