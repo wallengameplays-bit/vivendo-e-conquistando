@@ -14,7 +14,8 @@ window.criarBarao = function (THREE, scene, x = -17.3, z = -15.1, graus = -32) {
   function malha(geo, mat, px, py, pz, pai = carro) {
     const m = new THREE.Mesh(geo, mat);
     m.position.set(px, py, pz);
-    m.castShadow = m.receiveShadow = true;
+    m.castShadow = true;
+    m.receiveShadow = false;
     pai.add(m);
     return m;
   }
