@@ -329,16 +329,18 @@
     const currentHour = typeof G.gameHour === 'number' ? G.gameHour : 8;
     const totalHoursNow = (currentDay - 1) * 24 + currentHour;
 
-    if (typeof G.lastHungerTotalHours !== 'number' || totalHoursNow < G.lastHungerTotalHours) {
+    // Evita salto de fome ao iniciar/carregar o jogo (só começa a contar a partir do frame atual)
+    if (typeof G.lastHungerTotalHours !== 'number' || !isFinite(G.lastHungerTotalHours) || totalHoursNow < G.lastHungerTotalHours) {
       G.lastHungerTotalHours = totalHoursNow;
+      return;
     }
 
-    const deltaGameHours = Math.max(0, totalHoursNow - G.lastHungerTotalHours);
+    const deltaGameHours = totalHoursNow - G.lastHungerTotalHours;
     G.lastHungerTotalHours = totalHoursNow;
 
-    // Fome realista baseada no ciclo dia/noite: ~100% a cada 14h de jogo acordado
-    const hungerPerGameHour = 100 / 14;
-    if (deltaGameHours > 0) {
+    // Ignora saltos irreais (> 2h em um único frame)
+    if (deltaGameHours > 0 && deltaGameHours <= 2) {
+      const hungerPerGameHour = 100 / 14;
       G.hunger = Math.max(0, Math.min(100, (G.hunger || 0) + deltaGameHours * hungerPerGameHour));
     }
 
@@ -455,12 +457,21 @@
           <div style="font-size:13px;font-weight:700;color:#f8fafc;">${it.icon} ${it.name}</div>
           <div style="font-size:11px;color:#94a3b8;">Saciedade: -${it.relief}% fome • Restam: ${it.qty}</div>
         </div>
-        <button class="btn ${it.qty > 0 ? 'btn-green' : ''}" data-eat-food="${it.key}" ${it.qty <= 0 ? 'disabled style="opacity:0.45;padding:6px 10px;font-size:12px;"' : 'style="padding:6px 10px;font-size:12px;"'}>Comer</button>
+        <button class="btn ${it.qty > 0 ? 'btn-green' : ''}" data-eat-food="${it.key}" ${it.qty <= 0 ? 'disabled style="opacity:0.45;padding:6px 10px;font-size:12px;"' : 'style="padding:6px 10px;font-size:12px;"'}>Pegar</button>
       </div>
     `).join('');
 
     list.querySelectorAll('[data-eat-food]').forEach((btn) => {
-      btn.onclick = () => window.eatFood(btn.getAttribute('data-eat-food'));
+      btn.onclick = () => {
+        const key = btn.getAttribute('data-eat-food');
+        const modal = document.getElementById('fridge-modal');
+        if (modal) modal.classList.add('hidden');
+        if (typeof window.holdFoodInHand === 'function') {
+          window.holdFoodInHand(key);
+        } else {
+          window.eatFood(key);
+        }
+      };
     });
   };
 
