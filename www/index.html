@@ -2079,6 +2079,41 @@
         }
       }
 
+      window.translateDynamicText = translateDynamicText;
+      window.translateSubtree = translateSubtree;
+
+      // Observa elementos criados dinamicamente (geladeira, freezer, modais, botões)
+      if (!window._autoTranslateObserver && typeof MutationObserver !== 'undefined') {
+        window._autoTranslateObserver = new MutationObserver(function (mutations) {
+          if (getLang() === 'pt' || isTranslatingDom) return;
+          for (let i = 0; i < mutations.length; i++) {
+            const m = mutations[i];
+            if (m.type === 'childList') {
+              for (let j = 0; j < m.addedNodes.length; j++) {
+                const n = m.addedNodes[j];
+                if (n && (n.nodeType === 1 || n.nodeType === 3)) {
+                  translateSubtree(n.nodeType === 3 ? n.parentNode : n);
+                }
+              }
+            } else if (m.type === 'characterData' && m.target && m.target.parentNode) {
+              translateSubtree(m.target.parentNode);
+            }
+          }
+        });
+        const startObs = function () {
+          if (document.body) {
+            window._autoTranslateObserver.observe(document.body, {
+              childList: true,
+              subtree: true,
+              characterData: true
+            });
+            translateSubtree(document.body);
+          }
+        };
+        if (document.body) startObs();
+        else document.addEventListener('DOMContentLoaded', startObs);
+      }
+
       function getLang() {
         try {
           const saved = localStorage.getItem(LANG_KEY);
