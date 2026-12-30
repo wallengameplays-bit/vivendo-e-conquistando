@@ -403,21 +403,25 @@
 
       setTimeout(() => {
         overlay.style.opacity = '0';
-        // Abre as pálpebras suavemente
-        lidTop.style.height = '0vh';
-        lidBot.style.height = '0vh';
 
-        // Animação de levantar da cama
+        // Animação suave de abrir o olho e levantar da cama (1.8s)
         const wakeStart = performance.now();
-        const wakeDur = 900;
+        const wakeDur = 1800;
         function animateGetUp(now) {
           const t = Math.min(1, (now - wakeStart) / wakeDur);
-          const ease = t * (2 - t);
+          const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+
+          setEyeOpen(ease);
+
           if (G.player) {
             G.player.y = targetBedY + (savedY - targetBedY) * ease;
             G.player.pitch = targetPitch + (savedPitch - targetPitch) * ease;
           }
-          if (t < 1) requestAnimationFrame(animateGetUp);
+          if (t < 1) {
+            requestAnimationFrame(animateGetUp);
+          } else {
+            setEyeOpen(1);
+          }
         }
         requestAnimationFrame(animateGetUp);
 
@@ -431,9 +435,9 @@
               showNotification(`😴 Você dormiu ${sleptStr}h e acordou às ${hh}:${mm} descansado!`);
             }
           }
-        }, 950);
-      }, 950);
-    }, 1300);
+        }, 1850);
+      }, 1100);
+    }, 2400);
   };
 
   window.drinkStimulant = function (type) {
