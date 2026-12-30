@@ -23,6 +23,32 @@
   if (typeof G.alarmHour !== 'number') G.alarmHour = 7;
   if (typeof G.isSleeping !== 'boolean') G.isSleeping = false;
 
+  // ==================== SISTEMA PRÉ-CONFIGURADO DE ENERGIA (kWh / CONTA DE LUZ) ====================
+  if (typeof G.energyKwh !== 'number') G.energyKwh = 0;
+  if (typeof G.energyRatePerKwh !== 'number') G.energyRatePerKwh = 0.85; // R$ por kWh
+  if (typeof G.activePowerWatts !== 'number') G.activePowerWatts = 0;
+
+  window.getTotalActiveWatts = function () {
+    let total = 0;
+    const lamps = window.BED_LAMP_GROUPS || [];
+    for (let i = 0; i < lamps.length; i++) {
+      if (lamps[i].on) total += (lamps[i].powerWatts || 25);
+    }
+    const extraDevices = window.HOUSE_POWER_DEVICES || [];
+    for (let i = 0; i < extraDevices.length; i++) {
+      if (extraDevices[i].on) total += (extraDevices[i].powerWatts || 0);
+    }
+    G.activePowerWatts = total;
+    return total;
+  };
+
+  window.updateEnergyConsumption = function (dtHours) {
+    const watts = window.getTotalActiveWatts();
+    if (watts > 0 && dtHours > 0) {
+      G.energyKwh += (watts / 1000) * dtHours;
+    }
+  };
+
   // Botões flutuantes automáticos ao chegar perto de qualquer cama (Dormir + Abajur/LEDs)
   (function setupBedInteractButton() {
     let wrap = document.getElementById('bed-interact-wrap');
