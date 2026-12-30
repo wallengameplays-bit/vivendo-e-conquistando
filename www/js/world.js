@@ -1227,6 +1227,95 @@ window.buildWorld = function (scene) {
   addBox(0.78, 1.78, 0.74, applianceWhite, xR - 0.55, floorY + 0.89, zB + 0.55, 0, 0, 0, true, false, true);
   addBox(1.55, 0.76, 0.90, tableWood, xL + 5.80, floorY + 0.38, zB + 2.45, 0, 0, 0, true, false, true);
 
+  // ==================== TEXTURA CANVAS: COLCHA PRETA COM RAIOS VERDES ====================
+  function createLightningQuiltTexture() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+
+    // Fundo preto com leve textura de tecido
+    ctx.fillStyle = '#070a10';
+    ctx.fillRect(0, 0, 512, 512);
+    ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 512; i += 8) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i, 512);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, i);
+      ctx.lineTo(512, i);
+      ctx.stroke();
+    }
+
+    function drawBolt(startX, startY, endY, spread, colorGlow, colorCore, mainWidth) {
+      let x = startX;
+      let y = startY;
+      const pts = [{ x, y }];
+      while (y < endY) {
+        y += 18 + Math.random() * 24;
+        x += (Math.random() - 0.5) * spread;
+        pts.push({ x, y });
+      }
+
+      ctx.save();
+      ctx.strokeStyle = colorGlow;
+      ctx.lineWidth = mainWidth * 3.2;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.shadowColor = '#22c55e';
+      ctx.shadowBlur = 18;
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.stroke();
+
+      ctx.strokeStyle = colorCore;
+      ctx.lineWidth = mainWidth;
+      ctx.shadowBlur = 6;
+      ctx.stroke();
+      ctx.restore();
+
+      for (let i = 2; i < pts.length - 1; i++) {
+        if (Math.random() < 0.45) {
+          let bx = pts[i].x;
+          let by = pts[i].y;
+          ctx.save();
+          ctx.strokeStyle = colorGlow;
+          ctx.lineWidth = Math.max(1.2, mainWidth * 1.1);
+          ctx.shadowColor = '#22c55e';
+          ctx.shadowBlur = 10;
+          ctx.beginPath();
+          ctx.moveTo(bx, by);
+          const steps = 2 + Math.floor(Math.random() * 3);
+          const dir = Math.random() < 0.5 ? -1 : 1;
+          for (let s = 0; s < steps; s++) {
+            bx += dir * (12 + Math.random() * 20);
+            by += 16 + Math.random() * 18;
+            ctx.lineTo(bx, by);
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+
+    const starts = [70, 165, 255, 345, 435];
+    starts.forEach((sx) => {
+      drawBolt(sx + (Math.random() - 0.5) * 20, 0, 512, 42, 'rgba(34,197,94,0.85)', '#bbf7d0', 2.4);
+    });
+    for (let i = 0; i < 4; i++) {
+      drawBolt(Math.random() * 512, 0, 480, 55, 'rgba(16,185,129,0.55)', '#86efac', 1.4);
+    }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.needsUpdate = true;
+    return tex;
+  }
+  const lightningQuiltTex = createLightningQuiltTexture();
+
   // ==================== CAMAS BOX PRETO E VERDE + CRIADO-MUDO + ABAJUR + LEDS ====================
   window.BED_LAMP_GROUPS = [];
   function buildLuxuryBed(cx, cz, headZ, w, len, headDir, sideNightstandX) {
