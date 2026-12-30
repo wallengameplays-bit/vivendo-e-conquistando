@@ -208,6 +208,14 @@ window.GameSave = (function () {
         gameSeason: typeof G.gameSeason === 'number' ? G.gameSeason : 0,
         sleep: typeof G.sleep === 'number' ? Number(G.sleep.toFixed(2)) : 0,
         sleepDangerTimer: typeof G.sleepDangerTimer === 'number' ? Number(G.sleepDangerTimer.toFixed(2)) : 0,
+        hunger: typeof G.hunger === 'number' ? Number(G.hunger.toFixed(2)) : 0,
+        hungerDangerTimer: typeof G.hungerDangerTimer === 'number' ? Number(G.hungerDangerTimer.toFixed(2)) : 0,
+        lastHungerTotalHours: typeof G.lastHungerTotalHours === 'number' ? Number(G.lastHungerTotalHours.toFixed(4)) : (((G.gameDay || 1) - 1) * 24 + (typeof G.gameHour === 'number' ? G.gameHour : 8)),
+        fridgeStock: G.fridgeStock ? {
+          burger: typeof G.fridgeStock.burger === 'number' ? G.fridgeStock.burger : 0,
+          hotdog: typeof G.fridgeStock.hotdog === 'number' ? G.fridgeStock.hotdog : 0,
+          mealPlate: typeof G.fridgeStock.mealPlate === 'number' ? G.fridgeStock.mealPlate : 0
+        } : { burger: 2, hotdog: 2, mealPlate: 3 },
         stimulantTolerance: typeof G.stimulantTolerance === 'number' ? G.stimulantTolerance : 0,
         stimulantLastDay: typeof G.stimulantLastDay === 'number' ? G.stimulantLastDay : 1,
         coffeeCupsLeft: typeof G.coffeeCupsLeft === 'number' ? G.coffeeCupsLeft : 20,
@@ -330,6 +338,17 @@ window.GameSave = (function () {
       if (typeof data.gameSeason === 'number') G.gameSeason = data.gameSeason;
       if (typeof data.sleep === 'number') G.sleep = data.sleep;
       if (typeof data.sleepDangerTimer === 'number') G.sleepDangerTimer = data.sleepDangerTimer;
+      if (typeof data.hunger === 'number') G.hunger = data.hunger;
+      if (typeof data.hungerDangerTimer === 'number') G.hungerDangerTimer = data.hungerDangerTimer;
+      if (typeof data.lastHungerTotalHours === 'number') G.lastHungerTotalHours = data.lastHungerTotalHours;
+      if (data.fridgeStock && typeof data.fridgeStock === 'object') {
+        G.fridgeStock = {
+          burger: typeof data.fridgeStock.burger === 'number' ? data.fridgeStock.burger : 0,
+          hotdog: typeof data.fridgeStock.hotdog === 'number' ? data.fridgeStock.hotdog : 0,
+          mealPlate: typeof data.fridgeStock.mealPlate === 'number' ? data.fridgeStock.mealPlate : 0
+        };
+        if (typeof window.syncFridgeFoods3D === 'function') window.syncFridgeFoods3D();
+      }
       if (typeof data.stimulantTolerance === 'number') G.stimulantTolerance = data.stimulantTolerance;
       if (typeof data.stimulantLastDay === 'number') G.stimulantLastDay = data.stimulantLastDay;
       if (typeof data.carPlateText === 'string' && data.carPlateText) G.carPlateText = data.carPlateText;
