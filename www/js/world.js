@@ -1225,7 +1225,7 @@ window.buildWorld = function (scene) {
     addBox(0.11, 0.03, 0.11, 0x0f172a, xL + 7.35 + bx, floorY + 0.92, zB + 0.45 + bz, 0, 0, 0, false, false, false);
   });
   // ==================== GELADEIRA BRANCA 3D OCA COM 2 PORTAS INTERATIVAS ====================
-  const fridgeX = xR - 0.55;
+  const fridgeX = xR - 1.15;
   const fridgeZ = zB + 0.55;
   const fridgeGroup = new THREE.Group();
   fridgeGroup.position.set(fridgeX, floorY, fridgeZ);
@@ -1484,50 +1484,70 @@ window.buildWorld = function (scene) {
     powerWatts: 180
   });
 
-  // Estado independente das duas portas
-  const fridgeState = { freezerOpen: false, lowerOpen: false };
+  // Estado independente das duas portas com animação suave
+  const fridgeState = { freezerOpen: false, lowerOpen: false, freezerAngle: 0, lowerAngle: 0 };
+  let fridgeAnimRunning = false;
+
+  function animateFridgeDoors() {
+    const fTarget = fridgeState.freezerOpen ? 1.65 : 0;
+    const lTarget = fridgeState.lowerOpen ? 1.65 : 0;
+
+    fridgeState.freezerAngle += (fTarget - fridgeState.freezerAngle) * 0.14;
+    fridgeState.lowerAngle += (lTarget - fridgeState.lowerAngle) * 0.14;
+
+    if (Math.abs(fTarget - fridgeState.freezerAngle) < 0.005) fridgeState.freezerAngle = fTarget;
+    if (Math.abs(lTarget - fridgeState.lowerAngle) < 0.005) fridgeState.lowerAngle = lTarget;
+
+    freezerPivot.rotation.y = fridgeState.freezerAngle;
+    lowerPivot.rotation.y = fridgeState.lowerAngle;
+    fridgeInnerLight.intensity = fridgeState.lowerAngle > 0.15 ? 1.6 : 0;
+
+    if (fridgeState.freezerAngle !== fTarget || fridgeState.lowerAngle !== lTarget) {
+      requestAnimationFrame(animateFridgeDoors);
+    } else {
+      fridgeAnimRunning = false;
+    }
+  }
+
   window.toggleFridgeDoor = function (which) {
     if (which === 'freezer') {
       fridgeState.freezerOpen = !fridgeState.freezerOpen;
-      freezerPivot.rotation.y = fridgeState.freezerOpen ? 1.85 : 0;
     } else {
       fridgeState.lowerOpen = !fridgeState.lowerOpen;
-      lowerPivot.rotation.y = fridgeState.lowerOpen ? 1.85 : 0;
-      fridgeInnerLight.intensity = fridgeState.lowerOpen ? 1.6 : 0;
+    }
+    if (!fridgeAnimRunning) {
+      fridgeAnimRunning = true;
+      requestAnimationFrame(animateFridgeDoors);
     }
     if (typeof window.syncFridgeFoods3D === 'function') window.syncFridgeFoods3D();
   };
 
   window.HOUSE_FRIDGES = [{ x: fridgeX, y: floorY + 1.0, z: fridgeZ, radius: 2.8 }];
 
-  // Controles de interação independentes (Freezer / Geladeira / Pegar alimento)
+  // Controles separados pela MIRA (Raycast)
+  const fridgeRaycaster = (typeof THREE.Raycaster === 'function') ? new THREE.Raycaster() : null;
   if (!window._fridgeInteractTimer) {
     window._fridgeInteractTimer = setInterval(() => {
       const Gref = window.Game;
       let bar = document.getElementById('fridge-door-bar');
-      if (!Gref || !Gref.started || !Gref.player || Gref.isSleeping || Gref.isDead || Gref.inCar || Gref.inMoto) {
+      if (!Gref || !Gref.started || !Gref.player || !Gref.camera || Gref.isSleeping || Gref.isDead || Gref.inCar || Gref.inMoto) {
         if (bar) bar.style.display = 'none';
         return;
       }
-      const list = window.HOUSE_FRIDGES || [];
-      let near = false;
-      for (let i = 0; i < list.length; i++) {
-        if (Math.hypot(Gref.player.x - list[i].x, Gref.player.z - list[i].z) <= list[i].radius) {
-          near = true;
-          break;
-        }
-      }
-      if (!near) {
+
+      const dFridge = Math.hypot(Gref.player.x - fridgeX, Gref.player.z - fridgeZ);
+      if (dFridge > 2.8) {
         if (bar) bar.style.display = 'none';
         return;
       }
+
       if (!bar) {
         bar = document.createElement('div');
         bar.id = 'fridge-door-bar';
         bar.style.cssText = 'position:fixed;bottom:128px;left:50%;transform:translateX(-50%);z-index:40;display:flex;gap:8px;';
         bar.innerHTML =
-          '<button id="btn-toggle-freezer" type="button" style="padding:8px 14px;border-radius:999px;border:1px solid rgba(56,189,248,0.85);background:rgba(15,23,42,0.92);color:#fff;font-weight:700;font-size:12px;">❄️ Freezer</button>' +
-          '<button id="btn-toggle-lower" type="button" style="padding:8px 14px;border-radius:999px;border:1px solid rgba(56,189,248,0.85);background:rgba(15,23,42,0.92);color:#fff;font-weight:700;font-size:12px;">🧊 Geladeira</button>' +
+          '<button id="btn-toggle-freezer" type="button" style="display:none;padding:8px 14px;border-radius:999px;border:1px solid rgba(56,189,248,0.85);background:rgba(15,23,42,0.92);color:#fff;font-weight:700;font-size:12px;">❄️ Freezer</button>' +
+          '<button id="btn-toggle-lower" type="button" style="display:none;padding:8px 14px;border-radius:999px;border:1px solid rgba(56,189,248,0.85);background:rgba(15,23,42,0.92);color:#fff;font-weight:700;font-size:12px;">🧊 Geladeira</button>' +
           '<button id="btn-fridge-eat" type="button" style="display:none;padding:8px 14px;border-radius:999px;border:1px solid rgba(34,197,94,0.85);background:rgba(20,83,45,0.92);color:#fff;font-weight:700;font-size:12px;">🍔 Pegar</button>';
         document.body.appendChild(bar);
         document.getElementById('btn-toggle-freezer').onclick = () => window.toggleFridgeDoor('freezer');
@@ -1536,11 +1556,38 @@ window.buildWorld = function (scene) {
           if (typeof window.openFridgeModal === 'function') window.openFridgeModal();
         };
       }
-      bar.style.display = 'flex';
-      const eatBtn = document.getElementById('btn-fridge-eat');
-      if (eatBtn) eatBtn.style.display = fridgeState.lowerOpen ? 'block' : 'none';
+
+      let aimTarget = null; // 'freezer' | 'lower'
+      if (fridgeRaycaster) {
+        fridgeRaycaster.setFromCamera(new THREE.Vector2(0, 0), Gref.camera);
+        fridgeRaycaster.far = 3.0;
+        const hits = fridgeRaycaster.intersectObject(fridgeGroup, true);
+        if (hits && hits.length > 0) {
+          const hitY = hits[0].point.y - floorY;
+          aimTarget = hitY >= 1.38 ? 'freezer' : 'lower';
+        }
+      }
+
+      const btnFreezer = document.getElementById('btn-toggle-freezer');
+      const btnLower = document.getElementById('btn-toggle-lower');
+      const btnEat = document.getElementById('btn-fridge-eat');
+
+      if (aimTarget === 'freezer') {
+        bar.style.display = 'flex';
+        btnFreezer.style.display = 'block';
+        btnLower.style.display = 'none';
+        btnEat.style.display = 'none';
+      } else if (aimTarget === 'lower') {
+        bar.style.display = 'flex';
+        btnFreezer.style.display = 'none';
+        btnLower.style.display = 'block';
+        btnEat.style.display = fridgeState.lowerOpen ? 'block' : 'none';
+      } else {
+        bar.style.display = 'none';
+      }
+
       if (typeof window.syncFridgeFoods3D === 'function') window.syncFridgeFoods3D();
-    }, 200);
+    }, 100);
   }
   addBox(1.55, 0.76, 0.90, tableWood, xL + 5.80, floorY + 0.38, zB + 2.45, 0, 0, 0, true, false, true);
 
