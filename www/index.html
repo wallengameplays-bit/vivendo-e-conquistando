@@ -722,7 +722,7 @@
       <div id="surv-thirst" class="surv-circle hidden" style="--pct:0; --color:#06b6d4;">
         <div class="surv-inner"><span class="surv-icon">💧</span><span id="surv-thirst-pct">0%</span></div>
       </div>
-      <div id="surv-hunger" class="surv-circle hidden" style="--pct:0; --color:#f59e0b;">
+      <div id="surv-hunger" class="surv-circle" style="--pct:0; --color:#f59e0b;">
         <div class="surv-inner"><span class="surv-icon">🍔</span><span id="surv-hunger-pct">0%</span></div>
       </div>
       <div id="surv-urine" class="surv-circle hidden" style="--pct:0; --color:#eab308;">
@@ -1051,6 +1051,9 @@
         }
         if (typeof window.updateSleepSystem === 'function') {
           window.updateSleepSystem(dtSec);
+        }
+        if (typeof window.updateHungerSystem === 'function') {
+          window.updateHungerSystem(dtSec);
         }
       }
 
@@ -2005,6 +2008,12 @@
         ['Olhômetro:', 'Freelook:', 'Обзор:'],
         ['GRAU', 'WHEELIE', 'ВИЛЛИ'],
         ['Sono extremo! Procure uma cama', 'Extreme sleepiness! Find a bed', 'Сильная сонливость! Найдите кровать'],
+        ['Fome extrema! Coma alguma coisa', 'Extreme hunger! Eat something', 'Сильный голод! Поешьте что-нибудь'],
+        ['Geladeira', 'Fridge', 'Холодильник'],
+        ['Abrir Geladeira', 'Open Fridge', 'Открыть холодильник'],
+        ['Hambúrguer', 'Hamburger', 'Гамбургер'],
+        ['Cachorro-quente', 'Hot Dog', 'Хот-дог'],
+        ['Prato de Arroz, Feijão e Carne', 'Plate of Rice, Beans and Meat', 'Тарелка риса, фасоли и мяса'],
         // Memory Card
         ['Disponível para novo save', 'Available for new save', 'Свободно для сохранения'],
         ['Nível ', 'Level ', 'Уровень '],
