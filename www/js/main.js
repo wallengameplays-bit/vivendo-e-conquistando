@@ -445,6 +445,8 @@
           setEyeOpen(ease);
 
           if (G.player) {
+            G.player.x = targetBedX + (savedX - targetBedX) * ease;
+            G.player.z = targetBedZ + (savedZ - targetBedZ) * ease;
             G.player.y = targetBedY + (savedY - targetBedY) * ease;
             G.player.pitch = targetPitch + (savedPitch - targetPitch) * ease;
           }
