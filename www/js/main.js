@@ -241,60 +241,91 @@
     const savedY = (G.player && typeof G.player.y === 'number') ? G.player.y : 1.62;
     const savedPitch = (G.player && typeof G.player.pitch === 'number') ? G.player.pitch : 0;
 
-    // Cria ou reutiliza as pálpebras (fechando os olhos) + texto central
-    let lidTop = document.getElementById('sleep-lid-top');
-    let lidBot = document.getElementById('sleep-lid-bot');
+    // Remove pálpebras retas antigas se existirem
+    const oldTop = document.getElementById('sleep-lid-top');
+    const oldBot = document.getElementById('sleep-lid-bot');
+    if (oldTop) oldTop.remove();
+    if (oldBot) oldBot.remove();
+
+    // Cria ou reutiliza máscara SVG em formato de OLHO + texto central
+    let eyeWrap = document.getElementById('sleep-eye-overlay');
     let overlay = document.getElementById('sleep-fade-overlay');
 
-    if (!lidTop) {
-      lidTop = document.createElement('div');
-      lidTop.id = 'sleep-lid-top';
-      lidTop.style.cssText = 'position:fixed;left:0;right:0;top:0;height:0vh;background:#000;z-index:99998;pointer-events:none;transition:height 0.9s cubic-bezier(0.4,0,0.2,1);';
-      document.body.appendChild(lidTop);
+    if (!eyeWrap) {
+      eyeWrap = document.createElement('div');
+      eyeWrap.id = 'sleep-eye-overlay';
+      eyeWrap.style.cssText = 'position:fixed;inset:0;z-index:99998;pointer-events:none;';
+      eyeWrap.innerHTML =
+        '<svg id="sleep-eye-svg" viewBox="0 0 100 100" preserveAspectRatio="none" style="width:100%;height:100%;display:block;">' +
+        '<defs>' +
+        '<mask id="sleep-eye-mask">' +
+        '<rect x="0" y="0" width="100" height="100" fill="white" />' +
+        '<ellipse id="sleep-eye-hole" cx="50" cy="50" rx="85" ry="95" fill="black" />' +
+        '</mask>' +
+        '</defs>' +
+        '<rect x="0" y="0" width="100" height="100" fill="#000" mask="url(#sleep-eye-mask)" />' +
+        '</svg>';
+      document.body.appendChild(eyeWrap);
     }
-    if (!lidBot) {
-      lidBot = document.createElement('div');
-      lidBot.id = 'sleep-lid-bot';
-      lidBot.style.cssText = 'position:fixed;left:0;right:0;bottom:0;height:0vh;background:#000;z-index:99998;pointer-events:none;transition:height 0.9s cubic-bezier(0.4,0,0.2,1);';
-      document.body.appendChild(lidBot);
-    }
+
     if (!overlay) {
       overlay = document.createElement('div');
       overlay.id = 'sleep-fade-overlay';
-      overlay.style.cssText = 'position:fixed;inset:0;background:transparent;opacity:0;pointer-events:none;transition:opacity 0.5s ease;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#e2e8f0;font-family:sans-serif;font-size:20px;text-align:center;padding:20px;';
+      overlay.style.cssText = 'position:fixed;inset:0;background:transparent;opacity:0;pointer-events:none;transition:opacity 0.6s ease;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#e2e8f0;font-family:sans-serif;font-size:20px;text-align:center;padding:20px;';
       document.body.appendChild(overlay);
     }
+
+    const eyeHole = document.getElementById('sleep-eye-hole');
+    function setEyeOpen(openFactor) {
+      if (!eyeHole) return;
+      const o = Math.max(0, Math.min(1, openFactor));
+      // Formato amendoado de olho: fecha verticalmente (ry) rápido e estreita horizontalmente (rx) no final
+      const ry = (o * o) * 95;
+      const rx = o <= 0 ? 0 : 48 + o * 37;
+      eyeHole.setAttribute('rx', rx.toFixed(2));
+      eyeHole.setAttribute('ry', ry.toFixed(2));
+    }
+    setEyeOpen(1);
 
     overlay.innerHTML = hasAlarm
       ? '<div>😴 Deitando para dormir...</div><div style="font-size:14px;opacity:0.75;margin-top:8px;">Despertador ajustado para ' + String(Math.floor(G.alarmHour)).padStart(2, '0') + ':' + String(Math.round((G.alarmHour % 1) * 60)).padStart(2, '0') + '</div>'
       : '<div>😴 Deitando para dormir...</div><div style="font-size:14px;opacity:0.75;margin-top:8px;">Fechando os olhos...</div>';
 
-    // Animação de deitar (abaixa a câmera e inclina suavemente para o teto)
+    // Animação lenta de deitar (2.2s): primeiro abaixa e inclina a câmera, depois o olho fecha devagar
     const lieStart = performance.now();
-    const lieDur = 900;
-    const targetBedY = Math.max(0.72, savedY - 0.85);
-    const targetPitch = 0.38;
+    const lieDur = 2200;
+    const targetBedY = Math.max(0.68, savedY - 0.92);
+    const targetPitch = 0.52;
 
     function animateLieDown(now) {
       const t = Math.min(1, (now - lieStart) / lieDur);
-      const ease = t * (2 - t);
+      const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+
       if (G.player) {
         G.player.y = savedY + (targetBedY - savedY) * ease;
         G.player.pitch = savedPitch + (targetPitch - savedPitch) * ease;
       }
-      if (t < 1 && G.isSleeping) requestAnimationFrame(animateLieDown);
-    }
-    requestAnimationFrame(animateLieDown);
 
-    // Fecha as pálpebras e mostra o texto
-    requestAnimationFrame(() => {
-      lidTop.style.height = '52vh';
-      lidBot.style.height = '52vh';
-      setTimeout(() => {
+      // Só começa a fechar o olho depois de 30% do movimento de deitar, para dar para ver bem a animação
+      if (t >= 0.30) {
+        const closeT = (t - 0.30) / 0.70;
+        setEyeOpen(1 - closeT);
+      } else {
+        setEyeOpen(1);
+      }
+
+      if (t >= 0.72) {
         overlay.style.pointerEvents = 'auto';
         overlay.style.opacity = '1';
-      }, 400);
-    });
+      }
+
+      if (t < 1 && G.isSleeping) {
+        requestAnimationFrame(animateLieDown);
+      } else {
+        setEyeOpen(0);
+      }
+    }
+    requestAnimationFrame(animateLieDown);
 
     setTimeout(() => {
       let wakeHour;
