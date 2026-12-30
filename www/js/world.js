@@ -1478,8 +1478,8 @@ window.buildWorld = function (scene) {
 
   // Registra as duas camas para interação de dormir em qualquer nível de sono
   window.HOUSE_BEDS = [
-    { x: xR - 1.25, y: floorY + 0.5, z: zF - 1.35, radius: 2.8 },
-    { x: xR - 1.35, y: floorY + 0.5, z: zKitchenWall + 1.15, radius: 2.8 }
+    { x: xR - 1.25, y: floorY + 0.5, z: zF - 1.35, radius: 3.4 },
+    { x: xR - 1.35, y: floorY + 0.5, z: zKitchenWall + 1.15, radius: 3.4 }
   ];
   addBox(0.52, 1.10, 1.20, woodMid, xR - 3.45, floorY + 0.55, zKitchenWall + 0.85, 0, 0, 0, true, false, true);
 
