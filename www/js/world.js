@@ -1432,8 +1432,9 @@ window.buildWorld = function (scene) {
     ledGroup.visible = false;
     scene.add(ledGroup);
 
+    const lampIdx = window.BED_LAMP_GROUPS.length;
     window.BED_LAMP_GROUPS.push({
-      id: 'bed_lamp_' + window.BED_LAMP_GROUPS.length,
+      id: 'bed_lamp_' + lampIdx,
       name: 'Abajur + LEDs da Cama',
       on: false,
       powerWatts: 25, // 15W abajur + 10W fita LED (pré-configurado para conta de luz)
@@ -1445,6 +1446,26 @@ window.buildWorld = function (scene) {
       ledGroup,
       greenGlowLight
     });
+
+    // Hitbox invisível para mira da cama (mostrar apenas botão Dormir)
+    const bedHit = new THREE.Mesh(
+      new THREE.BoxGeometry(w + 0.1, 0.72, len + 0.1),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    bedHit.position.set(cx, floorY + 0.36, cz);
+    bedHit.userData = { interactType: 'bed', bedIndex: lampIdx };
+    scene.add(bedHit);
+    window.BED_INTERACT_MESHES.push(bedHit);
+
+    // Hitbox invisível para mira do abajur (mostrar apenas botão Abajur / LED)
+    const lampHit = new THREE.Mesh(
+      new THREE.BoxGeometry(0.46, 0.62, 0.46),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    lampHit.position.set(nsX, lampBaseY + 0.24, nsZ);
+    lampHit.userData = { interactType: 'lamp', lampIndex: lampIdx };
+    scene.add(lampHit);
+    window.BED_INTERACT_MESHES.push(lampHit);
   }
 
   window.toggleNearestBedLamp = function (px, pz) {
