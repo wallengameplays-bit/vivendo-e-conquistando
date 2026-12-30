@@ -797,9 +797,23 @@
     G.sleepDangerTimer = 0;
     G.stimulantTolerance = Math.min(4, tol + 1);
     G.stimulantLastDay = G.gameDay || 1;
+
+    // Valor calórico realista: cafezinho tira só um tantinho de fome
+    const hungerRelief = type === 'energy' ? 6 : (type === 'coffeeMug' ? 2 : 1);
+    G.hunger = Math.max(0, (G.hunger || 0) - hungerRelief);
+    if (G.hunger < 100) G.hungerDangerTimer = 0;
+
+    const hCircle = document.getElementById('surv-hunger');
+    const hPct = document.getElementById('surv-hunger-pct');
+    if (hCircle) {
+      hCircle.style.setProperty('--pct', String(Math.round(G.hunger)));
+      hCircle.classList.toggle('danger', G.hunger >= 85);
+    }
+    if (hPct) hPct.textContent = Math.round(G.hunger) + '%';
+
     if (typeof showNotification === 'function') {
       const label = type === 'energy' ? '⚡ Energético' : (type === 'coffeeMug' ? '☕ Xícara de Café' : '☕ Café');
-      showNotification(`${label}! Sono -${relief}%`);
+      showNotification(`${label}! Sono -${relief}% • Fome -${hungerRelief}%`);
     }
   };
 
