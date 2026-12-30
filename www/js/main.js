@@ -22,6 +22,17 @@
   if (typeof G.hasAlarmClock !== 'boolean') G.hasAlarmClock = false;
   if (typeof G.alarmHour !== 'number') G.alarmHour = 7;
   if (typeof G.isSleeping !== 'boolean') G.isSleeping = false;
+  if (typeof G.hunger !== 'number') G.hunger = 0;
+  if (typeof G.lastHungerTotalHours !== 'number') {
+    G.lastHungerTotalHours = ((G.gameDay || 1) - 1) * 24 + (typeof G.gameHour === 'number' ? G.gameHour : 8);
+  }
+  if (!G.fridgeStock) {
+    G.fridgeStock = {
+      burger: 2,
+      hotdog: 2,
+      mealPlate: 3
+    };
+  }
 
   // ==================== SISTEMA PRÉ-CONFIGURADO DE ENERGIA (kWh / CONTA DE LUZ) ====================
   if (typeof G.energyKwh !== 'number') G.energyKwh = 0;
@@ -182,6 +193,122 @@
         showNotification('☕ Seu corpo descansou! Efeito do café/energético restaurado.');
       }
     }
+  };
+
+  window.updateHungerSystem = function (dtSec) {
+    if (!G.started) return;
+
+    const currentDay = G.gameDay || 1;
+    const currentHour = typeof G.gameHour === 'number' ? G.gameHour : 8;
+    const totalHoursNow = (currentDay - 1) * 24 + currentHour;
+
+    if (typeof G.lastHungerTotalHours !== 'number' || totalHoursNow < G.lastHungerTotalHours) {
+      G.lastHungerTotalHours = totalHoursNow;
+    }
+
+    const deltaGameHours = Math.max(0, totalHoursNow - G.lastHungerTotalHours);
+    G.lastHungerTotalHours = totalHoursNow;
+
+    // Fome realista baseada no ciclo dia/noite: ~100% a cada 14h de jogo acordado
+    const hungerPerGameHour = 100 / 14;
+    if (deltaGameHours > 0) {
+      G.hunger = Math.max(0, Math.min(100, (G.hunger || 0) + deltaGameHours * hungerPerGameHour));
+    }
+
+    const circleEl = document.getElementById('surv-hunger');
+    const pctEl = document.getElementById('surv-hunger-pct');
+    if (circleEl) {
+      circleEl.classList.remove('hidden');
+      circleEl.style.setProperty('--pct', String(Math.round(G.hunger)));
+      circleEl.classList.toggle('danger', G.hunger >= 85);
+    }
+    if (pctEl) pctEl.textContent = Math.round(G.hunger) + '%';
+  };
+
+  window.eatFood = function (foodKey) {
+    if (!G.fridgeStock || (G.fridgeStock[foodKey] || 0) <= 0) {
+      if (typeof showNotification === 'function') {
+        showNotification('🍽️ Esse alimento acabou na geladeira!');
+      }
+      return false;
+    }
+
+    const foods = {
+      burger: { name: 'Hambúrguer', relief: 32, icon: '🍔' },
+      hotdog: { name: 'Cachorro-quente', relief: 28, icon: '🌭' },
+      mealPlate: { name: 'Prato de Arroz, Feijão e Carne', relief: 45, icon: '🍛' }
+    };
+
+    const item = foods[foodKey];
+    if (!item) return false;
+
+    G.fridgeStock[foodKey] -= 1;
+    G.hunger = Math.max(0, (G.hunger || 0) - item.relief);
+
+    const circleEl = document.getElementById('surv-hunger');
+    const pctEl = document.getElementById('surv-hunger-pct');
+    if (circleEl) {
+      circleEl.style.setProperty('--pct', String(Math.round(G.hunger)));
+      circleEl.classList.toggle('danger', G.hunger >= 85);
+    }
+    if (pctEl) pctEl.textContent = Math.round(G.hunger) + '%';
+
+    if (typeof showNotification === 'function') {
+      showNotification(`${item.icon} Você comeu ${item.name}! Fome -${item.relief}%`);
+    }
+    if (typeof window.saveGame === 'function') window.saveGame();
+    if (typeof window.renderFridgeModal === 'function') window.renderFridgeModal();
+    return true;
+  };
+
+  window.openFridgeModal = function () {
+    let modal = document.getElementById('fridge-modal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'fridge-modal';
+      modal.className = 'modal';
+      modal.innerHTML =
+        '<div class="modal-card" style="max-width:360px;width:90vw;text-align:left;padding:16px;display:flex;flex-direction:column;gap:10px;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;">' +
+        '<h3 style="margin:0;">🧊 Geladeira</h3>' +
+        '<button id="close-fridge-x" class="btn" style="padding:4px 10px;background:#dc2626;">✕</button>' +
+        '</div>' +
+        '<div id="fridge-hunger-info" style="font-size:12px;color:#fbbf24;font-weight:700;"></div>' +
+        '<div id="fridge-items-list" style="display:flex;flex-direction:column;gap:8px;"></div>' +
+        '</div>';
+      document.body.appendChild(modal);
+      document.getElementById('close-fridge-x').onclick = () => modal.classList.add('hidden');
+    }
+    modal.classList.remove('hidden');
+    window.renderFridgeModal();
+  };
+
+  window.renderFridgeModal = function () {
+    const info = document.getElementById('fridge-hunger-info');
+    const list = document.getElementById('fridge-items-list');
+    if (!list) return;
+    if (info) info.textContent = `Fome atual: ${Math.round(G.hunger || 0)}%`;
+
+    const stock = G.fridgeStock || { burger: 0, hotdog: 0, mealPlate: 0 };
+    const entries = [
+      { key: 'burger', icon: '🍔', name: 'Hambúrguer', relief: 32, qty: stock.burger || 0 },
+      { key: 'hotdog', icon: '🌭', name: 'Cachorro-quente', relief: 28, qty: stock.hotdog || 0 },
+      { key: 'mealPlate', icon: '🍛', name: 'Prato de Arroz, Feijão e Carne', relief: 45, qty: stock.mealPlate || 0 }
+    ];
+
+    list.innerHTML = entries.map((it) => `
+      <div style="display:flex;justify-content:space-between;align-items:center;background:rgba(15,23,42,0.85);border:1px solid #334155;border-radius:8px;padding:8px 10px;">
+        <div>
+          <div style="font-size:13px;font-weight:700;color:#f8fafc;">${it.icon} ${it.name}</div>
+          <div style="font-size:11px;color:#94a3b8;">Saciedade: -${it.relief}% fome • Restam: ${it.qty}</div>
+        </div>
+        <button class="btn ${it.qty > 0 ? 'btn-green' : ''}" data-eat-food="${it.key}" ${it.qty <= 0 ? 'disabled style="opacity:0.45;padding:6px 10px;font-size:12px;"' : 'style="padding:6px 10px;font-size:12px;"'}>Comer</button>
+      </div>
+    `).join('');
+
+    list.querySelectorAll('[data-eat-food]').forEach((btn) => {
+      btn.onclick = () => window.eatFood(btn.getAttribute('data-eat-food'));
+    });
   };
 
   window.updateSleepSystem = function (dtSec) {
@@ -423,6 +550,9 @@
         G.sleep = 0;
       }
       G.sleepDangerTimer = 0;
+      // Dormindo a fome avança mais devagar (~3.2% por hora dormida)
+      G.hunger = Math.max(0, Math.min(100, (G.hunger || 0) + sleptHours * 3.2));
+      G.lastHungerTotalHours = (G.gameDay - 1) * 24 + G.gameHour;
 
       if (typeof window.saveGame === 'function') window.saveGame();
 
