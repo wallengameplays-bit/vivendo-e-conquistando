@@ -164,7 +164,7 @@
       for (let i = 0; i < beds.length; i++) {
         const b = beds[i];
         const dist = Math.hypot(pos.x - b.x, pos.z - b.z);
-        if (dist <= (b.radius || 2.8)) {
+        if (dist <= (b.radius || 3.4)) {
           nearBed = true;
           break;
         }
