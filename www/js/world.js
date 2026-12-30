@@ -1432,10 +1432,13 @@ window.buildWorld = function (scene) {
     scene.add(ledGroup);
 
     window.BED_LAMP_GROUPS.push({
+      id: 'bed_lamp_' + window.BED_LAMP_GROUPS.length,
+      name: 'Abajur + LEDs da Cama',
       on: false,
+      powerWatts: 25, // 15W abajur + 10W fita LED (pré-configurado para conta de luz)
       x: nsX,
       z: nsZ,
-      radius: 2.8,
+      radius: 3.4,
       lampLight,
       shadeMat,
       ledGroup,
