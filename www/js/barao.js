@@ -471,28 +471,28 @@ window.criarBarao = function (THREE, scene, x = -17.3, z = -15.1, graus = -32) {
 // Uso: criarBarao76Novo(THREE, scene, x, z, graus);
 window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = -32, opts = null) {
   const isPlayable = !!(opts && opts.playable);
-  const lam = (cor, side = THREE.FrontSide) =>
-    new THREE.MeshLambertMaterial({ color: cor, side });
+  const lam = (cor, side = THREE.FrontSide, em = 0x000000) =>
+    new THREE.MeshLambertMaterial({ color: cor, emissive: em, side });
   const pho = (cor, spec = 0x555555, shin = 50, em = 0x000000, side = THREE.FrontSide) =>
     new THREE.MeshPhongMaterial({ color: cor, specular: spec, shininess: shin, emissive: em, side });
 
   const mat = {
     lataria: pho(0x1d7033, 0xa2e6aa, 72, 0x031107),
     preto: lam(0x181a1d),
-    grafite: pho(0x2b2f36, 0x4b525c, 22),
+    grafite: lam(0x2b2f36),
     borracha: lam(0x292b2f),
     pneu: lam(0x1c1d1f),
     cromo: pho(0xe4e8ee, 0xffffff, 120, 0x16191e),
-    aco: pho(0xb0b7c0, 0xeeeeee, 65),
+    aco: lam(0xb0b7c0),
     couro: lam(0xc68e54),
     couroEsc: lam(0xa26c3b),
     costura: lam(0x452a15),
-    laranja: pho(0xe87b12, 0xffd5a0, 65, 0x240f00),
-    vermelho: pho(0xc21e1a, 0xff9a8a, 65, 0x220404),
-    farol: pho(0xf5f4e8, 0xffffff, 120, 0x2b2a1e),
+    laranja: lam(0xe87b12, THREE.FrontSide, 0x240f00),
+    vermelho: lam(0xc21e1a, THREE.FrontSide, 0x220404),
+    farol: lam(0xf5f4e8, THREE.FrontSide, 0x2b2a1e),
     motor: lam(0x6d7278),
-    tampaValv: pho(0x1e5c9e, 0x86baf0, 58),
-    espelho: pho(0xbfd3df, 0xffffff, 130, 0x202b33),
+    tampaValv: lam(0x1e5c9e),
+    espelho: lam(0xbfd3df, THREE.FrontSide, 0x202b33),
     vidro: new THREE.MeshPhongMaterial({
       color: 0x699fb0, specular: 0xffffff, shininess: 145,
       transparent: true, opacity: 0.36, depthWrite: false, side: THREE.DoubleSide
@@ -737,26 +737,44 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
     return [...s].sort((a, b) => a - b);
   };
 
+  const ptLat = (s, v, y, ehDiant = false, ehTras = false, offX = 0) => {
+    const tF = ehDiant ? Math.max(0, (v - 1.66) / (2.04 - 1.66)) : 0;
+    const tT = ehTras ? Math.max(0, (-1.66 - v) / 0.36) : 0;
+    const z = v + tF * (zFrente(y) - 2.04) + tT * (zTraseira(y) + 2.02);
+    return [s * (meia(v) * perfil(y) + offX), y, z];
+  };
   function lado(s, z0, z1, alvo, ehDiant = false, ehTras = false) {
     por(grade(passos(z0, z1).map(v => {
       const lo = base(v), hi = cintura(v);
       const ys = [lo, ...[0.39, 0.54, 0.68, 0.72, 0.80].map(y => Math.min(Math.max(y, lo), hi)), hi];
-      const tF = ehDiant ? Math.max(0, (v - 1.66) / (2.04 - 1.66)) : 0;
-      const tT = ehTras ? Math.max(0, (-1.66 - v) / 0.36) : 0;
-      const zDe = y => v + tF * (zFrente(y) - 2.04) + tT * (zTraseira(y) + 2.02);
-      const linha = ys.map(y => [s * meia(v) * perfil(y), y, zDe(y)]);
-      const bx = meia(v) * perfil(hi), zH = zDe(hi);
-      linha.push([s * (bx - 0.012), hi + 0.020, zH], [s * (bx - 0.036), hi + 0.032, zH]);
+      const linha = ys.map(y => ptLat(s, v, y, ehDiant, ehTras, 0));
+      const pHi = ptLat(s, v, hi, ehDiant, ehTras, 0);
+      const bx = meia(v) * perfil(hi);
+      linha.push([s * (bx - 0.012), hi + 0.020, pHi[2]], [s * (bx - 0.036), hi + 0.032, pHi[2]]);
       return linha;
     }), s > 0), 'lataria', alvo);
   }
+  function ladoInterno(s, z0, z1, alvo, cor = 'grafite', ehDiant = false, ehTras = false, off = -0.014) {
+    por(grade(passos(z0, z1).map(v => {
+      const lo = base(v), hi = cintura(v);
+      const ys = [lo, ...[0.39, 0.54, 0.68, 0.72, 0.80].map(y => Math.min(Math.max(y, lo), hi)), hi];
+      const linha = ys.map(y => ptLat(s, v, y, ehDiant, ehTras, off));
+      const pHi = ptLat(s, v, hi, ehDiant, ehTras, off);
+      const bx = meia(v) * perfil(hi) + off;
+      linha.push([s * (bx - 0.012), hi + 0.010, pHi[2]], [s * (bx - 0.036), hi + 0.020, pHi[2]]);
+      return linha;
+    }), !(s > 0)), cor, alvo);
+  }
 
-  // ===== painéis frontal e traseiro seguindo exatamente o bico tubarão =====
+  // ===== painéis frontal e traseiro (com face interna para não ficar transparente no cofre/porta-malas) =====
   const ysF = [0.29, 0.37, 0.44, 0.50, 0.61, 0.71, 0.735];
   const usP = [-1, -0.65, -0.25, 0, 0.25, 0.65, 1];
   por(grade(ysF.map(y => usP.map(u => [u * meia(2.04) * perfil(y), y, zFrente(y)])), true), 'lataria');
+  por(grade(ysF.map(y => usP.map(u => [u * (meia(2.04) * perfil(y) - 0.010), y, zFrente(y) - 0.018])), false), 'grafite');
+  por(caixa(1.36, 0.04, 0.06), 'grafite', carro, [0, 0.72, 2.01]);
   const ysT = [0.34, 0.46, 0.58, 0.68, 0.80, 0.825];
   por(grade(ysT.map(y => usP.map(u => [u * meia(-2.02) * perfil(y), y, zTraseira(y)])), false), 'lataria');
+  por(grade(ysT.map(y => usP.map(u => [u * (meia(-2.02) * perfil(y) - 0.010), y, zTraseira(y) + 0.018])), true), 'grafite');
 
   // ===== laterais, portas com fresta rebaixada, frisos cromados e retrovisores =====
   const portas = [];
@@ -768,14 +786,72 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
     }
     por(tubo(pts, 0.007, 4), 'cromo', alvo);
   };
+  let portinhola = null;
+  let portinholaPos = null;
   [1, -1].forEach(s => {
     const n = s > 0 ? 'esq' : 'dir';
     const pl = grupo('paralama_diant_' + n);
     lado(s, 0.73, 2.04, pl, true, false);
+    ladoInterno(s, 0.73, 2.04, pl, 'grafite', true, false, -0.014);
     frisoLat(s, 0.75, 1.94, pl);
 
     const lt = grupo('lateral_tras_' + n);
-    lado(s, -2.02, -0.59, lt, false, true);
+    if (s > 0 && isPlayable) {
+      // vão real da portinhola do tanque logo abaixo do friso cromado (sem atravessar a caixa de roda)
+      const FZ0 = -1.79, FZ1 = -1.66, FY0 = 0.562, FY1 = 0.682, FDEPTH = 0.068;
+      const faixaLat = (z0, z1, getYs, cor, off, flip, comTopo) => {
+        por(grade(passos(z0, z1).map(v => {
+          const lo = base(v), hi = cintura(v);
+          const linha = getYs(lo, hi).map(y => ptLat(1, v, y, false, true, off));
+          if (comTopo) {
+            const pHi = ptLat(1, v, hi, false, true, off);
+            const bx = meia(v) * perfil(hi) + off;
+            linha.push([bx - 0.012, hi + (off < 0 ? 0.010 : 0.020), pHi[2]], [bx - 0.036, hi + (off < 0 ? 0.020 : 0.032), pHi[2]]);
+          }
+          return linha;
+        }), flip), cor, lt);
+      };
+      const ysFull = (lo, hi) => [lo, ...[0.39, 0.54, FY0, FY1, 0.72, 0.80].map(y => Math.min(Math.max(y, lo), hi)), hi];
+      const ysBot = (lo) => [lo, 0.39, 0.54, FY0];
+      const ysTop = (_, hi) => [FY1, 0.72, 0.80, hi];
+      faixaLat(-2.02, FZ0, ysFull, 'lataria', 0, true, true);
+      faixaLat(FZ1, -0.59, ysFull, 'lataria', 0, true, true);
+      faixaLat(FZ0, FZ1, ysBot, 'lataria', 0, true, false);
+      faixaLat(FZ0, FZ1, ysTop, 'lataria', 0, true, true);
+      faixaLat(-2.02, FZ0, ysFull, 'preto', -0.014, false, true);
+      faixaLat(FZ1, -0.59, ysFull, 'preto', -0.014, false, true);
+      faixaLat(FZ0, FZ1, ysBot, 'preto', -0.014, false, false);
+      faixaLat(FZ0, FZ1, ysTop, 'preto', -0.014, false, true);
+
+      // nicho/cavidade interna escura do bocal
+      const vsC = [FZ0, (FZ0 + FZ1) * 0.5, FZ1];
+      const ysC = [FY0, (FY0 + FY1) * 0.5, FY1];
+      por(grade(vsC.map(v => ysC.map(y => ptLat(1, v, y, false, true, -FDEPTH))), true), 'preto', lt);
+      por(grade(vsC.map(v => [ptLat(1, v, FY1, false, true, 0), ptLat(1, v, FY1, false, true, -FDEPTH)]), false), 'preto', lt);
+      por(grade(vsC.map(v => [ptLat(1, v, FY0, false, true, 0), ptLat(1, v, FY0, false, true, -FDEPTH)]), true), 'preto', lt);
+      por(grade(ysC.map(y => [ptLat(1, FZ0, y, false, true, 0), ptLat(1, FZ0, y, false, true, -FDEPTH)]), false), 'preto', lt);
+      por(grade(ysC.map(y => [ptLat(1, FZ1, y, false, true, 0), ptLat(1, FZ1, y, false, true, -FDEPTH)]), true), 'preto', lt);
+
+      // portinhola curva rente à carroceria, articulada na borda dianteira (FZ1)
+      portinholaPos = ptLat(1, FZ1, (FY0 + FY1) * 0.5, false, true, 0);
+      portinhola = grupo('portinhola_tanque', carro, portinholaPos);
+      const vsP = [FZ0 + 0.004, (FZ0 + FZ1) * 0.5, FZ1 - 0.004];
+      const ysP = [FY0 + 0.004, (FY0 + FY1) * 0.5, FY1 - 0.004];
+      por(grade(vsP.map(v => ysP.map(y => ptLat(1, v, y, false, true, 0.002))), true), 'lataria', portinhola);
+      por(grade(vsP.map(v => ysP.map(y => ptLat(1, v, y, false, true, -0.006))), false), 'preto', portinhola);
+      por(grade(vsP.map(v => [ptLat(1, v, ysP[2], false, true, 0.002), ptLat(1, v, ysP[2], false, true, -0.006)]), true), 'preto', portinhola);
+      por(grade(vsP.map(v => [ptLat(1, v, ysP[0], false, true, 0.002), ptLat(1, v, ysP[0], false, true, -0.006)]), false), 'preto', portinhola);
+      por(grade(ysP.map(y => [ptLat(1, vsP[0], y, false, true, 0.002), ptLat(1, vsP[0], y, false, true, -0.006)]), true), 'preto', portinhola);
+      por(grade(ysP.map(y => [ptLat(1, vsP[2], y, false, true, 0.002), ptLat(1, vsP[2], y, false, true, -0.006)]), false), 'preto', portinhola);
+      const pNotch = ptLat(1, FZ0 + 0.016, (FY0 + FY1) * 0.5, false, true, 0.003);
+      por(caixa(0.005, 0.030, 0.008), 'preto', portinhola, pNotch);
+    } else {
+      lado(s, -2.02, -0.59, lt, false, true);
+      ladoInterno(s, -2.02, -0.59, lt, 'preto', false, true, -0.014);
+    }
+    // forro interno da lateral traseira dentro da cabine
+    por(caixa(0.026, 0.56, 0.76), 'couro', lt, [s * 0.706, 0.59, -0.97]);
+    por(caixa(0.042, 0.045, 0.78), 'couroEsc', lt, [s * 0.715, 0.885, -0.97]);
     frisoLat(s, -1.94, -0.61, lt);
 
     // fundo preto recuado nos vãos das portas (fresta real, sem vazar forro na coluna B)
@@ -785,11 +861,17 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
 
     const porta = grupo('porta_' + n, carro, [s * 0.75, 0, 0.715]);
     lado(s, -0.568, 0.712, porta);
+    // lado interno pintado + batentes/bordas da porta (elimina transparência por dentro)
+    ladoInterno(s, -0.568, 0.712, porta, 'lataria', false, false, -0.014);
+    por(caixa(0.044, 0.63, 0.014), 'lataria', porta, [s * 0.742, 0.585, 0.705]);
+    por(caixa(0.044, 0.63, 0.014), 'lataria', porta, [s * 0.742, 0.585, -0.561]);
+    por(caixa(0.044, 0.018, 1.27), 'preto', porta, [s * 0.732, 0.272, 0.072]);
     frisoLat(s, -0.56, 0.70, porta);
-    // forro interno da porta com apoio de braço
-    por(caixa(0.028, 0.48, 1.12), 'couro', porta, [s * 0.692, 0.59, 0.09]);
-    por(caixa(0.06, 0.048, 0.30), 'couroEsc', porta, [s * 0.66, 0.57, 0.04]);
-    por(caixa(0.018, 0.065, 0.02), 'cromo', porta, [s * 0.675, 0.67, 0.34]);
+    // forro interno da porta cobrindo toda a folha, com friso superior e apoio de braço
+    por(caixa(0.028, 0.56, 1.24), 'couro', porta, [s * 0.708, 0.59, 0.072]);
+    por(caixa(0.042, 0.044, 1.25), 'couroEsc', porta, [s * 0.715, 0.886, 0.072]);
+    por(caixa(0.056, 0.048, 0.30), 'couroEsc', porta, [s * 0.672, 0.56, 0.04]);
+    por(caixa(0.018, 0.065, 0.022), 'cromo', porta, [s * 0.688, 0.67, 0.34]);
     // maçaneta cromada externa
     por(caixa(0.012, 0.040, 0.145), 'preto', porta, [s * 0.768, 0.785, -0.39]);
     por(caixa(0.026, 0.020, 0.125), 'cromo', porta, [s * 0.782, 0.785, -0.39]);
@@ -803,16 +885,17 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
     EIXOS.forEach(e => {
       const aneis = [[0, -0.042], [0.006, 0.026], [0.042, 0.018], [0.072, -0.002]].map(([dr, sai]) => {
         const l = [];
-        for (let i = 0; i <= 14; i++) {
-          const a = -0.05 + i / 14 * (Math.PI + 0.1), r = RA + dr;
+        for (let i = 0; i <= 12; i++) {
+          const a = -0.05 + i / 12 * (Math.PI + 0.1), r = RA + dr;
           const y = CY + Math.sin(a) * r, v = e + Math.cos(a) * r;
           l.push([s * (meia(v) * perfil(y) + sai), y, v]);
         }
         return l;
       });
       por(grade(aneis, s > 0), 'lataria');
-      por(caixa(0.03, 0.44, 0.78), 'preto', carro, [s * 0.47, 0.48, e]);
-      por(caixa(0.28, 0.03, 0.78), 'preto', carro, [s * 0.60, 0.68, e]);
+      const corCaixa = e > 0 ? 'grafite' : 'preto';
+      por(caixa(0.03, 0.42, 0.78), corCaixa, carro, [s * 0.49, 0.48, e]);
+      por(caixa(0.28, 0.03, 0.78), corCaixa, carro, [s * 0.61, 0.68, e]);
     });
 
     // curvas compartilhadas do teto e coluna A (vedação exata sem brechas)
@@ -1074,7 +1157,8 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
 
   // ===== interior caramelo clássico + painel texturizado =====
   por(caixa(1.42, 0.03, 2.16), 'preto', carro, [0, 0.29, -0.32]);
-  por(caixa(1.46, 0.58, 0.03), 'preto', carro, [0, 0.58, 0.77]);
+  por(caixa(1.42, 0.64, 0.03), 'grafite', carro, [0, 0.60, 0.77]);
+  por(caixa(1.48, 0.29, 0.03), 'grafite', carro, [0, 0.705, 0.77]);
   por(caixa(1.42, 0.56, 0.03), 'preto', carro, [0, 0.58, -1.34]);
   por(caixa(1.40, 0.03, 0.22), 'couroEsc', carro, [0, 0.885, -1.25]);
   // túnel de transmissão, console e alavanca de câmbio / freio de mão (no jogável o car.js anima as alavancas)
@@ -1175,7 +1259,7 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
   const pneuGeo = torno([
     [0.185, -0.092], [0.26, -0.096], [0.292, -0.068], [0.30, 0],
     [0.292, 0.068], [0.26, 0.096], [0.185, 0.092]
-  ], 18, true);
+  ], 14, true);
   const rodas = [], molde = {};
   [[1, 1.18], [-1, 1.18], [1, -1.215], [-1, -1.215]].forEach(([s, e], i) => {
     const suporte = grupo('roda_' + i, carro, [s * 0.665, CY, e]);
@@ -1202,7 +1286,7 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
   });
 
   // ===== materialização das malhas =====
-  const comSombra = ['lataria', 'pneu'];
+  const comSombra = ['lataria'];
   baldes.forEach((cores, alvo) => {
     Object.keys(cores).forEach(cor => {
       const geo = new THREE.BufferGeometry();
@@ -1235,14 +1319,47 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
   if (opts && typeof opts.cor === 'number') {
     aplicarCor(opts.cor);
   }
+  const clonarPeca = (partId) => {
+    const mapa = {
+      doorL: { src: portas[0], rotZ: Math.PI / 2, floorY: 0.07 },
+      doorR: { src: portas[1], rotZ: -Math.PI / 2, floorY: 0.07 },
+      hood: { src: capo, rotZ: 0, floorY: 0.065 },
+      trunk: { src: tampa, rotZ: 0, floorY: 0.065 },
+      frontBumper: { src: paraD, rotZ: 0, floorY: 0.065 },
+      rearBumper: { src: paraT, rotZ: 0, floorY: 0.065 },
+      wheelFL: { src: rodas[0] && rodas[0].giro, rotZ: Math.PI / 2, floorY: 0.125 },
+      wheelFR: { src: rodas[0] && rodas[0].giro, rotZ: Math.PI / 2, floorY: 0.125 },
+      wheelRL: { src: rodas[0] && rodas[0].giro, rotZ: Math.PI / 2, floorY: 0.125 },
+      wheelRR: { src: rodas[0] && rodas[0].giro, rotZ: Math.PI / 2, floorY: 0.125 }
+    };
+    const cfg = mapa[partId];
+    if (!cfg || !cfg.src) return null;
+    const holder = new THREE.Group();
+    const inner = cfg.src.clone(true);
+    inner.position.set(0, 0, 0);
+    inner.rotation.set(0, 0, cfg.rotZ);
+    inner.scale.set(1, 1, 1);
+    holder.add(inner);
+    holder.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(holder);
+    if (!box.isEmpty()) {
+      const cx = (box.min.x + box.max.x) * 0.5;
+      const cz = (box.min.z + box.max.z) * 0.5;
+      inner.position.set(-cx, -box.min.y - cfg.floorY, -cz);
+    }
+    return holder;
+  };
   carro.userData = {
     rodas, portas, capo, tampa, volante,
+    portinhola,
+    portinholaPos,
     parachoque_diant: paraD,
     parachoque_tras: paraT,
     lentesFarol,
     lanternas,
     painelMesh,
     mat,
+    clonarPeca,
     abrirCapo: v => { capo.rotation.x = v ? -0.88 : 0; if (!isPlayable) [motor, bateria, radiador].forEach(g => g.visible = v); },
     abrirPortaMalas: v => { tampa.rotation.x = v ? 0.95 : 0; if (!isPlayable) estepe.visible = v; },
     abrirPorta: (i, v) => { if (portas[i]) portas[i].rotation.y = v ? (i === 0 ? -1.0 : 1.0) : 0; },
