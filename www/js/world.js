@@ -3630,76 +3630,321 @@ window.buildWorld = function (scene) {
     G.interactables.push(deskTop);
     detranGroup.add(deskTop);
 
-    // Atendente 3D atrás do balcão (com braços e rosto)
+    // Atendente 3D Laura atrás do balcão (reutiliza modelo feminino de character.js)
     const attendant = new THREE.Group();
     attendant.position.set(0, 0.2, 3.25);
 
-    const skinMat = new THREE.MeshLambertMaterial({ color: 0xf1c27d });
-    const hairMat = new THREE.MeshLambertMaterial({ color: 0x1f2937 });
-    const shirtMat = new THREE.MeshLambertMaterial({ color: 0x2563eb });
-    const pantsMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
-    const mouthMat = new THREE.MeshBasicMaterial({ color: 0xb91c1c });
+    function makeLauraHairStrand(pts, rStart, rEnd, mat) {
+      const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p[0], p[1], p[2])));
+      const segs = 10;
+      const rads = 6;
+      const geo = new THREE.TubeGeometry(curve, segs, 1, rads, false);
+      const pos = geo.attributes.position;
+      const v = new THREE.Vector3();
+      for (let i = 0; i <= segs; i++) {
+        const t = i / segs;
+        const center = curve.getPointAt(t);
+        const rad = rStart * (1 - t) + rEnd * t;
+        for (let j = 0; j <= rads; j++) {
+          const idx = i * (rads + 1) + j;
+          v.fromBufferAttribute(pos, idx).sub(center).multiplyScalar(rad).add(center);
+          pos.setXYZ(idx, v.x, v.y, v.z);
+        }
+      }
+      geo.computeVertexNormals();
+      return new THREE.Mesh(geo, mat);
+    }
 
-    const aLegs = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.78, 0.24), pantsMat);
-    aLegs.position.set(0, 0.39, 0);
-    attendant.add(aLegs);
+    function makeLauraBadgeTex() {
+      const cv = document.createElement('canvas');
+      cv.width = 256;
+      cv.height = 356;
+      const ctx = cv.getContext('2d');
 
-    const aTorso = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.62, 0.26), shirtMat);
-    aTorso.position.set(0, 1.08, 0);
-    attendant.add(aTorso);
+      // Fundo do cartão plástico
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(0, 0, 256, 356);
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(3, 3, 250, 350);
 
-    // Braços (ombro/manga + antebraço/mão)
-    [-0.31, 0.31].forEach((ax) => {
-      const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.26, 0.16), shirtMat);
-      sleeve.position.set(ax, 1.24, 0);
-      attendant.add(sleeve);
+      // Furo do prendedor
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(98, 10, 60, 12);
 
-      const forearm = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.34, 0.12), skinMat);
-      forearm.position.set(ax, 0.96, -0.02);
-      attendant.add(forearm);
-    });
+      // Faixa superior DETRAN
+      const hdr = ctx.createLinearGradient(0, 28, 0, 96);
+      hdr.addColorStop(0, '#1d4ed8');
+      hdr.addColorStop(1, '#1e40af');
+      ctx.fillStyle = hdr;
+      ctx.fillRect(6, 28, 244, 68);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(6, 92, 244, 6);
 
-    // Crachá
-    const badge = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.06, 0.02), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
-    badge.position.set(0.11, 1.18, -0.14);
-    attendant.add(badge);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 40px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('DETRAN', 128, 62);
 
-    // Cabeça + cabelo
-    const aHead = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.34, 0.30), skinMat);
-    aHead.position.set(0, 1.56, 0);
-    attendant.add(aHead);
+      // Moldura da foto 3x4 da Laura
+      ctx.fillStyle = '#dbeafe';
+      ctx.fillRect(58, 112, 140, 132);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(58, 112, 140, 132);
+      ctx.clip();
 
-    const aHairTop = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.14, 0.33), hairMat);
-    aHairTop.position.set(0, 1.72, 0.01);
-    attendant.add(aHairTop);
+      // Cabelo traseiro castanho + reflexos loiros
+      ctx.fillStyle = '#5a3820';
+      ctx.beginPath();
+      ctx.ellipse(128, 178, 42, 52, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillRect(88, 175, 80, 74);
 
-    const aHairBack = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.42, 0.12), hairMat);
-    aHairBack.position.set(0, 1.52, 0.14);
-    attendant.add(aHairBack);
+      // Ombros e gola da blusa azul
+      ctx.fillStyle = '#2563eb';
+      ctx.beginPath();
+      ctx.ellipse(128, 248, 56, 36, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#1d4ed8';
+      ctx.beginPath();
+      ctx.moveTo(106, 222);
+      ctx.lineTo(128, 244);
+      ctx.lineTo(150, 222);
+      ctx.closePath();
+      ctx.fill();
 
-    // Rosto (virado para -Z, de frente para o jogador)
-    [-0.07, 0.07].forEach((ex) => {
-      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.045, 0.02), eyeMat);
-      eye.position.set(ex, 1.58, -0.155);
-      attendant.add(eye);
+      // Pescoço e rosto
+      ctx.fillStyle = '#dfa866';
+      ctx.fillRect(114, 198, 28, 30);
+      ctx.fillStyle = '#f1c27d';
+      ctx.beginPath();
+      ctx.ellipse(128, 174, 28, 34, 0, 0, Math.PI * 2);
+      ctx.fill();
 
-      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.016, 0.02), hairMat);
-      brow.position.set(ex, 1.625, -0.155);
-      attendant.add(brow);
-    });
+      // Bochechas suaves
+      ctx.fillStyle = 'rgba(220, 110, 110, 0.22)';
+      ctx.beginPath();
+      ctx.arc(110, 184, 7, 0, Math.PI * 2);
+      ctx.arc(146, 184, 7, 0, Math.PI * 2);
+      ctx.fill();
 
-    const nose = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.055, 0.035), new THREE.MeshLambertMaterial({ color: 0xdca563 }));
-    nose.position.set(0, 1.535, -0.165);
-    attendant.add(nose);
+      // Olhos, sobrancelhas, nariz e sorriso
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.ellipse(116, 172, 6, 4.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(140, 172, 6, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.arc(116, 172, 3, 0, Math.PI * 2);
+      ctx.arc(140, 172, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(117.2, 170.8, 1.1, 0, Math.PI * 2);
+      ctx.arc(141.2, 170.8, 1.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#472a18';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(108, 163); ctx.quadraticCurveTo(116, 159, 123, 162);
+      ctx.moveTo(133, 162); ctx.quadraticCurveTo(140, 159, 148, 163);
+      ctx.stroke();
+      ctx.strokeStyle = '#c88c4b';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(128, 175); ctx.lineTo(126, 184); ctx.lineTo(130, 185);
+      ctx.stroke();
+      ctx.strokeStyle = '#b45353';
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.arc(128, 190, 8, 0.2, Math.PI - 0.2);
+      ctx.stroke();
 
-    const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.024, 0.02), mouthMat);
-    mouth.position.set(0, 1.48, -0.155);
-    attendant.add(mouth);
+      // Cabelo castanho frontal + mechas loiras emoldurando o rosto
+      ctx.fillStyle = '#5a3820';
+      ctx.beginPath();
+      ctx.ellipse(128, 146, 33, 20, 0, Math.PI, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(96, 148);
+      ctx.quadraticCurveTo(92, 195, 98, 240);
+      ctx.lineTo(106, 240);
+      ctx.quadraticCurveTo(101, 190, 107, 152);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(160, 148);
+      ctx.quadraticCurveTo(164, 195, 158, 240);
+      ctx.lineTo(150, 240);
+      ctx.quadraticCurveTo(155, 190, 149, 152);
+      ctx.closePath();
+      ctx.fill();
+
+      // Mechas loiras visíveis na foto
+      ctx.strokeStyle = '#e5c176';
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(105, 146); ctx.quadraticCurveTo(97, 188, 102, 232);
+      ctx.moveTo(151, 146); ctx.quadraticCurveTo(159, 188, 154, 232);
+      ctx.stroke();
+      ctx.strokeStyle = '#eed496';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(109, 144); ctx.quadraticCurveTo(102, 178, 105, 214);
+      ctx.moveTo(147, 144); ctx.quadraticCurveTo(154, 178, 151, 214);
+      ctx.stroke();
+
+      ctx.restore();
+      ctx.strokeStyle = '#1e3a8a';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(58, 112, 140, 132);
+
+      // Nome e cargo
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 42px sans-serif';
+      ctx.fillText('LAURA', 128, 276);
+
+      ctx.fillStyle = '#1d4ed8';
+      ctx.font = 'bold 19px sans-serif';
+      ctx.fillText('ATENDENTE', 128, 305);
+
+      // Mini código de barras
+      const bars = [4, 2, 5, 2, 3, 6, 2, 4, 2, 3, 5, 2, 2, 4, 3, 6, 2, 3, 4];
+      let bx = 56;
+      ctx.fillStyle = '#1e293b';
+      for (let i = 0; i < bars.length; i++) {
+        if (i % 2 === 0) ctx.fillRect(bx, 322, bars[i] * 2.1, 20);
+        bx += bars[i] * 2.1 + 3.2;
+        if (bx > 198) break;
+      }
+
+      return new THREE.CanvasTexture(cv);
+    }
+
+    let lauraBuilt = false;
+    function tryBuildLaura() {
+      if (lauraBuilt || !window.GameCharacter || typeof window.GameCharacter.buildMesh !== 'function') return;
+      lauraBuilt = true;
+
+      const laura = window.GameCharacter.buildMesh({
+        gender: 'female',
+        hairStyle: 'long',
+        outfit: 'pants',
+        skin: 0xf1c27d,
+        hair: 0x5a3820,
+        shirt: 0x2563eb,
+        pants: 0x1e293b,
+        shoes: 0x111827
+      });
+      laura.name = 'DetranAttendantLaura';
+      laura.scale.set(1.02, 1.02, 1.02);
+      // Vira para -Z (de frente para o balcão e para o jogador)
+      laura.rotation.y = Math.PI;
+      attendant.add(laura);
+
+      const u = laura.userData || {};
+
+      // Postura acolhedora atrás do balcão (sem atravessar o tampo)
+      if (u.armL) u.armL.rotation.set(-0.22, 0, -0.08);
+      if (u.elbowL) u.elbowL.rotation.set(-0.48, 0, 0);
+      if (u.armR) u.armR.rotation.set(-0.18, 0, 0.08);
+      if (u.elbowR) u.elbowR.rotation.set(-0.34, 0, 0);
+      if (u.head) u.head.rotation.x = 0.02;
+
+      // Mechas loiras esculpidas no cabelo longo castanho
+      if (u.head) {
+        const blondeMat = new THREE.MeshLambertMaterial({ color: 0xe2be74 });
+        const honeyMat = new THREE.MeshLambertMaterial({ color: 0xd1a85c });
+        [-1, 1].forEach((side) => {
+          // Mechas frontais emoldurando o rosto
+          u.head.add(makeLauraHairStrand([
+            [side * 0.066, 0.212, 0.056],
+            [side * 0.094, 0.162, 0.036],
+            [side * 0.106, 0.088, 0.057],
+            [side * 0.102, 0.006, 0.064],
+            [side * 0.104, -0.068, 0.051],
+            [side * 0.109, -0.128, 0.026]
+          ], 0.011, 0.0035, blondeMat));
+
+          u.head.add(makeLauraHairStrand([
+            [side * 0.084, 0.194, 0.024],
+            [side * 0.108, 0.126, 0.020],
+            [side * 0.112, 0.042, 0.024],
+            [side * 0.114, -0.048, 0.014],
+            [side * 0.116, -0.122, -0.002]
+          ], 0.009, 0.003, honeyMat));
+
+          // Mechas laterais atrás
+          u.head.add(makeLauraHairStrand([
+            [side * 0.052, 0.205, -0.072],
+            [side * 0.078, 0.112, -0.126],
+            [side * 0.086, -0.012, -0.146],
+            [side * 0.092, -0.155, -0.148]
+          ], 0.012, 0.004, honeyMat));
+        });
+        // Mecha central suave na parte de trás
+        u.head.add(makeLauraHairStrand([
+          [0.006, 0.208, -0.092],
+          [0.012, 0.102, -0.148],
+          [0.004, -0.025, -0.162],
+          [-0.006, -0.158, -0.156]
+        ], 0.013, 0.004, blondeMat));
+      }
+
+      // Cordão + prendedor metálico + crachá com foto e nome LAURA
+      if (u.torso) {
+        const lanyardMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+        const metalMat = new THREE.MeshLambertMaterial({ color: 0xcbd5e1 });
+        const cardBodyMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
+        const badgeTex = makeLauraBadgeTex();
+
+        [-1, 1].forEach((side) => {
+          const strapCurve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(side * 0.008, 0.496, -0.068),
+            new THREE.Vector3(side * 0.072, 0.492, -0.022),
+            new THREE.Vector3(side * 0.076, 0.466, 0.076),
+            new THREE.Vector3(side * 0.048, 0.398, 0.104),
+            new THREE.Vector3(side * 0.010, 0.356, 0.162)
+          ]);
+          const strap = new THREE.Mesh(
+            new THREE.TubeGeometry(strapCurve, 12, 0.0065, 5, false),
+            lanyardMat
+          );
+          u.torso.add(strap);
+        });
+
+        const clip = new THREE.Mesh(new THREE.BoxGeometry(0.020, 0.016, 0.010), metalMat);
+        clip.position.set(0, 0.354, 0.163);
+        u.torso.add(clip);
+
+        const badgeGroup = new THREE.Group();
+        badgeGroup.position.set(0, 0.285, 0.166);
+        badgeGroup.rotation.x = -0.07;
+
+        const cardBody = new THREE.Mesh(new THREE.BoxGeometry(0.100, 0.138, 0.007), cardBodyMat);
+        badgeGroup.add(cardBody);
+
+        const cardFace = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.096, 0.134),
+          new THREE.MeshBasicMaterial({ map: badgeTex })
+        );
+        cardFace.position.z = 0.004;
+        badgeGroup.add(cardFace);
+
+        u.torso.add(badgeGroup);
+      }
+    }
+
+    tryBuildLaura();
+    if (!lauraBuilt) setTimeout(tryBuildLaura, 0);
 
     const aHit = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.9, 0.8), new THREE.MeshBasicMaterial({ visible: false }));
     aHit.position.set(0, 1.0, 0);
-    aHit.userData = { action: 'openDetranModal', label: 'Falar com a Atendente do DETRAN' };
+    aHit.userData = { action: 'openDetranModal', label: 'Falar com Laura (Atendente do DETRAN)' };
     attendant.add(aHit);
     G.interactables.push(aHit);
 
