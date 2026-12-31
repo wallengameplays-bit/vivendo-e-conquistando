@@ -2995,7 +2995,7 @@
         const audioPath = isMorning ? 'audio/bom_dia.mp3' : 'audio/boa_tarde.mp3';
 
         if (greetEl) {
-          greetEl.textContent = `👩‍💼 Atendente: ${saudacao}! Em que posso ajudar?`;
+          greetEl.textContent = `👩‍💼 Laura: ${saudacao}! Em que posso ajudar?`;
         }
 
         try {
