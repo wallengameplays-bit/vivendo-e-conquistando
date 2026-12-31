@@ -1293,18 +1293,25 @@ window.GameCharacter = (function () {
       mesh.visible = (G.camMode !== 0);
       if (mesh.parent !== G.carGroup) G.carGroup.add(mesh);
       mesh.scale.set(0.76, 0.76, 0.76);
-      // Um pouco mais para frente para as mãos tocarem no volante
-      mesh.position.set(0.38, -0.06, -0.04);
+      // Quadril apoiado no banco (sem afundar no assoalho)
+      mesh.position.set(0.38, -0.03, -0.05);
       mesh.rotation.set(0, 0, 0);
       u.torso.rotation.x = 0.08;
       u.head.rotation.x = -0.05;
-      // Pernas levemente estiradas alcançando acelerador, freio e embreagem
-      u.legL.rotation.x = -1.18;
-      u.legR.rotation.x = -1.18;
-      if (u.kneeL) u.kneeL.rotation.x = 0.62;
-      if (u.kneeR) u.kneeR.rotation.x = 0.62;
-      u.armL.rotation.x = -1.15;
-      u.armR.rotation.x = -1.15;
+      // Coxas quase horizontais no banco e joelhos flexionados sobre o assoalho/pedais
+      u.legL.rotation.x = -1.52;
+      u.legR.rotation.x = -1.52;
+      u.legL.rotation.z = 0;
+      u.legR.rotation.z = 0;
+      if (u.kneeL) u.kneeL.rotation.x = 0.88;
+      if (u.kneeR) u.kneeR.rotation.x = 0.88;
+      // Braços com cotovelos dobrados alcançando o volante
+      u.armL.rotation.x = -0.84;
+      u.armR.rotation.x = -0.84;
+      u.armL.rotation.z = -0.06;
+      u.armR.rotation.z =  0.06;
+      if (u.elbowL) u.elbowL.rotation.x = -0.66;
+      if (u.elbowR) u.elbowR.rotation.x = -0.66;
       return;
     }
 
@@ -1312,27 +1319,21 @@ window.GameCharacter = (function () {
       mesh.visible = (G.camMode !== 0);
       if (mesh.parent !== G.motoGroup) G.motoGroup.add(mesh);
       mesh.scale.set(0.84, 0.84, 0.84);
-      // Quadril elevado para sentar em cima do banco sem atravessar e apoiar os pés nos estribos
       mesh.position.set(0, 0.15, -0.48);
-      // Tronco mais inclinado e acompanhando levemente a direção do guidão nas curvas
       const steerTurn = (G.motoSteer || 0) * 0.25;
       mesh.rotation.set(0.46, steerTurn, 0);
       u.torso.rotation.x = 0;
-      // Cabeça compensada olhando reto para a estrada
       u.head.rotation.x = -0.42;
-      // Animação da perna esquerda (lado do cavalete) e pés levantados apoiados exatamente no estribo
       const motoKmh = Math.abs(G.motoSpeed || 0) * 3.6;
       const legAlpha = Math.min(1, dt * 8.0);
       let targetLegRX = -1.54;
       let targetKneeRX = 1.66;
       let targetLegRZ = 0.16;
       if (motoKmh < 1.2) {
-        // Moto parada: compensa a inclinação do tronco (0.46) para a perna ficar reta até o chão
         targetLegRX = -0.46;
         targetKneeRX = 0.02;
         targetLegRZ = 0.24;
       } else if (motoKmh < 4.5) {
-        // Saindo/parando: movimento suave recolhendo ou descendo a perna
         targetLegRX = -0.78;
         targetKneeRX = 1.02;
         targetLegRZ = 0.22;
@@ -1340,13 +1341,16 @@ window.GameCharacter = (function () {
       u.legR.rotation.x += (targetLegRX - u.legR.rotation.x) * legAlpha;
       u.legR.rotation.z += (targetLegRZ - u.legR.rotation.z) * legAlpha;
       if (u.kneeR) u.kneeR.rotation.x += (targetKneeRX - u.kneeR.rotation.x) * legAlpha;
-      // Perna direita levantada e dobrada com o pé apoiado exatamente no estribo
       u.legL.rotation.x = -1.54;
       u.legL.rotation.z = -0.16;
       if (u.kneeL) u.kneeL.rotation.x = 1.66;
-      // Braços levantados para as mãos tocarem certinho na manopla do guidão
-      u.armL.rotation.x = -1.62;
-      u.armR.rotation.x = -1.62;
+      // Braços com cotovelos naturalmente dobrados segurando o guidão
+      u.armL.rotation.x = -1.48;
+      u.armR.rotation.x = -1.48;
+      u.armL.rotation.z = -0.04;
+      u.armR.rotation.z =  0.04;
+      if (u.elbowL) u.elbowL.rotation.x = -0.30;
+      if (u.elbowR) u.elbowR.rotation.x = -0.30;
       return;
     }
 
@@ -1355,13 +1359,13 @@ window.GameCharacter = (function () {
     mesh.scale.set(0.82, 0.82, 0.82);
     mesh.visible = !!G.thirdPerson;
     mesh.rotation.x = 0;
-    u.torso.rotation.x = 0;
     u.head.rotation.x = 0;
     if (u.kneeL) u.kneeL.rotation.x = 0;
     if (u.kneeR) u.kneeR.rotation.x = 0;
 
     if (G.player) {
-      const groundY = (G.player.y || 1.68) - 1.68;
+      // Altura dos olhos em player.js é groundY + 1.62 (antes estava subtraindo 1.68 e enterrando as solas)
+      const groundY = (G.player.y || 1.62) - 1.62;
       mesh.position.set(G.player.x || 0, groundY, G.player.z || 0);
       mesh.rotation.set(0, (G.player.yaw || 0) + Math.PI, 0);
     }
@@ -1372,15 +1376,24 @@ window.GameCharacter = (function () {
       walkPhase += dt * (isRunning ? 13.0 : 8.2) * Math.min(1.2, joyMag);
       const amp = isRunning ? 0.85 : 0.52;
       const kneeAmp = isRunning ? 0.95 : 0.58;
-      u.legL.rotation.x = Math.sin(walkPhase) * amp;
-      u.legR.rotation.x = -Math.sin(walkPhase) * amp;
+      const sinP = Math.sin(walkPhase);
+      u.torso.rotation.x = isRunning ? 0.08 : 0.02;
+      u.legL.rotation.x = sinP * amp;
+      u.legR.rotation.x = -sinP * amp;
       u.legL.rotation.z *= 0.75;
       u.legR.rotation.z *= 0.75;
-      if (u.kneeL) u.kneeL.rotation.x = Math.max(0, -Math.sin(walkPhase)) * kneeAmp;
-      if (u.kneeR) u.kneeR.rotation.x = Math.max(0, Math.sin(walkPhase)) * kneeAmp;
-      u.armL.rotation.x = -Math.sin(walkPhase) * amp * 0.85;
-      u.armR.rotation.x = Math.sin(walkPhase) * amp * 0.85;
+      if (u.kneeL) u.kneeL.rotation.x = Math.max(0, -sinP) * kneeAmp;
+      if (u.kneeR) u.kneeR.rotation.x = Math.max(0, sinP) * kneeAmp;
+      u.armL.rotation.x = -sinP * amp * 0.85;
+      u.armR.rotation.x = sinP * amp * 0.85;
+      u.armL.rotation.z = -0.06;
+      u.armR.rotation.z =  0.06;
+      const baseBend = isRunning ? 0.88 : 0.24;
+      const bendDyn = isRunning ? 0.36 : 0.26;
+      if (u.elbowL) u.elbowL.rotation.x = -(baseBend + Math.max(0, sinP) * bendDyn);
+      if (u.elbowR) u.elbowR.rotation.x = -(baseBend + Math.max(0, -sinP) * bendDyn);
     } else {
+      u.torso.rotation.x *= 0.80;
       u.legL.rotation.x *= 0.82;
       u.legR.rotation.x *= 0.82;
       u.legL.rotation.z *= 0.75;
@@ -1389,6 +1402,10 @@ window.GameCharacter = (function () {
       if (u.kneeR) u.kneeR.rotation.x *= 0.75;
       u.armL.rotation.x *= 0.82;
       u.armR.rotation.x *= 0.82;
+      u.armL.rotation.z = -0.06;
+      u.armR.rotation.z =  0.06;
+      if (u.elbowL) u.elbowL.rotation.x += (-0.14 - u.elbowL.rotation.x) * 0.20;
+      if (u.elbowR) u.elbowR.rotation.x += (-0.14 - u.elbowR.rotation.x) * 0.20;
     }
   }
 
