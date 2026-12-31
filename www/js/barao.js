@@ -469,7 +469,7 @@ window.criarBarao = function (THREE, scene, x = -17.3, z = -15.1, graus = -32) {
 
 // Barão 76 (Chevette Tubarão) - versão otimizada 100% em código, FrontSide + texturas procedurais
 // Uso: criarBarao76Novo(THREE, scene, x, z, graus);
-window.criarBarao76Novo = function (THREE, scene, x = -20.0, z = -16.8, graus = -32) {
+window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = -32) {
   const lam = (cor, side = THREE.FrontSide) =>
     new THREE.MeshLambertMaterial({ color: cor, side });
   const pho = (cor, spec = 0x555555, shin = 50, em = 0x000000, side = THREE.FrontSide) =>
@@ -837,49 +837,87 @@ window.criarBarao76Novo = function (THREE, scene, x = -20.0, z = -16.8, graus = 
       por(tubo([[x1, y1, zA], [x1, y1, zB]], 0.007, 4), 'preto');
     }
 
-    // molduras e vidros laterais
+    // molduras e vidros laterais com leve curvatura acompanhando a barriga da porta
     const loop = (pts, r, cor, alvo) => por(tubo([...pts, pts[0]], r, 4), cor, alvo);
-    loop([[s * 0.725, 0.93, 0.67], [s * 0.642, 1.265, 0.32], [s * 0.645, 1.285, -0.49], [s * 0.718, 0.93, -0.54]], 0.011, 'borracha', portas[portas.length - 1]);
-    por(tubo([[s * 0.718, 0.93, 0.44], [s * 0.648, 1.265, 0.25]], 0.007, 4), 'cromo', portas[portas.length - 1]);
+    loop([
+      [s * 0.725, 0.93, 0.67], [s * 0.695, 1.098, 0.495], [s * 0.642, 1.265, 0.32],
+      [s * 0.645, 1.285, -0.49], [s * 0.693, 1.108, -0.515], [s * 0.718, 0.93, -0.54]
+    ], 0.011, 'borracha', portas[portas.length - 1]);
+    por(tubo([[s * 0.718, 0.93, 0.44], [s * 0.695, 1.098, 0.345], [s * 0.648, 1.265, 0.25]], 0.007, 4), 'cromo', portas[portas.length - 1]);
     por(grade([
-      [[s * 0.715, 0.925, 0.66], [s * 0.638, 1.26, 0.32]],
-      [[s * 0.715, 0.925, -0.53], [s * 0.64, 1.28, -0.49]]
+      [[s * 0.715, 0.925, 0.66], [s * 0.688, 1.092, 0.49], [s * 0.638, 1.26, 0.32]],
+      [[s * 0.715, 0.925, -0.53], [s * 0.689, 1.102, -0.51], [s * 0.64, 1.28, -0.49]]
     ]), 'vidro', portas[portas.length - 1]);
 
-    loop([[s * 0.72, 0.93, -0.63], [s * 0.645, 1.28, -0.59], [s * 0.625, 1.285, -0.65], [s * 0.722, 0.93, -0.96]], 0.011, 'borracha');
+    loop([
+      [s * 0.72, 0.93, -0.63], [s * 0.693, 1.105, -0.61], [s * 0.645, 1.28, -0.59],
+      [s * 0.625, 1.285, -0.65], [s * 0.684, 1.108, -0.805], [s * 0.722, 0.93, -0.96]
+    ], 0.011, 'borracha');
     por(grade([
-      [[s * 0.712, 0.925, -0.63], [s * 0.638, 1.28, -0.59]],
-      [[s * 0.716, 0.925, -0.96], [s * 0.62, 1.28, -0.65]]
+      [[s * 0.712, 0.925, -0.63], [s * 0.686, 1.102, -0.61], [s * 0.638, 1.28, -0.59]],
+      [[s * 0.716, 0.925, -0.96], [s * 0.679, 1.102, -0.805], [s * 0.62, 1.28, -0.65]]
     ]), 'vidro');
   });
 
-  // ===== teto, para-brisa, vigia traseiro, capô com vinco central e porta-malas =====
+  // ===== teto, para-brisa e vigia traseiro com curvatura dupla, capô com vinco central e porta-malas =====
+  const arcoTeto = u => 0.052 * (1 - u * u * Math.abs(u));
+  const arcoZ = (u, bow) => bow * (1 - u * u);
+  const usTeto = [-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1];
+  const zTeto = (v, u) => {
+    const t = (v + 0.84) / 1.18;
+    return v + (-0.032 + 0.068 * t) * (1 - u * u);
+  };
   const zt = [[-0.84, 1.27], [-0.56, 1.32], [-0.18, 1.34], [0.16, 1.325], [0.34, 1.295]];
-  por(grade(zt.map(([v, y]) => [-1, -0.78, -0.4, 0, 0.4, 0.78, 1].map(u =>
-    [u * (v < -0.65 || v > 0.22 ? 0.61 : 0.63), y + 0.052 * (1 - u * u * Math.abs(u)), v])), false), 'lataria');
-  por(grade(zt.map(([v, y]) => [-0.94, -0.4, 0, 0.4, 0.94].map(u =>
-    [u * (v < -0.65 || v > 0.22 ? 0.585 : 0.605), y - 0.014 + 0.048 * (1 - u * u * Math.abs(u)), v])), true), 'preto');
+  por(grade(zt.map(([v, y]) => usTeto.map(u =>
+    [u * (v < -0.65 || v > 0.22 ? 0.61 : 0.63), y + arcoTeto(u), zTeto(v, u)])), false), 'lataria');
+  por(grade(zt.map(([v, y]) => [-0.94, -0.5, 0, 0.5, 0.94].map(u =>
+    [u * (v < -0.65 || v > 0.22 ? 0.585 : 0.605), y - 0.014 + 0.048 * (1 - u * u * Math.abs(u)), zTeto(v, u)])), true), 'preto');
 
-  // para-brisa e vigia traseiro com borracha + friso cromado
-  por(grade([
-    [[-0.685, 0.92, 0.775], [0, 0.925, 0.825], [0.685, 0.92, 0.775]],
-    [[-0.60, 1.29, 0.34], [0, 1.305, 0.385], [0.60, 1.29, 0.34]]
-  ], true), 'vidro');
-  por(grade([
-    [[-0.685, 0.91, -1.35], [0, 0.915, -1.39], [0.685, 0.91, -1.35]],
-    [[-0.59, 1.27, -0.84], [0, 1.28, -0.87], [0.59, 1.27, -0.84]]
-  ], false), 'vidro');
-  [[0.92, 0.78], [1.29, 0.34], [1.27, -0.84], [0.91, -1.35]].forEach(([y, v], i) => {
-    const w = i === 0 || i === 3 ? 0.69 : 0.60;
-    const bow = i < 2 ? 0.042 : -0.036;
-    por(tubo([[-w, y, v], [0, y + 0.012, v + bow], [w, y, v]], 0.015, 4), 'borracha');
-    por(tubo([[-w + 0.02, y, v + (i < 2 ? 0.008 : -0.008)], [0, y + 0.013, v + bow + (i < 2 ? 0.008 : -0.008)], [w - 0.02, y, v + (i < 2 ? 0.008 : -0.008)]], 0.005, 4), 'cromo');
+  // para-brisa e vigia traseiro acompanhando exatamente o arco do teto, colunas e capô/tampa
+  const pParaBrisa = (u, t, dz = 0) => {
+    const b = [u * 0.695, 0.916 + 0.036 * (1 - u * u), 0.78 + arcoZ(u, 0.038)];
+    const tp = [u * 0.605, 1.295 + arcoTeto(u), 0.34 + arcoZ(u, 0.036)];
+    const m = [u * 0.655, 1.125 + 0.036 * (1 - u * u), 0.54 + arcoZ(u, 0.044)];
+    const k0 = (1 - t) * (1 - 2 * t), k1 = 4 * t * (1 - t), k2 = t * (2 * t - 1);
+    return [
+      k0 * b[0] + k1 * m[0] + k2 * tp[0],
+      k0 * b[1] + k1 * m[1] + k2 * tp[1],
+      k0 * b[2] + k1 * m[2] + k2 * tp[2] + dz
+    ];
+  };
+  const pVigia = (u, t, dz = 0) => {
+    const b = [u * 0.695, 0.910 + 0.028 * (1 - u * u), -1.35 - arcoZ(u, 0.036)];
+    const tp = [u * 0.595, 1.270 + arcoTeto(u), -0.84 - arcoZ(u, 0.032)];
+    const m = [u * 0.652, 1.100 + 0.040 * (1 - u * u), -1.095 - arcoZ(u, 0.040)];
+    const k0 = (1 - t) * (1 - 2 * t), k1 = 4 * t * (1 - t), k2 = t * (2 * t - 1);
+    return [
+      k0 * b[0] + k1 * m[0] + k2 * tp[0],
+      k0 * b[1] + k1 * m[1] + k2 * tp[1],
+      k0 * b[2] + k1 * m[2] + k2 * tp[2] + dz
+    ];
+  };
+  const tsV = [0, 0.33, 0.67, 1];
+  por(grade(tsV.map(t => usTeto.map(u => pParaBrisa(u, t))), true), 'vidro');
+  por(grade(tsV.map(t => usTeto.map(u => pVigia(u, t))), false), 'vidro');
+
+  // borrachas e frisos cromados nos 4 lados seguindo a curvatura do vidro
+  [[pParaBrisa, 0.015], [pVigia, -0.015]].forEach(([fn, dz]) => {
+    [0, 1].forEach(t => {
+      por(tubo(usTeto.map(u => fn(u, t)), 0.015, 4), 'borracha');
+      por(tubo(usTeto.slice(1, -1).map(u => fn(u, t, dz)), 0.005, 4), 'cromo');
+    });
+    [-1, 1].forEach(u => {
+      por(tubo(tsV.map(t => fn(u, t)), 0.013, 4), 'borracha');
+      por(tubo([0.1, 0.5, 0.9].map(t => fn(u * 0.985, t, dz)), 0.005, 4), 'cromo');
+    });
   });
-  // limpadores, entrada de ar, antena, retrovisor interno e quebra-sol
-  [0.34, -0.20].forEach(px => por(tubo([[px + 0.14, 0.945, 0.81], [px - 0.24, 1.005, 0.73]], 0.007, 4), 'preto'));
+
+  // limpadores colados na curvatura do para-brisa, entrada de ar, antena, retrovisor interno e quebra-sol
+  [[0.66, 0.12], [0.02, -0.52]].forEach(([u0, u1]) =>
+    por(tubo([pParaBrisa(u0, 0.05, 0.012), pParaBrisa((u0 + u1) * 0.5, 0.14, 0.012), pParaBrisa(u1, 0.24, 0.012)], 0.007, 4), 'preto'));
   for (let i = 0; i < 7; i++) por(caixa(0.08, 0.008, 0.028), 'preto', carro, [-0.36 + i * 0.12, 0.928, 0.85]);
   por(tubo([[-0.71, 0.91, 0.96], [-0.71, 1.40, 0.74]], 0.005, 4), 'cromo');
-  por(caixa(0.18, 0.044, 0.024), 'preto', carro, [0, 1.22, 0.36]);
+  por(caixa(0.18, 0.044, 0.024), 'preto', carro, [0, 1.23, 0.40]);
   [-0.30, 0.30].forEach(px => por(caixa(0.32, 0.022, 0.11), 'preto', carro, [px, 1.27, 0.24], 0.12));
   // tampa de combustível cromada no lado direito
   por(rotYParaZ(torno([[0.046, 0], [0.046, 0.012], [0, 0.014]], 10, true)), 'cromo', carro, [-0.77, 0.73, -1.52]);
