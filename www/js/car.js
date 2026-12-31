@@ -1105,11 +1105,14 @@ window.buildCar = function (scene) {
 
   const fuelNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.04, 12), darkMetal);
   fuelNeck.rotation.z = Math.PI / 2;
-  fuelNeck.position.set(0.76, 0.66, -1.68);
+  fuelNeck.position.set(0.728, 0.622, -1.725);
+  const fuelCap = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.018, 12), new THREE.MeshLambertMaterial({ color: 0x111827 }));
+  fuelCap.position.set(0, -0.018, 0);
+  fuelNeck.add(fuelCap);
   sprung.add(fuelNeck);
 
   const fuelFillerHit = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.14), new THREE.MeshBasicMaterial({ visible: false }));
-  fuelFillerHit.position.set(0.78, 0.66, -1.68);
+  fuelFillerHit.position.set(0.77, 0.622, -1.725);
   fuelFillerHit.userData = { action: 'refuelCar', label: 'Bocal do Tanque de Combustível' };
   sprung.add(fuelFillerHit);
   G.interactables.push(fuelFillerHit);
@@ -1118,13 +1121,13 @@ window.buildCar = function (scene) {
   if (!G.parts.fuelDoor) G.parts.fuelDoor = { open: false };
 
   const fuelDoorPivot = new THREE.Group();
-  fuelDoorPivot.position.set(0.775, 0.66, -1.62);
+  fuelDoorPivot.position.set(0.770, 0.622, -1.660);
   sprung.add(fuelDoorPivot);
   const fuelFlap = makeBodyMesh(new THREE.BoxGeometry(0.018, 0.11, 0.12));
   fuelFlap.position.set(-0.004, 0, -0.06);
   fuelDoorPivot.add(fuelFlap);
-  const fuelDoorHit = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.16, 0.18), new THREE.MeshBasicMaterial({ visible: false }));
-  fuelDoorHit.position.set(0.03, 0, -0.06);
+  const fuelDoorHit = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.15, 0.16), new THREE.MeshBasicMaterial({ visible: false }));
+  fuelDoorHit.position.set(0.025, 0, -0.065);
   fuelDoorHit.userData = { action: 'toggleFuelDoor', label: 'Abrir/Fechar Portinhola do Tanque' };
   fuelDoorPivot.add(fuelDoorHit);
   G.interactables.push(fuelDoorHit);
@@ -2648,9 +2651,9 @@ window.buildCar = function (scene) {
 
     const lugAngles = [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2];
     lugAngles.forEach((ang, idx) => {
-      const ly = Math.cos(ang) * 0.075;
-      const lz = Math.sin(ang) * 0.075;
-      addBolt(spinGroup, cd.wheelId, `${cd.wheelId}_b${idx + 1}`, sign * 0.088, ly, lz, `Porca ${idx + 1} (${cd.label})`, sign > 0 ? '+x' : '-x');
+      const ly = Math.cos(ang) * 0.140;
+      const lz = Math.sin(ang) * 0.140;
+      addBolt(spinGroup, cd.wheelId, `${cd.wheelId}_b${idx + 1}`, sign * 0.078, ly, lz, `Porca ${idx + 1} (${cd.label})`, sign > 0 ? '+x' : '-x');
     });
 
     makeDetachHit(spinGroup, cd.wheelId, cd.label, [0.18, 0.30, 0.30]);
@@ -3568,6 +3571,47 @@ window.buildCar = function (scene) {
           }
         });
       });
+
+      // Substitui o visual das peças soltas/na mão (portas, capô, tampa, para-choques e rodas) antes de reparentar
+      if (typeof bData.clonarPeca === 'function' && G.looseMeshes) {
+        ['doorL', 'doorR', 'hood', 'trunk', 'frontBumper', 'rearBumper', 'wheelFL', 'wheelFR', 'wheelRL', 'wheelRR'].forEach((pid) => {
+          const lm = G.looseMeshes[pid];
+          if (!lm) return;
+          const clone = bData.clonarPeca(pid);
+          if (!clone) return;
+          let pickupHit = null;
+          lm.children.slice().forEach((ch) => {
+            if (ch.userData && ch.userData.action === 'pickupPart') pickupHit = ch;
+            else lm.remove(ch);
+          });
+          if (pickupHit && typeof THREE.Box3 === 'function') {
+            const box = new THREE.Box3().setFromObject(clone);
+            if (!box.isEmpty()) {
+              const sz = new THREE.Vector3();
+              const ct = new THREE.Vector3();
+              box.getSize(sz);
+              box.getCenter(ct);
+              if (pickupHit.geometry) pickupHit.geometry.dispose();
+              pickupHit.geometry = new THREE.BoxGeometry(
+                Math.max(0.28, sz.x + 0.08),
+                Math.max(0.24, sz.y + 0.08),
+                Math.max(0.28, sz.z + 0.08)
+              );
+              pickupHit.position.set(ct.x, ct.y, ct.z);
+            }
+          }
+          lm.add(clone);
+        });
+      }
+
+      // Troca a portinhola quadrada antiga pela tampa curva rente à lataria
+      if (fuelDoorPivot && bData.portinhola && Array.isArray(bData.portinholaPos)) {
+        if (fuelFlap) fuelFlap.visible = false;
+        fuelDoorPivot.position.set(bData.portinholaPos[0], bData.portinholaPos[1], bData.portinholaPos[2]);
+        bData.portinhola.position.set(0, 0, 0);
+        bData.portinhola.rotation.set(0, 0, 0);
+        fuelDoorPivot.add(bData.portinhola);
+      }
 
       // Acopla portas, capô, porta-malas e para-choques nos pivôs interativos do car.js
       if (G.mountedMeshes.frontBumper && bData.parachoque_diant) {
