@@ -1605,7 +1605,28 @@ window.buildCar = function (scene) {
   speedoCanvas.width = 256;
   speedoCanvas.height = 128;
   const speedoCtx = speedoCanvas.getContext('2d');
-  const speedoTex = new THREE.CanvasTexture(speedoCanvas);
+  const optimizeGaugeTex = (tex) => {
+    tex.generateMipmaps = false;
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    const desc = Object.getOwnPropertyDescriptor(THREE.Texture.prototype, 'needsUpdate');
+    if (desc && typeof desc.set === 'function') {
+      let lastUpload = 0;
+      Object.defineProperty(tex, 'needsUpdate', {
+        configurable: true,
+        set(val) {
+          if (val === true) {
+            const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+            if (now - lastUpload < 65) return;
+            lastUpload = now;
+            desc.set.call(this, true);
+          }
+        }
+      });
+    }
+    return tex;
+  };
+  const speedoTex = optimizeGaugeTex(new THREE.CanvasTexture(speedoCanvas));
   const clusterHousing = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 0.03), darkMetal);
   clusterHousing.position.set(0.38, 0.85, 0.455);
   sprung.add(clusterHousing);
@@ -1626,7 +1647,7 @@ window.buildCar = function (scene) {
   podCanvas.width = 160;
   podCanvas.height = 512;
   const podCtx = podCanvas.getContext('2d');
-  const podTex = new THREE.CanvasTexture(podCanvas);
+  const podTex = optimizeGaugeTex(new THREE.CanvasTexture(podCanvas));
   const podGroup = new THREE.Group();
   podGroup.position.set(0.62, 1.07, 0.50);
   podGroup.rotation.set(-0.20, Math.PI + 0.36, -0.12);
