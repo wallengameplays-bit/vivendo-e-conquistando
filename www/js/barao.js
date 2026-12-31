@@ -996,7 +996,7 @@ window.criarBarao76Novo = function (THREE, scene, x = -20.0, z = -16.8, graus = 
   por(caixa(0.46, 0.135, 0.11), 'preto', carro, [0.35, 0.885, 0.56]);
   const painelMesh = new THREE.Mesh(
     new THREE.PlaneGeometry(0.40, 0.11),
-    new THREE.MeshBasicMaterial({ map: texPainel() })
+    new THREE.MeshBasicMaterial({ map: texPainel })
   );
   painelMesh.position.set(0.35, 0.885, 0.502);
   painelMesh.rotation.y = Math.PI;
