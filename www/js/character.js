@@ -378,24 +378,26 @@ window.GameCharacter = (function () {
 
     function buildSkirt(alvo, wWaist, zWaist, wHip, zHip, wHem, zHem) {
       const pleatMod = (a, ca, sa, ri) => {
-        const k = ri === 0 ? 1.0 : (ri === 1 ? 0.55 : (ri === 2 ? 0.22 : 0));
-        const w = Math.cos(a * 6) * 0.012 * k;
-        const back = ca < 0 && ri >= 1 ? 0.014 * (-ca) * (1 - k * 0.5) : 0;
-        return [w, w * 0.7 + back, 0, Math.sin(a * 6) * 0.004 * (ri === 0 ? 1 : 0)];
+        const k = ri === 0 ? 1.0 : (ri === 1 ? 0.45 : 0);
+        // Pregas apenas para fora (não afundam nas laterais do quadril)
+        const w = (0.5 + 0.5 * Math.cos(a * 6)) * 0.012 * k;
+        const back = ca < 0 && (ri === 1 || ri === 2) ? 0.014 * (-ca) * (1 - k * 0.35) : 0;
+        return [w, w * 0.75 + back, 0, Math.sin(a * 6) * 0.004 * (ri === 0 ? 1 : 0)];
       };
       const perfilExt = [
         [wHem, zHem, -0.295, -0.006],
-        [wHem * 0.88, zHem * 0.88, -0.175, -0.010],
-        [wHip, zHip, -0.025, -0.012],
+        [wHip * 1.12, zHip * 1.12, -0.115, -0.010],
+        [wHip * 0.96, zHip * 0.97,  0.018, -0.010],
+        [wWaist + 0.004, zWaist + 0.004, 0.064, -0.003],
         [wWaist, zWaist, 0.096, -0.003]
       ];
-      B.por(tornoY(perfilExt, 14, true, false, true, pleatMod), 'shirt', alvo, true);
+      B.por(tornoY(perfilExt, 16, true, false, true, pleatMod), 'shirt', alvo, true);
       const perfilInt = [
         [wHem - 0.006, zHem - 0.006, -0.295, -0.006],
-        [wHem * 0.88 - 0.006, zHem * 0.88 - 0.006, -0.175, -0.010],
-        [wHip - 0.008, zHip - 0.008, -0.025, -0.012]
+        [wHip * 1.12 - 0.008, zHip * 1.12 - 0.008, -0.115, -0.010],
+        [wHip * 0.96 - 0.010, zHip * 0.97 - 0.010,  0.018, -0.010]
       ];
-      B.por(tornoY(perfilInt, 14, false, false, false, pleatMod), 'inner', alvo, false);
+      B.por(tornoY(perfilInt, 16, false, false, false, pleatMod), 'inner', alvo, false);
       // Faixa da cintura projetada para fora (sem intersecção com a saia nem com a blusa)
       B.por(tornoY([
         [wWaist + 0.002, zWaist + 0.002, 0.066, -0.003],
@@ -403,15 +405,15 @@ window.GameCharacter = (function () {
         [wWaist + 0.011, zWaist + 0.011, 0.082, -0.003],
         [wWaist + 0.010, zWaist + 0.010, 0.094, -0.003],
         [wWaist + 0.002, zWaist + 0.002, 0.096, -0.003]
-      ], 14, true, false, false), 'belt', alvo, false);
+      ], 16, true, false, false), 'belt', alvo, false);
       B.por(tornoY([
-        [wHip * 0.72, zHip * 0.68, -0.075, -0.004],
-        [wHip * 0.86, zHip * 0.82,  0.020, -0.006]
+        [wHip * 0.70, zHip * 0.66, -0.075, -0.004],
+        [wHip * 0.80, zHip * 0.76,  0.020, -0.006]
       ], 10, true, true, false), 'inner', alvo, false);
     }
 
-    buildSkirt(maleDress, 0.150, 0.108, 0.172, 0.126, 0.228, 0.168);
-    buildSkirt(femaleDress, 0.132, 0.096, 0.184, 0.134, 0.246, 0.184);
+    buildSkirt(maleDress, 0.150, 0.108, 0.180, 0.130, 0.242, 0.180);
+    buildSkirt(femaleDress, 0.132, 0.096, 0.184, 0.134, 0.256, 0.192);
 
     // ===== TRONCO E PESCOÇO (pivô na cintura y = 0.94; cabeça e braços são filhos de torso) =====
     const torso = new THREE.Group();
