@@ -3620,7 +3620,7 @@
         pump.nozzleGroup.rotation.set(2.26, G.motoGroup.rotation.y, 0);
         if (typeof pump.syncHose === 'function') pump.syncHose();
       } else if (G.carGroup && pump.nozzleGroup) {
-        const fillerWorld = new THREE.Vector3(0.77, 0.64, -1.68).applyMatrix4(G.carGroup.matrixWorld);
+        const fillerWorld = new THREE.Vector3(0.75, 0.622, -1.725).applyMatrix4(G.carGroup.matrixWorld);
         pump.nozzleGroup.position.copy(fillerWorld);
         pump.nozzleGroup.rotation.set(0, G.carGroup.rotation.y - Math.PI / 2, 0.42);
         if (typeof pump.syncHose === 'function') pump.syncHose();
@@ -3699,15 +3699,16 @@
     const canvas = document.getElementById('game-canvas');
     if (!canvas || typeof THREE === 'undefined') return;
 
+    const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
     renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: true,
       powerPreference: 'high-performance'
     });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.35 : 1.75));
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = isMobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x87ceeb);
