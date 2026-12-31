@@ -19,8 +19,269 @@ window.GameCharacter = (function () {
     return G.characterConfig;
   }
 
-  function makeMat(color) {
-    return new THREE.MeshLambertMaterial({ color, flatShading: true });
+  function makeMat(color, side) {
+    return new THREE.MeshLambertMaterial({ color, side: side || THREE.FrontSide });
+  }
+
+  // ===== Geradores procedurais suaves (padrão Barão 76: grade, torno, tubo, normais suaves) =====
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const cruz = (a, b) => [
+    a[1] * b[2] - a[2] * b[1],
+    a[2] * b[0] - a[0] * b[2],
+    a[0] * b[1] - a[1] * b[0]
+  ];
+  const norm = (v) => {
+    const l = Math.hypot(v[0], v[1], v[2]) || 1;
+    return [v[0] / l, v[1] / l, v[2] / l];
+  };
+  const nova = () => ({ p: [], n: [] });
+  const curva = (tab, v) => {
+    if (v <= tab[0][0]) return tab[0][1];
+    for (let i = 1; i < tab.length; i++) {
+      if (v <= tab[i][0]) {
+        const a = tab[i - 1], b = tab[i];
+        return a[1] + (b[1] - a[1]) * (v - a[0]) / ((b[0] - a[0]) || 1);
+      }
+    }
+    return tab[tab.length - 1][1];
+  };
+
+  function tri(g, a, b, c, na, nb, nc) {
+    const f = na ? null : norm(cruz(sub(b, a), sub(c, a)));
+    g.p.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+    const fa = na || f, fb = nb || f, fc = nc || f;
+    g.n.push(fa[0], fa[1], fa[2], fb[0], fb[1], fb[2], fc[0], fc[1], fc[2]);
+  }
+
+  function centroAnel(anel, seg) {
+    let sx = 0, sy = 0, sz = 0;
+    for (let k = 0; k < seg; k++) {
+      sx += anel[k][0]; sy += anel[k][1]; sz += anel[k][2];
+    }
+    const d = seg || 1;
+    return [sx / d, sy / d, sz / d];
+  }
+
+  // Superfície lisa; fechado=true elimina costura de normal entre primeiro e último ponto do anel
+  function grade(linhas, flip = false, fechado = false) {
+    const g = nova(), R = linhas.length, C = linhas[0].length;
+    const seg = fechado ? C - 1 : C;
+    const nr = linhas.map((l, i) => l.map((_, j) => {
+      const i0 = Math.max(i - 1, 0), i1 = Math.min(i + 1, R - 1);
+      const j0 = fechado ? (j === 0 ? seg - 1 : j - 1) : Math.max(j - 1, 0);
+      const j1 = fechado ? (j === seg ? 1 : j + 1) : Math.min(j + 1, C - 1);
+      const du = sub(linhas[i1][j], linhas[i0][j]);
+      const dv = sub(linhas[i][j1], linhas[i][j0]);
+      const cx = cruz(du, dv);
+      if (Math.hypot(cx[0], cx[1], cx[2]) < 1e-6) {
+        const ref = (i === R - 1) ? i0 : i1;
+        return norm(sub(centroAnel(l, seg), centroAnel(linhas[ref], seg)));
+      }
+      const n = norm(cx);
+      return flip ? [-n[0], -n[1], -n[2]] : n;
+    }));
+    for (let i = 0; i < R - 1; i++) {
+      for (let j = 0; j < C - 1; j++) {
+        const A = linhas[i][j], B = linhas[i + 1][j];
+        const D = linhas[i][j + 1], E = linhas[i + 1][j + 1];
+        if (!flip) {
+          tri(g, A, B, E, nr[i][j], nr[i + 1][j], nr[i + 1][j + 1]);
+          tri(g, A, E, D, nr[i][j], nr[i + 1][j + 1], nr[i][j + 1]);
+        } else {
+          tri(g, A, E, B, nr[i][j], nr[i + 1][j + 1], nr[i + 1][j]);
+          tri(g, A, D, E, nr[i][j], nr[i][j + 1], nr[i + 1][j + 1]);
+        }
+      }
+    }
+    return g;
+  }
+
+  function leque(pontos, flip = false) {
+    const g = nova(), c = [0, 0, 0];
+    for (let i = 0; i < pontos.length; i++) {
+      c[0] += pontos[i][0] / pontos.length;
+      c[1] += pontos[i][1] / pontos.length;
+      c[2] += pontos[i][2] / pontos.length;
+    }
+    for (let i = 0; i < pontos.length; i++) {
+      const p = pontos[i], q = pontos[(i + 1) % pontos.length];
+      if (!flip) tri(g, c, p, q); else tri(g, c, q, p);
+    }
+    return g;
+  }
+
+  function juntar(a, b) {
+    for (let i = 0; i < b.p.length; i++) a.p.push(b.p[i]);
+    for (let i = 0; i < b.n.length; i++) a.n.push(b.n[i]);
+    return a;
+  }
+
+  function mover(g, dx, dy, dz) {
+    for (let i = 0; i < g.p.length; i += 3) {
+      g.p[i] += dx; g.p[i + 1] += dy; g.p[i + 2] += dz;
+    }
+    return g;
+  }
+
+  function escalaGeo(g, sx, sy, sz) {
+    for (let i = 0; i < g.p.length; i += 3) {
+      g.p[i] *= sx; g.p[i + 1] *= sy; g.p[i + 2] *= sz;
+      const n = norm([g.n[i] / sx, g.n[i + 1] / sy, g.n[i + 2] / sz]);
+      g.n[i] = n[0]; g.n[i + 1] = n[1]; g.n[i + 2] = n[2];
+    }
+    return g;
+  }
+
+  function rotX(g, ang) {
+    const c = Math.cos(ang), s = Math.sin(ang);
+    for (let i = 0; i < g.p.length; i += 3) {
+      const y = g.p[i + 1], z = g.p[i + 2];
+      g.p[i + 1] = y * c - z * s; g.p[i + 2] = y * s + z * c;
+      const ny = g.n[i + 1], nz = g.n[i + 2];
+      g.n[i + 1] = ny * c - nz * s; g.n[i + 2] = ny * s + nz * c;
+    }
+    return g;
+  }
+
+  function rotY(g, ang) {
+    const c = Math.cos(ang), s = Math.sin(ang);
+    for (let i = 0; i < g.p.length; i += 3) {
+      const x = g.p[i], z = g.p[i + 2];
+      g.p[i] = x * c + z * s; g.p[i + 2] = -x * s + z * c;
+      const nx = g.n[i], nz = g.n[i + 2];
+      g.n[i] = nx * c + nz * s; g.n[i + 2] = -nx * s + nz * c;
+    }
+    return g;
+  }
+
+  function rotZ(g, ang) {
+    const c = Math.cos(ang), s = Math.sin(ang);
+    for (let i = 0; i < g.p.length; i += 3) {
+      const x = g.p[i], y = g.p[i + 1];
+      g.p[i] = x * c - y * s; g.p[i + 1] = x * s + y * c;
+      const nx = g.n[i], ny = g.n[i + 1];
+      g.n[i] = nx * c - ny * s; g.n[i + 1] = nx * s + ny * c;
+    }
+    return g;
+  }
+
+  // Loft/torno vertical (anéis ordenados de baixo para cima -> flip=true aponta para fora)
+  function loftFechado(aneis, flip = true, capBot = false, capTop = false) {
+    const g = grade(aneis, flip, true);
+    const seg = aneis[0].length - 1;
+    if (capBot) juntar(g, leque(aneis[0].slice(0, seg), flip));
+    if (capTop) juntar(g, leque(aneis[aneis.length - 1].slice(0, seg), !flip));
+    return g;
+  }
+
+  // perfil: [[rx, rz, y, cz=0, cx=0], ...] de baixo para cima
+  function tornoY(perfil, seg = 10, flip = true, capBot = false, capTop = false, modFn = null) {
+    const aneis = perfil.map((it, ri) => {
+      const rx = it[0], rz = it[1], y = it[2], cz = it[3] || 0, cx = it[4] || 0;
+      const l = [];
+      for (let k = 0; k <= seg; k++) {
+        const a = (k / seg) * Math.PI * 2;
+        const sa = Math.sin(a), ca = Math.cos(a);
+        const mod = modFn ? modFn(a, ca, sa, ri, y) : null;
+        const px = cx + (rx + (mod ? mod[0] : 0)) * sa;
+        const pz = cz + (rz + (mod ? mod[1] : 0)) * ca + (mod ? mod[2] : 0);
+        const py = y + (mod ? mod[3] : 0);
+        l.push([px, py, pz]);
+      }
+      return l;
+    });
+    return loftFechado(aneis, flip, capBot, capTop);
+  }
+
+  // Tubo suave com suporte a raio variável por ponto
+  function tubo(pts, r, lados = 6, capStart = true, capEnd = true) {
+    const aneis = pts.map((p, i) => {
+      const t = norm(sub(pts[Math.min(i + 1, pts.length - 1)], pts[Math.max(i - 1, 0)]));
+      const u = norm(cruz(t, Math.abs(t[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]));
+      const w = cruz(t, u);
+      const ri = Array.isArray(r) ? r[i] : r;
+      const anel = [];
+      for (let k = 0; k <= lados; k++) {
+        const a = (k / lados) * Math.PI * 2;
+        const cs = Math.cos(a), sn = Math.sin(a);
+        anel.push([
+          p[0] + ri * (u[0] * cs + w[0] * sn),
+          p[1] + ri * (u[1] * cs + w[1] * sn),
+          p[2] + ri * (u[2] * cs + w[2] * sn)
+        ]);
+      }
+      return anel;
+    });
+    const g = grade(aneis, true, true);
+    if (capStart) juntar(g, leque(aneis[0].slice(0, lados), true));
+    if (capEnd) juntar(g, leque(aneis[aneis.length - 1].slice(0, lados), false));
+    return g;
+  }
+
+  // Anel fechado (elástico de cabelo / aro)
+  function anelFechado(raio, esp, segR = 10, segT = 5) {
+    const linhas = [];
+    for (let i = 0; i <= segR; i++) {
+      const a = (i / segR) * Math.PI * 2;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      const l = [];
+      for (let j = 0; j <= segT; j++) {
+        const b = (j / segT) * Math.PI * 2;
+        const cb = Math.cos(b), sb = Math.sin(b);
+        const rr = raio + esp * cb;
+        l.push([rr * sa, rr * ca, esp * sb]);
+      }
+      linhas.push(l);
+    }
+    return grade(linhas, false, true);
+  }
+
+  function makeSuperBox(w, h, d, seg = 8) {
+    const hw = w / 2, hh = h / 2, hd = d / 2;
+    const ys = [-hh, -hh * 0.72, 0, hh * 0.72, hh];
+    const rs = [0.76, 1.0, 1.03, 1.0, 0.76];
+    const aneis = ys.map((y, idx) => {
+      const l = [];
+      for (let k = 0; k <= seg; k++) {
+        const a = (k / seg) * Math.PI * 2;
+        const sa = Math.sin(a), ca = Math.cos(a);
+        const sx = Math.sign(sa) * Math.pow(Math.abs(sa), 0.58);
+        const sz = Math.sign(ca) * Math.pow(Math.abs(ca), 0.58);
+        l.push([sx * hw * rs[idx], y, sz * hd * rs[idx]]);
+      }
+      return l;
+    });
+    return loftFechado(aneis, true, true, true);
+  }
+
+  function makeBatch(mats) {
+    const baldes = new Map();
+    function por(geo, matKey, alvo, cast = false) {
+      let m = baldes.get(alvo);
+      if (!m) { m = {}; baldes.set(alvo, m); }
+      const bk = cast ? matKey + ':1' : matKey + ':0';
+      const b = m[bk] || (m[bk] = nova());
+      for (let i = 0; i < geo.p.length; i++) b.p.push(geo.p[i]);
+      for (let i = 0; i < geo.n.length; i++) b.n.push(geo.n[i]);
+    }
+    function finalizar() {
+      baldes.forEach((mapa, alvo) => {
+        Object.keys(mapa).forEach((bk) => {
+          const idx = bk.lastIndexOf(':');
+          const matKey = bk.slice(0, idx);
+          const cast = bk.slice(idx + 1) === '1';
+          const d = mapa[bk];
+          if (!d.p.length) return;
+          const geo = new THREE.BufferGeometry();
+          geo.setAttribute('position', new THREE.Float32BufferAttribute(d.p, 3));
+          geo.setAttribute('normal', new THREE.Float32BufferAttribute(d.n, 3));
+          const mesh = new THREE.Mesh(geo, mats[matKey]);
+          mesh.castShadow = cast;
+          alvo.add(mesh);
+        });
+      });
+    }
+    return { por, finalizar };
   }
 
   function buildMesh(cfg) {
@@ -35,188 +296,782 @@ window.GameCharacter = (function () {
     const shoeMat = makeMat(c.shoes);
     const whiteMat = makeMat(0xf1f5f9);
     const darkMat = makeMat(0x1e293b);
+    const lipMat = makeMat(0xc47e6c);
+    const beltMat = makeMat(0x231f1d);
+    const metalMat = makeMat(0xcbd5e1);
+    const innerMat = makeMat(0x111827);
 
-    // Quadril / base do tronco
-    const hips = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.14, 0.22), pantsMat);
-    hips.position.y = 0.88;
+    const mats = {
+      skin: skinMat,
+      hair: hairMat,
+      shirt: shirtMat,
+      pants: pantsMat,
+      shoe: shoeMat,
+      white: whiteMat,
+      dark: darkMat,
+      lip: lipMat,
+      belt: beltMat,
+      metal: metalMat,
+      inner: innerMat
+    };
+    const B = makeBatch(mats);
+
+    // ===== QUADRIL / PELVE E VESTIDO (pivô em y = 0.86) =====
+    const hips = new THREE.Group();
+    hips.position.set(0, 0.86, 0);
     root.add(hips);
 
-    // Tronco (camiseta)
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.46, 0.24), shirtMat);
-    torso.position.y = 1.18;
-    root.add(torso);
+    const malePantsHips = new THREE.Group();
+    const femalePantsHips = new THREE.Group();
+    hips.add(malePantsHips);
+    hips.add(femalePantsHips);
 
-    // Pescoço
-    const neck = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.10, 0.14), skinMat);
-    neck.position.y = 1.44;
-    root.add(neck);
+    // Pelve masculina (calça com cinto e fivela)
+    B.por(tornoY([
+      [0.128, 0.088, -0.068, -0.002],
+      [0.156, 0.112, -0.008, -0.008],
+      [0.160, 0.116,  0.052, -0.008],
+      [0.152, 0.110,  0.118, -0.002]
+    ], 12, true, true, true, (a, ca, sa, ri) => {
+      const glute = (ca < 0 && ri >= 1 && ri <= 2) ? 0.012 * (-ca) : 0;
+      return [0, glute, 0, 0];
+    }), 'pants', malePantsHips, true);
+    B.por(tornoY([
+      [0.156, 0.114, 0.082, -0.002],
+      [0.158, 0.115, 0.116, -0.002]
+    ], 12, true, false, false), 'belt', malePantsHips, false);
+    B.por(mover(makeSuperBox(0.036, 0.034, 0.014, 6), 0, 0.099, 0.118), 'metal', malePantsHips, false);
+    B.por(mover(makeSuperBox(0.012, 0.095, 0.008, 6), 0, 0.025, 0.110), 'inner', malePantsHips, false);
 
-    // Cabeça
-    const head = new THREE.Group();
-    head.position.y = 1.62;
-    root.add(head);
+    // Pelve feminina (cintura fina, quadril e glúteos mais marcados)
+    B.por(tornoY([
+      [0.134, 0.094, -0.068, -0.002],
+      [0.174, 0.126, -0.005, -0.014],
+      [0.168, 0.120,  0.055, -0.012],
+      [0.134, 0.098,  0.124, -0.002]
+    ], 12, true, true, true, (a, ca, sa, ri) => {
+      const glute = (ca < 0 && ri >= 1 && ri <= 2) ? 0.022 * (-ca) : 0;
+      return [0, glute, 0, 0];
+    }), 'pants', femalePantsHips, true);
+    B.por(tornoY([
+      [0.142, 0.104, 0.094, -0.002],
+      [0.138, 0.101, 0.122, -0.002]
+    ], 12, true, false, false), 'belt', femalePantsHips, false);
+    B.por(mover(makeSuperBox(0.030, 0.028, 0.012, 6), 0, 0.108, 0.104), 'metal', femalePantsHips, false);
 
-    const headBox = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.30, 0.28), skinMat);
-    head.add(headBox);
+    // Saia / Vestido (evasê com pregas suaves e forro interno escuro)
+    const dressSkirt = new THREE.Group();
+    const maleDress = new THREE.Group();
+    const femaleDress = new THREE.Group();
+    dressSkirt.add(maleDress);
+    dressSkirt.add(femaleDress);
+    hips.add(dressSkirt);
 
-    // Cabelo low-poly base + penteados trocáveis
-    const hairTop = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.10, 0.30), hairMat);
-    hairTop.position.set(0, 0.14, -0.01);
-    head.add(hairTop);
-
-    const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 0.08), hairMat);
-    hairBack.position.set(0, 0.04, -0.12);
-    head.add(hairBack);
-
-    const hairLeft = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.14, 0.16), hairMat);
-    hairLeft.position.set(-0.15, 0.06, -0.04);
-    head.add(hairLeft);
-
-    const hairRight = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.14, 0.16), hairMat);
-    hairRight.position.set(0.15, 0.06, -0.04);
-    head.add(hairRight);
-
-    // Penteado: Topete (masculino)
-    const hairQuiff = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.09, 0.14), hairMat);
-    hairQuiff.position.set(0, 0.20, 0.08);
-    hairQuiff.rotation.x = -0.2;
-    head.add(hairQuiff);
-
-    // Penteado: Longo (feminino)
-    const hairLongGroup = new THREE.Group();
-    const longBack = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.42, 0.09), hairMat);
-    longBack.position.set(0, -0.14, -0.12);
-    hairLongGroup.add(longBack);
-    [-0.155, 0.155].forEach((lx) => {
-      const side = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.30, 0.14), hairMat);
-      side.position.set(lx, -0.08, -0.02);
-      hairLongGroup.add(side);
-    });
-    head.add(hairLongGroup);
-
-    // Penteado: Rabo de cavalo (feminino)
-    const hairPonytail = new THREE.Group();
-    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.32, 0.11), hairMat);
-    tail.position.set(0, -0.06, -0.20);
-    tail.rotation.x = 0.28;
-    hairPonytail.add(tail);
-    head.add(hairPonytail);
-
-    // Penteado: Coque (feminino)
-    const hairBun = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.15, 0.15), hairMat);
-    hairBun.position.set(0, 0.12, -0.18);
-    head.add(hairBun);
-
-    // Olhos e sobrancelhas
-    [-0.075, 0.075].forEach((ex) => {
-      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.022, 0.02), hairMat);
-      brow.position.set(ex, 0.05, 0.142);
-      head.add(brow);
-
-      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.042, 0.02), darkMat);
-      eye.position.set(ex, 0.012, 0.142);
-      head.add(eye);
-    });
-
-    // Nariz e sorriso discreto
-    const nose = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.05, 0.04), skinMat);
-    nose.position.set(0, -0.015, 0.15);
-    head.add(nose);
-
-    const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.016, 0.02), darkMat);
-    mouth.position.set(0, -0.085, 0.142);
-    head.add(mouth);
-
-    // Braços articulados
-    function makeArm(side) {
-      const pivot = new THREE.Group();
-      pivot.position.set(side * 0.28, 1.36, 0);
-
-      const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.20, 0.15), shirtMat);
-      sleeve.position.y = -0.08;
-      pivot.add(sleeve);
-
-      const forearm = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.34, 0.11), skinMat);
-      forearm.position.y = -0.32;
-      pivot.add(forearm);
-
-      const hand = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.10, 0.10), skinMat);
-      hand.position.y = -0.52;
-      pivot.add(hand);
-
-      // Relógio no pulso esquerdo
-      if (side < 0) {
-        const watch = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.04, 0.125), darkMat);
-        watch.position.y = -0.44;
-        pivot.add(watch);
-      }
-
-      root.add(pivot);
-      return pivot;
+    function buildSkirt(alvo, wWaist, zWaist, wHip, zHip, wHem, zHem) {
+      const pleatMod = (a, ca, sa, ri) => {
+        const k = ri === 0 ? 1.0 : (ri === 1 ? 0.55 : (ri === 2 ? 0.22 : 0));
+        const w = Math.cos(a * 6) * 0.012 * k;
+        const back = ca < 0 && ri >= 1 ? 0.014 * (-ca) * (1 - k * 0.5) : 0;
+        return [w, w * 0.7 + back, 0, Math.sin(a * 6) * 0.004 * (ri === 0 ? 1 : 0)];
+      };
+      const perfilExt = [
+        [wHem, zHem, -0.295, -0.006],
+        [wHem * 0.88, zHem * 0.88, -0.175, -0.010],
+        [wHip, zHip, -0.025, -0.012],
+        [wWaist, zWaist, 0.135, -0.002]
+      ];
+      B.por(tornoY(perfilExt, 14, true, false, true, pleatMod), 'shirt', alvo, true);
+      // Forro escuro voltado para dentro (evita vazado por baixo sem DoubleSide)
+      const perfilInt = [
+        [wHem - 0.006, zHem - 0.006, -0.295, -0.006],
+        [wHem * 0.88 - 0.006, zHem * 0.88 - 0.006, -0.175, -0.010],
+        [wHip - 0.008, zHip - 0.008, -0.025, -0.012]
+      ];
+      B.por(tornoY(perfilInt, 14, false, false, false, pleatMod), 'inner', alvo, false);
+      // Faixa sutil na cintura do vestido
+      B.por(tornoY([
+        [wWaist + 0.005, zWaist + 0.005, 0.105, -0.002],
+        [wWaist + 0.003, zWaist + 0.003, 0.134, -0.002]
+      ], 14, true, false, false), 'belt', alvo, false);
+      // Tampo interno modesto no quadril dentro da saia
+      B.por(tornoY([
+        [wHip * 0.72, zHip * 0.68, -0.075, -0.004],
+        [wHip * 0.86, zHip * 0.82,  0.020, -0.006]
+      ], 10, true, true, false), 'inner', alvo, false);
     }
 
-    const armL = makeArm(-1);
-    const armR = makeArm(1);
+    buildSkirt(maleDress, 0.156, 0.112, 0.174, 0.128, 0.228, 0.168);
+    buildSkirt(femaleDress, 0.132, 0.096, 0.184, 0.134, 0.246, 0.184);
 
-    // Pernas articuladas com joelho (coxa + canela + tênis marrom c/ sola branca)
+    // ===== TRONCO E PESCOÇO (pivô na cintura y = 0.94 para curvar natural) =====
+    const torso = new THREE.Group();
+    torso.position.set(0, 0.94, 0);
+    root.add(torso);
+
+    const maleTorso = new THREE.Group();
+    const femaleTorso = new THREE.Group();
+    torso.add(maleTorso);
+    torso.add(femaleTorso);
+
+    // Tronco Masculino (em V: ombros largos, peitoral e gola redonda)
+    B.por(tornoY([
+      [0.152, 0.108, -0.015, -0.002],
+      [0.158, 0.114,  0.020, -0.002],
+      [0.154, 0.110,  0.120, -0.002],
+      [0.174, 0.118,  0.235, -0.002],
+      [0.196, 0.124,  0.340, -0.004],
+      [0.214, 0.108,  0.425, -0.008],
+      [0.132, 0.088,  0.478, -0.006],
+      [0.072, 0.068,  0.502,  0.000]
+    ], 12, true, true, false, (a, ca, sa, ri) => {
+      let f = 0, dy = 0;
+      if (ri === 4 && ca > 0) f = 0.016 * ca * (0.85 + 0.15 * Math.abs(Math.sin(a * 2)));
+      if (ri === 7 && ca > 0) dy = -0.020 * ca;
+      return [0, f, 0, dy];
+    }), 'shirt', maleTorso, true);
+    // Borda inferior interna da camiseta
+    B.por(tornoY([
+      [0.148, 0.104, -0.015, -0.002],
+      [0.156, 0.112, -0.015, -0.002]
+    ], 12, false, false, false), 'inner', maleTorso, false);
+    // Ribana da gola
+    B.por(tornoY([
+      [0.076, 0.072, 0.494, 0.000],
+      [0.071, 0.068, 0.514, 0.000],
+      [0.062, 0.060, 0.514, 0.000]
+    ], 12, true, false, false, (a, ca) => [0, 0, 0, ca > 0 ? -0.022 * ca : 0]), 'shirt', maleTorso, false);
+    // Pescoço masculino
+    B.por(tornoY([
+      [0.064, 0.062, 0.460, -0.002],
+      [0.056, 0.055, 0.530,  0.004],
+      [0.052, 0.052, 0.595,  0.010],
+      [0.050, 0.050, 0.635,  0.012]
+    ], 10, true, false, true), 'skin', maleTorso, true);
+
+    // Tronco Feminino (ampulheta: cintura fina, busto natural e decote aberto)
+    B.por(tornoY([
+      [0.138, 0.100, -0.015, -0.002],
+      [0.142, 0.105,  0.018, -0.002],
+      [0.125, 0.094,  0.105, -0.002],
+      [0.146, 0.106,  0.205, -0.002],
+      [0.162, 0.122,  0.305, -0.002],
+      [0.164, 0.100,  0.388, -0.005],
+      [0.178, 0.092,  0.438, -0.008],
+      [0.112, 0.076,  0.478, -0.004],
+      [0.078, 0.070,  0.500,  0.002]
+    ], 12, true, true, false, (a, ca, sa, ri) => {
+      let f = 0, dy = 0;
+      if (ri === 4 && ca > 0) f = 0.036 * Math.pow(ca, 1.35) * (0.90 + 0.12 * Math.sin(Math.abs(a) * 2.2));
+      if (ri === 3 && ca > 0) f = 0.014 * Math.pow(ca, 1.2);
+      if (ri === 8 && ca > 0) dy = -0.042 * ca;
+      return [0, f, 0, dy];
+    }), 'shirt', femaleTorso, true);
+    B.por(tornoY([
+      [0.134, 0.096, -0.015, -0.002],
+      [0.140, 0.102, -0.015, -0.002]
+    ], 12, false, false, false), 'inner', femaleTorso, false);
+    B.por(tornoY([
+      [0.082, 0.074, 0.492, 0.002],
+      [0.076, 0.068, 0.508, 0.002],
+      [0.067, 0.061, 0.508, 0.002]
+    ], 12, true, false, false, (a, ca) => [0, 0, 0, ca > 0 ? -0.044 * ca : 0]), 'shirt', femaleTorso, false);
+    // Colo e pescoço feminino
+    B.por(tornoY([
+      [0.072, 0.062, 0.435,  0.000],
+      [0.056, 0.052, 0.505,  0.004],
+      [0.045, 0.046, 0.565,  0.009],
+      [0.044, 0.045, 0.630,  0.012]
+    ], 10, true, false, true), 'skin', femaleTorso, true);
+
+    // ===== CABEÇA ESCULPIDA (pivô na base do crânio y = 1.54) =====
+    const head = new THREE.Group();
+    head.position.set(0, 1.54, 0.008);
+    root.add(head);
+
+    const HEAD_TAB = [
+      [0.00, 0.006, 0.040, 0.048,  0.004],
+      [0.10, 0.024, 0.056, 0.068,  0.018],
+      [0.24, 0.058, 0.072, 0.086,  0.012],
+      [0.39, 0.092, 0.083, 0.094,  0.006],
+      [0.52, 0.123, 0.086, 0.098,  0.000],
+      [0.64, 0.151, 0.088, 0.103, -0.002],
+      [0.77, 0.184, 0.087, 0.104, -0.008],
+      [0.89, 0.214, 0.075, 0.091, -0.012],
+      [0.96, 0.233, 0.048, 0.058, -0.012],
+      [1.00, 0.244, 0.004, 0.005, -0.010]
+    ];
+    const hCol = (col) => HEAD_TAB.map((r) => [r[0], r[col]]);
+    const tabY = hCol(1), tabRx = hCol(2), tabRz = hCol(3), tabCz = hCol(4);
+
+    function headPt(v, a, extraOut = 0) {
+      const y = curva(tabY, v);
+      let rx = curva(tabRx, v);
+      let rz = curva(tabRz, v);
+      const cz = curva(tabCz, v);
+      const d = Math.atan2(Math.sin(a), Math.cos(a));
+      const ad = Math.abs(d);
+      const ca = Math.cos(a), sa = Math.sin(a);
+
+      // Escultura facial suave (queixo, maçãs, órbita ocular, arcada e occipital)
+      if (v > 0.04 && v < 0.28 && ca > 0) {
+        rz += 0.006 * Math.exp(-d * d / 0.14) * Math.sin((v - 0.04) / 0.24 * Math.PI);
+      }
+      if (v > 0.28 && v < 0.50) {
+        const kC = Math.sin((v - 0.28) / 0.22 * Math.PI);
+        const cheek = Math.exp(-Math.pow((ad - 0.65) / 0.28, 2));
+        rx += 0.003 * cheek * kC;
+        rz += 0.004 * cheek * kC;
+      }
+      if (v > 0.45 && v < 0.60 && ca > 0) {
+        const kE = Math.sin((v - 0.45) / 0.15 * Math.PI);
+        const sock = Math.exp(-Math.pow((ad - 0.40) / 0.20, 2));
+        rz -= 0.006 * sock * kE;
+      }
+      if (v > 0.58 && v < 0.72 && ca > 0) {
+        const kB = Math.sin((v - 0.58) / 0.14 * Math.PI);
+        rz += 0.003 * Math.exp(-d * d / 0.55) * kB;
+      }
+      if (v > 0.40 && v < 0.85 && ca < 0) {
+        rz += 0.008 * Math.sin((v - 0.40) / 0.45 * Math.PI) * (-ca);
+      }
+
+      const px = rx * sa;
+      const pz = cz + rz * ca;
+      if (extraOut) {
+        const rl = Math.hypot(px, pz - cz) || 1e-4;
+        return [px + (px / rl) * extraOut, y, pz + ((pz - cz) / rl) * extraOut];
+      }
+      return [px, y, pz];
+    }
+
+    // Crânio principal (14 segmentos horizontais x 10 anéis = liso e leve)
+    const headSeg = 14;
+    const headRings = HEAD_TAB.map((r) => {
+      const l = [];
+      for (let k = 0; k <= headSeg; k++) {
+        l.push(headPt(r[0], (k / headSeg) * Math.PI * 2));
+      }
+      return l;
+    });
+    B.por(loftFechado(headRings, true, true, false), 'skin', head, true);
+
+    // Nariz esculpido integrado ao rosto (com base fechada)
+    const nVs = [0.338, 0.376, 0.432, 0.495, 0.545];
+    const nAs = [-0.18, -0.09, 0.0, 0.09, 0.18];
+    const nProj = [
+      [0.001, 0.006, 0.009, 0.006, 0.001],
+      [0.003, 0.015, 0.025, 0.015, 0.003],
+      [0.002, 0.012, 0.019, 0.012, 0.002],
+      [0.001, 0.006, 0.010, 0.006, 0.001],
+      [0.000, 0.002, 0.004, 0.002, 0.000]
+    ];
+    const noseGrid = nVs.map((vv, i) => nAs.map((aa, j) => {
+      const p = headPt(vv, aa);
+      return [p[0], p[1], p[2] + nProj[i][j]];
+    }));
+    B.por(grade(noseGrid, true, false), 'skin', head, false);
+
+    // Orelhas esquerda e direita (sem castShadow)
+    [-1, 1].forEach((side) => {
+      const ear = escalaGeo(tornoY([
+        [0.008, 0.011, -0.024, 0],
+        [0.013, 0.017, -0.008, 0],
+        [0.014, 0.019,  0.008, 0],
+        [0.011, 0.015,  0.024, 0]
+      ], 8, true, true, true), 0.90, 1.0, 1.0);
+      rotY(ear, side * 0.24);
+      rotX(ear, -0.14);
+      mover(ear, side * 0.083, 0.118, -0.010);
+      B.por(ear, 'skin', head, false);
+    });
+
+    // Olhos (esclera + íris + pálpebra superior), sobrancelhas e lábios
+    const femaleLashes = new THREE.Group();
+    head.add(femaleLashes);
+
+    [-1, 1].forEach((side) => {
+      const eyeA = side * 0.40;
+      const eyeV = 0.518;
+
+      // Esclera curva acompanhando a órbita
+      const scRows = [-0.036, 0.0, 0.036].map((dv) =>
+        [-0.14, -0.06, 0.06, 0.14].map((da) => {
+          const edge = (Math.abs(dv) > 0.02 && Math.abs(da) > 0.1) ? -0.002 : 0;
+          return headPt(eyeV + dv * (1 - Math.abs(da) * 1.4), eyeA + da, 0.004 + edge);
+        })
+      );
+      B.por(grade(scRows, true, false), 'white', head, false);
+
+      // Íris / pupila
+      const irRows = [-0.028, 0.0, 0.028].map((dv) =>
+        [-0.072, 0.0, 0.072].map((da) =>
+          headPt(eyeV + dv * (1 - Math.abs(da) * 1.6), eyeA + da, 0.0068)
+        )
+      );
+      B.por(grade(irRows, true, false), 'dark', head, false);
+
+      // Pálpebra superior discreta
+      const lidAs = [-0.15, -0.05, 0.05, 0.15];
+      const lidRows = [
+        lidAs.map((da) => headPt(eyeV + 0.030 - Math.abs(da) * 0.06, eyeA + da, 0.0078)),
+        lidAs.map((da) => headPt(eyeV + 0.044 - Math.abs(da) * 0.05, eyeA + da, 0.0072))
+      ];
+      B.por(grade(lidRows, true, false), 'dark', head, false);
+
+      // Cílios extra suaves para personagem feminina
+      const lashAs = [-0.16, -0.04, 0.08, 0.18].map((d) => side * d);
+      if (side < 0) lashAs.reverse();
+      const lashRows = [
+        lashAs.map((da) => headPt(eyeV + 0.036 - Math.abs(da) * 0.04, eyeA + da, 0.0092)),
+        lashAs.map((da) => headPt(eyeV + 0.056 - Math.abs(da) * 0.02, eyeA + da, 0.0085))
+      ];
+      B.por(grade(lashRows, true, false), 'dark', femaleLashes, false);
+
+      // Sobrancelha curva em fita (acompanha cor do cabelo)
+      const brAs = [0.16, 0.28, 0.41, 0.53, 0.63].map((d) => side * d);
+      if (side < 0) brAs.reverse();
+      const brBot = brAs.map((aa) => {
+        const t = (Math.abs(aa) - 0.16) / 0.47;
+        return headPt(0.598 + Math.sin(t * Math.PI) * 0.022 - t * 0.010, aa, 0.0068);
+      });
+      const brTop = brAs.map((aa) => {
+        const t = (Math.abs(aa) - 0.16) / 0.47;
+        const thick = 0.028 * (1 - t * 0.42);
+        return headPt(0.598 + Math.sin(t * Math.PI) * 0.022 - t * 0.010 + thick, aa, 0.0062);
+      });
+      B.por(grade([brBot, brTop], true, false), 'hair', head, false);
+    });
+
+    // Boca / lábios suaves (com linha central discreta)
+    const mAs = [-0.26, -0.14, 0.0, 0.14, 0.26];
+    const lipGrid = [
+      mAs.map((aa, j) => {
+        const w = 1 - Math.abs(aa) / 0.28;
+        return headPt(0.214 + (j === 0 || j === 4 ? 0.016 : 0), aa, 0.003 + 0.004 * w);
+      }),
+      mAs.map((aa, j) => {
+        const w = 1 - Math.abs(aa) / 0.28;
+        return headPt(0.236 + (j === 0 || j === 4 ? 0.008 : 0), aa, 0.003 + 0.007 * w);
+      }),
+      mAs.map((aa, j) => {
+        const w = 1 - Math.abs(aa) / 0.28;
+        const dip = j === 2 ? -0.004 : 0.004;
+        return headPt(0.256 + (j === 0 || j === 4 ? -0.008 : dip), aa, 0.003 + 0.005 * w);
+      })
+    ];
+    B.por(grade(lipGrid, true, false), 'lip', head, false);
+    const mLine = [
+      mAs.map((aa) => headPt(0.232 + Math.pow(Math.abs(aa) / 0.26, 2) * 0.009, aa, 0.0088)),
+      mAs.map((aa) => headPt(0.240 + Math.pow(Math.abs(aa) / 0.26, 2) * 0.009, aa, 0.0088))
+    ];
+    B.por(grade(mLine, true, false), 'dark', head, false);
+
+    // ===== CABELO BASE + 5 PENTEADOS MODELADOS =====
+    function hairMinV(a) {
+      const ad = Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
+      return curva([
+        [0.00, 0.676],
+        [0.50, 0.672],
+        [0.82, 0.608],
+        [1.12, 0.455],
+        [1.30, 0.425],
+        [1.46, 0.568],
+        [1.82, 0.556],
+        [2.12, 0.340],
+        [2.50, 0.220],
+        [3.15, 0.200]
+      ], ad);
+    }
+
+    function hairPt(v, a, extra = 0) {
+      const p = headPt(v, a);
+      const rH = Math.hypot(p[0], p[2] + 0.010) || 1e-4;
+      const kPole = Math.min(1, (1 - v) * 8);
+      const dx = (p[0] / rH) * (0.012 + extra) * kPole;
+      const dz = ((p[2] + 0.010) / rH) * (0.012 + extra) * kPole;
+      const dy = v > 0.72 ? (0.014 + extra * 0.55) * ((v - 0.72) / 0.28) : 0;
+      return [p[0] + dx, p[1] + dy, p[2] + dz];
+    }
+
+    const hSeg = 14, hRows = 6;
+    const hExt = [];
+    for (let i = 0; i <= hRows; i++) {
+      const t = i / hRows;
+      const anel = [];
+      for (let k = 0; k <= hSeg; k++) {
+        const a = (k / hSeg) * Math.PI * 2;
+        const mv = hairMinV(a);
+        const v = mv + (1 - mv) * t;
+        const vol = 0.004 * Math.sin(t * Math.PI);
+        anel.push(hairPt(v, a, vol));
+      }
+      hExt.push(anel);
+    }
+    B.por(grade(hExt, true, true), 'hair', head, false);
+
+    // Espessura da linha do cabelo (borda sólida inferior)
+    const rimIn = [], rimOut = [];
+    for (let k = 0; k <= hSeg; k++) {
+      const a = (k / hSeg) * Math.PI * 2;
+      const mv = hairMinV(a);
+      const pIn = headPt(mv, a);
+      rimIn.push([pIn[0] * 0.96, pIn[1], pIn[2] * 0.96]);
+      rimOut.push(hairPt(mv, a, 0.001));
+    }
+    B.por(grade([rimIn, rimOut], true, true), 'hair', head, false);
+
+    // Penteado 1: Curto (leve volume / franja lateral)
+    const hairShort = new THREE.Group();
+    head.add(hairShort);
+    const shortWave = escalaGeo(tubo([
+      [-0.068, 0.194, 0.072],
+      [-0.028, 0.208, 0.094],
+      [ 0.022, 0.214, 0.092],
+      [ 0.066, 0.198, 0.074]
+    ], [0.020, 0.028, 0.030, 0.020], 7, true, true), 1.0, 0.80, 1.0);
+    B.por(shortWave, 'hair', hairShort, false);
+    const shortCrown = escalaGeo(tornoY([
+      [0.056, 0.070, 0.214, -0.012],
+      [0.078, 0.092, 0.236, -0.010],
+      [0.052, 0.064, 0.264, -0.006],
+      [0.006, 0.008, 0.272, -0.004]
+    ], 10, true, false, false), 1.0, 1.0, 1.0);
+    B.por(shortCrown, 'hair', hairShort, false);
+
+    // Penteado 2: Topete (onda esculpida alta e varrida para trás)
+    const hairQuiff = new THREE.Group();
+    head.add(hairQuiff);
+    const quiffGeo = escalaGeo(tubo([
+      [0, 0.180,  0.090],
+      [0, 0.228,  0.106],
+      [0, 0.262,  0.068],
+      [0, 0.268,  0.012],
+      [0, 0.252, -0.044],
+      [0, 0.228, -0.076]
+    ], [0.028, 0.038, 0.044, 0.042, 0.034, 0.020], 8, true, true), 1.55, 1.0, 1.0);
+    B.por(quiffGeo, 'hair', hairQuiff, false);
+
+    // Penteado 3: Longo (cortina espessa nas costas + mechas laterais emoldurando o rosto)
+    const hairLongGroup = new THREE.Group();
+    head.add(hairLongGroup);
+    B.por(tornoY([
+      [0.130, 0.036, -0.175, -0.128],
+      [0.124, 0.052, -0.065, -0.108],
+      [0.114, 0.068,  0.040, -0.080],
+      [0.106, 0.082,  0.135, -0.044],
+      [0.082, 0.076,  0.198, -0.028]
+    ], 12, true, true, true, (a, ca, sa, ri) => {
+      const wave = ri <= 1 ? Math.cos(a * 5) * 0.008 : 0;
+      const hem = ri === 0 ? Math.cos(a * 4) * 0.010 : 0;
+      return [wave, wave * 0.5, 0, hem];
+    }), 'hair', hairLongGroup, false);
+
+    [-1, 1].forEach((side) => {
+      const lock = tubo([
+        [side * 0.092,  0.155, 0.012],
+        [side * 0.102,  0.085, 0.036],
+        [side * 0.098,  0.005, 0.046],
+        [side * 0.102, -0.070, 0.036],
+        [side * 0.108, -0.135, 0.018]
+      ], [0.026, 0.025, 0.022, 0.018, 0.008], 6, true, true);
+      B.por(lock, 'hair', hairLongGroup, false);
+    });
+
+    // Penteado 4: Rabo de cavalo (elástico + cauda arqueada afunilada)
+    const hairPonytail = new THREE.Group();
+    head.add(hairPonytail);
+    const tiePony = rotX(anelFechado(0.028, 0.009, 10, 5), 0.35);
+    mover(tiePony, 0, 0.145, -0.118);
+    B.por(tiePony, 'dark', hairPonytail, false);
+    B.por(tubo([
+      [0,  0.145, -0.112],
+      [0,  0.158, -0.162],
+      [0,  0.100, -0.206],
+      [0,  0.010, -0.214],
+      [0, -0.072, -0.194]
+    ], [0.024, 0.038, 0.038, 0.026, 0.010], 7, true, true), 'hair', hairPonytail, false);
+
+    // Penteado 5: Coque (elástico + volume arredondado atrás da coroa)
+    const hairBun = new THREE.Group();
+    head.add(hairBun);
+    const tieBun = rotX(anelFechado(0.038, 0.009, 10, 5), 0.55);
+    mover(tieBun, 0, 0.180, -0.102);
+    B.por(tieBun, 'dark', hairBun, false);
+    const bunGeo = tornoY([
+      [0.012, 0.012, -0.048, 0],
+      [0.048, 0.044, -0.028, 0],
+      [0.058, 0.054,  0.000, 0],
+      [0.046, 0.042,  0.028, 0],
+      [0.012, 0.012,  0.048, 0]
+    ], 10, true, true, true);
+    mover(bunGeo, 0, 0.196, -0.140);
+    B.por(bunGeo, 'hair', hairBun, false);
+
+    // ===== BRAÇOS ARTICULADOS (com manga, cotovelo, mão modelada e relógio) =====
+    function makeArmParts(alvo, side, isFem) {
+      const k = isFem ? 0.84 : 1.0;
+      const sx = k, sz = isFem ? 0.86 : 1.0;
+      const slYBot = isFem ? -0.160 : -0.172;
+
+      // Manga curta com tampo superior dentro do ombro e borda escura interna
+      B.por(tornoY([
+        [0.064 * sx, 0.066 * sz, slYBot, 0.000],
+        [0.060 * sx, 0.063 * sz, -0.075, 0.000],
+        [0.062 * sx, 0.064 * sz,  0.005, 0.000],
+        [0.042 * sx, 0.044 * sz,  0.048, 0.000]
+      ], 10, true, false, true), 'shirt', alvo, true);
+      B.por(tornoY([
+        [0.062 * sx, 0.064 * sz, slYBot, 0.000],
+        [0.048 * sx, 0.050 * sz, slYBot + 0.008, 0.000]
+      ], 10, false, false, false), 'inner', alvo, false);
+
+      // Braço + antebraço + pulso (curva anatômica sutil para frente)
+      B.por(tornoY([
+        [0.030 * sx, 0.034 * sz, -0.478, 0.018],
+        [0.033 * sx, 0.036 * sz, -0.420, 0.015],
+        [0.045 * sx, 0.046 * sz, -0.320, 0.010],
+        [0.042 * sx, 0.044 * sz, -0.255, 0.000],
+        [0.050 * sx, 0.052 * sz, slYBot + 0.015, 0.000]
+      ], 10, true, true, true), 'skin', alvo, true);
+
+      // Mão modelada (palma achatada + dedos em cunha + polegar)
+      const hand = escalaGeo(tornoY([
+        [0.016 * sx, 0.030 * sz, -0.578, 0.018],
+        [0.022 * sx, 0.042 * sz, -0.542, 0.020],
+        [0.024 * sx, 0.042 * sz, -0.502, 0.019],
+        [0.022 * sx, 0.032 * sz, -0.474, 0.018]
+      ], 8, true, true, true), 1.0, 1.0, 1.0);
+      mover(hand, -side * 0.004, 0, 0);
+      B.por(hand, 'skin', alvo, false);
+
+      const thumb = tubo([
+        [-side * 0.012 * sx, -0.494, 0.042 * sz],
+        [-side * 0.016 * sx, -0.526, 0.058 * sz],
+        [-side * 0.010 * sx, -0.550, 0.060 * sz]
+      ], [0.012 * k, 0.010 * k, 0.008 * k], 5, true, true);
+      B.por(thumb, 'skin', alvo, false);
+
+      // Relógio no pulso esquerdo (side < 0)
+      if (side < 0) {
+        const wY = isFem ? -0.442 : -0.448;
+        B.por(tornoY([
+          [0.036 * sx, 0.040 * sz, wY - 0.014, 0.016],
+          [0.037 * sx, 0.041 * sz, wY + 0.014, 0.016]
+        ], 10, true, false, false), 'dark', alvo, false);
+        const bezel = rotZ(tornoY([
+          [0.014, 0.018, -0.005, 0],
+          [0.014, 0.018,  0.006, 0]
+        ], 8, true, true, true), Math.PI / 2);
+        mover(bezel, -0.038 * sx, wY, 0.016);
+        B.por(bezel, 'metal', alvo, false);
+        const dial = rotZ(tornoY([
+          [0.010, 0.014, 0.005, 0],
+          [0.010, 0.014, 0.008, 0]
+        ], 8, true, false, true), Math.PI / 2);
+        mover(dial, -0.038 * sx, wY, 0.016);
+        B.por(dial, 'white', alvo, false);
+      }
+    }
+
+    function makeArm(side) {
+      const pivot = new THREE.Group();
+      pivot.position.set(side * 0.222, 1.37, -0.008);
+      const maleArm = new THREE.Group();
+      const femaleArm = new THREE.Group();
+      pivot.add(maleArm);
+      pivot.add(femaleArm);
+      makeArmParts(maleArm, side, false);
+      makeArmParts(femaleArm, side, true);
+      root.add(pivot);
+      return { pivot, maleArm, femaleArm };
+    }
+
+    const armLObj = makeArm(-1);
+    const armRObj = makeArm(1);
+
+    // ===== PERNAS ARTICULADAS E TÊNIS (sola exatamente em y = 0.00) =====
+    function buildShoe(alvo, sX, sY, sZ) {
+      const shoeRing = (y, wHeel, wBall, zBack, zFront, pinch = 0) => {
+        const seg = 10, l = [];
+        for (let k = 0; k <= seg; k++) {
+          const a = (k / seg) * Math.PI * 2;
+          const sa = Math.sin(a), ca = Math.cos(a);
+          const t = (ca + 1) * 0.5;
+          const hw = (wHeel + (wBall - wHeel) * Math.sin(Math.pow(t, 0.72) * Math.PI * 0.78)) * sX;
+          const zm = (zBack + zFront) * 0.5;
+          const zr = (zFront - zBack) * 0.5;
+          const z = (zm + zr * ca) * sZ;
+          const x = hw * sa * (ca > 0.65 ? (1 - pinch * (ca - 0.65) * 2.1) : 1);
+          l.push([x, -0.49 + (y + 0.49) * sY, z]);
+        }
+        return l;
+      };
+      // Sola branca com base plana exatamente em y = -0.49 (mundo y = 0.00)
+      B.por(loftFechado([
+        shoeRing(-0.490, 0.044, 0.056, -0.072, 0.172, 0.36),
+        shoeRing(-0.464, 0.046, 0.058, -0.074, 0.176, 0.38)
+      ], true, true, true), 'white', alvo, false);
+      // Cabedal esculpido do tênis
+      B.por(loftFechado([
+        shoeRing(-0.465, 0.044, 0.055, -0.068, 0.170, 0.40),
+        shoeRing(-0.440, 0.045, 0.054, -0.068, 0.158, 0.44),
+        shoeRing(-0.415, 0.044, 0.048, -0.064, 0.088, 0.32),
+        shoeRing(-0.388, 0.044, 0.046, -0.056, 0.050, 0.18)
+      ], true, false, true), 'shoe', alvo, true);
+      // Forro/língua escura + detalhes discretos de cadarço
+      B.por(mover(makeSuperBox(0.056 * sX, 0.014 * sY, 0.064 * sZ, 6), 0, -0.49 + 0.095 * sY, 0.025 * sZ), 'dark', alvo, false);
+      [-0.01, 0.016].forEach((dz) => {
+        B.por(mover(makeSuperBox(0.046 * sX, 0.008 * sY, 0.010 * sZ, 6), 0, -0.49 + 0.076 * sY + (-dz) * 0.25, (0.068 + dz) * sZ), 'white', alvo, false);
+      });
+    }
+
     function makeLeg(side) {
       const hipPivot = new THREE.Group();
-      hipPivot.position.set(side * 0.11, 0.84, 0);
+      hipPivot.position.set(side * 0.095, 0.86, 0);
 
-      const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.34, 0.17), pantsMat);
-      thigh.position.y = -0.17;
-      hipPivot.add(thigh);
+      const malePantsUp = new THREE.Group();
+      const femPantsUp = new THREE.Group();
+      const maleSkinUp = new THREE.Group();
+      const femSkinUp = new THREE.Group();
+      hipPivot.add(malePantsUp, femPantsUp, maleSkinUp, femSkinUp);
 
-      // Bolso cargo lateral na coxa
-      const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.14, 0.11), pantsMat);
-      pocket.position.set(side * 0.085, -0.22, 0);
-      hipPivot.add(pocket);
+      // Coxas masculinas e femininas (calça e perna nua p/ modo vestido)
+      B.por(tornoY([
+        [0.062, 0.064, -0.405, 0.000],
+        [0.070, 0.074, -0.295, 0.004],
+        [0.079, 0.083, -0.175, 0.006],
+        [0.086, 0.090, -0.045, 0.002],
+        [0.084, 0.088,  0.048, -0.004]
+      ], 10, true, true, true), 'pants', malePantsUp, true);
+      // Bolso cargo lateral arredondado com aba
+      B.por(mover(makeSuperBox(0.022, 0.125, 0.092, 8), side * 0.081, -0.20, 0.004), 'pants', malePantsUp, false);
+      B.por(mover(makeSuperBox(0.026, 0.028, 0.096, 8), side * 0.082, -0.145, 0.004), 'pants', malePantsUp, false);
 
-      // Pivô do joelho
+      B.por(tornoY([
+        [0.058, 0.062, -0.405, 0.000],
+        [0.067, 0.072, -0.285, 0.004],
+        [0.080, 0.086, -0.155, 0.006],
+        [0.092, 0.096, -0.030, 0.000],
+        [0.088, 0.092,  0.048, -0.004]
+      ], 10, true, true, true), 'pants', femPantsUp, true);
+      B.por(mover(makeSuperBox(0.018, 0.112, 0.084, 8), side * 0.079, -0.195, 0.004), 'pants', femPantsUp, false);
+      B.por(mover(makeSuperBox(0.022, 0.024, 0.088, 8), side * 0.080, -0.144, 0.004), 'pants', femPantsUp, false);
+
+      B.por(tornoY([
+        [0.054, 0.056, -0.405, 0.000],
+        [0.064, 0.067, -0.280, 0.004],
+        [0.074, 0.078, -0.140, 0.005],
+        [0.078, 0.082,  0.040, -0.002]
+      ], 10, true, true, true), 'skin', maleSkinUp, true);
+
+      B.por(tornoY([
+        [0.052, 0.055, -0.405, 0.000],
+        [0.064, 0.068, -0.270, 0.004],
+        [0.078, 0.084, -0.130, 0.004],
+        [0.086, 0.090,  0.040, -0.002]
+      ], 10, true, true, true), 'skin', femSkinUp, true);
+
+      // Pivô do joelho (y = -0.37 -> mundo 0.49)
       const kneePivot = new THREE.Group();
-      kneePivot.position.set(0, -0.34, 0);
+      kneePivot.position.set(0, -0.37, 0);
       hipPivot.add(kneePivot);
 
-      const shin = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.34, 0.16), pantsMat);
-      shin.position.y = -0.17;
-      kneePivot.add(shin);
+      const malePantsLow = new THREE.Group();
+      const femPantsLow = new THREE.Group();
+      const maleSkinLow = new THREE.Group();
+      const femSkinLow = new THREE.Group();
+      const maleShoe = new THREE.Group();
+      const femShoe = new THREE.Group();
+      kneePivot.add(malePantsLow, femPantsLow, maleSkinLow, femSkinLow, maleShoe, femShoe);
 
-      const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.10, 0.25), shoeMat);
-      shoe.position.set(0, -0.39, 0.045);
-      kneePivot.add(shoe);
+      // Canelas / panturrilhas (calça e perna nua com meia curta branca)
+      B.por(tornoY([
+        [0.059, 0.062, -0.402,  0.000],
+        [0.064, 0.068, -0.245, -0.006],
+        [0.069, 0.073, -0.105, -0.009],
+        [0.064, 0.066,  0.036,  0.000]
+      ], 10, true, true, true), 'pants', malePantsLow, true);
+      B.por(tornoY([
+        [0.055, 0.058, -0.402, 0.000],
+        [0.059, 0.062, -0.388, 0.000]
+      ], 10, false, false, false), 'inner', malePantsLow, false);
 
-      const sole = new THREE.Mesh(new THREE.BoxGeometry(0.175, 0.03, 0.255), whiteMat);
-      sole.position.set(0, -0.45, 0.045);
-      kneePivot.add(sole);
+      B.por(tornoY([
+        [0.054, 0.057, -0.402,  0.000],
+        [0.059, 0.063, -0.245, -0.006],
+        [0.066, 0.070, -0.100, -0.010],
+        [0.060, 0.063,  0.036,  0.000]
+      ], 10, true, true, true), 'pants', femPantsLow, true);
+      B.por(tornoY([
+        [0.050, 0.053, -0.402, 0.000],
+        [0.054, 0.057, -0.388, 0.000]
+      ], 10, false, false, false), 'inner', femPantsLow, false);
+
+      B.por(tornoY([
+        [0.038, 0.042, -0.375,  0.000],
+        [0.047, 0.052, -0.230, -0.006],
+        [0.058, 0.064, -0.095, -0.012],
+        [0.054, 0.057,  0.036,  0.000]
+      ], 10, true, false, true), 'skin', maleSkinLow, true);
+      B.por(tornoY([
+        [0.039, 0.043, -0.425, 0.000],
+        [0.042, 0.046, -0.362, 0.000]
+      ], 10, true, false, true), 'white', maleSkinLow, false);
+
+      B.por(tornoY([
+        [0.035, 0.039, -0.375,  0.000],
+        [0.045, 0.050, -0.225, -0.007],
+        [0.056, 0.062, -0.092, -0.013],
+        [0.051, 0.054,  0.036,  0.000]
+      ], 10, true, false, true), 'skin', femSkinLow, true);
+      B.por(tornoY([
+        [0.036, 0.040, -0.425, 0.000],
+        [0.039, 0.043, -0.362, 0.000]
+      ], 10, true, false, true), 'white', femSkinLow, false);
+
+      buildShoe(maleShoe, 1.0, 1.0, 1.0);
+      buildShoe(femShoe, 0.90, 0.94, 0.92);
 
       root.add(hipPivot);
-      return { hip: hipPivot, knee: kneePivot };
+      return {
+        hip: hipPivot,
+        knee: kneePivot,
+        malePantsUp, femPantsUp, maleSkinUp, femSkinUp,
+        malePantsLow, femPantsLow, maleSkinLow, femSkinLow,
+        maleShoe, femShoe
+      };
     }
 
     const legLObj = makeLeg(-1);
     const legRObj = makeLeg(1);
 
-    // Saia / Vestido opcional (usa a cor da camiseta no modo vestido)
-    const dressSkirt = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.30, 0.26), shirtMat);
-    dressSkirt.position.set(0, 0.78, 0);
-    root.add(dressSkirt);
+    B.finalizar();
 
     root.userData = {
       hips,
       torso,
       head,
-      armL,
-      armR,
+      armL: armLObj.pivot,
+      armR: armRObj.pivot,
       legL: legLObj.hip,
       legR: legRObj.hip,
       kneeL: legLObj.knee,
       kneeR: legRObj.knee,
+      hairShort,
       hairQuiff,
       hairLongGroup,
       hairPonytail,
       hairBun,
       dressSkirt,
-      mats: { skinMat, hairMat, shirtMat, pantsMat, shoeMat }
+      femaleLashes,
+      variants: {
+        malePantsHips, femalePantsHips,
+        maleDress, femaleDress,
+        maleTorso, femaleTorso,
+        armLObj, armRObj,
+        legLObj, legRObj
+      },
+      mats: { skinMat, hairMat, shirtMat, pantsMat, shoeMat, lipMat }
     };
 
     applyColors(root, c);
@@ -231,25 +1086,74 @@ window.GameCharacter = (function () {
     const isFemale = c.gender === 'female';
     const style = c.hairStyle || (isFemale ? 'long' : 'short');
     const outfit = c.outfit || 'pants';
+    const isDress = (outfit === 'dress');
 
-    m.skinMat.color.setHex(Number(c.skin));
-    m.hairMat.color.setHex(Number(c.hair));
-    m.shirtMat.color.setHex(Number(c.shirt));
-    m.pantsMat.color.setHex(Number(c.pants));
-    m.shoeMat.color.setHex(Number(c.shoes));
+    const safeHex = (v, fb) => (isFinite(Number(v)) ? Number(v) : fb);
+    const skinHex = safeHex(c.skin, DEFAULT_CONFIG.skin);
 
-    // Proporção leve para personagem feminina
-    if (u.torso) u.torso.scale.set(isFemale ? 0.90 : 1, 1, isFemale ? 0.92 : 1);
-    if (u.hips) u.hips.scale.set(isFemale ? 1.04 : 1, 1, 1);
+    m.skinMat.color.setHex(skinHex);
+    m.hairMat.color.setHex(safeHex(c.hair, DEFAULT_CONFIG.hair));
+    m.shirtMat.color.setHex(safeHex(c.shirt, DEFAULT_CONFIG.shirt));
+    m.pantsMat.color.setHex(safeHex(c.pants, DEFAULT_CONFIG.pants));
+    m.shoeMat.color.setHex(safeHex(c.shoes, DEFAULT_CONFIG.shoes));
+
+    // Tom labial natural ajustado aos 5 tons de pele
+    if (m.lipMat) {
+      const sr = ((skinHex >> 16) & 255) / 255;
+      const sg = ((skinHex >> 8) & 255) / 255;
+      const sb = (skinHex & 255) / 255;
+      if (isFemale) {
+        m.lipMat.color.setRGB(Math.min(1, sr * 0.78 + 0.14), sg * 0.42 + 0.05, sb * 0.48 + 0.06);
+      } else {
+        m.lipMat.color.setRGB(sr * 0.74 + 0.04, sg * 0.56, sb * 0.54);
+      }
+    }
+
+    // Troca anatômica dedicada entre Homem e Mulher (sem esmagar escala do tronco)
+    if (u.torso) u.torso.scale.set(1, 1, 1);
+    if (u.hips) u.hips.scale.set(1, 1, 1);
+    if (u.head) u.head.scale.set(isFemale ? 0.95 : 1, isFemale ? 0.96 : 1, isFemale ? 0.95 : 1);
+    if (u.femaleLashes) u.femaleLashes.visible = isFemale;
+
+    const v = u.variants;
+    if (v) {
+      v.maleTorso.visible = !isFemale;
+      v.femaleTorso.visible = isFemale;
+      v.malePantsHips.visible = (!isFemale && !isDress);
+      v.femalePantsHips.visible = (isFemale && !isDress);
+      v.maleDress.visible = (!isFemale && isDress);
+      v.femaleDress.visible = (isFemale && isDress);
+
+      v.armLObj.maleArm.visible = !isFemale;
+      v.armLObj.femaleArm.visible = isFemale;
+      v.armRObj.maleArm.visible = !isFemale;
+      v.armRObj.femaleArm.visible = isFemale;
+      v.armLObj.pivot.position.x = isFemale ? -0.186 : -0.222;
+      v.armRObj.pivot.position.x = isFemale ?  0.186 :  0.222;
+
+      [v.legLObj, v.legRObj].forEach((lg) => {
+        lg.malePantsUp.visible = (!isFemale && !isDress);
+        lg.femPantsUp.visible = (isFemale && !isDress);
+        lg.maleSkinUp.visible = (!isFemale && isDress);
+        lg.femSkinUp.visible = (isFemale && isDress);
+        lg.malePantsLow.visible = (!isFemale && !isDress);
+        lg.femPantsLow.visible = (isFemale && !isDress);
+        lg.maleSkinLow.visible = (!isFemale && isDress);
+        lg.femSkinLow.visible = (isFemale && isDress);
+        lg.maleShoe.visible = !isFemale;
+        lg.femShoe.visible = isFemale;
+      });
+    }
 
     // Visibilidade dos penteados
+    if (u.hairShort) u.hairShort.visible = (style === 'short');
     if (u.hairQuiff) u.hairQuiff.visible = (style === 'quiff');
     if (u.hairLongGroup) u.hairLongGroup.visible = (style === 'long');
     if (u.hairPonytail) u.hairPonytail.visible = (style === 'ponytail');
     if (u.hairBun) u.hairBun.visible = (style === 'bun');
 
     // Vestido
-    if (u.dressSkirt) u.dressSkirt.visible = (outfit === 'dress');
+    if (u.dressSkirt) u.dressSkirt.visible = isDress;
   }
 
   function ensureInScene() {
