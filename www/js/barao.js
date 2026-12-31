@@ -493,9 +493,9 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
     motor: lam(0x6d7278),
     tampaValv: lam(0x1e5c9e),
     espelho: lam(0xbfd3df, THREE.FrontSide, 0x202b33),
-    vidro: new THREE.MeshPhongMaterial({
-      color: 0x699fb0, specular: 0xffffff, shininess: 145,
-      transparent: true, opacity: 0.36, depthWrite: false, side: THREE.DoubleSide
+    vidro: new THREE.MeshLambertMaterial({
+      color: 0x699fb0,
+      transparent: true, opacity: 0.32, depthWrite: false, side: THREE.FrontSide
     })
   };
 
