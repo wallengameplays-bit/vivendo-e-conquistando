@@ -1985,6 +1985,7 @@
 
   function startNewGame(assembled) {
     const chosenColor = G.carColor;
+    exitMenuTurntable();
     if (typeof G.resetWorldAndCar === 'function') {
       G.resetWorldAndCar(assembled);
     }
@@ -2092,6 +2093,7 @@
     });
 
     function loadFromSlot(slot) {
+      exitMenuTurntable();
       if (!window.GameSave || !window.GameSave.load(slot)) return false;
       if (typeof G.setCarColor === 'function' && typeof G.carColor === 'number') {
         G.setCarColor(G.carColor);
