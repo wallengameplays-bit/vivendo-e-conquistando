@@ -469,7 +469,8 @@ window.criarBarao = function (THREE, scene, x = -17.3, z = -15.1, graus = -32) {
 
 // Barão 76 (Chevette Tubarão) - versão otimizada 100% em código, FrontSide + texturas procedurais
 // Uso: criarBarao76Novo(THREE, scene, x, z, graus);
-window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = -32) {
+window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = -32, opts = null) {
+  const isPlayable = !!(opts && opts.playable);
   const lam = (cor, side = THREE.FrontSide) =>
     new THREE.MeshLambertMaterial({ color: cor, side });
   const pho = (cor, spec = 0x555555, shin = 50, em = 0x000000, side = THREE.FrontSide) =>
@@ -972,8 +973,10 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
   por(tubo([[-0.71, 0.91, 0.96], [-0.71, 1.40, 0.74]], 0.005, 4), 'cromo');
   por(caixa(0.18, 0.044, 0.024), 'preto', carro, [0, 1.23, 0.40]);
   [-0.30, 0.30].forEach(px => por(caixa(0.32, 0.022, 0.11), 'preto', carro, [px, 1.27, 0.24], 0.12));
-  // tampa de combustível cromada no lado direito
-  por(rotYParaZ(torno([[0.046, 0], [0.046, 0.012], [0, 0.014]], 10, true)), 'cromo', carro, [-0.77, 0.73, -1.52]);
+  // tampa de combustível cromada no lado direito (no jogável usa a portinhola móvel do car.js)
+  if (!isPlayable) {
+    por(rotYParaZ(torno([[0.046, 0], [0.046, 0.012], [0, 0.014]], 10, true)), 'cromo', carro, [-0.77, 0.73, -1.52]);
+  }
 
   // capô com vinco central clássico e lábio dobrado sobre a grade
   const capo = grupo('capo', carro, [0, 0.917, 0.78]);
@@ -1015,15 +1018,15 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
   [-0.37, 0.37].forEach(px => por(caixa(0.014, 0.196, 0.020), 'cromo', carro, [px, 0.612, 2.024], inclF));
 
   // faróis redondos autênticos com lente raiada
+  const lentesFarol = [];
   [-0.51, 0.51].forEach(px => {
     por(rotYParaZ(torno([[0.104, 0], [0.104, 0.022], [0.090, 0.026], [0.088, 0.016]], 16, true)), 'cromo', carro, [px, 0.612, 2.012], inclF);
-    const lente = new THREE.Mesh(
-      new THREE.CircleGeometry(0.088, 16),
-      new THREE.MeshPhongMaterial({ map: texFarol, specular: 0xffffff, shininess: 130, emissive: 0x222018 })
-    );
+    const lenteMat = new THREE.MeshPhongMaterial({ map: texFarol, specular: 0xffffff, shininess: 130, emissive: 0x222018 });
+    const lente = new THREE.Mesh(new THREE.CircleGeometry(0.088, 16), lenteMat);
     lente.position.set(px, 0.612, 2.036);
     lente.rotation.x = inclF;
     carro.add(lente);
+    lentesFarol.push(lenteMat);
   });
 
   // saia frontal escura, entrada de ar inferior e setas laranjas visíveis
@@ -1051,14 +1054,14 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
   por(caixa(1.32, 0.165, 0.022), 'grafite', carro, [0, 0.65, -2.022]);
   por(caixa(1.34, 0.012, 0.024), 'cromo', carro, [0, 0.735, -2.028]);
   por(caixa(1.34, 0.012, 0.024), 'cromo', carro, [0, 0.565, -2.028]);
+  const lanternas = [];
   [1, -1].forEach(s => {
-    const lant = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.36, 0.115),
-      new THREE.MeshPhongMaterial({ map: texLanterna(s < 0), specular: 0xffffff, shininess: 90, emissive: 0x160505 })
-    );
+    const lantMat = new THREE.MeshPhongMaterial({ map: texLanterna(s < 0), specular: 0xffffff, shininess: 90, emissive: 0x160505 });
+    const lant = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.115), lantMat);
     lant.position.set(s * 0.46, 0.65, -2.036);
     lant.rotation.y = Math.PI;
     carro.add(lant);
+    lanternas.push(lantMat);
   });
   // escapamento com ponteira cromada
   por(tubo([[-0.44, 0.25, -1.70], [-0.44, 0.25, -2.11]], 0.026, 8), 'cromo');
@@ -1074,11 +1077,13 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
   por(caixa(1.46, 0.58, 0.03), 'preto', carro, [0, 0.58, 0.77]);
   por(caixa(1.42, 0.56, 0.03), 'preto', carro, [0, 0.58, -1.34]);
   por(caixa(1.40, 0.03, 0.22), 'couroEsc', carro, [0, 0.885, -1.25]);
-  // túnel de transmissão, console e alavanca de câmbio / freio de mão
+  // túnel de transmissão, console e alavanca de câmbio / freio de mão (no jogável o car.js anima as alavancas)
   por(caixa(0.22, 0.14, 1.56), 'preto', carro, [0, 0.36, -0.10]);
-  por(tubo([[0, 0.43, 0.20], [0, 0.64, 0.12]], 0.011, 5), 'cromo');
-  por(tubo([[0, 0.62, 0.128], [0, 0.675, 0.115]], 0.026, 8), 'preto');
-  por(tubo([[0.05, 0.43, -0.10], [0.05, 0.50, -0.30]], 0.011, 4), 'preto');
+  if (!isPlayable) {
+    por(tubo([[0, 0.43, 0.20], [0, 0.64, 0.12]], 0.011, 5), 'cromo');
+    por(tubo([[0, 0.62, 0.128], [0, 0.675, 0.115]], 0.026, 8), 'preto');
+    por(tubo([[0.05, 0.43, -0.10], [0.05, 0.50, -0.30]], 0.011, 4), 'preto');
+  }
   // pedaleira
   [0.24, 0.35, 0.46].forEach(px => por(caixa(0.05, 0.075, 0.014), 'preto', carro, [px, 0.44, 0.65], -0.45));
   // painel de instrumentos
@@ -1221,15 +1226,32 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
   addSelo(texSelo('WMC', '#141619', '#dfe4ea', '#eef2f6', true), 0.21, 0.056, [0, 0.728, 2.054], 0, -0.35);
   addSelo(texSelo('BARÃO 76', '#1c2026', '#d8dde5', '#f1f5f9', false), 0.34, 0.088, [0, 0.65, -2.037], Math.PI);
 
+  const aplicarCor = hex => {
+    if (typeof hex !== 'number' || Number.isNaN(hex)) return;
+    mat.lataria.color.setHex(hex);
+    if (mat.lataria.specular) mat.lataria.specular.setHex(0xffffff).lerp(mat.lataria.color, 0.35);
+    if (mat.lataria.emissive) mat.lataria.emissive.setHex(hex).multiplyScalar(0.06);
+  };
+  if (opts && typeof opts.cor === 'number') {
+    aplicarCor(opts.cor);
+  }
   carro.userData = {
     rodas, portas, capo, tampa, volante,
-    abrirCapo: v => { capo.rotation.x = v ? -0.88 : 0; [motor, bateria, radiador].forEach(g => g.visible = v); },
-    abrirPortaMalas: v => { tampa.rotation.x = v ? 0.95 : 0; estepe.visible = v; },
+    parachoque_diant: paraD,
+    parachoque_tras: paraT,
+    lentesFarol,
+    lanternas,
+    painelMesh,
+    mat,
+    abrirCapo: v => { capo.rotation.x = v ? -0.88 : 0; if (!isPlayable) [motor, bateria, radiador].forEach(g => g.visible = v); },
+    abrirPortaMalas: v => { tampa.rotation.x = v ? 0.95 : 0; if (!isPlayable) estepe.visible = v; },
     abrirPorta: (i, v) => { if (portas[i]) portas[i].rotation.y = v ? (i === 0 ? -1.0 : 1.0) : 0; },
-    setCor: hex => { mat.lataria.color.setHex(hex); }
+    setCor: aplicarCor
   };
-  carro.position.set(x, 0, z);
-  carro.rotation.y = graus * Math.PI / 180;
-  scene.add(carro);
+  if (!isPlayable) {
+    carro.position.set(x, 0, z);
+    carro.rotation.y = graus * Math.PI / 180;
+    scene.add(carro);
+  }
   return carro;
 };
