@@ -3829,6 +3829,7 @@
 
       if (activeMirrors.length > 0) {
         if (!G._mirrorSys) {
+          const isMob = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
           const mkRT = (w, h) => {
             const rt = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
             rt.texture.wrapS = THREE.RepeatWrapping;
@@ -3837,19 +3838,23 @@
             return rt;
           };
           G._mirrorSys = {
-            rtL: mkRT(160, 96),
-            rtR: mkRT(160, 96),
-            rtC: mkRT(224, 64),
-            camL: new THREE.PerspectiveCamera(50, 160 / 96, 0.25, 180),
-            camR: new THREE.PerspectiveCamera(50, 160 / 96, 0.25, 180),
-            camC: new THREE.PerspectiveCamera(44, 224 / 64, 0.3, 200),
+            rtL: mkRT(isMob ? 120 : 160, isMob ? 72 : 96),
+            rtR: mkRT(isMob ? 120 : 160, isMob ? 72 : 96),
+            rtC: mkRT(isMob ? 168 : 224, isMob ? 48 : 64),
+            camL: new THREE.PerspectiveCamera(50, 160 / 96, 0.25, isMob ? 95 : 180),
+            camR: new THREE.PerspectiveCamera(50, 160 / 96, 0.25, isMob ? 95 : 180),
+            camC: new THREE.PerspectiveCamera(44, 224 / 64, 0.3, isMob ? 115 : 200),
             wp: new THREE.Vector3(),
             tp: new THREE.Vector3(),
-            activeVeh: null
+            activeVeh: null,
+            isMob,
+            tick: 0,
+            rr: 0
           };
         }
         const ms = G._mirrorSys;
-        if (ms.activeVeh !== currentVeh) {
+        const justActivated = ms.activeVeh !== currentVeh;
+        if (justActivated) {
           activeMirrors.forEach((m) => {
             const rt = m.slot === 'L' ? ms.rtL : (m.slot === 'R' ? ms.rtR : ms.rtC);
             if (m.mesh && m.mesh.material) {
@@ -3859,22 +3864,43 @@
             }
           });
           ms.activeVeh = currentVeh;
+          ms.tick = 0;
+          ms.rr = 0;
         }
 
-        const oldTarget = renderer.getRenderTarget();
-        activeMirrors.forEach((m) => {
-          const rt = m.slot === 'L' ? ms.rtL : (m.slot === 'R' ? ms.rtR : ms.rtC);
-          const cam = m.slot === 'L' ? ms.camL : (m.slot === 'R' ? ms.camR : ms.camC);
-          m.group.updateMatrixWorld(true);
-          m.mesh.getWorldPosition(ms.wp);
-          const t = m.targetLocal || [0, 1.0, -14];
-          ms.tp.set(t[0], t[1], t[2]).applyMatrix4(m.group.matrixWorld);
-          cam.position.copy(ms.wp);
-          cam.lookAt(ms.tp);
-          renderer.setRenderTarget(rt);
-          renderer.render(G.scene, cam);
-        });
-        renderer.setRenderTarget(oldTarget);
+        const doMirrorRender = justActivated || !ms.isMob || (ms.tick % 2 === 0);
+        ms.tick = (ms.tick + 1) % 6000;
+
+        if (doMirrorRender) {
+          const listToRender = justActivated
+            ? activeMirrors
+            : [activeMirrors[ms.rr % activeMirrors.length]];
+          ms.rr = (ms.rr + 1) % activeMirrors.length;
+
+          const oldTarget = renderer.getRenderTarget();
+          const prevShadowAuto = renderer.shadowMap.autoUpdate;
+          renderer.shadowMap.autoUpdate = false;
+
+          let lastGroup = null;
+          listToRender.forEach((m) => {
+            if (m.group !== lastGroup) {
+              m.group.updateMatrixWorld(true);
+              lastGroup = m.group;
+            }
+            const rt = m.slot === 'L' ? ms.rtL : (m.slot === 'R' ? ms.rtR : ms.rtC);
+            const cam = m.slot === 'L' ? ms.camL : (m.slot === 'R' ? ms.camR : ms.camC);
+            m.mesh.getWorldPosition(ms.wp);
+            const t = m.targetLocal || [0, 1.0, -14];
+            ms.tp.set(t[0], t[1], t[2]).applyMatrix4(m.group.matrixWorld);
+            cam.position.copy(ms.wp);
+            cam.lookAt(ms.tp);
+            renderer.setRenderTarget(rt);
+            renderer.render(G.scene, cam);
+          });
+
+          renderer.setRenderTarget(oldTarget);
+          renderer.shadowMap.autoUpdate = prevShadowAuto;
+        }
       }
 
       renderer.render(G.scene, G.camera);
