@@ -483,8 +483,9 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
     pneu: lam(0x1c1d1f),
     cromo: pho(0xe4e8ee, 0xffffff, 120, 0x16191e),
     aco: pho(0xb0b7c0, 0xeeeeee, 65),
-    couro: lam(0xa66530),
-    couroEsc: lam(0x78441c),
+    couro: lam(0xc68e54),
+    couroEsc: lam(0xa26c3b),
+    costura: lam(0x452a15),
     laranja: pho(0xe87b12, 0xffd5a0, 65, 0x240f00),
     vermelho: pho(0xc21e1a, 0xff9a8a, 65, 0x220404),
     farol: pho(0xf5f4e8, 0xffffff, 120, 0x2b2a1e),
@@ -776,16 +777,16 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
     lado(s, -2.02, -0.59, lt, false, true);
     frisoLat(s, -1.94, -0.61, lt);
 
-    // fundo preto recuado nos vãos das portas (fresta real, sem flicker)
-    por(caixa(0.025, 0.61, 0.045), 'preto', carro, [s * 0.738, 0.57, 0.718]);
-    por(caixa(0.025, 0.61, 0.045), 'preto', carro, [s * 0.738, 0.57, -0.58]);
+    // fundo preto recuado nos vãos das portas (fresta real, sem vazar forro na coluna B)
+    por(caixa(0.032, 0.62, 0.052), 'preto', carro, [s * 0.730, 0.57, 0.718]);
+    por(caixa(0.038, 0.62, 0.068), 'preto', carro, [s * 0.728, 0.57, -0.58]);
     por(caixa(0.04, 0.055, 1.72), 'preto', carro, [s * 0.70, 0.27, 0.02]);
 
     const porta = grupo('porta_' + n, carro, [s * 0.75, 0, 0.715]);
     lado(s, -0.568, 0.712, porta);
     frisoLat(s, -0.56, 0.70, porta);
     // forro interno da porta com apoio de braço
-    por(caixa(0.028, 0.50, 1.20), 'couro', porta, [s * 0.695, 0.60, 0.07]);
+    por(caixa(0.028, 0.48, 1.12), 'couro', porta, [s * 0.692, 0.59, 0.09]);
     por(caixa(0.06, 0.048, 0.30), 'couroEsc', porta, [s * 0.66, 0.57, 0.04]);
     por(caixa(0.018, 0.065, 0.02), 'cromo', porta, [s * 0.675, 0.67, 0.34]);
     // maçaneta cromada externa
@@ -813,20 +814,40 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
       por(caixa(0.28, 0.03, 0.78), 'preto', carro, [s * 0.60, 0.68, e]);
     });
 
-    // colunas A, B, calha de chuva e coluna C fechada com aletas
-    por(tubo([[s * 0.70, 0.915, 0.78], [s * 0.66, 1.13, 0.54], [s * 0.61, 1.29, 0.34]], 0.029, 6), 'lataria');
-    por(tubo([[s * 0.72, 0.915, -0.58], [s * 0.625, 1.31, -0.54]], 0.026, 6), 'lataria');
-    por(tubo([[s * 0.61, 1.29, 0.34], [s * 0.625, 1.325, -0.08], [s * 0.625, 1.315, -0.54], [s * 0.60, 1.27, -0.84]], 0.031, 6), 'lataria');
-    // calha de chuva cromada discreta
-    por(tubo([[s * 0.635, 1.295, 0.33], [s * 0.648, 1.33, -0.08], [s * 0.648, 1.32, -0.54], [s * 0.625, 1.278, -0.83]], 0.008, 4), 'cromo');
+    // curvas compartilhadas do teto e coluna A (vedação exata sem brechas)
+    const yTetoBorda = v => curva([[-0.84, 1.268], [-0.56, 1.318], [-0.18, 1.337], [0.16, 1.322], [0.34, 1.294]], v);
+    const xTetoBorda = v => curva([[-0.84, 0.608], [-0.56, 0.628], [-0.18, 0.632], [0.16, 0.628], [0.34, 0.610]], v);
+    const pA = t => {
+      const k0 = (1 - t) * (1 - 2 * t), k1 = 4 * t * (1 - t), k2 = t * (2 * t - 1);
+      return [
+        s * (k0 * 0.695 + k1 * 0.655 + k2 * 0.605),
+        k0 * 0.916 + k1 * 1.125 + k2 * 1.295,
+        k0 * 0.78 + k1 * 0.54 + k2 * 0.34
+      ];
+    };
+    const vsTeto = [0.34, 0.16, -0.18, -0.56, -0.84];
+
+    // colunas A, B, fechamento da base da coluna A, arco do teto, calha e coluna C
+    por(tubo([0, 0.25, 0.5, 0.75, 1].map(pA), 0.029, 6), 'lataria');
+    const gTras = [[s * 0.714, 0.916, 0.708], [s * 0.684, 1.015, 0.648], [s * 0.665, 1.105, 0.558]];
+    const gFrente = [pA(0), pA(0.22), pA(0.45)];
+    por(grade([gTras, gFrente], s > 0), 'lataria');
+    por(grade([
+      gTras.map(p => [p[0] - s * 0.018, p[1], p[2]]),
+      gFrente.map(p => [p[0] - s * 0.018, p[1], p[2]])
+    ], !(s > 0)), 'preto');
+    por(tubo([[s * 0.72, 0.918, -0.578], [s * 0.626, 1.315, -0.538]], 0.026, 6), 'lataria');
+    por(tubo(vsTeto.map(v => [s * xTetoBorda(v), yTetoBorda(v) - 0.004, v]), 0.030, 6), 'lataria');
+    // calha de chuva cromada acompanhando exatamente o arco do teto
+    por(tubo(vsTeto.map(v => [s * (xTetoBorda(v) + 0.024), yTetoBorda(v) + 0.002, v]), 0.008, 4), 'cromo');
     // coluna C larga sólida + forro escuro interno
     por(grade([
-      [[s * 0.72, 0.90, -1.36], [s * 0.665, 1.10, -1.10], [s * 0.60, 1.27, -0.84]],
-      [[s * 0.725, 0.90, -0.96], [s * 0.675, 1.11, -0.81], [s * 0.62, 1.305, -0.65]]
+      [[s * 0.72, 0.90, -1.36], [s * 0.665, 1.10, -1.10], [s * 0.60, 1.268, -0.84]],
+      [[s * 0.725, 0.90, -0.96], [s * 0.675, 1.11, -0.81], [s * 0.62, 1.298, -0.65]]
     ], s > 0), 'lataria');
     por(grade([
-      [[s * 0.695, 0.90, -1.35], [s * 0.64, 1.10, -1.09], [s * 0.578, 1.26, -0.83]],
-      [[s * 0.70, 0.90, -0.96], [s * 0.65, 1.11, -0.81], [s * 0.595, 1.295, -0.65]]
+      [[s * 0.695, 0.90, -1.35], [s * 0.64, 1.10, -1.09], [s * 0.578, 1.258, -0.83]],
+      [[s * 0.70, 0.90, -0.96], [s * 0.65, 1.11, -0.81], [s * 0.595, 1.288, -0.65]]
     ], !(s > 0)), 'preto');
     for (let i = 0; i < 4; i++) {
       const t = (i + 1) / 5;
@@ -837,26 +858,58 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
       por(tubo([[x1, y1, zA], [x1, y1, zB]], 0.007, 4), 'preto');
     }
 
-    // molduras e vidros laterais com leve curvatura acompanhando a barriga da porta
-    const loop = (pts, r, cor, alvo) => por(tubo([...pts, pts[0]], r, 4), cor, alvo);
-    loop([
-      [s * 0.725, 0.93, 0.67], [s * 0.695, 1.098, 0.495], [s * 0.642, 1.265, 0.32],
-      [s * 0.645, 1.285, -0.49], [s * 0.693, 1.108, -0.515], [s * 0.718, 0.93, -0.54]
-    ], 0.011, 'borracha', portas[portas.length - 1]);
-    por(tubo([[s * 0.718, 0.93, 0.44], [s * 0.695, 1.098, 0.345], [s * 0.648, 1.265, 0.25]], 0.007, 4), 'cromo', portas[portas.length - 1]);
-    por(grade([
-      [[s * 0.715, 0.925, 0.66], [s * 0.688, 1.092, 0.49], [s * 0.638, 1.26, 0.32]],
-      [[s * 0.715, 0.925, -0.53], [s * 0.689, 1.102, -0.51], [s * 0.64, 1.28, -0.49]]
-    ]), 'vidro', portas[portas.length - 1]);
+    // vidros da porta e lateral traseiro vedando na coluna A, arco do teto, colunas B e C
+    const pPortaF = t => {
+      const k0 = (1 - t) * (1 - 2 * t), k1 = 4 * t * (1 - t), k2 = t * (2 * t - 1);
+      return [
+        s * (k0 * 0.710 + k1 * 0.662 + k2 * 0.610),
+        k0 * 0.918 + k1 * 1.116 + k2 * (yTetoBorda(0.326) - 0.020),
+        k0 * 0.708 + k1 * 0.518 + k2 * 0.326
+      ];
+    };
+    const pVidroPorta = (u, t) => {
+      const f = pPortaF(t);
+      const r = [
+        s * (0.714 + (0.628 - 0.714) * t),
+        0.922 + (yTetoBorda(-0.528) - 0.020 - 0.922) * t,
+        -0.560 + (-0.528 - (-0.560)) * t
+      ];
+      const z = f[2] + (r[2] - f[2]) * u;
+      const yB = cintura(z) + 0.032;
+      const yT = yTetoBorda(z) - 0.020;
+      const xB = meia(z) * perfil(cintura(z)) - 0.024;
+      const xT = xTetoBorda(z) - 0.002;
+      const bulge = 0.012 * Math.sin(t * Math.PI) * Math.sin(u * Math.PI);
+      return [s * (xB + (xT - xB) * t + bulge), yB + (yT - yB) * t, z];
+    };
+    const usVP = [0, 0.25, 0.5, 0.75, 1];
+    const tsVP = [0, 0.33, 0.67, 1];
+    const portaAlvo = portas[portas.length - 1];
+    por(grade(usVP.map(u => tsVP.map(t => pVidroPorta(u, t)))), 'vidro', portaAlvo);
+    por(tubo(usVP.map(u => pVidroPorta(u, 0)), 0.011, 4), 'borracha', portaAlvo);
+    por(tubo(usVP.map(u => pVidroPorta(u, 1)), 0.011, 4), 'borracha', portaAlvo);
+    por(tubo(tsVP.map(t => pVidroPorta(0, t)), 0.011, 4), 'borracha', portaAlvo);
+    por(tubo(tsVP.map(t => pVidroPorta(1, t)), 0.011, 4), 'borracha', portaAlvo);
+    por(tubo(tsVP.map(t => pVidroPorta(0.20 - 0.06 * t, t)), 0.007, 4), 'cromo', portaAlvo);
 
-    loop([
-      [s * 0.72, 0.93, -0.63], [s * 0.693, 1.105, -0.61], [s * 0.645, 1.28, -0.59],
-      [s * 0.625, 1.285, -0.65], [s * 0.684, 1.108, -0.805], [s * 0.722, 0.93, -0.96]
-    ], 0.011, 'borracha');
-    por(grade([
-      [[s * 0.712, 0.925, -0.63], [s * 0.686, 1.102, -0.61], [s * 0.638, 1.28, -0.59]],
-      [[s * 0.716, 0.925, -0.96], [s * 0.679, 1.102, -0.805], [s * 0.62, 1.28, -0.65]]
-    ]), 'vidro');
+    const pVidroTras = (u, t) => {
+      const zF = -0.605 + (-0.562 - (-0.605)) * t;
+      const zR = -0.970 + (-0.665 - (-0.970)) * t;
+      const z = zF + (zR - zF) * u;
+      const yB = cintura(z) + 0.032;
+      const yT = yTetoBorda(z) - 0.020;
+      const xB = meia(z) * perfil(cintura(z)) - 0.024;
+      const xT = xTetoBorda(z) - 0.002;
+      const bulge = 0.008 * Math.sin(t * Math.PI);
+      return [s * (xB + (xT - xB) * t + bulge), yB + (yT - yB) * t, z];
+    };
+    const usVT = [0, 0.5, 1];
+    const tsVT = [0, 0.5, 1];
+    por(grade(usVT.map(u => tsVT.map(t => pVidroTras(u, t)))), 'vidro');
+    por(tubo(usVT.map(u => pVidroTras(u, 0)), 0.011, 4), 'borracha');
+    por(tubo(usVT.map(u => pVidroTras(u, 1)), 0.011, 4), 'borracha');
+    por(tubo(tsVT.map(t => pVidroTras(0, t)), 0.011, 4), 'borracha');
+    por(tubo(tsVT.map(t => pVidroTras(1, t)), 0.011, 4), 'borracha');
   });
 
   // ===== teto, para-brisa e vigia traseiro com curvatura dupla, capô com vinco central e porta-malas =====
@@ -1020,7 +1073,7 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
   por(caixa(1.42, 0.03, 2.16), 'preto', carro, [0, 0.29, -0.32]);
   por(caixa(1.46, 0.58, 0.03), 'preto', carro, [0, 0.58, 0.77]);
   por(caixa(1.42, 0.56, 0.03), 'preto', carro, [0, 0.58, -1.34]);
-  por(caixa(1.40, 0.03, 0.34), 'couroEsc', carro, [0, 0.885, -1.16]);
+  por(caixa(1.40, 0.03, 0.22), 'couroEsc', carro, [0, 0.885, -1.25]);
   // túnel de transmissão, console e alavanca de câmbio / freio de mão
   por(caixa(0.22, 0.14, 1.56), 'preto', carro, [0, 0.36, -0.10]);
   por(tubo([[0, 0.43, 0.20], [0, 0.64, 0.12]], 0.011, 5), 'cromo');
@@ -1040,21 +1093,46 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
   painelMesh.rotation.y = Math.PI;
   carro.add(painelMesh);
 
-  // bancos dianteiros esculpidos + banco traseiro
+  // bancos dianteiros e traseiro no estilo gominho clássico do Barão 76 atual
   [0.36, -0.36].forEach(px => {
     const banco = grupo(px > 0 ? 'banco_motorista' : 'banco_passageiro');
-    por(caixa(0.34, 0.08, 0.34), 'preto', banco, [px, 0.34, -0.17]);
-    por(caixa(0.45, 0.095, 0.45), 'couro', banco, [px, 0.425, -0.17]);
-    [-0.20, 0.20].forEach(dx => por(caixa(0.065, 0.115, 0.44), 'couroEsc', banco, [px + dx, 0.44, -0.17]));
-    por(tubo([[px - 0.22, 0.425, 0.055], [px + 0.22, 0.425, 0.055]], 0.048, 6), 'couro', banco);
-    por(caixa(0.43, 0.52, 0.095), 'couro', banco, [px, 0.71, -0.43], -0.22);
-    [-0.06, 0.06].forEach(dx => por(caixa(0.015, 0.10, 0.015), 'cromo', banco, [px + dx, 0.99, -0.49]));
-    por(caixa(0.20, 0.115, 0.082), 'couro', banco, [px, 1.075, -0.505], -0.15);
+    [-0.16, 0.16].forEach(dx => por(caixa(0.030, 0.055, 0.42), 'preto', banco, [px + dx, 0.318, -0.17]));
+    por(caixa(0.38, 0.040, 0.34), 'preto', banco, [px, 0.355, -0.17]);
+    // assento com gominhos horizontais, costura escura e abas laterais
+    por(caixa(0.33, 0.088, 0.44), 'costura', banco, [px, 0.422, -0.16]);
+    for (let k = 0; k < 4; k++) {
+      por(caixa(0.32, 0.024, 0.098), 'couro', banco, [px, 0.472, -0.325 + k * 0.110]);
+    }
+    [-0.195, 0.195].forEach(dx => por(caixa(0.072, 0.118, 0.455), 'couroEsc', banco, [px + dx, 0.438, -0.16]));
+    por(tubo([[px - 0.228, 0.436, 0.06], [px + 0.228, 0.436, 0.06]], 0.044, 6), 'couro', banco);
+    por(caixa(0.024, 0.046, 0.046), 'preto', banco, [px + (px > 0 ? 0.238 : -0.238), 0.455, -0.38]);
+    // encosto inclinado com 5 gominhos horizontais, costura escura, abas e traseira lisa
+    por(caixa(0.33, 0.50, 0.088), 'costura', banco, [px, 0.72, -0.43], -0.20);
+    por(caixa(0.455, 0.51, 0.024), 'couroEsc', banco, [px, 0.711, -0.473], -0.20);
+    [-0.198, -0.099, 0, 0.099, 0.198].forEach(ly => {
+      por(caixa(0.32, 0.088, 0.024), 'couro', banco, [px, 0.730 + ly * 0.980, -0.383 - ly * 0.199], -0.20);
+    });
+    [-0.195, 0.195].forEach(dx => por(caixa(0.072, 0.52, 0.112), 'couroEsc', banco, [px + dx, 0.723, -0.416], -0.20));
+    [-0.06, 0.06].forEach(dx => por(caixa(0.014, 0.10, 0.014), 'cromo', banco, [px + dx, 1.005, -0.492], -0.20));
+    por(caixa(0.22, 0.115, 0.088), 'couro', banco, [px, 1.085, -0.506], -0.15);
   });
   const traseiro = grupo('banco_traseiro');
-  por(caixa(1.22, 0.125, 0.44), 'couro', traseiro, [0, 0.425, -0.86]);
-  por(tubo([[-0.61, 0.425, -0.64], [0.61, 0.425, -0.64]], 0.060, 6), 'couro', traseiro);
-  por(caixa(1.22, 0.46, 0.105), 'couro', traseiro, [0, 0.70, -1.18], -0.20);
+  por(caixa(1.16, 0.102, 0.42), 'costura', traseiro, [0, 0.415, -0.84]);
+  [-0.605, 0.605].forEach(dx => por(caixa(0.055, 0.125, 0.44), 'couroEsc', traseiro, [dx, 0.425, -0.84]));
+  for (let k = 0; k < 4; k++) {
+    por(caixa(1.15, 0.024, 0.094), 'couro', traseiro, [0, 0.472, -1.005 + k * 0.106]);
+  }
+  por(tubo([[-0.63, 0.425, -0.625], [0.63, 0.425, -0.625]], 0.054, 6), 'couro', traseiro);
+  por(caixa(1.16, 0.44, 0.090), 'costura', traseiro, [0, 0.69, -1.11], -0.20);
+  por(caixa(1.24, 0.45, 0.024), 'couroEsc', traseiro, [0, 0.681, -1.153], -0.20);
+  [-0.605, 0.605].forEach(dx => por(caixa(0.055, 0.45, 0.110), 'couroEsc', traseiro, [dx, 0.693, -1.096], -0.20));
+  [-0.158, -0.053, 0.053, 0.158].forEach(ly => {
+    por(caixa(1.15, 0.094, 0.024), 'couro', traseiro, [0, 0.700 + ly * 0.980, -1.063 - ly * 0.199], -0.20);
+  });
+  [-0.34, 0.34].forEach(hx => {
+    [-0.055, 0.055].forEach(dx => por(caixa(0.014, 0.09, 0.014), 'cromo', traseiro, [hx + dx, 0.935, -1.160], -0.18));
+    por(caixa(0.22, 0.10, 0.070), 'couro', traseiro, [hx, 1.005, -1.170], -0.14);
+  });
 
   // volante clássico 3 raios inclinado sobre a coluna
   por(tubo([[0.36, 0.78, 0.68], [0.36, 0.85, 0.43]], 0.024, 6), 'preto');
