@@ -822,8 +822,20 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
     return;
   }
 
-  raycaster.setFromCamera(new THREE.Vector2(0, 0), cam);
-  const allHits = raycaster.intersectObjects(G.interactables, false);
+  raycaster.far = G.mode === 'drive' ? 3.2 : 5.0;
+  let allHits;
+  if (G.mode === 'drive') {
+    G._driveRayTick = ((G._driveRayTick || 0) + 1) % 3;
+    if (G._driveRayTick === 1 || !Array.isArray(G._cachedDriveHits)) {
+      raycaster.setFromCamera(new THREE.Vector2(0, 0), cam);
+      G._cachedDriveHits = raycaster.intersectObjects(G.interactables, false);
+    }
+    allHits = G._cachedDriveHits;
+  } else {
+    G._cachedDriveHits = null;
+    raycaster.setFromCamera(new THREE.Vector2(0, 0), cam);
+    allHits = raycaster.intersectObjects(G.interactables, false);
+  }
 
   if (devTargetEl) {
     let devHit = null;
