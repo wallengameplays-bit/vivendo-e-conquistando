@@ -3416,12 +3416,12 @@
         ensureCargo();
         if (!G.carGroup) return;
         // Auto-organização real: apoia a BASE exata de cada item sobre o assoalho do porta-malas
-        const floorY = 0.54;
+        const floorY = 0.415;
         const startX = -0.34;
-        const startZ = -1.26;
+        const startZ = -1.48;
         const maxPerRow = 3;
         const spacingX = 0.34;
-        const spacingZ = -0.26;
+        const spacingZ = -0.24;
 
         G.cargo.trunk.forEach((id, slotIdx) => {
           const mesh = getMeshForItem(id);
@@ -3620,7 +3620,7 @@
         pump.nozzleGroup.rotation.set(2.26, G.motoGroup.rotation.y, 0);
         if (typeof pump.syncHose === 'function') pump.syncHose();
       } else if (G.carGroup && pump.nozzleGroup) {
-        const fillerWorld = new THREE.Vector3(0.86, 0.61, -1.68).applyMatrix4(G.carGroup.matrixWorld);
+        const fillerWorld = new THREE.Vector3(0.77, 0.64, -1.68).applyMatrix4(G.carGroup.matrixWorld);
         pump.nozzleGroup.position.copy(fillerWorld);
         pump.nozzleGroup.rotation.set(0, G.carGroup.rotation.y - Math.PI / 2, 0.42);
         if (typeof pump.syncHose === 'function') pump.syncHose();
@@ -3740,7 +3740,6 @@
 
     if (typeof window.buildWorld === 'function') window.buildWorld(scene);
     if (typeof window.buildCar === 'function') window.buildCar(scene);
-    if (typeof window.criarBarao76Novo === 'function') window.criarBarao76Novo(THREE, scene);
 
     setupStartMenu();
     setupTouchControls(canvas);
