@@ -377,24 +377,6 @@ window.GameSave = (function () {
           window.GameCharacter.refreshColors();
         }
       }
-      // Garante que para-choques parafusados não caiam ao carregar o save
-      if (G.assembly) {
-        const savedAsm = (data.assembly && typeof data.assembly === 'object') ? data.assembly : {};
-        ['frontBumper', 'rearBumper'].forEach((pid) => {
-          const allTight = Array.isArray(G.bolts) && G.bolts
-            .filter((b) => b.partId === pid)
-            .every((b) => b.tightness >= 3);
-          if (savedAsm[pid] === undefined || allTight) {
-            G.assembly[pid] = true;
-            if (Array.isArray(G.bolts)) {
-              G.bolts.forEach((b) => {
-                if (b.partId === pid) b.tightness = 3;
-              });
-            }
-          }
-        });
-      }
-
       if (data.car && G.carGroup) {
         G.carGroup.position.set(data.car.x, data.car.y, data.car.z);
         G.carGroup.rotation.y = data.car.rotY || 0;
@@ -446,6 +428,19 @@ window.GameSave = (function () {
             b.tightness = data.bolts.rad_b1;
           } else if (b.partId && G.assembly && G.assembly[b.partId]) {
             b.tightness = 3;
+          }
+        });
+      }
+
+      // Garante que para-choques parafusados não caiam ao carregar o save (após restaurar assembly/bolts)
+      if (G.assembly) {
+        const savedAsm = (data.assembly && typeof data.assembly === 'object') ? data.assembly : {};
+        ['frontBumper', 'rearBumper'].forEach((pid) => {
+          const boltsForPart = Array.isArray(G.bolts) ? G.bolts.filter((b) => b.partId === pid) : [];
+          const allTight = boltsForPart.length > 0 && boltsForPart.every((b) => b.tightness >= 3);
+          if (savedAsm[pid] === undefined || (savedAsm[pid] !== false && allTight)) {
+            G.assembly[pid] = true;
+            boltsForPart.forEach((b) => { b.tightness = 3; });
           }
         });
       }
@@ -603,6 +598,12 @@ window.GameSave = (function () {
     });
 
     window.addEventListener('beforeunload', () => {
+      if (window.Game && window.Game.started) {
+        save();
+      }
+    });
+
+    window.addEventListener('pagehide', () => {
       if (window.Game && window.Game.started) {
         save();
       }
