@@ -3741,6 +3741,7 @@
     if (typeof window.buildWorld === 'function') window.buildWorld(scene);
     if (typeof window.buildCar === 'function') window.buildCar(scene);
     if (typeof window.criarBarao === 'function') window.criarBarao(THREE, scene);
+    if (typeof window.criarBarao76Novo === 'function') window.criarBarao76Novo(THREE, scene);
 
     setupStartMenu();
     setupTouchControls(canvas);
