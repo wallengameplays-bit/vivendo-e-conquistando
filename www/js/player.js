@@ -903,7 +903,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
         const obj = allHits[i].object;
         if (!obj.visible || (obj.userData && obj.userData.devLabel)) continue;
         const a = obj.userData && obj.userData.action;
-        if (a === 'toggleHandbrake' || a === 'doorL' || a === 'doorR' || a === 'ignition' || a === 'headlights' || a === 'hoodLatch') {
+        if (a === 'toggleHandbrake' || a === 'doorL' || a === 'doorR' || a === 'ignition' || a === 'headlights' || a === 'highBeams' || a === 'hoodLatch') {
           insideHit = obj;
           break;
         }
@@ -927,6 +927,11 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
         } else if (insideHit.userData.action === 'doorR') {
           const isOpen = G.assembly.doorR ? G.parts.doorR.open : G.parts.doorR.hingeOpen;
           hintEl.textContent = ignFeedback || (isOpen ? 'Toque: Fechar Porta Dir.' : 'Toque: Abrir Porta Dir.');
+        } else if (insideHit.userData.action === 'highBeams') {
+          const hbTxt = !G.headlights
+            ? 'Alavanca de Luz (Ligue o farol baixo primeiro)'
+            : (G.highBeams ? 'Toque: Voltar para Luz Baixa' : 'Toque: Ligar Luz Alta');
+          hintEl.textContent = ignFeedback || hbTxt;
         } else {
           hintEl.textContent = ignFeedback || ('Toque: ' + insideHit.userData.label);
         }
