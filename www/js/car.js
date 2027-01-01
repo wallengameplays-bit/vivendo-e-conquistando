@@ -54,6 +54,8 @@ window.buildCar = function (scene) {
   ALL_PART_IDS.forEach((id) => {
     if (typeof G.assembly[id] !== 'boolean') G.assembly[id] = true;
   });
+  if (typeof G.assembly.doorPanelL !== 'boolean') G.assembly.doorPanelL = true;
+  if (typeof G.assembly.doorPanelR !== 'boolean') G.assembly.doorPanelR = true;
 
   const car = new THREE.Group();
   car.position.set(carX, 0, carZ);
@@ -974,6 +976,35 @@ window.buildCar = function (scene) {
         pad.position.set(ox, 0.01, dir * 0.068);
         loose.add(pad);
       });
+    } else if (partId === 'doorPanelL' || partId === 'doorPanelR') {
+      const darkLeatherMat = new THREE.MeshLambertMaterial({ color: 0x6b4423 });
+      loose = new THREE.Group();
+      const board = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.022, 0.50), leatherMat);
+      loose.add(board);
+      const topCap = new THREE.Mesh(new THREE.BoxGeometry(1.20, 0.032, 0.048), darkMetal);
+      topCap.position.set(0, 0.008, -0.23);
+      loose.add(topCap);
+      const upperBand = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.025, 0.11), darkLeatherMat);
+      upperBand.position.set(0, 0.004, -0.155);
+      loose.add(upperBand);
+      const trimLine = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.008, 0.012), chromeMat);
+      trimLine.position.set(0, 0.016, -0.10);
+      loose.add(trimLine);
+      const lowBand = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.025, 0.075), darkLeatherMat);
+      lowBand.position.set(0, 0.004, 0.21);
+      loose.add(lowBand);
+      const armrest = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.042, 0.056), darkLeatherMat);
+      armrest.position.set(0, 0.026, 0.02);
+      loose.add(armrest);
+      const cup = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.016, 0.048), darkMetal);
+      cup.position.set(0.14, 0.014, -0.075);
+      loose.add(cup);
+      const crank = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.018, 0.016), chromeMat);
+      crank.position.set(0.31, 0.018, -0.045);
+      loose.add(crank);
+      const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.024, 0.09), darkLeatherMat);
+      pocket.position.set(-0.14, 0.022, 0.16);
+      loose.add(pocket);
     } else {
       loose = buildLooseVisual(partId);
     }
@@ -1804,6 +1835,29 @@ window.buildCar = function (scene) {
 
     drawNeedle(sCx, sCy, sR - 14, spStart + spSpan * (powered ? clamp(kmh / 160, 0, 1) : 0), powered ? '#ff5a26' : '#3a414d');
 
+    // Indicador azul de Farol Alto (entre velocímetro e COMB)
+    const highBeamLit = powered && !!G.headlights && !!G.highBeams;
+    const hbX = 326, hbY = 26;
+    ctx.save();
+    ctx.fillStyle = highBeamLit ? 'rgba(37, 99, 235, 0.30)' : '#0d1218';
+    ctx.beginPath();
+    ctx.arc(hbX, hbY, 15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = highBeamLit ? '#3b82f6' : '#1f2937';
+    ctx.beginPath();
+    ctx.arc(hbX + 2, hbY, 6, -Math.PI / 2, Math.PI / 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = highBeamLit ? '#93c5fd' : '#263140';
+    ctx.lineWidth = 1.8;
+    for (let r = -2; r <= 2; r++) {
+      ctx.beginPath();
+      ctx.moveTo(hbX - 10, hbY + r * 3.1);
+      ctx.lineTo(hbX - 1, hbY + r * 3.1);
+      ctx.stroke();
+    }
+    ctx.restore();
+
     // 4. Combustível (COMB)
     const fuel = G.fuel || 0;
     drawSubGauge(374, 82, 40, 'COMB', 'E', 'F', Math.round(fuel) + '%', fuel / 100, [
@@ -2579,9 +2633,11 @@ window.buildCar = function (scene) {
     doorPanel.position.set(0, 0.21, -0.47);
     doorPivot.add(doorPanel);
 
+    const panelGroup = new THREE.Group();
+    doorPivot.add(panelGroup);
     const doorTrim = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.30, 0.86), leatherMat);
     doorTrim.position.set(-sideSign * 0.032, 0.21, -0.47);
-    doorPivot.add(doorTrim);
+    panelGroup.add(doorTrim);
 
     const winFrame = new THREE.Group();
     winFrame.position.set(0, 0.39, 0);
@@ -2647,6 +2703,36 @@ window.buildCar = function (scene) {
     const innerBoltAxis = sideSign > 0 ? '-x' : '+x';
     addBolt(doorPivot, partId, boltKeys[0], -sideSign * 0.04, 0.31, -0.05, boltLabels[0], innerBoltAxis);
     addBolt(doorPivot, partId, boltKeys[1], -sideSign * 0.04, 0.10, -0.05, boltLabels[1], innerBoltAxis);
+
+    const panelId = sideSign > 0 ? 'doorPanelL' : 'doorPanelR';
+    const panelLabel = sideSign > 0 ? 'Forro da Porta Esq.' : 'Forro da Porta Dir.';
+    const panelLoosePos = sideSign > 0 ? [8.1, 0.04, -40.2] : [11.3, 0.04, -40.2];
+    G.mountedMeshes[panelId] = panelGroup;
+    registerRemovablePart(panelId, panelLabel, panelLoosePos, doorPivot, [-sideSign * 0.060, 0.225, -0.643], [0.04, 0.48, 1.18]);
+
+    // 4 parafusos do forro (cabeça menor realista, área de toque grande)
+    [
+      [`${panelId}_b1`, 0.425, -0.13, 'Parafuso Sup. Diant.'],
+      [`${panelId}_b2`, 0.012, -0.13, 'Parafuso Inf. Diant.'],
+      [`${panelId}_b3`, 0.425, -1.12, 'Parafuso Sup. Tras.'],
+      [`${panelId}_b4`, 0.012, -1.12, 'Parafuso Inf. Tras.']
+    ].forEach(([bk, by, bz, bl]) => {
+      const bObj = addBolt(panelGroup, panelId, bk, -sideSign * 0.072, by, bz, `${bl} (${panelLabel})`, innerBoltAxis, 0xcbd5e1);
+      if (bObj && bObj.screwGroup) bObj.screwGroup.scale.setScalar(0.55);
+    });
+
+    // Área de remover o forro (só ativa quando todos os 4 parafusos estiverem soltos)
+    const pDetach = new THREE.Mesh(
+      new THREE.BoxGeometry(0.06, 0.44, 1.08),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    pDetach.position.set(-sideSign * 0.095, 0.225, -0.643);
+    pDetach.userData = { action: 'detachPart', partId: panelId, label: 'Remover ' + panelLabel };
+    pDetach.visible = false;
+    panelGroup.add(pDetach);
+    G.interactables.push(pDetach);
+    if (!G.doorPanelDetachHits) G.doorPanelDetachHits = {};
+    G.doorPanelDetachHits[panelId] = pDetach;
 
     G.parts[partId].pivot = doorPivot;
     G.mountedMeshes[partId] = doorPivot;
@@ -3439,11 +3525,26 @@ window.buildCar = function (scene) {
       if (b.partId === 'battery') {
         visible = !!G.assembly.battery;
       }
+      if (b.partId === 'doorPanelL') {
+        visible = !!partMounted && !!G.assembly.doorL;
+      } else if (b.partId === 'doorPanelR') {
+        visible = !!partMounted && !!G.assembly.doorR;
+      }
 
       b.screwGroup.parent.visible = visible;
       b.screwGroup.position.y = (3 - b.tightness) * 0.008;
       b.screwGroup.rotation.y = b.tightness * 1.1;
     });
+
+    if (G.doorPanelDetachHits) {
+      ['doorPanelL', 'doorPanelR'].forEach((pid) => {
+        const hit = G.doorPanelDetachHits[pid];
+        if (!hit) return;
+        const doorId = pid === 'doorPanelL' ? 'doorL' : 'doorR';
+        const anyTight = G.bolts.some((b) => b.partId === pid && b.tightness > 0);
+        hit.visible = !!G.assembly[pid] && !!G.assembly[doorId] && !anyTight;
+      });
+    }
 
     const wired = typeof G.isBatteryWired === 'function' ? G.isBatteryWired() : false;
     const batPlaced = !!(G.assembly && G.assembly.battery);
@@ -3476,6 +3577,9 @@ window.buildCar = function (scene) {
             G.ghostMeshes[pid].visible = !mounted && (G.holdingItem === 'block' || !!G.hoistEngineAttached);
           } else if (pid.startsWith('wheel')) {
             G.ghostMeshes[pid].visible = !mounted && !!(G.holdingItem && G.holdingItem.startsWith('wheel'));
+          } else if (pid === 'doorPanelL' || pid === 'doorPanelR') {
+            const doorId = pid === 'doorPanelL' ? 'doorL' : 'doorR';
+            G.ghostMeshes[pid].visible = !mounted && !!G.assembly[doorId] && (G.holdingItem === pid);
           } else {
             G.ghostMeshes[pid].visible = !mounted && (G.holdingItem === pid);
           }
@@ -3581,16 +3685,26 @@ window.buildCar = function (scene) {
     G.brakeLiquidMesh.scale.y = brakeRatio;
     G.brakeLiquidMesh.position.y = -0.020 + (0.08 * brakeRatio) / 2;
 
+    if (G.lightStalkPivot) {
+      const targetStalkY = G.highBeams ? -0.30 : 0.0;
+      G.lightStalkPivot.rotation.y += (targetStalkY - G.lightStalkPivot.rotation.y) * Math.min(1, dt * 14);
+    }
+
     const hasBatt = G.assembly.battery && (typeof G.isBatteryWired !== 'function' || G.isBatteryWired());
     const lightsOn = G.headlights && (G.ignition || 0) >= 1 && hasBatt;
-    headBeam.intensity = lightsOn ? 2.4 : 0;
-    headlightMeshes.forEach((m) => m.color.setHex(lightsOn ? 0xfef08a : 0x94a3b8));
+    const highOn = lightsOn && !!G.highBeams;
+    headBeam.intensity = lightsOn ? (highOn ? 4.6 : 2.4) : 0;
+    headBeam.distance = highOn ? 78 : 38;
+    headBeam.angle = highOn ? Math.PI / 3.2 : Math.PI / 4;
+    headBeam.penumbra = highOn ? 0.35 : 0.45;
+    headBeam.target.position.set(0, highOn ? 0.72 : 0.2, highOn ? 34 : 16);
+    headlightMeshes.forEach((m) => m.color.setHex(lightsOn ? (highOn ? 0xfffbeb : 0xfef08a) : 0x94a3b8));
     tailLights.forEach((m) => m.color.setHex((G.input.brake || G.handbrake) ? 0xff1e1e : (lightsOn ? 0xdc2626 : 0x7f1d1d)));
     if (G._baraoHeadlightMats) {
       G._baraoHeadlightMats.forEach((m) => {
         if (m && m.emissive) {
-          m.emissive.setHex(lightsOn ? 0xfef08a : 0x222018);
-          m.emissiveIntensity = lightsOn ? 1.35 : 0.25;
+          m.emissive.setHex(lightsOn ? (highOn ? 0xfffbeb : 0xfef08a) : 0x222018);
+          m.emissiveIntensity = lightsOn ? (highOn ? 2.45 : 1.35) : 0.25;
         }
       });
     }
@@ -3803,11 +3917,21 @@ window.buildCar = function (scene) {
         hideVisualsInGroup(G.mountedMeshes.doorL, new Set([G.mirrorGlassL].filter(Boolean)));
         bData.portas[0].position.set(0, -0.36, 0);
         G.mountedMeshes.doorL.add(bData.portas[0]);
+        const fpL = bData.portas[0].getObjectByName('forro_porta_esq');
+        if (fpL && G.mountedMeshes.doorPanelL) {
+          fpL.position.set(0, -0.36, 0);
+          G.mountedMeshes.doorPanelL.add(fpL);
+        }
       }
       if (G.mountedMeshes.doorR && bData.portas && bData.portas[1]) {
         hideVisualsInGroup(G.mountedMeshes.doorR, new Set([G.mirrorGlassR].filter(Boolean)));
         bData.portas[1].position.set(0, -0.36, 0);
         G.mountedMeshes.doorR.add(bData.portas[1]);
+        const fpR = bData.portas[1].getObjectByName('forro_porta_dir');
+        if (fpR && G.mountedMeshes.doorPanelR) {
+          fpR.position.set(0, -0.36, 0);
+          G.mountedMeshes.doorPanelR.add(fpR);
+        }
       }
       if (hoodPivot && bData.capo) {
         hideVisualsInGroup(hoodPivot);
@@ -3840,6 +3964,18 @@ window.buildCar = function (scene) {
       // Adiciona o restante da carroceria/interior/vidros e troca a referência do volante
       sprung.add(bGroup);
       if (bData.volante) G.steeringWheelMesh = bData.volante;
+      const stalkPivot = bGroup.getObjectByName('alavanca_luz');
+      if (stalkPivot) {
+        G.lightStalkPivot = stalkPivot;
+        const stalkHit = new THREE.Mesh(
+          new THREE.BoxGeometry(0.14, 0.075, 0.075),
+          new THREE.MeshBasicMaterial({ visible: false })
+        );
+        stalkHit.position.set(0.095, 0.046, 0);
+        stalkHit.userData = { action: 'highBeams', label: 'Luz Alta (Alavanca)' };
+        stalkPivot.add(stalkHit);
+        G.interactables.push(stalkHit);
+      }
     }
   }
 
