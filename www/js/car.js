@@ -2613,7 +2613,7 @@ window.buildCar = function (scene) {
     extHousing.position.set(sideSign * 0.12, 0.015, -0.012);
     extMirrorGroup.add(extHousing);
     const extGlass = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.100, 0.056),
+      new THREE.PlaneGeometry(0.110, 0.062),
       new THREE.MeshBasicMaterial({ color: 0x94a3b8 })
     );
     extGlass.position.set(sideSign * 0.14, 0.60, -0.222);
