@@ -2305,7 +2305,7 @@ window.buildCar = function (scene) {
 
   // Reservatório de água na prateleira inferior (X = 13.02)
   const tankGroup = new THREE.Group();
-  tankGroup.position.set(-0.52, 0.56, 1.54);
+  tankGroup.position.set(-0.52, 0.56, 1.70);
   const tankShell = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.14), clearPlasticMat);
   tankShell.renderOrder = 3;
   tankGroup.add(tankShell);
@@ -2319,13 +2319,16 @@ window.buildCar = function (scene) {
   const tankCap = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.02, 10), new THREE.MeshBasicMaterial({ color: 0x0284c7 }));
   tankCap.position.y = 0.09;
   tankGroup.add(tankCap);
-  const hoseTankToRad = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.44, 8), darkMetal);
-  hoseTankToRad.rotation.set(0.15, 0.72, Math.PI / 2);
-  hoseTankToRad.position.set(0.16, -0.04, 0.15);
+  const hoseTankToRad = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.22, 8), darkMetal);
+  hoseTankToRad.quaternion.setFromUnitVectors(
+    new THREE.Vector3(0, 1, 0),
+    new THREE.Vector3(0.18, 0.05, 0.10).normalize()
+  );
+  hoseTankToRad.position.set(0.15, -0.005, 0.09);
   tankGroup.add(hoseTankToRad);
   engineBay.add(tankGroup);
   G.mountedMeshes.coolantTank = tankGroup;
-  registerRemovablePart('coolantTank', 'Reservatório Água', [benchX - 0.18, benchLowSurfaceY + 0.082, benchZ + 0.12], engineBay, [-0.52, 0.56, 1.54], [0.16, 0.18, 0.16]);
+  registerRemovablePart('coolantTank', 'Reservatório Água', [benchX - 0.18, benchLowSurfaceY + 0.082, benchZ + 0.12], engineBay, [-0.52, 0.56, 1.70], [0.16, 0.18, 0.16]);
   addBolt(tankGroup, 'coolantTank', 'tank_b1', 0, -0.08, 0, 'Parafuso Reservatório Água');
   makeDetachHit(tankGroup, 'coolantTank', 'Reservatório Água', [0.16, 0.18, 0.16]);
   const tankFillHit = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.12), new THREE.MeshBasicMaterial({ visible: false }));
@@ -2336,11 +2339,11 @@ window.buildCar = function (scene) {
 
   // Bateria na prateleira inferior (X = 12.66)
   const batGroup = createBatteryMesh();
-  batGroup.position.set(0.50, 0.54, 1.50);
+  batGroup.position.set(0.52, 0.54, 1.70);
   engineBay.add(batGroup);
   G.mountedMeshes.battery = batGroup;
 
-  registerRemovablePart('battery', 'Bateria', [benchX - 0.54, benchLowSurfaceY + 0.09, benchZ + 0.10], engineBay, [0.50, 0.54, 1.50], [0.26, 0.19, 0.19]);
+  registerRemovablePart('battery', 'Bateria', [benchX - 0.54, benchLowSurfaceY + 0.09, benchZ + 0.10], engineBay, [0.52, 0.54, 1.70], [0.26, 0.19, 0.19]);
 
   const plusClamp = new THREE.Group();
   plusClamp.position.set(-0.085, 0.104, -0.042);
@@ -2377,14 +2380,15 @@ window.buildCar = function (scene) {
   G.engineWiringGroup = wiringGroup;
 
   wiringGroup.add(makeWireTube([
-    [0.415, 0.644, 1.458],
-    [0.415, 0.645, 1.32],
+    [0.435, 0.644, 1.658],
+    [0.42,  0.645, 1.56],
     [0.34,  0.54,  1.24],
     [0.22,  0.535, 1.24]
   ], wireRedMat, 0.0085));
 
   wiringGroup.add(makeWireTube([
-    [0.415, 0.644, 1.458],
+    [0.435, 0.644, 1.658],
+    [0.39,  0.65,  1.45],
     [0.36,  0.65,  1.15],
     [0.12,  0.66,  0.92],
     [-0.18, 0.65,  0.96],
@@ -2393,7 +2397,8 @@ window.buildCar = function (scene) {
   ], wireRedMat, 0.0075));
 
   wiringGroup.add(makeWireTube([
-    [0.415, 0.644, 1.458],
+    [0.435, 0.644, 1.658],
+    [0.40,  0.655, 1.45],
     [0.36,  0.66,  1.05],
     [0.24,  0.67,  0.82]
   ], wireRedMat, 0.007));
@@ -2412,14 +2417,15 @@ window.buildCar = function (scene) {
   ], wireBlueMat, 0.0055));
 
   wiringGroup.add(makeWireTube([
-    [0.415, 0.644, 1.458],
-    [0.56,  0.62,  1.72],
+    [0.435, 0.644, 1.658],
+    [0.40,  0.652, 1.82],
+    [0.58,  0.62,  1.88],
     [0.62,  0.56,  1.98]
   ], wireRedMat, 0.006));
 
   wiringGroup.add(makeWireTube([
-    [0.415, 0.644, 1.458],
-    [0.32,  0.65,  1.88],
+    [0.435, 0.644, 1.658],
+    [0.34,  0.655, 1.86],
     [-0.58, 0.62,  1.92],
     [-0.62, 0.56,  1.98]
   ], wireRedMat, 0.006));
