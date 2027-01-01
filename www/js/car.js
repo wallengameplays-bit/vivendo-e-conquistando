@@ -1357,10 +1357,10 @@ window.buildCar = function (scene) {
       polygonOffsetFactor: -6
     })
   );
-  // Posicionada bem no cantinho superior esquerdo do para-brisa (acima da coluna dos relógios)
-  stickerMesh.position.set(0.42, 1.215, 0.445);
+  // Posicionada bem no alto do para-brisa, no canto superior esquerdo (abaixo do quebra-sol)
+  stickerMesh.position.set(0.48, 1.255, 0.418);
   stickerMesh.rotation.set(-0.83, Math.PI + 0.12, 0);
-  stickerMesh.scale.setScalar(0.75);
+  stickerMesh.scale.setScalar(0.64);
   stickerMesh.renderOrder = 4;
   stickerMesh.visible = false;
   sprung.add(stickerMesh);
@@ -1426,8 +1426,9 @@ window.buildCar = function (scene) {
     new THREE.PlaneGeometry(0.16, 0.12),
     new THREE.MeshBasicMaterial({ map: diffStickerTex, side: THREE.DoubleSide })
   );
-  diffStickerMesh.position.set(stickerMesh.position.x - 0.19, stickerMesh.position.y, stickerMesh.position.z);
+  diffStickerMesh.position.set(stickerMesh.position.x - 0.125, stickerMesh.position.y, stickerMesh.position.z);
   diffStickerMesh.rotation.copy(stickerMesh.rotation);
+  diffStickerMesh.scale.copy(stickerMesh.scale);
   diffStickerMesh.renderOrder = stickerMesh.renderOrder || 5;
   diffStickerMesh.visible = false;
   if (stickerMesh.parent) stickerMesh.parent.add(diffStickerMesh);
@@ -1602,8 +1603,8 @@ window.buildCar = function (scene) {
   sprung.add(dash);
 
   const speedoCanvas = document.createElement('canvas');
-  speedoCanvas.width = 256;
-  speedoCanvas.height = 128;
+  speedoCanvas.width = 512;
+  speedoCanvas.height = 160;
   const speedoCtx = speedoCanvas.getContext('2d');
   const optimizeGaugeTex = (tex) => {
     tex.generateMipmaps = false;
@@ -1631,7 +1632,7 @@ window.buildCar = function (scene) {
   clusterHousing.position.set(0.38, 0.85, 0.455);
   sprung.add(clusterHousing);
   const clusterScreen = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.26, 0.12),
+    new THREE.PlaneGeometry(0.38, 0.119),
     new THREE.MeshBasicMaterial({
       map: speedoTex,
       side: THREE.DoubleSide,
@@ -1643,116 +1644,219 @@ window.buildCar = function (scene) {
   clusterScreen.rotation.y = Math.PI;
   sprung.add(clusterScreen);
 
-  const podCanvas = document.createElement('canvas');
-  podCanvas.width = 160;
-  podCanvas.height = 512;
-  const podCtx = podCanvas.getContext('2d');
-  const podTex = optimizeGaugeTex(new THREE.CanvasTexture(podCanvas));
-  const podGroup = new THREE.Group();
-  podGroup.position.set(0.62, 1.07, 0.50);
-  podGroup.rotation.set(-0.20, Math.PI + 0.36, -0.12);
-  sprung.add(podGroup);
-
-  const podHousing = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.44, 0.035), darkMetal);
-  podGroup.add(podHousing);
-  const podScreen = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.105, 0.42),
-    new THREE.MeshBasicMaterial({
-      map: podTex,
-      side: THREE.DoubleSide,
-      polygonOffset: true,
-      polygonOffsetFactor: -4
-    })
-  );
-  podScreen.position.z = 0.025;
-  podGroup.add(podScreen);
+  // Barra vertical antiga (podTex) removida: todos os medidores agora ficam no painel principal
 
   G.updateCockpitGauges = function () {
+    const ctx = speedoCtx;
+    const W = 512, H = 160;
     const powered = (G.ignition || 0) >= 1 && !!G.assembly.battery && (typeof G.isBatteryWired !== 'function' || G.isBatteryWired());
-    speedoCtx.fillStyle = powered ? '#061523' : '#05080f';
-    speedoCtx.fillRect(0, 0, 256, 128);
-    speedoCtx.strokeStyle = powered ? '#38bdf8' : '#111827';
-    speedoCtx.lineWidth = 6;
-    speedoCtx.strokeRect(4, 4, 248, 120);
-    if (powered) {
-      const kmh = Math.round(Math.abs(G.speed || 0) * 3.6);
-      speedoCtx.fillStyle = '#4ade80';
-      speedoCtx.font = 'bold 58px monospace';
-      speedoCtx.textAlign = 'center';
-      speedoCtx.fillText(String(kmh), 104, 78);
-      speedoCtx.fillStyle = '#94a3b8';
-      speedoCtx.font = 'bold 20px sans-serif';
-      speedoCtx.fillText('km/h', 104, 104);
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const aStart = 0.75 * Math.PI, aSpan = 1.50 * Math.PI;
 
-      speedoCtx.fillStyle = '#0f2942';
-      speedoCtx.fillRect(184, 22, 52, 54);
-      speedoCtx.fillStyle = '#facc15';
-      speedoCtx.font = 'bold 38px monospace';
-      speedoCtx.fillText(G.gear || 'N', 210, 62);
+    const drawNeedle = (cx, cy, len, ang, color) => {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx - Math.cos(ang) * 7, cy - Math.sin(ang) * 7);
+      ctx.lineTo(cx + Math.cos(ang) * len, cy + Math.sin(ang) * len);
+      ctx.stroke();
+      ctx.fillStyle = '#181c22';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = powered ? '#cbd5e1' : '#334155';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    };
 
-      if (G.handbrake) {
-        speedoCtx.fillStyle = '#dc2626';
-        speedoCtx.fillRect(184, 82, 52, 24);
-        speedoCtx.fillStyle = '#ffffff';
-        speedoCtx.font = 'bold 14px sans-serif';
-        speedoCtx.fillText('(P)', 210, 99);
-      } else if (G.tuning && G.tuning.turboInstalled) {
-        speedoCtx.fillStyle = '#0284c7';
-        speedoCtx.fillRect(184, 82, 52, 24);
-        speedoCtx.fillStyle = '#ffffff';
-        speedoCtx.font = 'bold 12px sans-serif';
-        speedoCtx.fillText('TRB', 210, 98);
+    const drawSubGauge = (cx, cy, r, label, minTxt, maxTxt, valTxt, frac, zones, valColor) => {
+      ctx.fillStyle = powered ? '#e2e8f0' : '#334155';
+      ctx.font = 'bold 12px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, cx, 25);
+
+      ctx.fillStyle = powered ? '#0c1118' : '#080a0e';
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = powered ? '#8c96a4' : '#232830';
+      ctx.stroke();
+
+      zones.forEach(([z0, z1, col]) => {
+        ctx.strokeStyle = powered ? col : '#1f252e';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r - 6, aStart + aSpan * z0, aStart + aSpan * z1);
+        ctx.stroke();
+      });
+
+      ctx.strokeStyle = powered ? '#e5e7eb' : '#2b323d';
+      ctx.lineWidth = 1.6;
+      for (let i = 0; i <= 4; i++) {
+        const a = aStart + aSpan * (i / 4);
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * (r - 12), cy + Math.sin(a) * (r - 12));
+        ctx.lineTo(cx + Math.cos(a) * (r - 3), cy + Math.sin(a) * (r - 3));
+        ctx.stroke();
       }
-    }
-    speedoTex.needsUpdate = true;
 
-    podCtx.fillStyle = powered ? '#09111e' : '#04070d';
-    podCtx.fillRect(0, 0, 160, 512);
-    const items = [
-      { title: 'TEMP', val: Math.round(G.engineTemp || 74) + '°C', color: (G.engineTemp || 74) > 102 ? '#ef4444' : '#4ade80' },
-      { title: 'ÓLEO', val: (G.oilPressure || 1.7).toFixed(1) + 'b', color: ((G.ignition || 0) >= 2 && (G.oilPressure || 1.7) < 0.8) ? '#ef4444' : '#38bdf8' },
-      { title: 'RPM / M', val: Math.round((G.rpm || 0) / 100) / 10 + 'k [' + (G.gear || 'N') + ']', color: '#facc15' },
-      { title: 'COMB', val: Math.round(G.fuel || 0) + '%', color: (G.fuel || 0) < 15 ? '#ef4444' : '#4ade80' },
-      { title: 'BAT/KM', val: ((G.ignition || 0) >= 2 ? '14.4V' : '12.5V'), sub: (G.odometer || 0).toFixed(1) + 'km', color: '#cbd5e1' }
-    ];
-    items.forEach((it, i) => {
-      const y = 12 + i * 98;
-      podCtx.fillStyle = powered ? '#111c2e' : '#090e1a';
-      podCtx.beginPath();
-      podCtx.arc(80, y + 46, 43, 0, Math.PI * 2);
-      podCtx.fill();
-      podCtx.strokeStyle = powered ? it.color : '#111827';
-      podCtx.lineWidth = 4;
-      podCtx.stroke();
+      ctx.fillStyle = powered ? '#94a3b8' : '#2b323d';
+      ctx.font = 'bold 9px sans-serif';
+      ctx.fillText(minTxt, cx - 16, cy + 16);
+      ctx.fillText(maxTxt, cx + 16, cy + 16);
 
       if (powered) {
-        podCtx.fillStyle = '#94a3b8';
-        podCtx.font = 'bold 13px sans-serif';
-        podCtx.textAlign = 'center';
-        podCtx.fillText(it.title, 80, y + 28);
-        podCtx.fillStyle = it.color;
-        podCtx.font = 'bold 21px monospace';
-        podCtx.fillText(it.val, 80, y + 54);
-        if (it.sub) {
-          const kmStr = (Math.max(0, G.odometer || 0) * 10).toFixed(0).padStart(6, '0').slice(-6);
-          const bx = 26;
-          const by = y + 61;
-          podCtx.fillStyle = '#0f172a';
-          podCtx.fillRect(bx - 2, by - 2, 112, 21);
-          for (let d = 0; d < 6; d++) {
-            const dx = bx + d * 18;
-            const isTenths = (d === 5);
-            podCtx.fillStyle = isTenths ? '#dc2626' : '#f8fafc';
-            podCtx.fillRect(dx, by, 16, 17);
-            podCtx.fillStyle = isTenths ? '#ffffff' : '#0f172a';
-            podCtx.font = 'bold 13px monospace';
-            podCtx.textAlign = 'center';
-            podCtx.fillText(kmStr[d], dx + 8, by + 13);
-          }
-        }
+        ctx.fillStyle = valColor;
+        ctx.font = 'bold 13px monospace';
+        ctx.fillText(valTxt, cx, cy + 27);
       }
-    });
-    podTex.needsUpdate = true;
+
+      drawNeedle(cx, cy, r - 11, aStart + aSpan * (powered ? clamp(frac, 0, 1) : 0), powered ? '#ff5a26' : '#3a414d');
+    };
+
+    // Fundo texturizado do painel clássico
+    ctx.fillStyle = powered ? '#151920' : '#0b0d11';
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = powered ? '#475569' : '#1e232b';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(3, 3, W - 6, H - 6);
+    ctx.strokeStyle = powered ? '#1e293b' : '#13171d';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(7, 7, W - 14, H - 14);
+
+    // 1. Temperatura da água (TEMP)
+    const temp = G.engineTemp || 74;
+    const tempColor = temp > 102 ? '#ef4444' : (temp < 62 ? '#38bdf8' : '#4ade80');
+    drawSubGauge(48, 82, 40, 'TEMP', 'C', 'H', Math.round(temp) + '°', (temp - 40) / 80, [
+      [0, 0.30, '#38bdf8'],
+      [0.30, 0.78, '#4ade80'],
+      [0.78, 1.0, '#ef4444']
+    ], tempColor);
+
+    // 2. Pressão do óleo (ÓLEO)
+    const oilP = G.oilPressure || 1.7;
+    const oilLow = (G.ignition || 0) >= 2 && oilP < 0.8;
+    drawSubGauge(138, 82, 40, 'ÓLEO', '0', '4', oilP.toFixed(1) + 'b', oilP / 4.0, [
+      [0, 0.20, '#ef4444'],
+      [0.20, 0.80, '#4ade80'],
+      [0.80, 1.0, '#facc15']
+    ], oilLow ? '#ef4444' : '#38bdf8');
+
+    // 3. Velocímetro principal (centro) + odômetro mecânico
+    const sCx = 256, sCy = 80, sR = 68;
+    const spStart = 0.86 * Math.PI, spSpan = 1.28 * Math.PI;
+    const kmh = Math.round(Math.abs(G.speed || 0) * 3.6);
+
+    ctx.fillStyle = powered ? '#0a0f16' : '#07090d';
+    ctx.beginPath();
+    ctx.arc(sCx, sCy, sR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = powered ? '#a1aab7' : '#252b34';
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (let v = 0; v <= 160; v += 10) {
+      const a = spStart + spSpan * (v / 160);
+      const major = (v % 20 === 0);
+      ctx.strokeStyle = powered ? (v >= 140 ? '#ef4444' : '#f1f5f9') : '#2a313c';
+      ctx.lineWidth = major ? 2.4 : 1.3;
+      ctx.beginPath();
+      ctx.moveTo(sCx + Math.cos(a) * (sR - (major ? 12 : 8)), sCy + Math.sin(a) * (sR - (major ? 12 : 8)));
+      ctx.lineTo(sCx + Math.cos(a) * (sR - 4), sCy + Math.sin(a) * (sR - 4));
+      ctx.stroke();
+      if (major) {
+        ctx.fillStyle = powered ? (v >= 140 ? '#f87171' : '#e2e8f0') : '#2e3642';
+        ctx.font = 'bold 10px sans-serif';
+        ctx.fillText(String(v), sCx + Math.cos(a) * (sR - 22), sCy + Math.sin(a) * (sR - 22));
+      }
+    }
+
+    if (powered) {
+      ctx.fillStyle = '#4ade80';
+      ctx.font = 'bold 18px monospace';
+      ctx.fillText(String(kmh), sCx, sCy - 18);
+    }
+    ctx.fillStyle = powered ? '#94a3b8' : '#2d3540';
+    ctx.font = 'bold 10px sans-serif';
+    ctx.fillText('km/h', sCx, sCy + 23);
+
+    // Odômetro de rolinhos (5 brancos + 1 décimo vermelho)
+    const kmStr = (Math.max(0, G.odometer || 0) * 10).toFixed(0).padStart(6, '0').slice(-6);
+    ctx.fillStyle = '#050709';
+    ctx.fillRect(216, 112, 80, 19);
+    for (let d = 0; d < 6; d++) {
+      const dx = 217 + d * 13;
+      const isTenth = (d === 5);
+      ctx.fillStyle = powered ? (isTenth ? '#dc2626' : '#f8fafc') : (isTenth ? '#451212' : '#232830');
+      ctx.fillRect(dx, 113, 12, 17);
+      ctx.fillStyle = powered ? (isTenth ? '#ffffff' : '#0f172a') : '#4b5563';
+      ctx.font = 'bold 11px monospace';
+      ctx.fillText(kmStr[d], dx + 6, 122);
+    }
+
+    drawNeedle(sCx, sCy, sR - 14, spStart + spSpan * (powered ? clamp(kmh / 160, 0, 1) : 0), powered ? '#ff5a26' : '#3a414d');
+
+    // 4. Combustível (COMB)
+    const fuel = G.fuel || 0;
+    drawSubGauge(374, 82, 40, 'COMB', 'E', 'F', Math.round(fuel) + '%', fuel / 100, [
+      [0, 0.16, '#ef4444'],
+      [0.16, 1.0, '#4ade80']
+    ], fuel < 15 ? '#ef4444' : '#4ade80');
+
+    // 5. Marcha, Freio de mão (P) e Turbo / Voltagem
+    ctx.fillStyle = powered ? '#0c1624' : '#090c11';
+    ctx.fillRect(428, 16, 72, 64);
+    ctx.strokeStyle = powered ? '#475569' : '#1e232b';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(428, 16, 72, 64);
+    if (powered) {
+      ctx.fillStyle = '#facc15';
+      ctx.font = 'bold 44px monospace';
+      ctx.fillText(G.gear || 'N', 464, 50);
+    } else {
+      ctx.fillStyle = '#242a33';
+      ctx.font = 'bold 40px monospace';
+      ctx.fillText('-', 464, 50);
+    }
+
+    const pOn = powered && !!G.handbrake;
+    ctx.fillStyle = pOn ? '#dc2626' : '#13171e';
+    ctx.fillRect(428, 88, 72, 28);
+    ctx.strokeStyle = pOn ? '#fca5a5' : '#232933';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(428, 88, 72, 28);
+    ctx.fillStyle = pOn ? '#ffffff' : '#374151';
+    ctx.font = 'bold 16px sans-serif';
+    ctx.fillText('(P)', 464, 102);
+
+    const hasTurbo = !!(G.tuning && G.tuning.turboInstalled);
+    if (powered && hasTurbo) {
+      ctx.fillStyle = '#0284c7';
+      ctx.fillRect(428, 123, 72, 25);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 13px sans-serif';
+      ctx.fillText('TRB', 464, 136);
+    } else {
+      ctx.fillStyle = powered ? '#0e131b' : '#0a0d12';
+      ctx.fillRect(428, 123, 72, 25);
+      ctx.strokeStyle = powered ? '#334155' : '#1c2129';
+      ctx.strokeRect(428, 123, 72, 25);
+      if (powered) {
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = 'bold 13px monospace';
+        ctx.fillText((G.ignition || 0) >= 2 ? '14.4V' : '12.5V', 464, 136);
+      }
+    }
+
+    speedoTex.needsUpdate = true;
   };
   G.updateCockpitGauges();
 
@@ -3522,38 +3626,31 @@ window.buildCar = function (scene) {
         });
       };
 
-      // Localiza os displays digitais ao vivo (velocímetro 256x128 e medidores 160x512)
+      // Localiza o display ao vivo do painel principal (512x160) e oculta qualquer barra antiga (160x512)
       let speedoMesh = null;
       let podMesh = null;
       sprung.traverse((obj) => {
         if (!obj.isMesh || !obj.material || !obj.material.map || !obj.material.map.image) return;
         if (obj === stickerMesh || obj === diffStickerMesh || obj === G.diffStickerMesh || obj === frontPlate || obj === rearPlate) return;
         const img = obj.material.map.image;
-        if (img.width === 256 && img.height === 128 && !speedoMesh) speedoMesh = obj;
+        if (((img.width === 512 && img.height === 160) || (img.width === 256 && img.height === 128)) && !speedoMesh) speedoMesh = obj;
         if (img.width === 160 && img.height === 512 && !podMesh) podMesh = obj;
       });
 
       if (speedoMesh) {
         sprung.add(speedoMesh);
-        speedoMesh.position.set(0.35, 0.885, 0.498);
+        speedoMesh.position.set(0.355, 0.892, 0.505);
         speedoMesh.rotation.set(0, Math.PI, 0);
         const gp = speedoMesh.geometry && speedoMesh.geometry.parameters;
         if (gp && gp.width && gp.height) {
-          const s = Math.min(0.38 / gp.width, 0.105 / gp.height);
+          const s = Math.min(0.38 / gp.width, 0.119 / gp.height);
           speedoMesh.scale.set(s, s, 1);
         }
         if (bData.painelMesh) bData.painelMesh.visible = false;
       }
 
       if (podMesh) {
-        sprung.add(podMesh);
-        podMesh.position.set(0.0, 0.77, 0.535);
-        podMesh.rotation.set(0, Math.PI, 0);
-        const gp = podMesh.geometry && podMesh.geometry.parameters;
-        if (gp && gp.height) {
-          const s = 0.26 / gp.height;
-          podMesh.scale.set(s, s, 1);
-        }
+        podMesh.visible = false;
       }
 
       if (G.mirrorGlassCenter) {
