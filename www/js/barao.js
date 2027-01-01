@@ -900,10 +900,45 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
     // maçaneta cromada externa
     por(caixa(0.012, 0.040, 0.145), 'preto', porta, [s * 0.768, 0.785, -0.39]);
     por(caixa(0.026, 0.020, 0.125), 'cromo', porta, [s * 0.782, 0.785, -0.39]);
-    // retrovisor externo clássico cromado
-    por(tubo([[s * 0.74, 0.905, 0.54], [s * 0.855, 0.945, 0.53]], 0.010, 5), 'cromo', porta);
-    por(caixa(0.118, 0.072, 0.036), 'cromo', porta, [s * 0.89, 0.96, 0.52]);
-    por(caixa(0.100, 0.056, 0.008), 'espelho', porta, [s * 0.89, 0.96, 0.499]);
+    // retrovisor externo clássico arredondado (base na porta, haste articulada, carcaça abaulada e aro recuado)
+    const mirBase = grupo('retrovisor_base', porta, [s * 0.739, 0.903, 0.545]);
+    por(caixa(0.010, 0.044, 0.056), 'borracha', mirBase, [0, 0, 0]);
+    por(caixa(0.012, 0.034, 0.044), 'cromo', mirBase, [s * 0.006, 0, 0]);
+    por(tubo([
+      [s * 0.744, 0.904, 0.545],
+      [s * 0.790, 0.928, 0.541],
+      [s * 0.835, 0.953, 0.532]
+    ], 0.0105, 6), 'cromo', porta);
+    por(tubo([[s * 0.822, 0.946, 0.535], [s * 0.840, 0.956, 0.530]], 0.014, 6), 'preto', porta);
+
+    const mirCx = s * 0.890, mirCy = 0.960;
+    const mirHw = 0.072, mirHh = 0.044;
+    const mirAnel = (escX, escY, pz) => {
+      const pts = [];
+      for (let i = 0; i <= 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        const ca = Math.cos(a), sa = Math.sin(a);
+        const sx = Math.sign(ca) * Math.pow(Math.abs(ca), 0.22);
+        const sy = Math.sign(sa) * Math.pow(Math.abs(sa), 0.22);
+        const topo = sa > 0 ? 0.0015 * (s * ca) : 0;
+        pts.push([mirCx + sx * mirHw * escX, mirCy + (sy * mirHh + topo) * escY, pz]);
+      }
+      return pts;
+    };
+    const mirCasca = [
+      mirAnel(1.00, 1.00, 0.494),
+      mirAnel(1.02, 1.02, 0.508),
+      mirAnel(0.99, 0.98, 0.526),
+      mirAnel(0.86, 0.84, 0.544),
+      mirAnel(0.58, 0.56, 0.556),
+      mirAnel(0.18, 0.18, 0.562),
+      mirAnel(0.01, 0.01, 0.563)
+    ];
+    por(grade(mirCasca, true), 'cromo', porta);
+    por(grade([mirAnel(1.00, 1.00, 0.494), mirAnel(0.93, 0.92, 0.497)], false), 'cromo', porta);
+    por(grade([mirAnel(0.93, 0.92, 0.497), mirAnel(0.90, 0.89, 0.5015)], false), 'borracha', porta);
+    por(leque(mirAnel(0.90, 0.89, 0.5015).slice(0, -1), true), 'borracha', porta);
+    por(caixa(0.110, 0.062, 0.002), 'espelho', porta, [mirCx, mirCy, 0.500]);
     portas.push(porta);
 
     // caixas de roda fechadas e abas de para-lama arredondadas
@@ -1202,8 +1237,27 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
     por(tubo([[0, 0.62, 0.128], [0, 0.675, 0.115]], 0.026, 8), 'preto');
     por(tubo([[0.05, 0.43, -0.10], [0.05, 0.50, -0.30]], 0.011, 4), 'preto');
   }
-  // pedaleira
-  [0.24, 0.35, 0.46].forEach(px => por(caixa(0.05, 0.075, 0.014), 'preto', carro, [px, 0.44, 0.65], -0.45));
+  // pedaleira realista (embreagem, freio e acelerador inclinados com hastes e frisos)
+  por(caixa(0.30, 0.018, 0.022), 'grafite', carro, [0.355, 0.684, 0.672]);
+  por(tubo([[0.22, 0.676, 0.672], [0.49, 0.676, 0.672]], 0.007, 6), 'aco', carro);
+  [
+    { px: 0.47, py: 0.435, pz: 0.605, w: 0.056, h: 0.070, ang: 0.52, zTop: 0.672, ribs: [-0.019, 0, 0.019] },
+    { px: 0.36, py: 0.435, pz: 0.600, w: 0.068, h: 0.066, ang: 0.52, zTop: 0.672, ribs: [-0.018, 0, 0.018] },
+    { px: 0.25, py: 0.422, pz: 0.638, w: 0.042, h: 0.118, ang: 0.58, zTop: 0.684, ribs: [-0.036, -0.012, 0.012, 0.036] }
+  ].forEach((p, idx) => {
+    por(tubo([
+      [p.px, 0.676, p.zTop],
+      [p.px, 0.558, (p.zTop + p.pz) * 0.5 + 0.012],
+      [p.px, p.py + 0.012 * Math.cos(p.ang), p.pz + 0.012 * Math.sin(p.ang) + 0.010]
+    ], 0.0065, 6), 'aco', carro);
+    const pg = grupo('pedal_' + idx, carro, [p.px, p.py, p.pz]);
+    pg.rotation.x = p.ang;
+    por(caixa(p.w + 0.006, p.h + 0.006, 0.006), 'cromo', pg, [0, 0, 0.004]);
+    por(caixa(p.w, p.h, 0.012), 'preto', pg, [0, 0, -0.001]);
+    p.ribs.forEach((ry) => {
+      por(caixa(p.w - 0.008, 0.006, 0.005), 'grafite', pg, [0, ry, -0.008]);
+    });
+  });
   // painel de instrumentos clássico esculpido (recuado apenas atrás da capela para não cortar os relógios)
   const xsDash = [-0.672, -0.52, -0.26, 0, 0.132, 0.145, 0.565, 0.578, 0.672];
   const padPerf = [[0.916, 0.785], [0.934, 0.670], [0.928, 0.535], [0.912, 0.505], [0.892, 0.497], [0.822, 0.515], [0.805, 0.545]];
@@ -1256,7 +1310,7 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
   por(tubo([[-0.655, 0.818, 0.514], [0.118, 0.818, 0.514]], 0.0045, 4), 'cromo');
   por(tubo([[0.590, 0.818, 0.514], [0.655, 0.818, 0.514]], 0.0045, 4), 'cromo');
   por(caixa(1.04, 0.008, 0.026), 'grafite', carro, [0, 0.931, 0.725]);
-  por(caixa(0.105, 0.072, 0.14), 'preto', carro, [0.36, 0.796, 0.532], -0.25);
+  por(caixa(0.108, 0.076, 0.15), 'preto', carro, [0.36, 0.798, 0.535], 0.28);
 
   // difusores de ar com moldura cromada e aletas
   const incSup = -0.25, incInf = -0.374;
@@ -1364,8 +1418,29 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
 
   // volante clássico 3 raios inclinado sobre a coluna
   por(tubo([[0.36, 0.78, 0.68], [0.36, 0.85, 0.43]], 0.024, 6), 'preto');
-  const colVol = grupo('volante_coluna', carro, [0.36, 0.85, 0.42]);
+  const colVol = grupo('volante_coluna', carro, [0.36, 0.865, 0.31]);
   colVol.rotation.x = 0.28;
+  // coluna de direção fixa ligada ao painel + alavancas de seta e limpador
+  const colShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.028, 0.29, 10), mat.preto);
+  colShaft.rotation.x = Math.PI / 2;
+  colShaft.position.set(0, 0, 0.16);
+  colVol.add(colShaft);
+  const colNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.046, 0.068, 12), mat.preto);
+  colNeck.rotation.x = Math.PI / 2;
+  colNeck.position.set(0, 0, 0.052);
+  colVol.add(colNeck);
+  const setaS = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.006, 0.088, 6), mat.preto);
+  setaS.rotation.z = -(Math.PI / 2 - 0.24);
+  setaS.position.set(0.068, 0.012, 0.056);
+  colVol.add(setaS);
+  const setaTip = new THREE.Mesh(new THREE.CylinderGeometry(0.0075, 0.0065, 0.022, 8), mat.grafite);
+  setaTip.rotation.z = -(Math.PI / 2 - 0.24);
+  setaTip.position.set(0.111, 0.022, 0.056);
+  colVol.add(setaTip);
+  const limpS = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.006, 0.080, 6), mat.preto);
+  limpS.rotation.z = Math.PI / 2 - 0.24;
+  limpS.position.set(-0.065, 0.012, 0.056);
+  colVol.add(limpS);
   const volante = new THREE.Group();
   volante.name = 'volante';
   const aro = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.016, 8, 22), mat.preto);
