@@ -858,9 +858,9 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
       lado(s, -2.02, -0.59, lt, false, true);
       ladoInterno(s, -2.02, -0.59, lt, 'preto', false, true, -0.014);
     }
-    // forro interno da lateral traseira (recuado da lataria e sem invadir caixa de roda/pneu)
-    por(caixa(0.022, 0.160, 0.74), 'couro', lt, [s * 0.688, 0.778, -0.97]);
-    por(caixa(0.022, 0.38, 0.27), 'couro', lt, [s * 0.688, 0.51, -0.725]);
+    // forro interno da lateral traseira (recuado da lataria e acompanhando a nova caixa de roda arqueada)
+    por(caixa(0.022, 0.214, 0.74), 'couro', lt, [s * 0.688, 0.751, -0.97]);
+    por(caixa(0.022, 0.38, 0.29), 'couro', lt, [s * 0.688, 0.51, -0.735]);
     por(caixa(0.030, 0.038, 0.74), 'couroEsc', lt, [s * 0.694, 0.858, -0.97]);
     frisoLat(s, -1.94, -0.61, lt);
 
@@ -1019,9 +1019,34 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
         return l;
       });
       por(grade(aneis, s > 0), 'lataria');
-      const corCaixa = e > 0 ? 'grafite' : 'preto';
-      por(caixa(0.03, 0.42, 0.78), corCaixa, carro, [s * 0.49, 0.48, e]);
-      por(caixa(0.28, 0.03, 0.78), corCaixa, carro, [s * 0.61, 0.68, e]);
+      if (e > 0) {
+        por(caixa(0.03, 0.42, 0.78), 'grafite', carro, [s * 0.49, 0.48, e]);
+        por(caixa(0.28, 0.03, 0.78), 'grafite', carro, [s * 0.61, 0.68, e]);
+      } else {
+        // caixa de roda traseira compacta e arredondada, rente ao pneu (libera o banco traseiro)
+        const rArch = Math.min(RA - 0.008, 0.338);
+        const xIn = 0.542;
+        const nSeg = 10;
+        const segLen = (Math.PI * rArch) / nSeg + 0.014;
+        const discPts = [];
+        for (let i = 0; i <= nSeg; i++) {
+          const a = (i / nSeg) * Math.PI;
+          discPts.push([s * xIn, CY + Math.sin(a) * rArch, e + Math.cos(a) * rArch]);
+        }
+        const discOut = discPts.map(([px, py, pz]) => [px + s * 0.014, py, pz]);
+        por(leque(discPts, s < 0), 'preto', carro);
+        por(leque(discOut, s > 0), 'preto', carro);
+        if (CY > 0.28) {
+          por(caixa(0.014, CY - 0.28, rArch * 2), 'preto', carro, [s * (xIn + 0.007), (CY + 0.28) * 0.5, e]);
+        }
+        for (let i = 0; i < nSeg; i++) {
+          const a = ((i + 0.5) / nSeg) * Math.PI;
+          const ay = CY + Math.sin(a) * rArch;
+          const az = e + Math.cos(a) * rArch;
+          const xO = Math.max(xIn + 0.04, meia(az) * perfil(ay) - 0.010);
+          por(caixa(xO - xIn, 0.016, segLen), 'preto', carro, [s * ((xIn + xO) * 0.5), ay, az], Math.PI / 2 - a);
+        }
+      }
     });
 
     // curvas compartilhadas do teto e coluna A (vedação exata sem brechas)
@@ -1288,12 +1313,12 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
   por(rotYParaZ(torno([[0.018, 0], [0.018, 0.010], [0, 0.010]], 8, false)), 'cromo', carro, [0, 0.78, -2.016]);
 
   // ===== interior caramelo clássico + painel texturizado =====
-  // assoalho e divisória traseira recortados na região das rodas traseiras
-  por(caixa(1.42, 0.03, 1.62), 'preto', carro, [0, 0.29, -0.05]);
-  por(caixa(0.96, 0.03, 0.54), 'preto', carro, [0, 0.29, -1.13]);
+  // assoalho e divisória traseira ajustados à nova caixa de roda arqueada
+  por(caixa(1.42, 0.03, 1.66), 'preto', carro, [0, 0.29, -0.07]);
+  por(caixa(1.10, 0.03, 0.54), 'preto', carro, [0, 0.29, -1.13]);
   por(caixa(1.42, 0.64, 0.03), 'grafite', carro, [0, 0.60, 0.77]);
   por(caixa(1.48, 0.29, 0.03), 'grafite', carro, [0, 0.705, 0.77]);
-  por(caixa(0.96, 0.38, 0.03), 'preto', carro, [0, 0.49, -1.34]);
+  por(caixa(1.10, 0.38, 0.03), 'preto', carro, [0, 0.49, -1.34]);
   por(caixa(1.38, 0.18, 0.03), 'preto', carro, [0, 0.77, -1.34]);
   por(caixa(1.40, 0.03, 0.22), 'couroEsc', carro, [0, 0.885, -1.25]);
   // túnel de transmissão, console e alavanca de câmbio / freio de mão (no jogável o car.js anima as alavancas)
@@ -1465,19 +1490,19 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
     por(caixa(0.22, 0.115, 0.088), 'couro', banco, [px, 1.085, -0.506], -0.15);
   });
   const traseiro = grupo('banco_traseiro');
-  por(caixa(0.86, 0.102, 0.42), 'costura', traseiro, [0, 0.415, -0.84]);
-  [-0.45, 0.45].forEach(dx => por(caixa(0.05, 0.125, 0.44), 'couroEsc', traseiro, [dx, 0.425, -0.84]));
+  por(caixa(0.98, 0.102, 0.42), 'costura', traseiro, [0, 0.415, -0.84]);
+  [-0.51, 0.51].forEach(dx => por(caixa(0.05, 0.125, 0.44), 'couroEsc', traseiro, [dx, 0.425, -0.84]));
   for (let k = 0; k < 4; k++) {
-    por(caixa(0.85, 0.024, 0.094), 'couro', traseiro, [0, 0.472, -1.005 + k * 0.106]);
+    por(caixa(0.97, 0.024, 0.094), 'couro', traseiro, [0, 0.472, -1.005 + k * 0.106]);
   }
-  por(tubo([[-0.475, 0.425, -0.625], [0.475, 0.425, -0.625]], 0.054, 6), 'couro', traseiro);
-  por(caixa(0.86, 0.44, 0.090), 'costura', traseiro, [0, 0.69, -1.11], -0.20);
-  por(caixa(0.94, 0.45, 0.024), 'couroEsc', traseiro, [0, 0.681, -1.153], -0.20);
-  [-0.45, 0.45].forEach(dx => por(caixa(0.05, 0.45, 0.110), 'couroEsc', traseiro, [dx, 0.693, -1.096], -0.20));
+  por(tubo([[-0.535, 0.425, -0.625], [0.535, 0.425, -0.625]], 0.054, 6), 'couro', traseiro);
+  por(caixa(0.98, 0.44, 0.090), 'costura', traseiro, [0, 0.69, -1.11], -0.20);
+  por(caixa(1.06, 0.45, 0.024), 'couroEsc', traseiro, [0, 0.681, -1.153], -0.20);
+  [-0.51, 0.51].forEach(dx => por(caixa(0.05, 0.45, 0.110), 'couroEsc', traseiro, [dx, 0.693, -1.096], -0.20));
   [-0.158, -0.053, 0.053, 0.158].forEach(ly => {
-    por(caixa(0.85, 0.094, 0.024), 'couro', traseiro, [0, 0.700 + ly * 0.980, -1.063 - ly * 0.199], -0.20);
+    por(caixa(0.97, 0.094, 0.024), 'couro', traseiro, [0, 0.700 + ly * 0.980, -1.063 - ly * 0.199], -0.20);
   });
-  [-0.26, 0.26].forEach(hx => {
+  [-0.29, 0.29].forEach(hx => {
     [-0.055, 0.055].forEach(dx => por(caixa(0.014, 0.09, 0.014), 'cromo', traseiro, [hx + dx, 0.935, -1.160], -0.18));
     por(caixa(0.22, 0.10, 0.070), 'couro', traseiro, [hx, 1.005, -1.170], -0.14);
   });
@@ -1543,7 +1568,7 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
   por(caixa(0.27, 0.04, 0.21), 'preto', bateria, [-0.46, 0.71, 1.00]);
   por(caixa(0.76, 0.34, 0.07), 'preto', radiador, [0, 0.52, 1.82]);
   por(tubo([[0.05, 0.66, 1.56], [0.05, 0.63, 1.80]], 0.024, 6), 'borracha', motor);
-  por(caixa(0.96, 0.03, 0.26), 'preto', carro, [0, 0.39, -1.47]);
+  por(caixa(1.10, 0.03, 0.26), 'preto', carro, [0, 0.39, -1.47]);
   por(caixa(1.32, 0.03, 0.39), 'preto', carro, [0, 0.39, -1.795]);
   por(torno([[0.12, -0.07], [0.24, -0.07], [0.28, -0.025], [0.28, 0.025], [0.24, 0.07], [0.12, 0.07]], 14, true), 'pneu', estepe, [0, 0.475, -1.68]);
   const dentro = [motor, bateria, radiador, estepe];
