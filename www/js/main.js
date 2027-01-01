@@ -3729,6 +3729,13 @@
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = isMobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
+    G._isMobile = isMobile;
+    G._shadowDirty = true;
+    G._shadowLastTime = null;
+    G._shadowLastX = null;
+    G._shadowLastZ = null;
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x87ceeb);
@@ -3786,6 +3793,7 @@
     const rawDt = (now - lastTime) / 1000;
     lastTime = now;
     const dt = Math.min(0.05, Math.max(0.001, rawDt));
+    let wantShadowUpdate = !!G._shadowDirty;
 
     if (G.started) {
       if (G._menuTurntable && G._menuTurntable.saved) {
@@ -3796,9 +3804,20 @@
       if (G.sunLight && (activeVeh || G.player)) {
         const refX = (G.mode === 'drive' || isMoto) && activeVeh ? activeVeh.position.x : G.player.x;
         const refZ = (G.mode === 'drive' || isMoto) && activeVeh ? activeVeh.position.z : G.player.z;
-        G.sunLight.position.set(refX + 45, 85, refZ + 35);
-        G.sunLight.target.position.set(refX, 0, refZ);
-        G.sunLight.target.updateMatrixWorld();
+        const hasLast = typeof G._shadowLastX === 'number' && typeof G._shadowLastZ === 'number';
+        const moved = hasLast ? Math.hypot(refX - G._shadowLastX, refZ - G._shadowLastZ) : Infinity;
+        const elapsed = typeof G._shadowLastTime === 'number' ? (now - G._shadowLastTime) : Infinity;
+        const minInterval = G._isMobile ? 65 : 32;
+        const idleRefresh = G._isMobile ? 220 : 120;
+        if (wantShadowUpdate || !hasLast || (moved >= 0.15 && elapsed >= minInterval) || elapsed >= idleRefresh) {
+          G.sunLight.position.set(refX + 45, 85, refZ + 35);
+          G.sunLight.target.position.set(refX, 0, refZ);
+          G.sunLight.target.updateMatrixWorld();
+          G._shadowLastX = refX;
+          G._shadowLastZ = refZ;
+          G._shadowLastTime = now;
+          wantShadowUpdate = true;
+        }
       }
 
       if (typeof window.updateCarPhysics === 'function') {
@@ -3821,6 +3840,11 @@
       syncHUD(now);
     } else {
       updateStartMenuCamera(dt);
+      const elapsedMenu = typeof G._shadowLastTime === 'number' ? (now - G._shadowLastTime) : Infinity;
+      if (wantShadowUpdate || elapsedMenu >= (G._isMobile ? 75 : 32)) {
+        G._shadowLastTime = now;
+        wantShadowUpdate = true;
+      }
     }
 
     if (renderer && G.scene && G.camera) {
@@ -3898,6 +3922,7 @@
           const oldTarget = renderer.getRenderTarget();
           const prevShadowAuto = renderer.shadowMap.autoUpdate;
           renderer.shadowMap.autoUpdate = false;
+          renderer.shadowMap.needsUpdate = false;
 
           let lastGroup = null;
           listToRender.forEach((m) => {
@@ -3921,6 +3946,10 @@
         }
       }
 
+      if (wantShadowUpdate && renderer.shadowMap.enabled) {
+        renderer.shadowMap.needsUpdate = true;
+        G._shadowDirty = false;
+      }
       renderer.render(G.scene, G.camera);
     }
   }
