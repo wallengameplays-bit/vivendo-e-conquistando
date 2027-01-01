@@ -1684,6 +1684,27 @@ window.buildCar = function (scene) {
     const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
     const aStart = 0.75 * Math.PI, aSpan = 1.50 * Math.PI;
 
+    if (typeof G._gaugeWasPowered === 'boolean' && !G._gaugeWasPowered && powered) {
+      G._gaugeSweepActive = true;
+      G._gaugeSweepT = 0;
+    } else if (!powered) {
+      G._gaugeSweepActive = false;
+      G._gaugeSweepT = 0;
+    }
+    G._gaugeWasPowered = powered;
+
+    const easeSweep = (x) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
+    const sweepFrac = (realFrac) => {
+      const rf = clamp(realFrac, 0, 1);
+      if (!powered) return 0;
+      if (!G._gaugeSweepActive) return rf;
+      const t = G._gaugeSweepT || 0;
+      if (t < 0.45) return easeSweep(t / 0.45);
+      if (t < 0.59) return 1;
+      if (t < 1.15) return 1 + (rf - 1) * easeSweep((t - 0.59) / 0.56);
+      return rf;
+    };
+
     const drawNeedle = (cx, cy, len, ang, color) => {
       ctx.save();
       ctx.strokeStyle = color;
@@ -1748,7 +1769,7 @@ window.buildCar = function (scene) {
         ctx.fillText(valTxt, cx, cy + 27);
       }
 
-      drawNeedle(cx, cy, r - 11, aStart + aSpan * (powered ? clamp(frac, 0, 1) : 0), powered ? '#ff5a26' : '#3a414d');
+      drawNeedle(cx, cy, r - 11, aStart + aSpan * sweepFrac(frac), powered ? '#ff5a26' : '#3a414d');
     };
 
     // Fundo texturizado do painel clássico
@@ -1833,7 +1854,7 @@ window.buildCar = function (scene) {
       ctx.fillText(kmStr[d], dx + 6, 122);
     }
 
-    drawNeedle(sCx, sCy, sR - 14, spStart + spSpan * (powered ? clamp(kmh / 160, 0, 1) : 0), powered ? '#ff5a26' : '#3a414d');
+    drawNeedle(sCx, sCy, sR - 14, spStart + spSpan * sweepFrac(kmh / 160), powered ? '#ff5a26' : '#3a414d');
 
     // Indicador azul de Farol Alto (entre velocímetro e COMB)
     const highBeamLit = powered && !!G.headlights && !!G.highBeams;
@@ -3727,6 +3748,13 @@ window.buildCar = function (scene) {
     shifterPivot.rotation.z += (gp[0] - shifterPivot.rotation.z) * Math.min(1, dt * 15);
     shifterPivot.rotation.x += (gp[1] - shifterPivot.rotation.x) * Math.min(1, dt * 15);
 
+    if (G._gaugeSweepActive) {
+      G._gaugeSweepT = (G._gaugeSweepT || 0) + Math.min(0.05, Math.max(0, dt));
+      if (G._gaugeSweepT >= 1.15) {
+        G._gaugeSweepActive = false;
+        G._gaugeSweepT = 0;
+      }
+    }
     if (G.updateCockpitGauges) G.updateCockpitGauges();
     if (G.updateOilSticker && !stickerMesh.visible && (G.engineOil || 0) > 10) {
       G.updateOilSticker();
