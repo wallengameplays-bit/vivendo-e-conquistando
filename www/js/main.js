@@ -235,20 +235,39 @@
     } catch (e) {}
   };
 
+  // Defina como true somente quando publicar na Play Store com Google Play Billing ativo e validado
+  if (typeof G.PLAY_STORE_BILLING_READY !== 'boolean') G.PLAY_STORE_BILLING_READY = false;
+
   // Hook pronto para integrar com Google Play Billing na Play Store
   window.purchaseResurrection = function (onSuccess, onCancel) {
-    if (typeof window.GooglePlayBilling !== 'undefined' && typeof window.GooglePlayBilling.buy === 'function') {
-      window.GooglePlayBilling.buy('resurrect_save_3brl', (paid) => {
-        if (paid && typeof onSuccess === 'function') onSuccess();
-        else if (typeof onCancel === 'function') onCancel();
-      });
+    const billingReady = G.PLAY_STORE_BILLING_READY === true;
+    const hasNativeBilling = (
+      typeof window.GooglePlayBilling !== 'undefined' &&
+      typeof window.GooglePlayBilling.buy === 'function'
+    );
+
+    if (!billingReady || !hasNativeBilling) {
+      if (typeof showNotification === 'function') {
+        showNotification('🔒 Disponível em breve na Play Store.');
+      }
+      if (typeof onCancel === 'function') onCancel('unavailable');
       return;
     }
-    // Enquanto ainda está em desenvolvimento fora da Play Store, apenas confirma o aviso
-    if (typeof showNotification === 'function') {
-      showNotification('💳 Compra R$ 3,00 configurada para a Google Play Store!');
-    }
-    if (typeof onSuccess === 'function') onSuccess();
+
+    let handled = false;
+    window.GooglePlayBilling.buy('resurrect_save_3brl', (paid) => {
+      if (handled) return;
+      handled = true;
+      // Só ressuscita mediante confirmação real (booleano estrito true) da compra
+      if (paid === true && typeof onSuccess === 'function') {
+        onSuccess();
+      } else {
+        if (typeof showNotification === 'function') {
+          showNotification('Pagamento não confirmado. Seu save não foi restaurado.');
+        }
+        if (typeof onCancel === 'function') onCancel('cancelled');
+      }
+    });
   };
 
   window.showDeathDecisionScreen = function () {
@@ -262,6 +281,7 @@
         '<h2 style="margin:0;font-size:20px;font-weight:800;">Você quer realmente perder o seu save?</h2>' +
         '<p style="margin:0;font-size:13px;color:#94a3b8;">Se desistir sem backup, seu progresso atual será excluído automaticamente.</p>' +
         '<button id="btn-resurrect-paid" type="button" style="width:100%;padding:13px;border:none;border-radius:10px;background:#16a34a;color:#fff;font-weight:800;font-size:15px;cursor:pointer;box-shadow:0 4px 14px rgba(22,163,74,0.45);">Ressuscitar R$ 3,00</button>' +
+        '<div id="resurrect-status-msg" style="display:none;font-size:12px;font-weight:700;color:#fbbf24;background:rgba(120,53,15,0.35);border:1px solid rgba(251,191,36,0.45);border-radius:8px;padding:8px 10px;line-height:1.35;"></div>' +
         '<button id="btn-giveup-save" type="button" style="width:100%;padding:12px;border:1px solid #475569;border-radius:10px;background:#000000;color:#ffffff;font-weight:700;font-size:14px;cursor:pointer;">Desistir do save</button>' +
         '</div>';
       document.body.appendChild(dec);
@@ -275,6 +295,14 @@
           if (typeof window.saveGame === 'function') window.saveGame();
           if (typeof showNotification === 'function') {
             showNotification('✨ Você ressuscitou com todas as barrinhas resetadas!');
+          }
+        }, (reason) => {
+          const msgEl = dec.querySelector('#resurrect-status-msg');
+          if (msgEl) {
+            msgEl.textContent = reason === 'unavailable'
+              ? 'Disponível em breve na Play Store.'
+              : 'Pagamento não confirmado. Seu save não foi restaurado.';
+            msgEl.style.display = 'block';
           }
         });
       };
@@ -292,6 +320,14 @@
         }
       };
     }
+
+    const resBtn = document.getElementById('btn-resurrect-paid');
+    if (resBtn) {
+      const billingActive = G.PLAY_STORE_BILLING_READY === true && typeof window.GooglePlayBilling !== 'undefined' && typeof window.GooglePlayBilling.buy === 'function';
+      resBtn.style.opacity = billingActive ? '1' : '0.78';
+    }
+    const statusReset = document.getElementById('resurrect-status-msg');
+    if (statusReset) statusReset.style.display = 'none';
     dec.style.display = 'flex';
   };
 
