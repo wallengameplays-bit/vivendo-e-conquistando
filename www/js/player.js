@@ -708,7 +708,7 @@ window.updatePlayerAndCamera = function (dt, raycaster) {
           if (Math.abs(G.player.pitch) < 0.004) G.player.pitch = 0;
         }
 
-        const totalAngle = G.player.yaw + G.motoCamSwing;
+        const totalAngle = -G.player.yaw + G.motoCamSwing;
         const dist = G.camMode === 1 ? (G.extCamDist || 2.4) : G.motoCamDist;
         const camHeight = G.camMode === 1
           ? Math.max(0.65, Math.min(2.6, 1.18 - G.player.pitch * 1.2))
