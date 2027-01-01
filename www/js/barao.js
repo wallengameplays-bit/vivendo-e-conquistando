@@ -1204,15 +1204,97 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
   }
   // pedaleira
   [0.24, 0.35, 0.46].forEach(px => por(caixa(0.05, 0.075, 0.014), 'preto', carro, [px, 0.44, 0.65], -0.45));
-  // painel de instrumentos
-  por(caixa(1.38, 0.105, 0.28), 'preto', carro, [0, 0.87, 0.64]);
-  por(caixa(1.36, 0.145, 0.20), 'couroEsc', carro, [0, 0.755, 0.67]);
-  por(caixa(0.46, 0.135, 0.11), 'preto', carro, [0.35, 0.885, 0.56]);
+  // painel de instrumentos clássico esculpido (tabelier curvo, capela, difusores, rádio e porta-luvas)
+  const xsDash = [-0.672, -0.52, -0.26, 0, 0.26, 0.52, 0.672];
+  const padPerf = [[0.916, 0.785], [0.934, 0.670], [0.928, 0.535], [0.912, 0.505], [0.892, 0.497], [0.822, 0.515], [0.805, 0.545]];
+  por(grade(xsDash.map(px => padPerf.map(([y, z]) => [px, y, z])), false), 'preto');
+  const padCap = [...padPerf, [0.805, 0.785]];
+  por(leque(padCap.map(([y, z]) => [0.672, y, z]), true), 'preto');
+  por(leque(padCap.map(([y, z]) => [-0.672, y, z]), false), 'preto');
+
+  const fasPerf = [[0.818, 0.524], [0.762, 0.546], [0.706, 0.568], [0.692, 0.600], [0.692, 0.775]];
+  por(grade(xsDash.map(px => fasPerf.map(([y, z]) => [px, y, z])), false), 'couroEsc');
+  por(leque(fasPerf.map(([y, z]) => [0.672, y, z]), true), 'couroEsc');
+  por(leque(fasPerf.map(([y, z]) => [-0.672, y, z]), false), 'couroEsc');
+
+  // capela arredondada dos instrumentos do motorista
+  const arcoCap = [
+    [0.578, 0.818, 0.510],
+    [0.578, 0.892, 0.494],
+    [0.570, 0.952, 0.476],
+    [0.538, 0.973, 0.466],
+    [0.456, 0.980, 0.462],
+    [0.355, 0.982, 0.460],
+    [0.254, 0.980, 0.462],
+    [0.172, 0.973, 0.466],
+    [0.140, 0.952, 0.476],
+    [0.132, 0.892, 0.494],
+    [0.132, 0.818, 0.510]
+  ];
+  por(grade([
+    arcoCap.map(([px, py]) => [px, py, 0.585]),
+    arcoCap.map(([px, py, pz]) => [px, py, pz])
+  ], false), 'preto');
+  const cxCap = 0.355, cyCap = 0.875;
+  por(grade([
+    arcoCap.map(([px, py]) => {
+      const dx = px - cxCap, dy = py - cyCap, len = Math.hypot(dx, dy) || 1;
+      return [px - dx / len * 0.010, py - dy / len * 0.010, 0.520];
+    }),
+    arcoCap.map(([px, py, pz]) => {
+      const dx = px - cxCap, dy = py - cyCap, len = Math.hypot(dx, dy) || 1;
+      return [px - dx / len * 0.010, py - dy / len * 0.010, pz];
+    })
+  ], true), 'grafite');
+  por(tubo(arcoCap, 0.0085, 5), 'preto');
+  por(tubo(arcoCap.slice(1, -1).map(([px, py, pz]) => [px, py + 0.003, pz - 0.007]), 0.0035, 4), 'cromo');
+  por(caixa(0.432, 0.150, 0.016), 'grafite', carro, [0.355, 0.894, 0.520]);
+  por(caixa(0.440, 0.016, 0.068), 'preto', carro, [0.355, 0.818, 0.514]);
+
+  // friso cromado horizontal, saída desembaçador superior e capa da coluna de direção
+  por(tubo([[-0.655, 0.818, 0.514], [0.118, 0.818, 0.514]], 0.0045, 4), 'cromo');
+  por(tubo([[0.590, 0.818, 0.514], [0.655, 0.818, 0.514]], 0.0045, 4), 'cromo');
+  por(caixa(1.04, 0.008, 0.026), 'grafite', carro, [0, 0.931, 0.725]);
+  por(caixa(0.105, 0.072, 0.14), 'preto', carro, [0.36, 0.796, 0.532], -0.25);
+
+  // difusores de ar com moldura cromada e aletas
+  const incSup = -0.25, incInf = -0.374;
+  const addVent = (vx, vw) => {
+    por(caixa(vw + 0.012, 0.048, 0.014), 'cromo', carro, [vx, 0.862, 0.506], incSup);
+    por(caixa(vw, 0.038, 0.018), 'grafite', carro, [vx, 0.862, 0.504], incSup);
+    [-0.009, 0.009].forEach(dy => por(caixa(vw - 0.006, 0.005, 0.010), 'preto', carro, [vx, 0.862 + dy, 0.497 - dy * 0.25], incSup));
+  };
+  addVent(0.620, 0.068);
+  addVent(-0.025, 0.092);
+  addVent(-0.145, 0.092);
+  addVent(-0.585, 0.088);
+
+  // porta-luvas com fresta e trava cromada
+  por(caixa(0.382, 0.098, 0.012), 'preto', carro, [-0.44, 0.762, 0.542], incInf);
+  por(caixa(0.366, 0.086, 0.016), 'couro', carro, [-0.44, 0.762, 0.538], incInf);
+  por(caixa(0.036, 0.016, 0.018), 'cromo', carro, [-0.44, 0.790, 0.520], incInf);
+
+  // rádio clássico, comandos de ventilação e botão de alerta
+  por(caixa(0.264, 0.098, 0.018), 'preto', carro, [-0.07, 0.762, 0.540], incInf);
+  por(caixa(0.266, 0.006, 0.020), 'cromo', carro, [-0.07, 0.808, 0.522], incInf);
+  por(caixa(0.266, 0.006, 0.020), 'cromo', carro, [-0.07, 0.716, 0.558], incInf);
+  por(caixa(0.118, 0.022, 0.020), 'aco', carro, [-0.07, 0.778, 0.532], incInf);
+  [-0.155, 0.015].forEach(rx => {
+    por(caixa(0.020, 0.020, 0.026), 'cromo', carro, [rx, 0.778, 0.528], incInf);
+  });
+  [-0.112, -0.084, -0.056, -0.028].forEach(bx => {
+    por(caixa(0.016, 0.011, 0.024), 'grafite', carro, [bx, 0.752, 0.539], incInf);
+  });
+  por(caixa(0.120, 0.008, 0.016), 'grafite', carro, [-0.07, 0.731, 0.548], incInf);
+  por(caixa(0.014, 0.016, 0.022), 'laranja', carro, [-0.098, 0.731, 0.545], incInf);
+  por(caixa(0.014, 0.016, 0.022), 'cromo', carro, [-0.042, 0.731, 0.545], incInf);
+  por(caixa(0.022, 0.022, 0.020), 'vermelho', carro, [0.10, 0.785, 0.526], incInf);
+
   const painelMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.40, 0.11),
+    new THREE.PlaneGeometry(0.38, 0.119),
     new THREE.MeshBasicMaterial({ map: texPainel })
   );
-  painelMesh.position.set(0.35, 0.885, 0.502);
+  painelMesh.position.set(0.355, 0.892, 0.505);
   painelMesh.rotation.y = Math.PI;
   carro.add(painelMesh);
 
