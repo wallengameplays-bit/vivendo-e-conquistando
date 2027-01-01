@@ -728,13 +728,22 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
     return y;
   };
   const passos = (z0, z1) => {
-    const s = new Set([z0, z1]);
-    for (let v = z0; v < z1; v += 0.22) s.add(v);
+    const s = [z0, z1];
+    for (let v = z0; v < z1; v += 0.22) s.push(v);
+    [-1.92, -1.80, -1.66, -1.52, -1.36].forEach(v => {
+      if (v > z0 && v < z1) s.push(v);
+    });
     EIXOS.forEach(e => [-1, -0.94, -0.8, -0.55, -0.28, 0, 0.28, 0.55, 0.8, 0.94, 1].forEach(k => {
       const v = e + k * RA;
-      if (v > z0 && v < z1) s.add(v);
+      if (v > z0 && v < z1) s.push(v);
     }));
-    return [...s].sort((a, b) => a - b);
+    const ord = s.sort((a, b) => a - b);
+    const out = [ord[0]];
+    for (let i = 1; i < ord.length; i++) {
+      if (ord[i] - out[out.length - 1] > 0.002) out.push(ord[i]);
+    }
+    if (out[out.length - 1] < z1) out[out.length - 1] = z1;
+    return out;
   };
 
   const ptLat = (s, v, y, ehDiant = false, ehTras = false, offX = 0) => {
@@ -849,29 +858,45 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
       lado(s, -2.02, -0.59, lt, false, true);
       ladoInterno(s, -2.02, -0.59, lt, 'preto', false, true, -0.014);
     }
-    // forro interno da lateral traseira dentro da cabine
-    por(caixa(0.026, 0.56, 0.76), 'couro', lt, [s * 0.706, 0.59, -0.97]);
-    por(caixa(0.042, 0.045, 0.78), 'couroEsc', lt, [s * 0.715, 0.885, -0.97]);
+    // forro interno da lateral traseira (recuado da lataria e sem invadir caixa de roda/pneu)
+    por(caixa(0.022, 0.160, 0.74), 'couro', lt, [s * 0.688, 0.778, -0.97]);
+    por(caixa(0.022, 0.38, 0.27), 'couro', lt, [s * 0.688, 0.51, -0.725]);
+    por(caixa(0.030, 0.038, 0.74), 'couroEsc', lt, [s * 0.694, 0.858, -0.97]);
     frisoLat(s, -1.94, -0.61, lt);
 
-    // fundo preto recuado nos vãos das portas (fresta real, sem vazar forro na coluna B)
-    por(caixa(0.032, 0.62, 0.052), 'preto', carro, [s * 0.730, 0.57, 0.718]);
-    por(caixa(0.038, 0.62, 0.068), 'preto', carro, [s * 0.728, 0.57, -0.58]);
-    por(caixa(0.04, 0.055, 1.72), 'preto', carro, [s * 0.70, 0.27, 0.02]);
+    // fresta curva e sem espessura (remove os blocos quadrados nos vãos sem deixar brecha)
+    const fresta = (z0, z1) => {
+      por(grade([z0, z1].map(v => {
+        const lo = base(v), hi = cintura(v);
+        return [lo, ...[0.39, 0.54, 0.68, 0.72, 0.80].map(y => Math.min(Math.max(y, lo), hi)), hi]
+          .map(y => ptLat(s, v, y, false, false, -0.016));
+      }), s > 0), 'preto', carro);
+    };
+    fresta(0.708, 0.735);
+    fresta(-0.595, -0.564);
+    por(caixa(0.03, 0.045, 1.64), 'preto', carro, [s * 0.68, 0.27, 0.02]);
 
     const porta = grupo('porta_' + n, carro, [s * 0.75, 0, 0.715]);
     lado(s, -0.568, 0.712, porta);
-    // lado interno pintado + batentes/bordas da porta (elimina transparência por dentro)
+    // lado interno pintado + bordas curvas acompanhando o perfil (sem cantos quadrados saltando)
     ladoInterno(s, -0.568, 0.712, porta, 'lataria', false, false, -0.014);
-    por(caixa(0.044, 0.63, 0.014), 'lataria', porta, [s * 0.742, 0.585, 0.705]);
-    por(caixa(0.044, 0.63, 0.014), 'lataria', porta, [s * 0.742, 0.585, -0.561]);
-    por(caixa(0.044, 0.018, 1.27), 'preto', porta, [s * 0.732, 0.272, 0.072]);
+    const fechaBordaPorta = (zp, ehFrente) => {
+      const lo = base(zp), hi = cintura(zp);
+      const ysB = [lo, ...[0.39, 0.54, 0.68, 0.72, 0.80].map(y => Math.min(Math.max(y, lo), hi)), hi];
+      por(grade([
+        ysB.map(y => ptLat(s, zp, y, false, false, 0)),
+        ysB.map(y => ptLat(s, zp, y, false, false, -0.018))
+      ], ehFrente ? s > 0 : s < 0), 'lataria', porta);
+    };
+    fechaBordaPorta(0.712, true);
+    fechaBordaPorta(-0.568, false);
+    por(caixa(0.022, 0.016, 1.27), 'preto', porta, [s * 0.688, 0.272, 0.072]);
     frisoLat(s, -0.56, 0.70, porta);
-    // forro interno da porta cobrindo toda a folha, com friso superior e apoio de braço
-    por(caixa(0.028, 0.56, 1.24), 'couro', porta, [s * 0.708, 0.59, 0.072]);
-    por(caixa(0.042, 0.044, 1.25), 'couroEsc', porta, [s * 0.715, 0.886, 0.072]);
-    por(caixa(0.056, 0.048, 0.30), 'couroEsc', porta, [s * 0.672, 0.56, 0.04]);
-    por(caixa(0.018, 0.065, 0.022), 'cromo', porta, [s * 0.688, 0.67, 0.34]);
+    // forro interno da porta recuado para não atravessar a lataria nem a curva superior
+    por(caixa(0.024, 0.51, 1.22), 'couro', porta, [s * 0.690, 0.585, 0.072]);
+    por(caixa(0.030, 0.040, 1.23), 'couroEsc', porta, [s * 0.694, 0.860, 0.072]);
+    por(caixa(0.056, 0.048, 0.30), 'couroEsc', porta, [s * 0.654, 0.56, 0.04]);
+    por(caixa(0.018, 0.065, 0.022), 'cromo', porta, [s * 0.670, 0.67, 0.34]);
     // maçaneta cromada externa
     por(caixa(0.012, 0.040, 0.145), 'preto', porta, [s * 0.768, 0.785, -0.39]);
     por(caixa(0.026, 0.020, 0.125), 'cromo', porta, [s * 0.782, 0.785, -0.39]);
@@ -1077,14 +1102,20 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
   por(grade(linCapo, false), 'lataria', capo);
   por(grade(linCapoF, true), 'preto', capo);
 
-  // tampa do porta-malas
+  // tampa do porta-malas (mesmo perfil Z/Y/X da carroceria + dobra traseira vedando a brecha)
   const tampa = grupo('tampa_portamalas', carro, [0, 0.912, -1.36]);
+  const vsTampa = [-2.02, -1.92, -1.80, -1.66, -1.52, -1.36];
   const linTampa = [], linTampaF = [];
-  for (let i = 0; i <= 5; i++) {
-    const v = -2.01 + (-1.36 - (-2.01)) * i / 5, w = meia(v) * perfil(cintura(v)) - 0.036;
-    linTampa.push(usT.map(u => [u * w, cintura(v) + 0.030 + 0.028 * (1 - u * u), v]));
-    linTampaF.push(usT.map(u => [u * (w - 0.012), cintura(v) + 0.014 + 0.026 * (1 - u * u), v]));
-  }
+  const wRear = meia(-2.02) * perfil(cintura(-2.02)) - 0.036;
+  const zRear = ptLat(1, -2.02, cintura(-2.02), false, true, 0)[2];
+  linTampa.push(usT.map(u => [u * wRear, 0.822, zRear]));
+  vsTampa.forEach(v => {
+    const hi = cintura(v);
+    const w = meia(v) * perfil(hi) - 0.036;
+    const zLid = ptLat(1, v, hi, false, true, 0)[2];
+    linTampa.push(usT.map(u => [u * w, hi + 0.032 + 0.028 * (1 - u * u), zLid]));
+    linTampaF.push(usT.map(u => [u * (w - 0.012), hi + 0.016 + 0.026 * (1 - u * u), zLid + 0.008]));
+  });
   por(grade(linTampa, false), 'lataria', tampa);
   por(grade(linTampaF, true), 'preto', tampa);
 
@@ -1156,10 +1187,13 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
   por(rotYParaZ(torno([[0.018, 0], [0.018, 0.010], [0, 0.010]], 8, false)), 'cromo', tampa, [0, 0.78, -2.016]);
 
   // ===== interior caramelo clássico + painel texturizado =====
-  por(caixa(1.42, 0.03, 2.16), 'preto', carro, [0, 0.29, -0.32]);
+  // assoalho e divisória traseira recortados na região das rodas traseiras
+  por(caixa(1.42, 0.03, 1.62), 'preto', carro, [0, 0.29, -0.05]);
+  por(caixa(0.96, 0.03, 0.54), 'preto', carro, [0, 0.29, -1.13]);
   por(caixa(1.42, 0.64, 0.03), 'grafite', carro, [0, 0.60, 0.77]);
   por(caixa(1.48, 0.29, 0.03), 'grafite', carro, [0, 0.705, 0.77]);
-  por(caixa(1.42, 0.56, 0.03), 'preto', carro, [0, 0.58, -1.34]);
+  por(caixa(0.96, 0.38, 0.03), 'preto', carro, [0, 0.49, -1.34]);
+  por(caixa(1.38, 0.18, 0.03), 'preto', carro, [0, 0.77, -1.34]);
   por(caixa(1.40, 0.03, 0.22), 'couroEsc', carro, [0, 0.885, -1.25]);
   // túnel de transmissão, console e alavanca de câmbio / freio de mão (no jogável o car.js anima as alavancas)
   por(caixa(0.22, 0.14, 1.56), 'preto', carro, [0, 0.36, -0.10]);
@@ -1206,19 +1240,19 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
     por(caixa(0.22, 0.115, 0.088), 'couro', banco, [px, 1.085, -0.506], -0.15);
   });
   const traseiro = grupo('banco_traseiro');
-  por(caixa(1.16, 0.102, 0.42), 'costura', traseiro, [0, 0.415, -0.84]);
-  [-0.605, 0.605].forEach(dx => por(caixa(0.055, 0.125, 0.44), 'couroEsc', traseiro, [dx, 0.425, -0.84]));
+  por(caixa(0.86, 0.102, 0.42), 'costura', traseiro, [0, 0.415, -0.84]);
+  [-0.45, 0.45].forEach(dx => por(caixa(0.05, 0.125, 0.44), 'couroEsc', traseiro, [dx, 0.425, -0.84]));
   for (let k = 0; k < 4; k++) {
-    por(caixa(1.15, 0.024, 0.094), 'couro', traseiro, [0, 0.472, -1.005 + k * 0.106]);
+    por(caixa(0.85, 0.024, 0.094), 'couro', traseiro, [0, 0.472, -1.005 + k * 0.106]);
   }
-  por(tubo([[-0.63, 0.425, -0.625], [0.63, 0.425, -0.625]], 0.054, 6), 'couro', traseiro);
-  por(caixa(1.16, 0.44, 0.090), 'costura', traseiro, [0, 0.69, -1.11], -0.20);
-  por(caixa(1.24, 0.45, 0.024), 'couroEsc', traseiro, [0, 0.681, -1.153], -0.20);
-  [-0.605, 0.605].forEach(dx => por(caixa(0.055, 0.45, 0.110), 'couroEsc', traseiro, [dx, 0.693, -1.096], -0.20));
+  por(tubo([[-0.475, 0.425, -0.625], [0.475, 0.425, -0.625]], 0.054, 6), 'couro', traseiro);
+  por(caixa(0.86, 0.44, 0.090), 'costura', traseiro, [0, 0.69, -1.11], -0.20);
+  por(caixa(0.94, 0.45, 0.024), 'couroEsc', traseiro, [0, 0.681, -1.153], -0.20);
+  [-0.45, 0.45].forEach(dx => por(caixa(0.05, 0.45, 0.110), 'couroEsc', traseiro, [dx, 0.693, -1.096], -0.20));
   [-0.158, -0.053, 0.053, 0.158].forEach(ly => {
-    por(caixa(1.15, 0.094, 0.024), 'couro', traseiro, [0, 0.700 + ly * 0.980, -1.063 - ly * 0.199], -0.20);
+    por(caixa(0.85, 0.094, 0.024), 'couro', traseiro, [0, 0.700 + ly * 0.980, -1.063 - ly * 0.199], -0.20);
   });
-  [-0.34, 0.34].forEach(hx => {
+  [-0.26, 0.26].forEach(hx => {
     [-0.055, 0.055].forEach(dx => por(caixa(0.014, 0.09, 0.014), 'cromo', traseiro, [hx + dx, 0.935, -1.160], -0.18));
     por(caixa(0.22, 0.10, 0.070), 'couro', traseiro, [hx, 1.005, -1.170], -0.14);
   });
@@ -1251,7 +1285,8 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
   por(caixa(0.27, 0.04, 0.21), 'preto', bateria, [-0.46, 0.71, 1.00]);
   por(caixa(0.76, 0.34, 0.07), 'preto', radiador, [0, 0.52, 1.82]);
   por(tubo([[0.05, 0.66, 1.56], [0.05, 0.63, 1.80]], 0.024, 6), 'borracha', motor);
-  por(caixa(1.38, 0.03, 0.62), 'preto', carro, [0, 0.39, -1.68]);
+  por(caixa(0.96, 0.03, 0.26), 'preto', carro, [0, 0.39, -1.47]);
+  por(caixa(1.32, 0.03, 0.39), 'preto', carro, [0, 0.39, -1.795]);
   por(torno([[0.12, -0.07], [0.24, -0.07], [0.28, -0.025], [0.28, 0.025], [0.24, 0.07], [0.12, 0.07]], 14, true), 'pneu', estepe, [0, 0.475, -1.68]);
   const dentro = [motor, bateria, radiador, estepe];
 
