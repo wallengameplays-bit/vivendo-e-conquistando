@@ -62,6 +62,67 @@ window.buildCar = function (scene) {
   scene.add(car);
   G.carGroup = car;
 
+  // Sombra suave de contato fixa sob o Barão 76 (fecha falhas sem pesar na GPU)
+  (function addCarContactShadow() {
+    const csCv = document.createElement('canvas');
+    csCv.width = 128;
+    csCv.height = 256;
+    const csCtx = csCv.getContext('2d');
+    const drawRounded = (x, y, w, h, r) => {
+      csCtx.beginPath();
+      csCtx.moveTo(x + r, y);
+      csCtx.lineTo(x + w - r, y);
+      csCtx.quadraticCurveTo(x + w, y, x + w, y + r);
+      csCtx.lineTo(x + w, y + h - r);
+      csCtx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      csCtx.lineTo(x + r, y + h);
+      csCtx.quadraticCurveTo(x, y + h, x, y + h - r);
+      csCtx.lineTo(x, y + r);
+      csCtx.quadraticCurveTo(x, y, x + r, y);
+      csCtx.closePath();
+    };
+    const layers = [
+      { padX: 4, padY: 6, r: 28, a: 0.14 },
+      { padX: 11, padY: 16, r: 24, a: 0.20 },
+      { padX: 18, padY: 26, r: 20, a: 0.28 },
+      { padX: 25, padY: 38, r: 16, a: 0.34 }
+    ];
+    layers.forEach((L) => {
+      csCtx.fillStyle = `rgba(6, 10, 14, ${L.a})`;
+      drawRounded(L.padX, L.padY, 128 - L.padX * 2, 256 - L.padY * 2, L.r);
+      csCtx.fill();
+    });
+    [[22, 58], [106, 58], [22, 198], [106, 198]].forEach(([wx, wy]) => {
+      const gr = csCtx.createRadialGradient(wx, wy, 2, wx, wy, 24);
+      gr.addColorStop(0, 'rgba(4, 6, 10, 0.55)');
+      gr.addColorStop(1, 'rgba(4, 6, 10, 0)');
+      csCtx.fillStyle = gr;
+      csCtx.beginPath();
+      csCtx.arc(wx, wy, 24, 0, Math.PI * 2);
+      csCtx.fill();
+    });
+    const csTex = new THREE.CanvasTexture(csCv);
+    csTex.generateMipmaps = false;
+    csTex.minFilter = THREE.LinearFilter;
+    csTex.magFilter = THREE.LinearFilter;
+    const csMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.02, 4.48),
+      new THREE.MeshBasicMaterial({
+        map: csTex,
+        transparent: true,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2
+      })
+    );
+    csMesh.rotation.x = -Math.PI / 2;
+    csMesh.position.set(0, 0.025, 0);
+    csMesh.castShadow = false;
+    csMesh.receiveShadow = false;
+    car.add(csMesh);
+  })();
+
   const sprung = new THREE.Group();
   car.add(sprung);
   G.carSprungGroup = sprung;
