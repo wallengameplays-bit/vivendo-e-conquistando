@@ -901,9 +901,8 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
     por(caixa(0.012, 0.040, 0.145), 'preto', porta, [s * 0.768, 0.785, -0.39]);
     por(caixa(0.026, 0.020, 0.125), 'cromo', porta, [s * 0.782, 0.785, -0.39]);
     // retrovisor externo clássico arredondado (base na porta, haste articulada, carcaça abaulada e aro recuado)
-    const mirBase = grupo('retrovisor_base', porta, [s * 0.739, 0.903, 0.545]);
-    por(caixa(0.010, 0.044, 0.056), 'borracha', mirBase, [0, 0, 0]);
-    por(caixa(0.012, 0.034, 0.044), 'cromo', mirBase, [s * 0.006, 0, 0]);
+    por(caixa(0.010, 0.044, 0.056), 'borracha', porta, [s * 0.739, 0.903, 0.545]);
+    por(caixa(0.012, 0.034, 0.044), 'cromo', porta, [s * 0.745, 0.903, 0.545]);
     por(tubo([
       [s * 0.744, 0.904, 0.545],
       [s * 0.790, 0.928, 0.541],
@@ -1252,10 +1251,10 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
     ], 0.0065, 6), 'aco', carro);
     const pg = grupo('pedal_' + idx, carro, [p.px, p.py, p.pz]);
     pg.rotation.x = p.ang;
-    por(caixa(p.w + 0.006, p.h + 0.006, 0.006), 'cromo', pg, [0, 0, 0.004]);
-    por(caixa(p.w, p.h, 0.012), 'preto', pg, [0, 0, -0.001]);
+    por(caixa(p.w + 0.006, p.h + 0.006, 0.006), 'cromo', pg, [p.px, p.py, p.pz + 0.004]);
+    por(caixa(p.w, p.h, 0.012), 'preto', pg, [p.px, p.py, p.pz - 0.001]);
     p.ribs.forEach((ry) => {
-      por(caixa(p.w - 0.008, 0.006, 0.005), 'grafite', pg, [0, ry, -0.008]);
+      por(caixa(p.w - 0.008, 0.006, 0.005), 'grafite', pg, [p.px, p.py + ry, p.pz - 0.008]);
     });
   });
   // painel de instrumentos clássico esculpido (recuado apenas atrás da capela para não cortar os relógios)
