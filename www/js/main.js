@@ -974,7 +974,7 @@
             G.camOrbitYaw = (G.camOrbitYaw || 0) - dx * sens;
             G.camOrbitPitch = Math.max(-1.35, Math.min(1.35, (G.camOrbitPitch || 0) - dy * sens));
           } else {
-            const invHoriz = (G.mode === 'drive' && G.camMode === 1) ? -1 : 1;
+            const invHoriz = (G.mode === 'drive' && (G.camMode === 1 || G.camMode === 4)) ? -1 : 1;
             G.player.yaw -= dx * sens * invHoriz;
             G.player.pitch = Math.max(-1.25, Math.min(1.25, (G.player.pitch || 0) - dy * sens));
           }
