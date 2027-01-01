@@ -389,6 +389,7 @@ window.buildWorld = function (scene) {
     if (addPointLight) {
       const pLight = new THREE.PointLight(0xfef3c7, 0, 28);
       pLight.position.set(0, 6.1, 2.55);
+      pLight.visible = false;
       poleGroup.add(pLight);
       G.streetLightPoints.push(pLight);
     }
@@ -488,12 +489,18 @@ window.buildWorld = function (scene) {
     }
   };
 
+  let _streetLightsLastNight = null;
   function syncAllStreetLights() {
     const h = (typeof G.gameHour === 'number') ? ((G.gameHour % 24) + 24) % 24 : 12;
     const isNight = (h >= 17.5 || h < 6.0);
+    if (isNight === _streetLightsLastNight) return;
+    _streetLightsLastNight = isNight;
     const mat = isNight ? lampGlowOnMat : lampGlowOffMat;
     G.streetLightBulbs.forEach((b) => { b.material = mat; });
-    G.streetLightPoints.forEach((l) => { l.intensity = isNight ? 1.45 : 0; });
+    G.streetLightPoints.forEach((l) => {
+      l.intensity = isNight ? 1.45 : 0;
+      l.visible = isNight;
+    });
   }
   setInterval(syncAllStreetLights, 500);
   syncAllStreetLights();
@@ -4226,17 +4233,26 @@ window.buildWorld = function (scene) {
         [-innerW * 0.28, innerW * 0.28].forEach((lx) => {
           const pLight = new THREE.PointLight(0x86efac, 0, 3.8);
           pLight.position.set(lx, ledY + 0.14, 0);
+          pLight.visible = false;
           ledGroup.add(pLight);
           ledLights.push(pLight);
         });
 
+        ledGroup.visible = false;
         pGroup.add(ledGroup);
 
+        let lastLedNight = null;
         const syncPlanterLed = () => {
           const h = (typeof G.gameHour === 'number') ? ((G.gameHour % 24) + 24) % 24 : 12;
           const isNight = (h >= 17.5 || h < 6.0);
+          if (isNight === lastLedNight) return;
+          lastLedNight = isNight;
+          ledGroup.visible = isNight;
           ledBars.forEach((b) => { b.visible = isNight; });
-          ledLights.forEach((l) => { l.intensity = isNight ? 0.95 : 0; });
+          ledLights.forEach((l) => {
+            l.intensity = isNight ? 0.95 : 0;
+            l.visible = isNight;
+          });
         };
 
         setInterval(syncPlanterLed, 500);
@@ -4294,22 +4310,60 @@ window.buildWorld = function (scene) {
       const bushGeo = createRoundedHedgeGeo(bushW, bushH, bushD, 0.18);
       const tuftGeo = new THREE.DodecahedronGeometry(0.11, 0);
 
+      const branchGeo = new THREE.CylinderGeometry(0.018, 0.028, 0.24, 6);
+      const branchMatrices = [];
+      const tuftBuckets = tuftMats.map(() => []);
+      const dummy = new THREE.Object3D();
+
+      const makeMergedGeo = (baseGeo, matrices) => {
+        const src = baseGeo.index ? baseGeo.toNonIndexed() : baseGeo;
+        const posAttr = src.getAttribute('position');
+        const normAttr = src.getAttribute('normal');
+        const vCount = posAttr.count;
+        const total = vCount * matrices.length;
+        const positions = new Float32Array(total * 3);
+        const normals = new Float32Array(total * 3);
+        const tmpPos = new THREE.Vector3();
+        const tmpNorm = new THREE.Vector3();
+        const normMat = new THREE.Matrix3();
+        for (let m = 0; m < matrices.length; m++) {
+          const mat = matrices[m];
+          normMat.getNormalMatrix(mat);
+          const off = m * vCount * 3;
+          for (let v = 0; v < vCount; v++) {
+            tmpPos.fromBufferAttribute(posAttr, v).applyMatrix4(mat);
+            const idx = off + v * 3;
+            positions[idx] = tmpPos.x;
+            positions[idx + 1] = tmpPos.y;
+            positions[idx + 2] = tmpPos.z;
+            if (normAttr) {
+              tmpNorm.fromBufferAttribute(normAttr, v).applyMatrix3(normMat).normalize();
+              normals[idx] = tmpNorm.x;
+              normals[idx + 1] = tmpNorm.y;
+              normals[idx + 2] = tmpNorm.z;
+            }
+          }
+        }
+        const merged = new THREE.BufferGeometry();
+        merged.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        if (normAttr) merged.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+        if (src !== baseGeo) src.dispose();
+        return merged;
+      };
+
       for (let i = 0; i < count; i++) {
         const bx = startX + i * (bushW + gap);
         const moita = new THREE.Group();
         moita.position.set(bx, boxH + 0.05, 0);
 
-        // Galhos lenhosos saindo da terra até a base da folhagem
+        // Galhos lenhosos mesclados em uma única malha por jardineira
         for (let b = 0; b < 5; b++) {
           const ang = (b / 5) * Math.PI * 2 + i * 0.7;
-          const trunk = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.018, 0.028, 0.24, 6),
-            branchMat
-          );
-          trunk.position.set(Math.cos(ang) * 0.14, 0.10, Math.sin(ang) * 0.12);
-          trunk.rotation.z = Math.cos(ang) * 0.35;
-          trunk.rotation.x = Math.sin(ang) * 0.35;
-          moita.add(trunk);
+          dummy.position.set(bx + Math.cos(ang) * 0.14, boxH + 0.05 + 0.10, Math.sin(ang) * 0.12);
+          dummy.rotation.set(Math.sin(ang) * 0.35, 0, Math.cos(ang) * 0.35);
+          dummy.scale.set(1, 1, 1);
+          dummy.updateMatrix();
+          branchMatrices.push(dummy.matrix.clone());
         }
 
         // Corpo podado do Pingo de Ouro (elevado levemente para mostrar os galhos na base)
@@ -4319,32 +4373,49 @@ window.buildWorld = function (scene) {
         core.receiveShadow = true;
         moita.add(core);
 
-        // Tufos de folhas em relevo nas bordas e no topo (quebra o visual reto/liso)
+        // Tufos de folhas mesclados por cor (4 malhas em vez de 80 por jardineira)
         for (let t = 0; t < 20; t++) {
-          const tuft = new THREE.Mesh(tuftGeo, tuftMats[(t + i) % tuftMats.length]);
           const side = t % 5;
+          let tx, ty, tz;
           if (side === 0) {
-            // Topo
-            tuft.position.set((Math.random() - 0.5) * (bushW * 0.88), 0.12 + bushH + 0.08, (Math.random() - 0.5) * (bushD * 0.85));
+            tx = (Math.random() - 0.5) * (bushW * 0.88);
+            ty = 0.12 + bushH + 0.08;
+            tz = (Math.random() - 0.5) * (bushD * 0.85);
           } else if (side === 1) {
-            // Frente
-            tuft.position.set((Math.random() - 0.5) * (bushW * 0.88), 0.16 + Math.random() * bushH, bushD * 0.5 + 0.05);
+            tx = (Math.random() - 0.5) * (bushW * 0.88);
+            ty = 0.16 + Math.random() * bushH;
+            tz = bushD * 0.5 + 0.05;
           } else if (side === 2) {
-            // Trás
-            tuft.position.set((Math.random() - 0.5) * (bushW * 0.88), 0.16 + Math.random() * bushH, -bushD * 0.5 - 0.05);
+            tx = (Math.random() - 0.5) * (bushW * 0.88);
+            ty = 0.16 + Math.random() * bushH;
+            tz = -bushD * 0.5 - 0.05;
           } else {
-            // Laterais
             const sgn = side === 3 ? 1 : -1;
-            tuft.position.set(sgn * (bushW * 0.5 + 0.05), 0.16 + Math.random() * bushH, (Math.random() - 0.5) * (bushD * 0.78));
+            tx = sgn * (bushW * 0.5 + 0.05);
+            ty = 0.16 + Math.random() * bushH;
+            tz = (Math.random() - 0.5) * (bushD * 0.78);
           }
           const sc = 0.75 + Math.random() * 0.55;
-          tuft.scale.set(sc, sc * 0.75, sc);
-          tuft.rotation.set(Math.random() * 2, Math.random() * 2, Math.random() * 2);
-          moita.add(tuft);
+          dummy.position.set(bx + tx, boxH + 0.05 + ty, tz);
+          dummy.scale.set(sc, sc * 0.75, sc);
+          dummy.rotation.set(Math.random() * 2, Math.random() * 2, Math.random() * 2);
+          dummy.updateMatrix();
+          tuftBuckets[(t + i) % tuftMats.length].push(dummy.matrix.clone());
         }
 
         pGroup.add(moita);
       }
+
+      if (branchMatrices.length > 0) {
+        pGroup.add(new THREE.Mesh(makeMergedGeo(branchGeo, branchMatrices), branchMat));
+      }
+      branchGeo.dispose();
+      tuftBuckets.forEach((mats, bi) => {
+        if (mats.length > 0) {
+          pGroup.add(new THREE.Mesh(makeMergedGeo(tuftGeo, mats), tuftMats[bi]));
+        }
+      });
+      tuftGeo.dispose();
 
       detranGroup.add(pGroup);
 
@@ -4516,6 +4587,7 @@ window.buildWorld = function (scene) {
         // Luz suave na parede (apenas 1 PointLight central por luminária para manter FPS leve)
         const pLight = new THREE.PointLight(0xffe4a0, 0, 6.5);
         pLight.position.set(0, 0, -0.35);
+        pLight.visible = false;
         sGroup.add(pLight);
         pointLights.push(pLight);
 
@@ -4529,11 +4601,17 @@ window.buildWorld = function (scene) {
       [3.2, 5.0, 6.8].forEach((x, idx) => addSconce(x, wallY, wallZ, idx % 2 === 0 ? 2 : 3));
 
       // Liga ao anoitecer (17h30) e apaga ao amanhecer (6h)
+      let lastSconceNight = null;
       function syncDetranSconces() {
         const h = (typeof G.gameHour === 'number') ? ((G.gameHour % 24) + 24) % 24 : 12;
         const isNight = (h >= 17.5 || h < 6.0);
+        if (isNight === lastSconceNight) return;
+        lastSconceNight = isNight;
         beamParts.forEach((b) => { b.visible = isNight; });
-        pointLights.forEach((l) => { l.intensity = isNight ? 1.15 : 0; });
+        pointLights.forEach((l) => {
+          l.intensity = isNight ? 1.15 : 0;
+          l.visible = isNight;
+        });
         glowParts.forEach((g) => {
           if (g.material && g.material.color) {
             g.material.color.setHex(isNight ? 0xffffff : 0x94a3b8);
