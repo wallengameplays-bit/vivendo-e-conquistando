@@ -12,6 +12,7 @@
   if (typeof G.devGpsEnabled !== 'boolean') G.devGpsEnabled = false;
   if (typeof G.mirrorsEnabled !== 'boolean') G.mirrorsEnabled = true;
   if (typeof G.motoHeadlights !== 'boolean') G.motoHeadlights = false;
+  if (typeof G.highBeams !== 'boolean') G.highBeams = false;
   if (typeof G.gameDay !== 'number') G.gameDay = 1;
   if (typeof G.gameMonth !== 'number') G.gameMonth = 1;
   if (typeof G.gameSeason !== 'number') G.gameSeason = 0;
@@ -1609,7 +1610,7 @@
     }
     if (t.action === 'detachPart' && t.partId && G.assembly) {
       const blockInCar = !!(G.assembly && G.assembly.block);
-      const isChassisPart = (t.partId === 'differential' || t.partId === 'driveshaft' || t.partId === 'frontBumper' || t.partId === 'rearBumper' || t.partId.startsWith('wheel'));
+      const isChassisPart = (t.partId === 'differential' || t.partId === 'driveshaft' || t.partId === 'frontBumper' || t.partId === 'rearBumper' || t.partId === 'doorPanelL' || t.partId === 'doorPanelR' || t.partId.startsWith('wheel'));
       const anyTight = (G.bolts || []).some((b) => {
         if (b.partId !== t.partId || b.tightness <= 0) return false;
         const isBenchBolt = b.boltKey && b.boltKey.endsWith('_bench');
@@ -1748,8 +1749,21 @@
     if (t.action === 'headlights') {
       const isMotoNow = G.mode === 'moto' || (G.mode === 'drive' && G.activeVehicle === 'moto');
       if (isMotoNow) G.motoHeadlights = !G.motoHeadlights;
-      else G.headlights = !G.headlights;
+      else {
+        G.headlights = !G.headlights;
+        if (!G.headlights) G.highBeams = false;
+      }
       if (window.GameAudio) window.GameAudio.playClick(600, 0.06);
+      return;
+    }
+    if (t.action === 'highBeams') {
+      if (!G.headlights) {
+        if (window.GameAudio) window.GameAudio.playClick(260, 0.05);
+        return;
+      }
+      G.highBeams = !G.highBeams;
+      if (window.GameAudio) window.GameAudio.playClick(G.highBeams ? 760 : 520, 0.06);
+      if (typeof G.updateCockpitGauges === 'function') G.updateCockpitGauges();
       return;
     }
     if (t.action === 'exitCar' && typeof G.exitVehicle === 'function') {
@@ -1937,6 +1951,7 @@
     G.rpm = 0;
     G.ignition = 0;
     G.headlights = false;
+    G.highBeams = false;
     G.handbrake = true;
     G.jackCorner = null;
     G.jackLift = 0;
@@ -1964,12 +1979,12 @@
 
     if (G.assembly) {
       Object.keys(G.assembly).forEach((k) => {
-        G.assembly[k] = (k === 'frontBumper' || k === 'rearBumper');
+        G.assembly[k] = (k === 'frontBumper' || k === 'rearBumper' || k === 'doorPanelL' || k === 'doorPanelR');
       });
     }
     if (G.bolts) {
       G.bolts.forEach((b) => {
-        b.tightness = (b.partId === 'frontBumper' || b.partId === 'rearBumper') ? 3 : 0;
+        b.tightness = (b.partId === 'frontBumper' || b.partId === 'rearBumper' || b.partId === 'doorPanelL' || b.partId === 'doorPanelR') ? 3 : 0;
       });
     }
     if (G.looseMeshes) {
@@ -2520,7 +2535,10 @@
     bindInstantTap(document.getElementById('btn-lights'), () => {
       const isMotoNow = G.mode === 'moto' || (G.mode === 'drive' && G.activeVehicle === 'moto');
       if (isMotoNow) G.motoHeadlights = !G.motoHeadlights;
-      else G.headlights = !G.headlights;
+      else {
+        G.headlights = !G.headlights;
+        if (!G.headlights) G.highBeams = false;
+      }
       if (window.GameAudio) window.GameAudio.playClick(600, 0.06);
     });
 
