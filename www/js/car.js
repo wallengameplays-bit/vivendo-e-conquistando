@@ -3745,9 +3745,16 @@ window.buildCar = function (scene) {
     const targetBodyRoll = ((isFL + isRL) - (isFR + isRR)) * 0.055;
     const targetBodyPitch = ((isRL + isRR) - (isFL + isFR)) * 0.032;
 
-    sprung.position.y += (targetBodyY - sprung.position.y) * Math.min(1, dt * 6);
-    sprung.rotation.z += (targetBodyRoll - sprung.rotation.z) * Math.min(1, dt * 6);
-    sprung.rotation.x += (targetBodyPitch - sprung.rotation.x) * Math.min(1, dt * 6);
+    if (typeof G._jackBodyY !== 'number') G._jackBodyY = 0;
+    if (typeof G._jackBodyRoll !== 'number') G._jackBodyRoll = 0;
+    if (typeof G._jackBodyPitch !== 'number') G._jackBodyPitch = 0;
+    G._jackBodyY += (targetBodyY - G._jackBodyY) * Math.min(1, dt * 6);
+    G._jackBodyRoll += (targetBodyRoll - G._jackBodyRoll) * Math.min(1, dt * 6);
+    G._jackBodyPitch += (targetBodyPitch - G._jackBodyPitch) * Math.min(1, dt * 6);
+
+    sprung.position.y = G._jackBodyY + (G._suspOffsetY || 0);
+    sprung.rotation.z = G._jackBodyRoll + (G._suspOffsetRoll || 0);
+    sprung.rotation.x = G._jackBodyPitch + (G._suspOffsetPitch || 0);
 
     if (G.mountedMeshes.differential) {
       G.mountedMeshes.differential.position.y += ((0.28 + isRearAxle * 0.14) - G.mountedMeshes.differential.position.y) * Math.min(1, dt * 6);
@@ -3756,7 +3763,11 @@ window.buildCar = function (scene) {
     G.carWheels.forEach((w) => {
       const wLift = w.corner === 'FL' ? isFL : (w.corner === 'FR' ? isFR : (w.corner === 'RL' ? isRL : isRR));
       const cLift = wLift * 0.14;
-      w.steerPivot.position.y += ((w.baseY + cLift) - w.steerPivot.position.y) * Math.min(1, dt * 6);
+      const roadOff = (!corner && G.wheelSuspOffsets && typeof G.wheelSuspOffsets[w.corner] === 'number')
+        ? G.wheelSuspOffsets[w.corner]
+        : 0;
+      const rate = corner ? Math.min(1, dt * 6) : Math.min(1, dt * 26);
+      w.steerPivot.position.y += ((w.baseY + cLift + roadOff) - w.steerPivot.position.y) * rate;
     });
 
     const coolRatio = Math.max(0.02, (G.coolant || 0) / 100);
