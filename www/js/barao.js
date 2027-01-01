@@ -1183,8 +1183,8 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
   furoEsc.position.set(-0.44, 0.25, -2.112);
   furoEsc.rotation.y = Math.PI;
   carro.add(furoEsc);
-  // miolo de chave do porta-malas
-  por(rotYParaZ(torno([[0.018, 0], [0.018, 0.010], [0, 0.010]], 8, false)), 'cromo', tampa, [0, 0.78, -2.016]);
+  // miolo de chave do porta-malas (fixo na carroceria, não sobe com a tampa)
+  por(rotYParaZ(torno([[0.018, 0], [0.018, 0.010], [0, 0.010]], 8, false)), 'cromo', carro, [0, 0.78, -2.016]);
 
   // ===== interior caramelo clássico + painel texturizado =====
   // assoalho e divisória traseira recortados na região das rodas traseiras
@@ -1342,7 +1342,7 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
     m.rotation.set(rotX, rotY, 0);
     alvo.add(m);
   }
-  addSelo(texSelo('WMC', '#141619', '#dfe4ea', '#eef2f6', true), 0.21, 0.056, [0, 0.728, 2.054], 0, -0.35);
+  addSelo(texSelo('WMC', '#141619', '#dfe4ea', '#eef2f6', true), 0.20, 0.048, [0, -0.162, 1.269], 0, -0.15, capo);
   addSelo(texSelo('BARÃO 76', '#1c2026', '#d8dde5', '#f1f5f9', false), 0.34, 0.088, [0, 0.65, -2.037], Math.PI);
 
   const aplicarCor = hex => {
