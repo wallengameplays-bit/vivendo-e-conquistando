@@ -2,6 +2,7 @@ window.GameAudio = (function () {
   let ctx = null;
   let enabled = true;
   let lastBirdTime = 0;
+  let birdMasterGain = null;
   let sharedNoiseBuffer = null;
 
   let engineMasterGain = null;
@@ -804,8 +805,22 @@ window.GameAudio = (function () {
     osc.stop(now + 0.17);
   }
 
+  function ensureBirdGain() {
+    if (!ctx) return null;
+    if (!birdMasterGain || birdMasterGain.context !== ctx) {
+      birdMasterGain = ctx.createGain();
+      birdMasterGain.gain.value = 1;
+      birdMasterGain.connect(ctx.destination);
+    }
+    return birdMasterGain;
+  }
+
   function playBirdChirp() {
     if (!enabled || !ctx) return;
+    const gs = window.Game;
+    if (gs && gs.mode === 'drive' && gs.activeVehicle !== 'moto' && gs.camMode === 0) return;
+    const bOut = ensureBirdGain();
+    if (!bOut) return;
     const now = ctx.currentTime;
     const notes = 2 + Math.floor(Math.random() * 2);
     for (let i = 0; i < notes; i++) {
@@ -821,7 +836,7 @@ window.GameAudio = (function () {
       g.gain.linearRampToValueAtTime(0.028, t + 0.02);
       g.gain.exponentialRampToValueAtTime(0.001, t + 0.095);
       osc.connect(g);
-      g.connect(ctx.destination);
+      g.connect(bOut);
       osc.start(t);
       osc.stop(t + 0.10);
     }
@@ -951,9 +966,14 @@ window.GameAudio = (function () {
       }
     }
 
-    // Passarinhos apenas na Fazenda e na rodovia fora de Happy City (px > -4220)
+    // Passarinhos apenas na Fazenda e na rodovia fora de Happy City (px > -4220) e fora da câmera interna do carro
+    const gState = window.Game;
+    const inCarInterior = !!(gState && gState.mode === 'drive' && gState.activeVehicle !== 'moto' && gState.camMode === 0);
+    if (birdMasterGain && ctx) {
+      birdMasterGain.gain.setTargetAtTime(inCarInterior ? 0 : 1, ctx.currentTime, inCarInterior ? 0.04 : 0.08);
+    }
     const nowMs = performance.now();
-    if (px > -4220 && nowMs - lastBirdTime > 5200 + Math.random() * 6500) {
+    if (!inCarInterior && px > -4220 && nowMs - lastBirdTime > 5200 + Math.random() * 6500) {
       lastBirdTime = nowMs;
       playBirdChirp();
     }
