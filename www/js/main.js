@@ -974,7 +974,8 @@
             G.camOrbitYaw = (G.camOrbitYaw || 0) - dx * sens;
             G.camOrbitPitch = Math.max(-1.35, Math.min(1.35, (G.camOrbitPitch || 0) - dy * sens));
           } else {
-            G.player.yaw -= dx * sens;
+            const invHoriz = (G.mode === 'drive' && G.camMode === 1) ? -1 : 1;
+            G.player.yaw -= dx * sens * invHoriz;
             G.player.pitch = Math.max(-1.25, Math.min(1.25, (G.player.pitch || 0) - dy * sens));
           }
           G.lastCamTouchTime = performance.now();
@@ -3756,6 +3757,8 @@
     sunLight.castShadow = true;
     sunLight.shadow.mapSize.width = 1024;
     sunLight.shadow.mapSize.height = 1024;
+    sunLight.shadow.bias = -0.0006;
+    sunLight.shadow.normalBias = 0.035;
     sunLight.shadow.camera.near = 10;
     sunLight.shadow.camera.far = 220;
     const d = 55;
@@ -3807,9 +3810,11 @@
         const hasLast = typeof G._shadowLastX === 'number' && typeof G._shadowLastZ === 'number';
         const moved = hasLast ? Math.hypot(refX - G._shadowLastX, refZ - G._shadowLastZ) : Infinity;
         const elapsed = typeof G._shadowLastTime === 'number' ? (now - G._shadowLastTime) : Infinity;
-        const minInterval = G._isMobile ? 65 : 32;
-        const idleRefresh = G._isMobile ? 220 : 120;
-        if (wantShadowUpdate || !hasLast || (moved >= 0.15 && elapsed >= minInterval) || elapsed >= idleRefresh) {
+        const isDriving = G.mode === 'drive' || isMoto;
+        const minInterval = G._isMobile ? (isDriving ? 130 : 95) : 32;
+        const moveThresh = isDriving ? 0.7 : 0.35;
+        const idleRefresh = G._isMobile ? 340 : 140;
+        if (wantShadowUpdate || !hasLast || (moved >= moveThresh && elapsed >= minInterval) || elapsed >= idleRefresh) {
           G.sunLight.position.set(refX + 45, 85, refZ + 35);
           G.sunLight.target.position.set(refX, 0, refZ);
           G.sunLight.target.updateMatrixWorld();
