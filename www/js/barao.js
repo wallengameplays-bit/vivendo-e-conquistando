@@ -1023,7 +1023,7 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
         por(caixa(0.03, 0.42, 0.78), 'grafite', carro, [s * 0.49, 0.48, e]);
         por(caixa(0.28, 0.03, 0.78), 'grafite', carro, [s * 0.61, 0.68, e]);
       } else {
-        // caixa de roda traseira compacta e arredondada, rente ao pneu (libera o banco traseiro)
+        // caixa de roda traseira compacta, arredondada e forrada no interior (preto por fora, couroEsc por dentro)
         const rArch = Math.min(RA - 0.008, 0.338);
         const xIn = 0.542;
         const nSeg = 10;
@@ -1034,7 +1034,7 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
           discPts.push([s * xIn, CY + Math.sin(a) * rArch, e + Math.cos(a) * rArch]);
         }
         const discOut = discPts.map(([px, py, pz]) => [px + s * 0.014, py, pz]);
-        por(leque(discPts, s < 0), 'preto', carro);
+        por(leque(discPts, s < 0), 'couroEsc', carro);
         por(leque(discOut, s > 0), 'preto', carro);
         if (CY > 0.28) {
           por(caixa(0.014, CY - 0.28, rArch * 2), 'preto', carro, [s * (xIn + 0.007), (CY + 0.28) * 0.5, e]);
@@ -1045,7 +1045,23 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
           const az = e + Math.cos(a) * rArch;
           const xO = Math.max(xIn + 0.04, meia(az) * perfil(ay) - 0.010);
           por(caixa(xO - xIn, 0.016, segLen), 'preto', carro, [s * ((xIn + xO) * 0.5), ay, az], Math.PI / 2 - a);
+          if (az >= -1.36) {
+            const rCov = rArch + 0.010;
+            const ayC = CY + Math.sin(a) * rCov;
+            const azC = e + Math.cos(a) * rCov;
+            const xOC = Math.max(xIn + 0.03, xO - 0.012);
+            por(caixa(xOC - xIn, 0.005, segLen), 'couroEsc', carro, [s * ((xIn + xOC) * 0.5), ayC, azC], Math.PI / 2 - a);
+          }
         }
+        // fecha o triângulo acima da rampa frontal da caixa de roda com forro caramelo
+        const ysCover = [];
+        for (let i = 6; i >= 0; i--) {
+          const a = (i / 6) * (Math.PI * 0.5);
+          const az = e + Math.cos(a) * rArch;
+          const ay = Math.min(0.652, CY + Math.sin(a) * (rArch + 0.008));
+          ysCover.push([[s * 0.677, ay, az], [s * 0.677, 0.652, az]]);
+        }
+        por(grade(ysCover, s < 0), 'couro', carro);
       }
     });
 
