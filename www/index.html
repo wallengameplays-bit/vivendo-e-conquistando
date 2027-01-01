@@ -1588,7 +1588,7 @@
 
       function getSavedQuality() {
         const q = localStorage.getItem(STORAGE_KEY);
-        return (q === 'low' || q === 'medium' || q === 'high') ? q : 'medium';
+        return (q === 'low' || q === 'medium' || q === 'high' || q === 'ultra') ? q : 'medium';
       }
 
       function applyGraphicsQuality(level) {
@@ -1601,12 +1601,36 @@
         const fog = G.scene ? G.scene.fog : null;
         const isMob = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
 
+        G.graphicsQuality = level;
+
         if (level === 'low') {
           renderer.setPixelRatio(0.75);
           renderer.shadowMap.enabled = false;
           if (sun) sun.castShadow = false;
           if (cam) { cam.far = 360; cam.updateProjectionMatrix(); }
           if (fog) { fog.near = 75; fog.far = 260; }
+        } else if (level === 'ultra') {
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          renderer.shadowMap.enabled = true;
+          if (sun) {
+            sun.castShadow = true;
+            if (sun.shadow && sun.shadow.camera) {
+              const d = 42;
+              sun.shadow.camera.left = -d;
+              sun.shadow.camera.right = d;
+              sun.shadow.camera.top = d;
+              sun.shadow.camera.bottom = -d;
+              sun.shadow.camera.updateProjectionMatrix();
+            }
+            if (sun.shadow && sun.shadow.mapSize) {
+              if (sun.shadow.mapSize.width !== 2048 || sun.shadow.mapSize.height !== 2048) {
+                sun.shadow.mapSize.set(2048, 2048);
+                if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+              }
+            }
+          }
+          if (cam) { cam.far = 950; cam.updateProjectionMatrix(); }
+          if (fog) { fog.near = 180; fog.far = 680; }
         } else if (level === 'high') {
           renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMob ? 1.35 : 2));
           renderer.shadowMap.enabled = true;
@@ -1666,7 +1690,8 @@
         const map = {
           low: document.getElementById('gfx-btn-low'),
           medium: document.getElementById('gfx-btn-medium'),
-          high: document.getElementById('gfx-btn-high')
+          high: document.getElementById('gfx-btn-high'),
+          ultra: document.getElementById('gfx-btn-ultra')
         };
         const desc = document.getElementById('gfx-desc');
         Object.keys(map).forEach((k) => {
@@ -1677,7 +1702,8 @@
         });
         if (desc) {
           if (active === 'low') desc.textContent = 'Baixa: sombras desligadas e resolução reduzida para máximo desempenho (FPS).';
-          else if (active === 'high') desc.textContent = 'Alta: sombras suaves em alta resolução, máxima nitidez e horizonte mais longe.';
+          else if (active === 'ultra') desc.textContent = 'Ultra: máxima nitidez, sombras 2048px e horizonte distante (recomendado para celulares potentes ou PC).';
+          else if (active === 'high') desc.textContent = 'Alta: ótimos gráficos e sombras nítidas com fluidez otimizada para celular.';
           else desc.textContent = 'Média: equilíbrio entre visual bonito e fluidez no celular.';
         }
       }
@@ -1706,10 +1732,11 @@
         tabGfxContent.style.cssText = 'display:flex;flex-direction:column;gap:10px;padding:12px 0;';
         tabGfxContent.innerHTML =
           '<div style="font-size:12px;font-weight:700;color:#cbd5e1;letter-spacing:0.5px;">QUALIDADE GRÁFICA</div>' +
-          '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
-          '  <button id="gfx-btn-low" type="button" class="btn" style="flex:1;padding:10px;border-radius:10px;background:#334155;color:#fff;font-weight:700;cursor:pointer;">Baixa</button>' +
-          '  <button id="gfx-btn-medium" type="button" class="btn" style="flex:1;padding:10px;border-radius:10px;background:#334155;color:#fff;font-weight:700;cursor:pointer;">Média</button>' +
-          '  <button id="gfx-btn-high" type="button" class="btn" style="flex:1;padding:10px;border-radius:10px;background:#334155;color:#fff;font-weight:700;cursor:pointer;">Alta</button>' +
+          '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+          '  <button id="gfx-btn-low" type="button" class="btn" style="flex:1;min-width:60px;padding:10px 6px;border-radius:10px;background:#334155;color:#fff;font-size:13px;font-weight:700;cursor:pointer;">Baixa</button>' +
+          '  <button id="gfx-btn-medium" type="button" class="btn" style="flex:1;min-width:60px;padding:10px 6px;border-radius:10px;background:#334155;color:#fff;font-size:13px;font-weight:700;cursor:pointer;">Média</button>' +
+          '  <button id="gfx-btn-high" type="button" class="btn" style="flex:1;min-width:60px;padding:10px 6px;border-radius:10px;background:#334155;color:#fff;font-size:13px;font-weight:700;cursor:pointer;">Alta</button>' +
+          '  <button id="gfx-btn-ultra" type="button" class="btn" style="flex:1;min-width:60px;padding:10px 6px;border-radius:10px;background:#334155;color:#fff;font-size:13px;font-weight:700;cursor:pointer;">Ultra</button>' +
           '</div>' +
           '<div id="gfx-desc" style="font-size:12px;color:#94a3b8;line-height:1.4;background:rgba(15,23,42,0.55);padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);"></div>' +
           '<div style="margin-top:4px;padding:10px 12px;border-radius:10px;background:rgba(15,23,42,0.55);border:1px solid rgba(255,255,255,0.08);display:flex;align-items:center;justify-content:space-between;gap:10px;">' +
@@ -1742,7 +1769,7 @@
         tabCharBtn.addEventListener('click', hideGfxTab);
         tabCalcBtn.addEventListener('click', hideGfxTab);
 
-        ['low', 'medium', 'high'].forEach((lvl) => {
+        ['low', 'medium', 'high', 'ultra'].forEach((lvl) => {
           const b = document.getElementById('gfx-btn-' + lvl);
           if (b) {
             b.addEventListener('click', (e) => {
