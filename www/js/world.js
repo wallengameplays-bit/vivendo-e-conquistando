@@ -517,7 +517,7 @@ window.buildWorld = function (scene) {
 
     const bumpMesh = new THREE.Mesh(bumpGeo, new THREE.MeshLambertMaterial({ color: 0x334155 }));
     bumpMesh.receiveShadow = true;
-    bumpMesh.castShadow = true;
+    bumpMesh.castShadow = false;
     bumpGroup.add(bumpMesh);
 
     const stripeCv = document.createElement('canvas');
@@ -2163,7 +2163,7 @@ window.buildWorld = function (scene) {
     for (let c = 0; c < tileCols; c++) {
       const tile = new THREE.Mesh(tGeo, c % 2 === 0 ? houseTileMatA : houseTileMatB);
       tile.position.set(firstTileX + c * tileStep, 0.06, 0);
-      tile.castShadow = true;
+      tile.castShadow = false;
       tile.receiveShadow = true;
       panelGroup.add(tile);
     }
@@ -3278,7 +3278,7 @@ window.buildWorld = function (scene) {
 
             const voxel = new THREE.Mesh(pixelGeo, frontMat);
             voxel.position.set(px, py, depth * 0.78);
-            voxel.castShadow = true;
+            voxel.castShadow = false;
             signGroup.add(voxel);
           }
         }
