@@ -1896,10 +1896,24 @@ window.buildCar = function (scene) {
   keyPivot.add(keyHitbox);
   G.interactables.push(keyHitbox);
 
-  const lightBtnMesh = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.055, 0.045), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+  const lightBtnMesh = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.024, 0.018), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
   lightBtnMesh.position.set(0.62, 0.73, 0.45);
+  const lightTrim = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.048, 0.008), chromeMat);
+  lightTrim.position.set(0, 0, 0.009);
+  lightBtnMesh.add(lightTrim);
+  const lightBezel = new THREE.Mesh(new THREE.BoxGeometry(0.050, 0.040, 0.012), darkMetal);
+  lightBezel.position.set(0, 0, 0.007);
+  lightBtnMesh.add(lightBezel);
+  const lightCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.014, 0.008, 12), chromeMat);
+  lightCollar.rotation.x = Math.PI / 2;
+  lightCollar.position.set(0, 0, -0.001);
+  lightBtnMesh.add(lightCollar);
+  const lightIcon = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.004, 0.003), new THREE.MeshBasicMaterial({ color: 0xf8fafc }));
+  lightIcon.position.set(0, 0.005, -0.0095);
+  lightBtnMesh.add(lightIcon);
   sprung.add(lightBtnMesh);
-  const lightHitbox = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.15), new THREE.MeshBasicMaterial({ visible: false }));
+  const lightHitbox = new THREE.Mesh(new THREE.BoxGeometry(0.064, 0.054, 0.050), new THREE.MeshBasicMaterial({ visible: false }));
+  lightHitbox.position.set(0, 0, -0.002);
   lightHitbox.userData = { action: 'headlights', label: 'Interruptor Faróis' };
   lightBtnMesh.add(lightHitbox);
   G.interactables.push(lightHitbox);
@@ -2646,26 +2660,56 @@ window.buildCar = function (scene) {
   if (!G.parts.hood) G.parts.hood = { open: false, hingeOpen: false };
   if (typeof G.hoodUnlocked !== 'boolean') G.hoodUnlocked = false;
 
-  // Puxador do capô debaixo do painel (lado do motorista, bem visível abaixo da borda do painel)
+  // Puxador do capô realista debaixo da borda inferior esquerda do painel
   const hoodLatchGroup = new THREE.Group();
   hoodLatchGroup.position.set(0.60, 0.63, 0.56);
   sprung.add(hoodLatchGroup);
 
-  const latchBracket = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.04, 0.07), darkMetal);
+  const latchBracket = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.012, 0.092), darkMetal);
+  latchBracket.position.set(0, -0.004, 0.006);
   hoodLatchGroup.add(latchBracket);
 
-  const hoodLatchLever = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.024, 0.11), new THREE.MeshLambertMaterial({ color: 0xef4444 }));
-  hoodLatchLever.position.set(0, -0.028, -0.035);
+  [-0.030, 0.030].forEach((ex) => {
+    const ear = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.048, 0.064), darkMetal);
+    ear.position.set(ex, -0.026, 0.008);
+    hoodLatchGroup.add(ear);
+  });
+  [-0.024, 0.024].forEach((sx) => {
+    const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.005, 8), chromeMat);
+    screw.position.set(sx, -0.011, -0.024);
+    hoodLatchGroup.add(screw);
+  });
+  const latchPin = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.072, 8), chromeMat);
+  latchPin.rotation.z = Math.PI / 2;
+  latchPin.position.set(0, -0.038, 0.008);
+  hoodLatchGroup.add(latchPin);
+
+  const hoodLatchLever = new THREE.Mesh(new THREE.BoxGeometry(0.020, 0.016, 0.074), darkMetal);
+  hoodLatchLever.position.set(0, -0.038, -0.028);
+  const leverGrip = new THREE.Mesh(new THREE.BoxGeometry(0.078, 0.024, 0.022), new THREE.MeshLambertMaterial({ color: 0xb91c1c }));
+  leverGrip.position.set(0, -0.002, -0.036);
+  hoodLatchLever.add(leverGrip);
+  [-0.040, 0.040].forEach((cx) => {
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.004, 10), chromeMat);
+    cap.rotation.z = Math.PI / 2;
+    cap.position.set(cx, -0.002, -0.036);
+    hoodLatchLever.add(cap);
+  });
   hoodLatchGroup.add(hoodLatchLever);
   G.hoodLatchLever = hoodLatchLever;
 
-  const latchCable = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.22, 8), darkMetal);
+  const latchFerrule = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.018, 8), chromeMat);
+  latchFerrule.rotation.x = Math.PI / 2;
+  latchFerrule.position.set(0, -0.024, 0.048);
+  hoodLatchGroup.add(latchFerrule);
+
+  const latchCable = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.21, 8), darkMetal);
   latchCable.rotation.x = Math.PI / 2;
-  latchCable.position.set(0, -0.005, 0.11);
+  latchCable.position.set(0, -0.024, 0.156);
   hoodLatchGroup.add(latchCable);
 
-  const hoodLatchHit = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.20, 0.22), new THREE.MeshBasicMaterial({ visible: false }));
-  hoodLatchHit.position.set(0, -0.02, -0.03);
+  const hoodLatchHit = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.10, 0.14), new THREE.MeshBasicMaterial({ visible: false }));
+  hoodLatchHit.position.set(0, -0.034, -0.04);
   hoodLatchHit.userData = { action: 'hoodLatch', label: 'Puxar Alavanca do Capô' };
   hoodLatchGroup.add(hoodLatchHit);
   G.interactables.push(hoodLatchHit);
@@ -3328,9 +3372,9 @@ window.buildCar = function (scene) {
       polygonOffsetFactor: -6
     });
     const diffSticker = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.075), diffStickerMat);
-    diffSticker.position.set(0.27, 1.215, 0.456);
-    diffSticker.rotation.set(-0.83, Math.PI + 0.08, 0);
-    diffSticker.scale.setScalar(0.82);
+    diffSticker.position.set(0.365, 1.255, 0.418);
+    diffSticker.rotation.set(-0.83, Math.PI + 0.12, 0);
+    diffSticker.scale.setScalar(0.79);
     diffSticker.renderOrder = 4;
     if (typeof sprung !== 'undefined' && sprung) {
       sprung.add(diffSticker);
@@ -3485,7 +3529,7 @@ window.buildCar = function (scene) {
     }
 
     if (G.ignitionKeyPivot) {
-      const targetKeyZ = -(G.ignition || 0) * 0.55;
+      const targetKeyZ = (G.ignition || 0) * 0.55;
       G.ignitionKeyPivot.rotation.z += (targetKeyZ - G.ignitionKeyPivot.rotation.z) * Math.min(1, dt * 14);
     }
 
@@ -3663,10 +3707,17 @@ window.buildCar = function (scene) {
         }
       }
 
-      // Reposiciona alavancas/chave e hitbox do banco no novo interior
+      // Reposiciona alavancas/chave/interruptor e hitbox do banco no novo interior
       if (shifterPivot && shifterPivot.parent === sprung) shifterPivot.position.set(0, 0.43, 0.18);
       if (G.handbrakePivot && G.handbrakePivot.parent === sprung) G.handbrakePivot.position.set(0.05, 0.44, -0.12);
       if (G.ignitionKeyPivot && G.ignitionKeyPivot.parent === sprung) G.ignitionKeyPivot.position.set(0.27, 0.82, 0.46);
+      if (lightBtnMesh && lightBtnMesh.parent === sprung) {
+        lightBtnMesh.position.set(0.620, 0.775, 0.530);
+        lightBtnMesh.rotation.set(-0.374, 0, 0);
+      }
+      if (hoodLatchGroup && hoodLatchGroup.parent === sprung) {
+        hoodLatchGroup.position.set(0.59, 0.690, 0.615);
+      }
       sprung.traverse((obj) => {
         if (obj.userData && (obj.userData.action === 'enterDriverSeat' || obj.userData.action === 'enterCar') && obj.parent === sprung) {
           obj.position.set(0.36, 0.62, -0.22);
@@ -3682,7 +3733,7 @@ window.buildCar = function (scene) {
         G.mountedMeshes.doorL, G.mountedMeshes.doorR,
         G.mountedMeshes.differential, G.mountedMeshes.driveshaft,
         G.ignitionKeyPivot, G.handbrakePivot, shifterPivot, G.mirrorGlassCenter,
-        speedoMesh, podMesh
+        lightBtnMesh, speedoMesh, podMesh
       ].filter(Boolean));
       boltSet.forEach((b) => keepRoots.add(b));
       if (G.ghostMeshes) Object.values(G.ghostMeshes).forEach((gm) => gm && keepRoots.add(gm));
