@@ -1599,6 +1599,7 @@
         const sun = G.sunLight;
         const cam = G.camera;
         const fog = G.scene ? G.scene.fog : null;
+        const isMob = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
 
         if (level === 'low') {
           renderer.setPixelRatio(0.75);
@@ -1607,32 +1608,55 @@
           if (cam) { cam.far = 360; cam.updateProjectionMatrix(); }
           if (fog) { fog.near = 75; fog.far = 260; }
         } else if (level === 'high') {
-          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMob ? 1.35 : 2));
           renderer.shadowMap.enabled = true;
           if (sun) {
             sun.castShadow = true;
+            if (sun.shadow && sun.shadow.camera) {
+              const d = isMob ? 36 : 55;
+              sun.shadow.camera.left = -d;
+              sun.shadow.camera.right = d;
+              sun.shadow.camera.top = d;
+              sun.shadow.camera.bottom = -d;
+              sun.shadow.camera.updateProjectionMatrix();
+            }
             if (sun.shadow && sun.shadow.mapSize) {
-              sun.shadow.mapSize.set(2048, 2048);
-              if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+              const s = isMob ? 1024 : 2048;
+              if (sun.shadow.mapSize.width !== s || sun.shadow.mapSize.height !== s) {
+                sun.shadow.mapSize.set(s, s);
+                if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+              }
             }
           }
-          if (cam) { cam.far = 900; cam.updateProjectionMatrix(); }
-          if (fog) { fog.near = 160; fog.far = 620; }
+          if (cam) { cam.far = isMob ? 720 : 900; cam.updateProjectionMatrix(); }
+          if (fog) { fog.near = isMob ? 135 : 160; fog.far = isMob ? 520 : 620; }
         } else {
           // medium
           renderer.setPixelRatio(1);
           renderer.shadowMap.enabled = true;
           if (sun) {
             sun.castShadow = true;
+            if (sun.shadow && sun.shadow.camera) {
+              const d = isMob ? 46 : 55;
+              sun.shadow.camera.left = -d;
+              sun.shadow.camera.right = d;
+              sun.shadow.camera.top = d;
+              sun.shadow.camera.bottom = -d;
+              sun.shadow.camera.updateProjectionMatrix();
+            }
             if (sun.shadow && sun.shadow.mapSize) {
-              sun.shadow.mapSize.set(1024, 1024);
-              if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+              if (sun.shadow.mapSize.width !== 1024 || sun.shadow.mapSize.height !== 1024) {
+                sun.shadow.mapSize.set(1024, 1024);
+                if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+              }
             }
           }
           if (cam) { cam.far = 650; cam.updateProjectionMatrix(); }
           if (fog) { fog.near = 110; fog.far = 460; }
         }
 
+        G._shadowDirty = true;
+        if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true;
         renderer.setSize(window.innerWidth, window.innerHeight);
         localStorage.setItem(STORAGE_KEY, level);
         updateQualityButtonsUI(level);
