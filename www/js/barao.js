@@ -1204,10 +1204,11 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
   }
   // pedaleira
   [0.24, 0.35, 0.46].forEach(px => por(caixa(0.05, 0.075, 0.014), 'preto', carro, [px, 0.44, 0.65], -0.45));
-  // painel de instrumentos clássico esculpido (tabelier curvo, capela, difusores, rádio e porta-luvas)
-  const xsDash = [-0.672, -0.52, -0.26, 0, 0.26, 0.52, 0.672];
+  // painel de instrumentos clássico esculpido (recuado apenas atrás da capela para não cortar os relógios)
+  const xsDash = [-0.672, -0.52, -0.26, 0, 0.132, 0.145, 0.565, 0.578, 0.672];
   const padPerf = [[0.916, 0.785], [0.934, 0.670], [0.928, 0.535], [0.912, 0.505], [0.892, 0.497], [0.822, 0.515], [0.805, 0.545]];
-  por(grade(xsDash.map(px => padPerf.map(([y, z]) => [px, y, z])), false), 'preto');
+  const padPerfRec = [[0.916, 0.785], [0.934, 0.670], [0.928, 0.535], [0.912, 0.545], [0.892, 0.545], [0.822, 0.545], [0.805, 0.545]];
+  por(grade(xsDash.map(px => (px > 0.14 && px < 0.57 ? padPerfRec : padPerf).map(([y, z]) => [px, y, z])), false), 'preto');
   const padCap = [...padPerf, [0.805, 0.785]];
   por(leque(padCap.map(([y, z]) => [0.672, y, z]), true), 'preto');
   por(leque(padCap.map(([y, z]) => [-0.672, y, z]), false), 'preto');
@@ -1274,17 +1275,39 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
   por(caixa(0.366, 0.086, 0.016), 'couro', carro, [-0.44, 0.762, 0.538], incInf);
   por(caixa(0.036, 0.016, 0.018), 'cromo', carro, [-0.44, 0.790, 0.520], incInf);
 
-  // rádio clássico, comandos de ventilação e botão de alerta
-  por(caixa(0.264, 0.098, 0.018), 'preto', carro, [-0.07, 0.762, 0.540], incInf);
+  // vão vazio 1-DIN para encaixe futuro do rádio (moldura, gaiola metálica e chicote solto) + comandos de ar e alerta
+  por(caixa(0.264, 0.032, 0.018), 'preto', carro, [-0.07, 0.731, 0.550], incInf);
+  por(caixa(0.264, 0.012, 0.018), 'preto', carro, [-0.07, 0.803, 0.522], incInf);
+  por(caixa(0.036, 0.056, 0.018), 'preto', carro, [0.044, 0.773, 0.534], incInf);
+  por(caixa(0.036, 0.056, 0.018), 'preto', carro, [-0.184, 0.773, 0.534], incInf);
   por(caixa(0.266, 0.006, 0.020), 'cromo', carro, [-0.07, 0.808, 0.522], incInf);
   por(caixa(0.266, 0.006, 0.020), 'cromo', carro, [-0.07, 0.716, 0.558], incInf);
-  por(caixa(0.118, 0.022, 0.020), 'aco', carro, [-0.07, 0.778, 0.532], incInf);
-  [-0.155, 0.015].forEach(rx => {
-    por(caixa(0.020, 0.020, 0.026), 'cromo', carro, [rx, 0.778, 0.528], incInf);
-  });
-  [-0.112, -0.084, -0.056, -0.028].forEach(bx => {
-    por(caixa(0.016, 0.011, 0.024), 'grafite', carro, [bx, 0.752, 0.539], incInf);
-  });
+
+  // fundo escuro rebaixado do buraco 1-DIN
+  const radioHoleBg = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.192, 0.050),
+    new THREE.MeshBasicMaterial({ color: 0x050608, side: THREE.DoubleSide })
+  );
+  radioHoleBg.position.set(-0.07, 0.772, 0.536);
+  radioHoleBg.rotation.x = incInf;
+  carro.add(radioHoleBg);
+
+  // gaiola metálica interna e travas do encaixe
+  por(caixa(0.190, 0.003, 0.014), 'aco', carro, [-0.07, 0.796, 0.523], incInf);
+  por(caixa(0.190, 0.003, 0.014), 'aco', carro, [-0.07, 0.748, 0.542], incInf);
+  por(caixa(0.003, 0.050, 0.014), 'aco', carro, [0.024, 0.772, 0.533], incInf);
+  por(caixa(0.003, 0.050, 0.014), 'aco', carro, [-0.164, 0.772, 0.533], incInf);
+  por(caixa(0.006, 0.016, 0.008), 'aco', carro, [-0.157, 0.772, 0.530], incInf);
+  por(caixa(0.006, 0.016, 0.008), 'aco', carro, [0.017, 0.772, 0.530], incInf);
+
+  // chicote solto e plugue ISO dentro do vão
+  por(tubo([[-0.142, 0.780, 0.529], [-0.128, 0.770, 0.527], [-0.108, 0.764, 0.529]], 0.0022, 4), 'vermelho');
+  por(tubo([[-0.146, 0.774, 0.531], [-0.130, 0.764, 0.529], [-0.108, 0.760, 0.530]], 0.0022, 4), 'laranja');
+  por(tubo([[-0.138, 0.784, 0.529], [-0.122, 0.774, 0.527], [-0.108, 0.766, 0.529]], 0.0022, 4), 'grafite');
+  por(caixa(0.018, 0.013, 0.014), 'grafite', carro, [-0.100, 0.762, 0.530], incInf);
+  por(caixa(0.003, 0.010, 0.010), 'aco', carro, [-0.091, 0.762, 0.530], incInf);
+
+  // comandos de ventilação e botão de alerta
   por(caixa(0.120, 0.008, 0.016), 'grafite', carro, [-0.07, 0.731, 0.548], incInf);
   por(caixa(0.014, 0.016, 0.022), 'laranja', carro, [-0.098, 0.731, 0.545], incInf);
   por(caixa(0.014, 0.016, 0.022), 'cromo', carro, [-0.042, 0.731, 0.545], incInf);
