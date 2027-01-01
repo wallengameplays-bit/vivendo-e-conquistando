@@ -892,11 +892,78 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
     fechaBordaPorta(-0.568, false);
     por(caixa(0.022, 0.016, 1.27), 'preto', porta, [s * 0.688, 0.272, 0.072]);
     frisoLat(s, -0.56, 0.70, porta);
-    // forro interno da porta recuado para não atravessar a lataria nem a curva superior
-    por(caixa(0.024, 0.51, 1.22), 'couro', porta, [s * 0.690, 0.585, 0.072]);
-    por(caixa(0.030, 0.040, 1.23), 'couroEsc', porta, [s * 0.694, 0.860, 0.072]);
-    por(caixa(0.056, 0.048, 0.30), 'couroEsc', porta, [s * 0.654, 0.56, 0.04]);
-    por(caixa(0.018, 0.065, 0.022), 'cromo', porta, [s * 0.670, 0.67, 0.34]);
+    // chapa interna da porta (estruturas, aberturas de serviço, pino da trava e vão do futuro alto-falante)
+    por(caixa(0.012, 0.48, 0.09), 'lataria', porta, [s * 0.709, 0.57, 0.615]);
+    por(caixa(0.012, 0.48, 0.09), 'lataria', porta, [s * 0.709, 0.57, -0.475]);
+    por(caixa(0.012, 0.075, 1.06), 'lataria', porta, [s * 0.709, 0.78, 0.072]);
+    por(caixa(0.012, 0.065, 1.06), 'lataria', porta, [s * 0.709, 0.36, 0.072]);
+    por(caixa(0.010, 0.36, 0.075), 'lataria', porta, [s * 0.709, 0.57, 0.09]);
+    // recortes escuros de acesso mecânico
+    por(caixa(0.008, 0.24, 0.36), 'preto', porta, [s * 0.714, 0.56, -0.14]);
+    por(caixa(0.008, 0.16, 0.11), 'preto', porta, [s * 0.714, 0.60, -0.39]);
+    por(caixa(0.008, 0.14, 0.20), 'preto', porta, [s * 0.714, 0.66, 0.28]);
+    // trilho da máquina do vidro e tirante da fechadura
+    por(tubo([[s * 0.710, 0.39, -0.02], [s * 0.710, 0.73, -0.26]], 0.005, 4), 'aco', porta);
+    por(tubo([[s * 0.710, 0.39, -0.24], [s * 0.710, 0.71, -0.04]], 0.005, 4), 'aco', porta);
+    por(tubo([[s * 0.709, 0.665, 0.22], [s * 0.709, 0.665, -0.42]], 0.0035, 4), 'aco', porta);
+    // furação circular do alto-falante (canto dianteiro inferior) + chicote preparado
+    const spkHole = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.006, 14), mat.preto);
+    spkHole.rotation.z = Math.PI / 2;
+    spkHole.position.set(-s * 0.036, 0.475, -0.260);
+    porta.add(spkHole);
+    const spkRingPts = [];
+    for (let i = 0; i <= 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      spkRingPts.push([s * 0.707, 0.475 + Math.sin(a) * 0.072, 0.455 + Math.cos(a) * 0.072]);
+    }
+    por(tubo(spkRingPts, 0.005, 5), 'aco', porta);
+    por(tubo([[s * 0.706, 0.495, 0.525], [s * 0.705, 0.525, 0.555], [s * 0.706, 0.545, 0.535]], 0.0024, 4), 'vermelho', porta);
+    por(tubo([[s * 0.706, 0.490, 0.528], [s * 0.705, 0.518, 0.560], [s * 0.706, 0.540, 0.540]], 0.0024, 4), 'grafite', porta);
+    // buchas dos 4 parafusos do forro e pino da trava da porta
+    [[0.785, 0.585], [0.372, 0.585], [0.785, -0.405], [0.372, -0.405]].forEach(([by, bz]) => {
+      por(caixa(0.008, 0.022, 0.022), 'grafite', porta, [s * 0.704, by, bz]);
+    });
+    por(tubo([[s * 0.704, 0.850, -0.44], [s * 0.704, 0.910, -0.44]], 0.004, 5), 'aco', porta);
+    por(tubo([[s * 0.704, 0.892, -0.44], [s * 0.704, 0.918, -0.44]], 0.007, 6), 'preto', porta);
+
+    // forro interno removível em grupo próprio (separado da lataria para encaixar/retirar)
+    const forro = new THREE.Group();
+    forro.name = s > 0 ? 'forro_porta_esq' : 'forro_porta_dir';
+    forro.userData.origem = [s * 0.75, 0, 0.715];
+    porta.add(forro);
+
+    // placa principal, faixa inferior e faixa superior + bolha vinílica junto ao vidro
+    por(caixa(0.018, 0.51, 1.20), 'couro', forro, [s * 0.692, 0.585, 0.072]);
+    por(caixa(0.020, 0.076, 1.19), 'couroEsc', forro, [s * 0.688, 0.372, 0.072]);
+    por(caixa(0.020, 0.110, 1.19), 'couroEsc', forro, [s * 0.688, 0.780, 0.072]);
+    por(caixa(0.028, 0.044, 1.21), 'preto', forro, [s * 0.693, 0.858, 0.072]);
+    por(tubo([[s * 0.679, 0.876, -0.525], [s * 0.679, 0.876, 0.665]], 0.010, 5), 'couroEsc', forro);
+    // frisos horizontais cromados e costuras verticais clássicas
+    por(tubo([[s * 0.677, 0.725, -0.520], [s * 0.677, 0.725, 0.665]], 0.005, 5), 'cromo', forro);
+    por(tubo([[s * 0.677, 0.410, -0.520], [s * 0.677, 0.410, 0.665]], 0.004, 4), 'cromo', forro);
+    [-0.34, -0.14, 0.06, 0.26, 0.46].forEach((pz) => {
+      por(caixa(0.005, 0.295, 0.010), 'costura', forro, [s * 0.680, 0.568, pz]);
+    });
+    // puxador / apoio de braço anatômico com filete cromado
+    por(caixa(0.056, 0.036, 0.34), 'couroEsc', forro, [s * 0.654, 0.568, 0.07]);
+    por(caixa(0.046, 0.016, 0.22), 'preto', forro, [s * 0.658, 0.544, 0.07]);
+    por(caixa(0.044, 0.056, 0.048), 'couroEsc', forro, [s * 0.666, 0.538, 0.21]);
+    por(caixa(0.044, 0.056, 0.048), 'couroEsc', forro, [s * 0.666, 0.538, -0.07]);
+    por(tubo([[s * 0.625, 0.570, -0.09], [s * 0.625, 0.570, 0.23]], 0.0045, 4), 'cromo', forro);
+    // concha da maçaneta interna + gatilho cromado
+    por(caixa(0.014, 0.052, 0.115), 'preto', forro, [s * 0.678, 0.665, 0.21]);
+    por(caixa(0.010, 0.038, 0.096), 'grafite', forro, [s * 0.675, 0.665, 0.21]);
+    por(caixa(0.012, 0.018, 0.076), 'cromo', forro, [s * 0.669, 0.665, 0.20]);
+    // manivela do vidro
+    por(caixa(0.014, 0.034, 0.034), 'preto', forro, [s * 0.677, 0.635, 0.39]);
+    por(tubo([[s * 0.671, 0.635, 0.39], [s * 0.666, 0.592, 0.445]], 0.006, 5), 'cromo', forro);
+    por(tubo([[s * 0.666, 0.592, 0.445], [s * 0.640, 0.592, 0.445]], 0.011, 6), 'preto', forro);
+    // porta-trecos inferior discreto (mantendo área frontal livre para futuro alto-falante)
+    por(caixa(0.016, 0.092, 0.48), 'couroEsc', forro, [s * 0.670, 0.415, -0.08]);
+    por(caixa(0.014, 0.014, 0.45), 'preto', forro, [s * 0.676, 0.462, -0.08]);
+    por(caixa(0.018, 0.014, 0.48), 'couroEsc', forro, [s * 0.676, 0.372, -0.08]);
+    por(caixa(0.018, 0.090, 0.014), 'couroEsc', forro, [s * 0.676, 0.415, -0.315]);
+    por(caixa(0.018, 0.090, 0.014), 'couroEsc', forro, [s * 0.676, 0.415, 0.155]);
     // maçaneta cromada externa
     por(caixa(0.012, 0.040, 0.145), 'preto', porta, [s * 0.768, 0.785, -0.39]);
     por(caixa(0.026, 0.020, 0.125), 'cromo', porta, [s * 0.782, 0.785, -0.39]);
@@ -1428,14 +1495,26 @@ window.criarBarao76Novo = function (THREE, scene, x = -17.3, z = -15.1, graus = 
   colNeck.rotation.x = Math.PI / 2;
   colNeck.position.set(0, 0, 0.052);
   colVol.add(colNeck);
-  const setaS = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.006, 0.088, 6), mat.preto);
-  setaS.rotation.z = -(Math.PI / 2 - 0.24);
-  setaS.position.set(0.068, 0.012, 0.056);
-  colVol.add(setaS);
-  const setaTip = new THREE.Mesh(new THREE.CylinderGeometry(0.0075, 0.0065, 0.022, 8), mat.grafite);
-  setaTip.rotation.z = -(Math.PI / 2 - 0.24);
-  setaTip.position.set(0.111, 0.022, 0.056);
-  colVol.add(setaTip);
+  const alavancaLuzPivot = new THREE.Group();
+  alavancaLuzPivot.name = 'alavanca_luz';
+  alavancaLuzPivot.position.set(0.028, 0.014, 0.056);
+  const setaS = new THREE.Mesh(new THREE.CylinderGeometry(0.0052, 0.007, 0.132, 8), mat.preto);
+  setaS.rotation.z = -(Math.PI / 2 - 0.44);
+  setaS.position.set(0.060, 0.028, 0);
+  alavancaLuzPivot.add(setaS);
+  const setaRing = new THREE.Mesh(new THREE.CylinderGeometry(0.0096, 0.0096, 0.005, 10), mat.cromo);
+  setaRing.rotation.z = -(Math.PI / 2 - 0.44);
+  setaRing.position.set(0.112, 0.053, 0);
+  alavancaLuzPivot.add(setaRing);
+  const setaTip = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.0085, 0.032, 10), mat.preto);
+  setaTip.rotation.z = -(Math.PI / 2 - 0.44);
+  setaTip.position.set(0.130, 0.061, 0);
+  alavancaLuzPivot.add(setaTip);
+  const setaCap = new THREE.Mesh(new THREE.CylinderGeometry(0.0072, 0.0072, 0.003, 10), mat.grafite);
+  setaCap.rotation.z = -(Math.PI / 2 - 0.44);
+  setaCap.position.set(0.145, 0.068, 0);
+  alavancaLuzPivot.add(setaCap);
+  colVol.add(alavancaLuzPivot);
   const limpS = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.006, 0.080, 6), mat.preto);
   limpS.rotation.z = Math.PI / 2 - 0.24;
   limpS.position.set(-0.065, 0.012, 0.056);
