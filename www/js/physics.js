@@ -521,7 +521,7 @@ window.updateCarPhysics = function (dt) {
   const effectiveRollDiff = Math.abs(rawRollDiff) < 0.025 ? 0 : rawRollDiff;
   const roadRollAngle = Math.atan2(effectiveRollDiff, wheelHalfTrack * 2);
 
-  // ==================== SUSPENSÃO FIRME E REALISTA ====================
+  // ==================== SUSPENSÃO INDEPENDENTE E REALISTA ====================
   if (typeof G.suspPitch !== 'number') G.suspPitch = 0;
   if (typeof G.suspPitchVel !== 'number') G.suspPitchVel = 0;
   if (typeof G.suspRoll !== 'number') G.suspRoll = 0;
@@ -530,8 +530,34 @@ window.updateCarPhysics = function (dt) {
   if (typeof G.suspBounceVel !== 'number') G.suspBounceVel = 0;
   if (typeof G._prevAvgGroundY !== 'number') G._prevAvgGroundY = avgWheelGroundY;
 
-  const groundVelY = (avgWheelGroundY - G._prevAvgGroundY) / safeDt;
-  G._prevAvgGroundY = avgWheelGroundY;
+  const safeGroundY = Number.isFinite(avgWheelGroundY) ? avgWheelGroundY : (car.position.y || 0);
+  const groundVelY = (safeGroundY - G._prevAvgGroundY) / safeDt;
+  G._prevAvgGroundY = safeGroundY;
+
+  // Deslocamento individual de cada roda em relação ao plano médio (desníveis/lombadas diagonais)
+  const sinRoadP = Math.sin(roadPitchAngle);
+  const sinRoadR = Math.sin(roadRollAngle);
+  const wheelPlaneY = (lx, lz) => safeGroundY - lz * sinRoadP + lx * sinRoadR;
+  const clampWheelOff = (v) => Math.max(-0.065, Math.min(0.065, Number.isFinite(v) ? v : 0));
+  G.wheelSuspOffsets = {
+    FL: clampWheelOff(yFL - wheelPlaneY(wheelHalfTrack, frontAxleZ)),
+    FR: clampWheelOff(yFR - wheelPlaneY(-wheelHalfTrack, frontAxleZ)),
+    RL: clampWheelOff(yRL - wheelPlaneY(wheelHalfTrack, rearAxleZ)),
+    RR: clampWheelOff(yRR - wheelPlaneY(-wheelHalfTrack, rearAxleZ))
+  };
+
+  if (typeof G._bodySprungY !== 'number' || Math.abs(safeGroundY - G._bodySprungY) > 0.45) {
+    G._bodySprungY = safeGroundY;
+    G._bodySprungYVel = 0;
+  }
+  if (typeof G._bodySprungPitch !== 'number' || Math.abs(roadPitchAngle - G._bodySprungPitch) > 0.35) {
+    G._bodySprungPitch = roadPitchAngle;
+    G._bodySprungPitchVel = 0;
+  }
+  if (typeof G._bodySprungRoll !== 'number' || Math.abs(roadRollAngle - G._bodySprungRoll) > 0.35) {
+    G._bodySprungRoll = roadRollAngle;
+    G._bodySprungRollVel = 0;
+  }
 
   if (typeof G._filteredLongAccel !== 'number') G._filteredLongAccel = 0;
   if (typeof G._filteredLatAccel !== 'number') G._filteredLatAccel = 0;
@@ -544,30 +570,49 @@ window.updateCarPhysics = function (dt) {
   const rawLatAccel = Math.max(-12, Math.min(12, G.speed * G.steerAngle * 1.48));
   G._filteredLatAccel += (rawLatAccel - G._filteredLatAccel) * Math.min(1, safeDt * 7.0);
 
-  const targetPitch = Math.max(-0.013, Math.min(0.017, -G._filteredLongAccel * 0.0011));
-  const targetRoll = Math.max(-0.020, Math.min(0.020, -G._filteredLatAccel * 0.0014));
+  const targetPitch = Math.max(-0.022, Math.min(0.026, -G._filteredLongAccel * 0.0028));
+  const targetRoll = Math.max(-0.030, Math.min(0.030, -G._filteredLatAccel * 0.0032));
   const targetBounce = 0;
+  const bumpBounceImpulse = Math.max(-0.09, Math.min(0.09, -groundVelY * 0.010));
 
-  const bumpBounceImpulse = Math.max(-0.14, Math.min(0.14, -groundVelY * 0.028));
+  const subSteps = safeDt > 0.022 ? 2 : 1;
+  const subDt = safeDt / subSteps;
+  for (let s = 0; s < subSteps; s++) {
+    // Molas/amortecedores da carroceria absorvendo o relevo enquanto as rodas copiam o chão
+    G._bodySprungYVel += ((safeGroundY - G._bodySprungY) * 82.0 - G._bodySprungYVel * 11.2) * subDt;
+    G._bodySprungY += G._bodySprungYVel * subDt;
 
-  const pitchStiffness = 115.0;
-  const pitchDamping = 17.5;
-  G.suspPitchVel += ((targetPitch - G.suspPitch) * pitchStiffness - G.suspPitchVel * pitchDamping) * safeDt;
-  G.suspPitch = Math.max(-0.018, Math.min(0.022, G.suspPitch + G.suspPitchVel * safeDt));
+    G._bodySprungPitchVel += ((roadPitchAngle - G._bodySprungPitch) * 74.0 - G._bodySprungPitchVel * 10.8) * subDt;
+    G._bodySprungPitch += G._bodySprungPitchVel * subDt;
 
-  const rollStiffness = 110.0;
-  const rollDamping = 16.5;
-  G.suspRollVel += ((targetRoll - G.suspRoll) * rollStiffness - G.suspRollVel * rollDamping) * safeDt;
-  G.suspRoll = Math.max(-0.024, Math.min(0.024, G.suspRoll + G.suspRollVel * safeDt));
+    G._bodySprungRollVel += ((roadRollAngle - G._bodySprungRoll) * 70.0 - G._bodySprungRollVel * 10.5) * subDt;
+    G._bodySprungRoll += G._bodySprungRollVel * subDt;
 
-  const bounceStiffness = 120.0;
-  const bounceDamping = 17.5;
-  G.suspBounceVel += ((targetBounce - G.suspBounce) * bounceStiffness - G.suspBounceVel * bounceDamping + bumpBounceImpulse) * safeDt;
-  G.suspBounce = Math.max(-0.016, Math.min(0.016, G.suspBounce + G.suspBounceVel * safeDt));
+    // Transferência de peso (freada, arrancada e curva)
+    G.suspPitchVel += ((targetPitch - G.suspPitch) * 95.0 - G.suspPitchVel * 13.5) * subDt;
+    G.suspPitch = Math.max(-0.024, Math.min(0.028, G.suspPitch + G.suspPitchVel * subDt));
+
+    G.suspRollVel += ((targetRoll - G.suspRoll) * 90.0 - G.suspRollVel * 13.0) * subDt;
+    G.suspRoll = Math.max(-0.032, Math.min(0.032, G.suspRoll + G.suspRollVel * subDt));
+
+    G.suspBounceVel += ((targetBounce - G.suspBounce) * 105.0 - G.suspBounceVel * 14.0 + bumpBounceImpulse) * subDt;
+    G.suspBounce = Math.max(-0.020, Math.min(0.020, G.suspBounce + G.suspBounceVel * subDt));
+  }
 
   const engineIdleShake = engineOn ? Math.sin(performance.now() * 0.048) * (0.0012 + (G.rpm / 6500) * 0.0009) : 0;
 
-  const safeGroundY = Number.isFinite(avgWheelGroundY) ? avgWheelGroundY : (car.position.y || 0);
+  const jackActive = !!(G.jackCorner && (G.jackLift || 0) > 0.01);
+  const lagY = jackActive ? 0 : Math.max(-0.044, Math.min(0.042, G._bodySprungY - safeGroundY));
+  const lagPitch = jackActive ? 0 : Math.max(-0.032, Math.min(0.032, G._bodySprungPitch - roadPitchAngle));
+  const lagRoll = jackActive ? 0 : Math.max(-0.036, Math.min(0.036, G._bodySprungRoll - roadRollAngle));
+
+  const totalSuspPitch = Math.max(-0.032, Math.min(0.032, G.suspPitch + lagPitch));
+  const totalSuspRoll = Math.max(-0.042, Math.min(0.042, G.suspRoll + lagRoll));
+  const totalSuspY = Math.max(-0.042, Math.min(0.040, G.suspBounce + lagY)) + engineIdleShake;
+  G._suspOffsetPitch = totalSuspPitch;
+  G._suspOffsetRoll = totalSuspRoll;
+  G._suspOffsetY = totalSuspY;
+
   car.position.y = safeGroundY;
   car.rotation.x = roadPitchAngle;
   car.rotation.z = roadRollAngle;
@@ -577,9 +622,9 @@ window.updateCarPhysics = function (dt) {
   }
 
   if (G.carSprungGroup) {
-    G.carSprungGroup.rotation.x += G.suspPitch;
-    G.carSprungGroup.rotation.z += G.suspRoll;
-    G.carSprungGroup.position.y += G.suspBounce + engineIdleShake;
+    G.carSprungGroup.rotation.x = (G._jackBodyPitch || 0) + totalSuspPitch;
+    G.carSprungGroup.rotation.z = (G._jackBodyRoll || 0) + totalSuspRoll;
+    G.carSprungGroup.position.y = (G._jackBodyY || 0) + totalSuspY;
   }
 
   // ==================== ALTURA EXATA DAS 4 RODAS ====================
