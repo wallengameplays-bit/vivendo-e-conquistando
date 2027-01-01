@@ -3024,9 +3024,13 @@ window.buildWorld = function (scene) {
     placaSaida.rotation.y = Math.PI;
     portalGroup.add(placaSaida);
 
-    const luzPortal = new THREE.PointLight(0xffeaa7, 1.2, 28);
+    const luzPortal = new THREE.PointLight(0xffeaa7, 0, 28);
     luzPortal.position.set(0, 7.2, 0);
+    luzPortal.visible = false;
+    luzPortal.userData._onIntensity = 1.2;
     portalGroup.add(luzPortal);
+    if (!Array.isArray(G._cityNightLights)) G._cityNightLights = [];
+    G._cityNightLights.push(luzPortal);
 
     scene.add(portalGroup);
 
@@ -3209,13 +3213,20 @@ window.buildWorld = function (scene) {
     backFace.rotation.y = Math.PI;
     totemGroup.add(backFace);
 
-    const glowFront = new THREE.PointLight(0xfef08a, 0.8, 12);
+    if (!Array.isArray(G._cityNightLights)) G._cityNightLights = [];
+    const glowFront = new THREE.PointLight(0xfef08a, 0, 12);
     glowFront.position.set(0, 4.2, 1.1);
+    glowFront.visible = false;
+    glowFront.userData._onIntensity = 0.8;
     totemGroup.add(glowFront);
+    G._cityNightLights.push(glowFront);
 
-    const glowBack = new THREE.PointLight(0xfef08a, 0.8, 12);
+    const glowBack = new THREE.PointLight(0xfef08a, 0, 12);
     glowBack.position.set(0, 4.2, -1.1);
+    glowBack.visible = false;
+    glowBack.userData._onIntensity = 0.8;
     totemGroup.add(glowBack);
+    G._cityNightLights.push(glowBack);
 
     scene.add(totemGroup);
 
@@ -3269,6 +3280,8 @@ window.buildWorld = function (scene) {
     let cursorCol = 0;
     const startX = -totalW / 2;
     const startY = totalH / 2;
+    const baseOffsets = [];
+    const frontOffsets = [];
 
     chars.forEach((ch) => {
       const g = GLYPHS[ch] || GLYPHS[' '];
@@ -3278,20 +3291,58 @@ window.buildWorld = function (scene) {
           if (g[r][c] === '1') {
             const px = startX + (cursorCol + c + 0.5) * cellSize;
             const py = startY - (r + 0.5) * cellSize;
-
-            const baseVoxel = new THREE.Mesh(baseGeo, sideShadowMat);
-            baseVoxel.position.set(px, py, depth * 0.52);
-            signGroup.add(baseVoxel);
-
-            const voxel = new THREE.Mesh(pixelGeo, frontMat);
-            voxel.position.set(px, py, depth * 0.78);
-            voxel.castShadow = false;
-            signGroup.add(voxel);
+            baseOffsets.push([px, py, depth * 0.52]);
+            frontOffsets.push([px, py, depth * 0.78]);
           }
         }
       }
       cursorCol += colsCount + 1;
     });
+
+    const mergeVoxels = (geo, offsets) => {
+      if (!offsets.length) return null;
+      const src = geo.index ? geo.toNonIndexed() : geo;
+      const pos = src.getAttribute('position');
+      const norm = src.getAttribute('normal');
+      const vCount = pos.count;
+      const positions = new Float32Array(vCount * offsets.length * 3);
+      const normals = new Float32Array(vCount * offsets.length * 3);
+      for (let i = 0; i < offsets.length; i++) {
+        const [ox, oy, oz] = offsets[i];
+        const base = i * vCount * 3;
+        for (let v = 0; v < vCount; v++) {
+          const di = base + v * 3;
+          positions[di] = pos.getX(v) + ox;
+          positions[di + 1] = pos.getY(v) + oy;
+          positions[di + 2] = pos.getZ(v) + oz;
+          if (norm) {
+            normals[di] = norm.getX(v);
+            normals[di + 1] = norm.getY(v);
+            normals[di + 2] = norm.getZ(v);
+          }
+        }
+      }
+      const merged = new THREE.BufferGeometry();
+      merged.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      if (norm) merged.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+      if (src !== geo) src.dispose();
+      return merged;
+    };
+
+    const mergedBaseGeo = mergeVoxels(baseGeo, baseOffsets);
+    if (mergedBaseGeo) {
+      const baseMesh = new THREE.Mesh(mergedBaseGeo, sideShadowMat);
+      baseMesh.castShadow = false;
+      signGroup.add(baseMesh);
+    }
+    const mergedFrontGeo = mergeVoxels(pixelGeo, frontOffsets);
+    if (mergedFrontGeo) {
+      const frontMesh = new THREE.Mesh(mergedFrontGeo, frontMat);
+      frontMesh.castShadow = false;
+      signGroup.add(frontMesh);
+    }
+    baseGeo.dispose();
+    pixelGeo.dispose();
 
     return signGroup;
   }
@@ -3331,19 +3382,33 @@ window.buildWorld = function (scene) {
     [-3.2, 3.2].forEach((ox) => {
       const pLight = new THREE.PointLight(0xfffbeb, 0, 22);
       pLight.position.set(stX + 4 + ox, cityY + 4.75, stZ + 2);
+      pLight.visible = false;
       scene.add(pLight);
       canopyLights.push(pLight);
     });
 
     const stationSigns = [frontSign3D, eastSign3D, westSign3D];
+    let lastGasNight = null;
 
     function syncGasStationLights() {
       const h = (typeof G.gameHour === 'number') ? ((G.gameHour % 24) + 24) % 24 : 12;
       const isNight = (h >= 17.5 || h < 6.0);
+      if (isNight === lastGasNight) return;
+      lastGasNight = isNight;
 
       // Lâmpadas do forro e iluminação sobre as bombas
       ceilingLampMats.forEach((m) => { m.color.setHex(isNight ? 0xffffff : 0x94a3b8); });
-      canopyLights.forEach((l) => { l.intensity = isNight ? 1.65 : 0; });
+      canopyLights.forEach((l) => {
+        l.intensity = isNight ? 1.65 : 0;
+        l.visible = isNight;
+      });
+      if (Array.isArray(G._cityNightLights)) {
+        G._cityNightLights.forEach((l) => {
+          const onInt = (l.userData && typeof l.userData._onIntensity === 'number') ? l.userData._onIntensity : 1.0;
+          l.intensity = isNight ? onInt : 0;
+          l.visible = isNight;
+        });
+      }
 
       // Letreiros "POSTO BOM PREÇO" acesos à noite
       stationSigns.forEach((s) => {
