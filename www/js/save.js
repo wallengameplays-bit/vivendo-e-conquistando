@@ -435,7 +435,7 @@ window.GameSave = (function () {
       // Garante que para-choques parafusados não caiam ao carregar o save (após restaurar assembly/bolts)
       if (G.assembly) {
         const savedAsm = (data.assembly && typeof data.assembly === 'object') ? data.assembly : {};
-        ['frontBumper', 'rearBumper'].forEach((pid) => {
+        ['frontBumper', 'rearBumper', 'doorPanelL', 'doorPanelR'].forEach((pid) => {
           const boltsForPart = Array.isArray(G.bolts) ? G.bolts.filter((b) => b.partId === pid) : [];
           const allTight = boltsForPart.length > 0 && boltsForPart.every((b) => b.tightness >= 3);
           if (savedAsm[pid] === undefined || (savedAsm[pid] !== false && allTight)) {
