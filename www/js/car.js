@@ -561,7 +561,7 @@ window.buildCar = function (scene) {
     ];
 
     const curve = new THREE.CatmullRomCurve3(beltPts, true, 'catmullrom', 0.25);
-    const tubeGeom = new THREE.TubeGeometry(curve, 44, 0.009, 8, true);
+    const tubeGeom = new THREE.TubeGeometry(curve, 44, 0.011, 8, true);
     const beltMesh = new THREE.Mesh(tubeGeom, rubberBeltMat);
     g.add(beltMesh);
 
@@ -635,9 +635,9 @@ window.buildCar = function (scene) {
     const g = new THREE.Group();
     const core = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.26, 0.048), darkMetal);
     g.add(core);
-    for (let i = -5; i <= 5; i++) {
-      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.008, 0.054), castIron);
-      fin.position.y = i * 0.022;
+    for (let i = -3; i <= 3; i++) {
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.011, 0.060), castIron);
+      fin.position.y = i * 0.033;
       g.add(fin);
     }
     const topTank = new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.036, 0.072), darkMetal);
@@ -651,8 +651,8 @@ window.buildCar = function (scene) {
     g.add(cap);
 
     [-1, 1].forEach((side) => {
-      const sidePillar = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.28, 0.048), castIron);
-      sidePillar.position.set(side * 0.305, 0, 0.006);
+      const sidePillar = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.27, 0.060), castIron);
+      sidePillar.position.set(side * 0.305, 0, 0);
       g.add(sidePillar);
 
       const topLug = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.044, 0.022), castIron);
@@ -734,16 +734,17 @@ window.buildCar = function (scene) {
 
     if (withLiquid) {
       const brakeLiquid = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.039, 0.036, 0.08, 12),
-        new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.88 })
+        new THREE.CylinderGeometry(0.036, 0.033, 0.076, 12),
+        new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.90, depthWrite: false })
       );
-      brakeLiquid.position.y = 0.020;
+      brakeLiquid.position.y = 0.018;
+      brakeLiquid.renderOrder = 2;
       g.add(brakeLiquid);
       G.brakeLiquidMesh = brakeLiquid;
     }
 
     const brakeCap = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.015, 12), darkMetal);
-    brakeCap.position.y = 0.074;
+    brakeCap.position.y = 0.076;
     g.add(brakeCap);
     return g;
   }
@@ -2420,7 +2421,7 @@ window.buildCar = function (scene) {
       const mid = new THREE.Vector3(-0.22, 0.21 + idx * 0.006, (distPos[2] + pz) * 0.5);
       const end = new THREE.Vector3(-0.145, 0.155, pz);
       const curve = new THREE.CatmullRomCurve3([start, mid, end]);
-      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.005, 8, false), wireMat);
+      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.0085, 8, false), wireMat);
       g.add(tube);
       const boot = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.024, 8), bootMat);
       boot.position.copy(end);
@@ -2625,7 +2626,7 @@ window.buildCar = function (scene) {
   function makeWireTube(pointsArr, mat, radius) {
     const vecs = pointsArr.map(([x, y, z]) => new THREE.Vector3(x, y, z));
     const curve = new THREE.CatmullRomCurve3(vecs);
-    return new THREE.Mesh(new THREE.TubeGeometry(curve, 24, radius || 0.007, 8, false), mat);
+    return new THREE.Mesh(new THREE.TubeGeometry(curve, 24, Math.max(radius || 0.0095, 0.0095), 8, false), mat);
   }
 
   const wiringGroup = new THREE.Group();
