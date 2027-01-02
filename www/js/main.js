@@ -3991,6 +3991,50 @@
         renderer.shadowMap.needsUpdate = true;
         G._shadowDirty = false;
       }
+      // [TEMP-DBG] Medidor de tremidinha (remover depois)
+      try {
+        const tDbg = performance.now();
+        let d = G._tremorDbg;
+        if (!d) {
+          const el = document.createElement('div');
+          el.id = 'tremor-dbg';
+          el.style.cssText = 'position:fixed;left:8px;top:64px;z-index:99999;background:rgba(0,0,0,.78);color:#4ade80;font:10px/1.35 monospace;padding:5px 7px;border-radius:6px;pointer-events:none;white-space:pre;';
+          document.body.appendChild(el);
+          const glCtx = renderer.getContext();
+          const attrs = glCtx && glCtx.getContextAttributes ? glCtx.getContextAttributes() : null;
+          d = G._tremorDbg = {
+            el, lastT: tDbg, shd: 0, rsz: 0,
+            camM: 0, carM: 0, sprM: 0,
+            pCam: null, pCar: null, pSpr: null,
+            aa: attrs ? attrs.antialias : '?'
+          };
+          window.addEventListener('resize', () => { d.rsz++; });
+        }
+        const readObj = (o) => o ? [o.position.x, o.position.y, o.position.z, o.quaternion.x, o.quaternion.y, o.quaternion.z, o.quaternion.w] : null;
+        const maxDiff = (a, b) => {
+          if (!a || !b) return 0;
+          let m = 0;
+          for (let i = 0; i < 7; i++) { const v = Math.abs(a[i] - b[i]); if (v > m) m = v; }
+          return m;
+        };
+        const cCam = readObj(G.camera);
+        const cCar = readObj(G.carGroup);
+        const cSpr = readObj(G.carSprungGroup);
+        d.camM = Math.max(d.camM, maxDiff(cCam, d.pCam));
+        d.carM = Math.max(d.carM, maxDiff(cCar, d.pCar));
+        d.sprM = Math.max(d.sprM, maxDiff(cSpr, d.pSpr));
+        d.pCam = cCam; d.pCar = cCar; d.pSpr = cSpr;
+        if (wantShadowUpdate) d.shd++;
+        if (tDbg - d.lastT >= 300) {
+          const cv = renderer.domElement;
+          d.el.textContent =
+            `camD:${d.camM.toFixed(6)} carD:${d.carM.toFixed(6)}\n` +
+            `sprD:${d.sprM.toFixed(6)} ign:${G.ignition || 0} eng:${G.engineOn ? 1 : 0}\n` +
+            `shd:${d.shd} rsz:${d.rsz} aa:${d.aa} dpr:${renderer.getPixelRatio()}\n` +
+            `buf:${cv.width}x${cv.height} spd:${(G.speed || 0).toFixed(4)}`;
+          d.camM = 0; d.carM = 0; d.sprM = 0; d.shd = 0; d.lastT = tDbg;
+        }
+      } catch (_e) {}
       renderer.render(G.scene, G.camera);
     }
   }
