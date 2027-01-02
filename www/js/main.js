@@ -3794,10 +3794,10 @@
     sunLight.shadow.mapSize.width = 1024;
     sunLight.shadow.mapSize.height = 1024;
     sunLight.shadow.bias = -0.0006;
-    sunLight.shadow.normalBias = 0.035;
+    sunLight.shadow.normalBias = 0.022;
     sunLight.shadow.camera.near = 10;
     sunLight.shadow.camera.far = 220;
-    const d = 55;
+    const d = 30;
     sunLight.shadow.camera.left = -d;
     sunLight.shadow.camera.right = d;
     sunLight.shadow.camera.top = d;
