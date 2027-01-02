@@ -3778,7 +3778,7 @@
     scene.background = new THREE.Color(0x87ceeb);
     scene.fog = new THREE.Fog(0x87ceeb, 110, 460);
 
-    const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.08, 650);
+    const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.16, 480);
     raycaster = new THREE.Raycaster();
 
     G.scene = scene;
