@@ -1281,6 +1281,79 @@ window.GameCharacter = (function () {
 
   let walkPhase = 0;
 
+  let _ikCache = null;
+  let _cachedSteerPivot = null;
+  let _cachedSteerParent = null;
+
+  function getMotoIkCache() {
+    if (!_ikCache) {
+      _ikCache = {
+        target: new THREE.Vector3(),
+        toTarget: new THREE.Vector3(),
+        handLocal: new THREE.Vector3(),
+        u1: new THREE.Vector3(),
+        u2: new THREE.Vector3(),
+        u3: new THREE.Vector3(),
+        w1: new THREE.Vector3(),
+        w2: new THREE.Vector3(),
+        w3: new THREE.Vector3(),
+        p1: new THREE.Vector3(0, 0, -1),
+        pole: new THREE.Vector3(),
+        mLocal: new THREE.Matrix4(),
+        mWorld: new THREE.Matrix4(),
+        mRot: new THREE.Matrix4(),
+        mChar: new THREE.Matrix4(),
+        mCharInv: new THREE.Matrix4()
+      };
+    }
+    return _ikCache;
+  }
+
+  function solveMotoArmIK(pivot, elbow, side, gxMoto, gyMoto, gzMoto) {
+    if (!pivot) return;
+    const c = getMotoIkCache();
+    c.target.set(gxMoto, gyMoto, gzMoto).applyMatrix4(c.mCharInv);
+    c.toTarget.subVectors(c.target, pivot.position);
+
+    const dRaw = c.toTarget.length();
+    if (dRaw < 0.001) return;
+
+    const L1 = 0.248;
+    const v2x = -side * 0.004;
+    const v2y = -0.278;
+    const v2z = 0.020;
+    const L2 = Math.hypot(v2y, v2z);
+    const phi0 = Math.atan2(v2z, -v2y);
+
+    const d = Math.max(Math.abs(L2 - L1) + 0.015, Math.min(L1 + L2 - 0.004, dRaw));
+    const cosPsi = Math.max(-1, Math.min(1, (d * d - L1 * L1 - L2 * L2) / (2 * L1 * L2)));
+    const psi = Math.acos(cosPsi);
+    const elbowX = -Math.max(0, psi - phi0);
+    if (elbow) elbow.rotation.set(elbowX, 0, 0);
+
+    const sinE = Math.sin(elbowX);
+    const cosE = Math.cos(elbowX);
+    c.handLocal.set(v2x, -L1 + (v2y * cosE - v2z * sinE), v2y * sinE + v2z * cosE);
+
+    c.u1.copy(c.handLocal).normalize();
+    c.u2.copy(c.p1).addScaledVector(c.u1, -c.p1.dot(c.u1));
+    if (c.u2.lengthSq() < 1e-6) c.u2.set(0, 1, 0);
+    c.u2.normalize();
+    c.u3.crossVectors(c.u1, c.u2).normalize();
+
+    c.w1.copy(c.toTarget).divideScalar(dRaw);
+    c.pole.set(side * 0.62, -0.78, -0.25).normalize();
+    c.w2.copy(c.pole).addScaledVector(c.w1, -c.pole.dot(c.w1));
+    if (c.w2.lengthSq() < 1e-6) c.w2.set(side, 0, 0);
+    c.w2.normalize();
+    c.w3.crossVectors(c.w1, c.w2).normalize();
+
+    c.mLocal.makeBasis(c.u1, c.u2, c.u3).transpose();
+    c.mWorld.makeBasis(c.w1, c.w2, c.w3);
+    c.mRot.multiplyMatrices(c.mWorld, c.mLocal);
+    pivot.quaternion.setFromRotationMatrix(c.mRot);
+  }
+
   function update(dt) {
     const G = window.Game;
     if (!G || !G.started) return;
@@ -1298,8 +1371,9 @@ window.GameCharacter = (function () {
       // Quadril apoiado no banco (sem afundar no assoalho)
       mesh.position.set(0.38, -0.03, -0.05);
       mesh.rotation.set(0, 0, 0);
-      u.torso.rotation.x = 0.08;
-      u.head.rotation.x = -0.05;
+      u.torso.rotation.order = 'XYZ';
+      u.torso.rotation.set(0.08, 0, 0);
+      u.head.rotation.set(-0.05, 0, 0);
       // Coxas quase horizontais no banco e joelhos flexionados sobre o assoalho/pedais
       u.legL.rotation.x = -1.52;
       u.legR.rotation.x = -1.52;
@@ -1308,12 +1382,10 @@ window.GameCharacter = (function () {
       if (u.kneeL) u.kneeL.rotation.x = 0.88;
       if (u.kneeR) u.kneeR.rotation.x = 0.88;
       // Braços com cotovelos dobrados alcançando o volante
-      u.armL.rotation.x = -0.84;
-      u.armR.rotation.x = -0.84;
-      u.armL.rotation.z = -0.06;
-      u.armR.rotation.z =  0.06;
-      if (u.elbowL) u.elbowL.rotation.x = -0.66;
-      if (u.elbowR) u.elbowR.rotation.x = -0.66;
+      u.armL.rotation.set(-0.84, 0, -0.06);
+      u.armR.rotation.set(-0.84, 0,  0.06);
+      if (u.elbowL) u.elbowL.rotation.set(-0.66, 0, 0);
+      if (u.elbowR) u.elbowR.rotation.set(-0.66, 0, 0);
       return;
     }
 
@@ -1322,10 +1394,14 @@ window.GameCharacter = (function () {
       if (mesh.parent !== G.motoGroup) G.motoGroup.add(mesh);
       mesh.scale.set(0.84, 0.84, 0.84);
       mesh.position.set(0, 0.15, -0.48);
-      const steerTurn = (G.motoSteer || 0) * 0.25;
+      const steerVal = G.motoSteer || 0;
+      const steerTurn = steerVal * 0.25;
       mesh.rotation.set(0.46, steerTurn, 0);
-      u.torso.rotation.x = 0;
-      u.head.rotation.x = -0.42;
+      const torsoLeanX = 0.14 + Math.abs(steerVal) * 0.15;
+      const torsoYawY = steerVal * 0.32;
+      u.torso.rotation.order = 'YXZ';
+      u.torso.rotation.set(torsoLeanX, torsoYawY, 0);
+      u.head.rotation.set(-0.42 - torsoLeanX, -torsoYawY * 0.6, 0);
       const motoKmh = Math.abs(G.motoSpeed || 0) * 3.6;
       const legAlpha = Math.min(1, dt * 8.0);
       let targetLegRX = -1.54;
@@ -1346,13 +1422,38 @@ window.GameCharacter = (function () {
       u.legL.rotation.x = -1.54;
       u.legL.rotation.z = -0.16;
       if (u.kneeL) u.kneeL.rotation.x = 1.66;
-      // Braços com cotovelos naturalmente dobrados segurando o guidão
-      u.armL.rotation.x = -1.48;
-      u.armR.rotation.x = -1.48;
-      u.armL.rotation.z = -0.04;
-      u.armR.rotation.z =  0.04;
-      if (u.elbowL) u.elbowL.rotation.x = -0.30;
-      if (u.elbowR) u.elbowR.rotation.x = -0.30;
+
+      // IK em tempo real: alinha as duas palmas exatamente sobre as manoplas da Motoca 99
+      if (_cachedSteerParent !== G.motoGroup) {
+        _cachedSteerParent = G.motoGroup;
+        _cachedSteerPivot = G.motoGroup.getObjectByName('motoca_steer_pivot') || null;
+      }
+      const steerAng = _cachedSteerPivot ? _cachedSteerPivot.rotation.y : (steerVal * 0.55);
+      const cosS = Math.cos(steerAng);
+      const sinS = Math.sin(steerAng);
+      const gripZLocal = -0.012;
+      const gripY = 1.002;
+      const gripHalfSpan = 0.29;
+
+      const cIk = getMotoIkCache();
+      mesh.updateMatrix();
+      u.torso.updateMatrix();
+      cIk.mChar.multiplyMatrices(mesh.matrix, u.torso.matrix);
+      cIk.mCharInv.copy(cIk.mChar).invert();
+
+      // armL fica em -X (manopla direita da moto) e armR fica em +X (manopla esquerda)
+      solveMotoArmIK(
+        u.armL, u.elbowL, -1,
+        (-gripHalfSpan) * cosS + gripZLocal * sinS,
+        gripY,
+        0.43 - (-gripHalfSpan) * sinS + gripZLocal * cosS
+      );
+      solveMotoArmIK(
+        u.armR, u.elbowR, 1,
+        gripHalfSpan * cosS + gripZLocal * sinS,
+        gripY,
+        0.43 - gripHalfSpan * sinS + gripZLocal * cosS
+      );
       return;
     }
 
@@ -1361,7 +1462,14 @@ window.GameCharacter = (function () {
     mesh.scale.set(0.82, 0.82, 0.82);
     mesh.visible = !!G.thirdPerson;
     mesh.rotation.x = 0;
-    u.head.rotation.x = 0;
+    u.torso.rotation.order = 'XYZ';
+    u.torso.rotation.y = 0;
+    u.torso.rotation.z = 0;
+    u.head.rotation.set(0, 0, 0);
+    u.armL.rotation.y = 0;
+    u.armR.rotation.y = 0;
+    if (u.elbowL) { u.elbowL.rotation.y = 0; u.elbowL.rotation.z = 0; }
+    if (u.elbowR) { u.elbowR.rotation.y = 0; u.elbowR.rotation.z = 0; }
     if (u.kneeL) u.kneeL.rotation.x = 0;
     if (u.kneeR) u.kneeR.rotation.x = 0;
 
